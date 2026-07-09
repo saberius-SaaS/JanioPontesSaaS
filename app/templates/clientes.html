@@ -336,10 +336,16 @@ let currentPanoramaId = null;
 
 function fecharPanorama() {
     document.getElementById('modal-panorama').classList.add('hidden');
+    document.body.style.overflow = '';
 }
 
 async function abrirPanorama(id, nome) {
     currentPanoramaId = id;
+    const modal = document.getElementById('modal-panorama');
+    if (modal.parentElement !== document.body) {
+        document.body.appendChild(modal);
+    }
+    document.body.style.overflow = 'hidden';
     document.getElementById('titulo-panorama').textContent = nome;
     document.getElementById('modal-panorama').classList.remove('hidden');
     document.getElementById('panorama-periodo').value = '30';

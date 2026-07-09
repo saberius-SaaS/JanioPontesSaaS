@@ -376,7 +376,10 @@ async def get_cliente_panorama(
     eventos = []
 
     # Tarefas
-    q_tarefas = db.query(models.Tarefa).filter(models.Tarefa.cliente == nome)
+    q_tarefas = db.query(models.Tarefa).filter(
+        models.Tarefa.cliente == nome,
+        models.Tarefa.vencimento <= hoje.date()
+    )
     if data_limite:
         q_tarefas = q_tarefas.filter(models.Tarefa.vencimento >= data_limite)
     for t in q_tarefas.all():
@@ -400,7 +403,10 @@ async def get_cliente_panorama(
         })
 
     # Historico
-    q_hist = db.query(models.HistoricoTarefa).filter(models.HistoricoTarefa.cliente == nome)
+    q_hist = db.query(models.HistoricoTarefa).filter(
+        models.HistoricoTarefa.cliente == nome,
+        models.HistoricoTarefa.vencimento <= hoje.date()
+    )
     if data_limite:
         q_hist = q_hist.filter(models.HistoricoTarefa.vencimento >= data_limite)
     for h in q_hist.all():
