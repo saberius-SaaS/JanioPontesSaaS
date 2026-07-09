@@ -368,6 +368,11 @@ async def get_cliente_panorama(
     if dias > 0:
         data_limite = (hoje - datetime.timedelta(days=dias)).date()
 
+    def formata_dt(dt):
+        if not dt: return "N/A"
+        if isinstance(dt, str): return dt
+        return dt.strftime('%d/%m/%Y %H:%M')
+
     eventos = []
 
     # Tarefas
@@ -376,11 +381,20 @@ async def get_cliente_panorama(
         q_tarefas = q_tarefas.filter(models.Tarefa.vencimento >= data_limite)
     for t in q_tarefas.all():
         data_evento = datetime.datetime.combine(t.vencimento, datetime.time.min) if t.vencimento else hoje.replace(tzinfo=None)
+        
+        detalhes = [
+            {"label": "Status", "valor": t.status, "cor": "blue"},
+            {"label": "Depto", "valor": t.departamento, "cor": "slate"},
+        ]
+        if t.responsavel: detalhes.append({"label": "Responsável", "valor": t.responsavel, "cor": "slate"})
+        if t.acao: detalhes.append({"label": "Ação", "valor": t.acao, "cor": "slate"})
+        if t.protocolo: detalhes.append({"label": "Protocolo", "valor": t.protocolo, "cor": "purple"})
+
         eventos.append({
             "tipo": "tarefa",
             "data": data_evento.isoformat(),
             "titulo": f"Tarefa: {t.obrigacao}",
-            "detalhe": f"Status: {t.status} - Depto: {t.departamento}",
+            "detalhes": detalhes,
             "cor": "bg-blue-500",
             "icone": "fa-list-check"
         })
@@ -391,11 +405,19 @@ async def get_cliente_panorama(
         q_hist = q_hist.filter(models.HistoricoTarefa.vencimento >= data_limite)
     for h in q_hist.all():
         data_evento = datetime.datetime.combine(h.vencimento, datetime.time.min) if h.vencimento else hoje.replace(tzinfo=None)
+        
+        detalhes = [
+            {"label": "Status", "valor": h.status, "cor": "emerald"},
+        ]
+        if h.status_envio: detalhes.append({"label": "Envio", "valor": h.status_envio, "cor": "slate"})
+        if h.conf_recto: detalhes.append({"label": "Recebido", "valor": formata_dt(h.conf_recto), "cor": "indigo"})
+        if h.protocolo: detalhes.append({"label": "Protocolo", "valor": h.protocolo, "cor": "purple"})
+
         eventos.append({
             "tipo": "historico",
             "data": data_evento.isoformat(),
             "titulo": f"Concluída: {h.obrigacao}",
-            "detalhe": f"Status: {h.status}",
+            "detalhes": detalhes,
             "cor": "bg-emerald-500",
             "icone": "fa-check-double"
         })
@@ -406,11 +428,21 @@ async def get_cliente_panorama(
         q_prot = q_prot.filter(models.Protocolo.data >= data_limite)
     for p in q_prot.all():
         dt = p.data if p.data else hoje
+        
+        detalhes = [
+            {"label": "Obrigação", "valor": p.obrigacao, "cor": "slate"},
+            {"label": "Status", "valor": p.status_envio, "cor": "purple"},
+            {"label": "Destino", "valor": p.email, "cor": "slate"},
+        ]
+        if p.conf_recto: detalhes.append({"label": "Lido em", "valor": formata_dt(p.conf_recto), "cor": "indigo"})
+        if p.wpp_notif: detalhes.append({"label": "WPP", "valor": formata_dt(p.wpp_notif), "cor": "emerald"})
+        if p.responsavel: detalhes.append({"label": "Resp", "valor": p.responsavel, "cor": "slate"})
+
         eventos.append({
             "tipo": "protocolo",
             "data": dt.isoformat(),
             "titulo": f"Protocolo: {p.protocolo}",
-            "detalhe": f"Obg: {p.obrigacao} - Enviado p/: {p.email}",
+            "detalhes": detalhes,
             "cor": "bg-purple-500",
             "icone": "fa-paper-plane"
         })
@@ -421,11 +453,20 @@ async def get_cliente_panorama(
         q_sol = q_sol.filter(models.Solicitacao.data >= data_limite)
     for s in q_sol.all():
         dt = s.data if s.data else hoje
+        
+        detalhes = [
+            {"label": "Status", "valor": s.status, "cor": "amber"},
+            {"label": "Avisos", "valor": str(s.qtd_avisos), "cor": "slate"},
+        ]
+        if s.data_envio: detalhes.append({"label": "Enviado", "valor": formata_dt(s.data_envio), "cor": "indigo"})
+        if s.ultima_cobranca: detalhes.append({"label": "Última Cobrança", "valor": formata_dt(s.ultima_cobranca), "cor": "slate"})
+        if s.responsavel: detalhes.append({"label": "Resp", "valor": s.responsavel, "cor": "slate"})
+
         eventos.append({
             "tipo": "solicitacao",
             "data": dt.isoformat(),
             "titulo": f"Solicitação: {s.id_legado or 'N/A'}",
-            "detalhe": f"Status: {s.status}",
+            "detalhes": detalhes,
             "cor": "bg-amber-500",
             "icone": "fa-file-signature"
         })
@@ -433,4 +474,3 @@ async def get_cliente_panorama(
     eventos.sort(key=lambda x: x["data"], reverse=True)
 
     return {"ok": True, "cliente": nome, "eventos": eventos}
-

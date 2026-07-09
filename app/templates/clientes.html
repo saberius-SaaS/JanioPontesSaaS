@@ -375,16 +375,30 @@ async function carregarDadosPanorama(dias) {
                 
                 const div = document.createElement('div');
                 div.className = 'relative pl-8 pb-6 group';
+                
+                let badgesHtml = '';
+                if (ev.detalhes && Array.isArray(ev.detalhes)) {
+                    badgesHtml = '<div class="flex flex-wrap gap-2 mt-2">';
+                    ev.detalhes.forEach(det => {
+                        badgesHtml += `<span class="inline-flex items-center px-2 py-1 rounded-md text-[10px] font-medium bg-${det.cor}-50 text-${det.cor}-600 border border-${det.cor}-100">
+                            <span class="font-bold mr-1 opacity-70">${det.label}:</span> ${det.valor}
+                        </span>`;
+                    });
+                    badgesHtml += '</div>';
+                } else if (ev.detalhe) {
+                    badgesHtml = `<p class="text-xs text-slate-500 mt-1">${ev.detalhe}</p>`;
+                }
+
                 div.innerHTML = `
                     <div class="absolute left-[-15px] top-1 w-8 h-8 rounded-full ${ev.cor} text-white flex items-center justify-center border-4 border-slate-50 shadow-sm z-10">
                         <i class="fa-solid ${ev.icone} text-[11px]"></i>
                     </div>
-                    <div class="bg-white border border-slate-100 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
-                        <div class="flex justify-between items-start mb-1">
+                    <div class="bg-white border border-slate-100 rounded-xl p-4 shadow-sm hover:border-indigo-100 transition-colors">
+                        <div class="flex justify-between items-start">
                             <h4 class="font-bold text-jp-navy text-sm">${ev.titulo}</h4>
-                            <span class="text-[10px] text-slate-400 font-medium whitespace-nowrap ml-2 bg-slate-100 px-2 py-0.5 rounded-full">${dataFormatada}</span>
+                            <span class="text-[10px] text-slate-500 font-medium whitespace-nowrap ml-2 bg-slate-100 px-2 py-0.5 rounded-full"><i class="fa-regular fa-clock mr-1"></i>${dataFormatada}</span>
                         </div>
-                        <p class="text-xs text-slate-500">${ev.detalhe}</p>
+                        ${badgesHtml}
                     </div>
                 `;
                 container.appendChild(div);
