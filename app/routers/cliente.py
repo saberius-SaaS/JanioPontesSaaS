@@ -310,7 +310,7 @@ async def gerar_chave_portal(
         corpo_html = f"""
         <div style="font-family: 'Inter', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff;">
             <div style="text-align: center; margin-bottom: 24px; border-bottom: 1px solid #f1f5f9; padding-bottom: 16px;">
-                <h2 style="color: #1C3051; margin: 0; font-size: 22px;">Janio Pontes Contabilidade</h2>
+                <h2 style="color: #1C3051; margin: 0; font-size: 22px;">Janio Pontes Contabilidade, Soluções e Negócios Ltda</h2>
                 <p style="color: #64748b; margin: 4px 0 0 0; font-size: 14px;">Portal do Cliente</p>
             </div>
             <div style="color: #334155; font-size: 15px; line-height: 1.6;">
@@ -348,3 +348,89 @@ async def gerar_chave_portal(
         "destinatarios": enviados_com_sucesso,
         "total_destinatarios": len(emails_dest)
     }
+
+
+@router.get("/api/clientes/{cliente_id}/panorama")
+async def get_cliente_panorama(
+    cliente_id: UUID,
+    dias: int = Query(30, ge=0),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin)
+):
+    cliente = db.query(models.Cliente).filter(models.Cliente.id == cliente_id).first()
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente nao encontrado")
+
+    nome = cliente.cliente
+    from app.core.timezone import agora_br
+    hoje = agora_br()
+    data_limite = None
+    if dias > 0:
+        data_limite = (hoje - datetime.timedelta(days=dias)).date()
+
+    eventos = []
+
+    # Tarefas
+    q_tarefas = db.query(models.Tarefa).filter(models.Tarefa.cliente == nome)
+    if data_limite:
+        q_tarefas = q_tarefas.filter(models.Tarefa.vencimento >= data_limite)
+    for t in q_tarefas.all():
+        data_evento = datetime.datetime.combine(t.vencimento, datetime.time.min) if t.vencimento else hoje.replace(tzinfo=None)
+        eventos.append({
+            "tipo": "tarefa",
+            "data": data_evento.isoformat(),
+            "titulo": f"Tarefa: {t.obrigacao}",
+            "detalhe": f"Status: {t.status} - Depto: {t.departamento}",
+            "cor": "bg-blue-500",
+            "icone": "fa-list-check"
+        })
+
+    # Historico
+    q_hist = db.query(models.HistoricoTarefa).filter(models.HistoricoTarefa.cliente == nome)
+    if data_limite:
+        q_hist = q_hist.filter(models.HistoricoTarefa.vencimento >= data_limite)
+    for h in q_hist.all():
+        data_evento = datetime.datetime.combine(h.vencimento, datetime.time.min) if h.vencimento else hoje.replace(tzinfo=None)
+        eventos.append({
+            "tipo": "historico",
+            "data": data_evento.isoformat(),
+            "titulo": f"Concluída: {h.obrigacao}",
+            "detalhe": f"Status: {h.status}",
+            "cor": "bg-emerald-500",
+            "icone": "fa-check-double"
+        })
+
+    # Protocolos
+    q_prot = db.query(models.Protocolo).filter(models.Protocolo.cliente == nome)
+    if data_limite:
+        q_prot = q_prot.filter(models.Protocolo.data >= data_limite)
+    for p in q_prot.all():
+        dt = p.data if p.data else hoje
+        eventos.append({
+            "tipo": "protocolo",
+            "data": dt.isoformat(),
+            "titulo": f"Protocolo: {p.protocolo}",
+            "detalhe": f"Obg: {p.obrigacao} - Enviado p/: {p.email}",
+            "cor": "bg-purple-500",
+            "icone": "fa-paper-plane"
+        })
+
+    # Solicitacoes
+    q_sol = db.query(models.Solicitacao).filter(models.Solicitacao.cliente == nome)
+    if data_limite:
+        q_sol = q_sol.filter(models.Solicitacao.data >= data_limite)
+    for s in q_sol.all():
+        dt = s.data if s.data else hoje
+        eventos.append({
+            "tipo": "solicitacao",
+            "data": dt.isoformat(),
+            "titulo": f"Solicitação: {s.id_legado or 'N/A'}",
+            "detalhe": f"Status: {s.status}",
+            "cor": "bg-amber-500",
+            "icone": "fa-file-signature"
+        })
+
+    eventos.sort(key=lambda x: x["data"], reverse=True)
+
+    return {"ok": True, "cliente": nome, "eventos": eventos}
+
