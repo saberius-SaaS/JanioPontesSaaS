@@ -407,7 +407,8 @@ async def pesquisa_tarefas(request: Request, q: str = "", db: Session = Depends(
         
     return templates.TemplateResponse(request=request, name="partials/tarefas_list.html", context={
         "request": request,
-        "tarefas": tarefas
+        "tarefas": tarefas,
+        "user": current_user
     })
 
 

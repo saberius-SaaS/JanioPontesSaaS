@@ -185,6 +185,7 @@ function carregarPrevia(elemento) {
 </div>
 {% endblock %}
 
+{% block scripts %}
 <script>
 function abrirModalEditAvulsa(id, cliente, obrigacao, mes_ano, vcto, vcto_legal, depto) {
     document.getElementById('editAvulsaId').value = id;
@@ -237,3 +238,5 @@ async function salvarEditAvulsa(e) {
     }
 }
 </script>
+{% endblock %}
+
