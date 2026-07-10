@@ -1,6 +1,12 @@
 {% for t in tarefas %}
 {% set acao = (t.acao or 'ENVIAR')|upper %}
-<div class="task-card flex items-center justify-between p-2.5 bg-white border border-slate-100 rounded-lg shadow-sm hover:shadow hover:bg-slate-50 transition group cursor-pointer border-l-4 {% if t.status == 'ATRASADO' %}border-l-red-500{% elif 'COMUNICAR' in acao %}border-l-indigo-500{% elif 'ARQUIVAR' in acao %}border-l-slate-400{% elif 'AUDITAR' in acao %}border-l-amber-400{% else %}border-l-emerald-500{% endif %}"
+<div class="task-card flex items-center justify-between p-2.5 bg-white border border-slate-100 rounded-lg shadow-sm hover:shadow hover:bg-slate-50 transition group cursor-pointer border-l-4 
+        {% if (user.nivel == 'ADMIN' or user.nivel == 'MASTER') and t.id_controle and t.id_controle.startswith('AVULSA-') %}
+        <button onclick="abrirModalEditAvulsa('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.vencimento.strftime('%Y-%m-%d') if t.vencimento else '' }}', '{{ t.vencimento_legal.strftime('%Y-%m-%d') if t.vencimento_legal else '' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}'); event.stopPropagation();" class="bg-amber-100 hover:bg-amber-500 text-amber-600 hover:text-white px-2.5 py-1 rounded-md text-[10px] font-bold transition-all uppercase mr-2 opacity-60 group-hover:opacity-100" title="Editar Tarefa Avulsa">
+            <i class="fa-solid fa-pen"></i> Editar
+        </button>
+        {% endif %}
+        {% if t.status == 'ATRASADO' %}border-l-red-500{% elif 'COMUNICAR' in acao %}border-l-indigo-500{% elif 'ARQUIVAR' in acao %}border-l-slate-400{% elif 'AUDITAR' in acao %}border-l-amber-400{% else %}border-l-emerald-500{% endif %}"
      id="row-{{ t.id }}"
      onclick="abrirModal('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}', '{{ t.acao or 'ENVIAR' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.precisa_revisao_flag }}')">
     
@@ -36,6 +42,12 @@
 
     <!-- Botão de Ação -->
     <div class="ml-3 flex-shrink-0">
+        
+        {% if (user.nivel == 'ADMIN' or user.nivel == 'MASTER') and t.id_controle and t.id_controle.startswith('AVULSA-') %}
+        <button onclick="abrirModalEditAvulsa('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.vencimento.strftime('%Y-%m-%d') if t.vencimento else '' }}', '{{ t.vencimento_legal.strftime('%Y-%m-%d') if t.vencimento_legal else '' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}'); event.stopPropagation();" class="bg-amber-100 hover:bg-amber-500 text-amber-600 hover:text-white px-2.5 py-1 rounded-md text-[10px] font-bold transition-all uppercase mr-2 opacity-60 group-hover:opacity-100" title="Editar Tarefa Avulsa">
+            <i class="fa-solid fa-pen"></i> Editar
+        </button>
+        {% endif %}
         {% if t.status == 'ATRASADO' %}
         <span class="px-2 py-1 text-[9px] uppercase font-black rounded-lg border shadow-sm bg-red-100 text-red-700 border-red-200">Atrasado</span>
         {% else %}

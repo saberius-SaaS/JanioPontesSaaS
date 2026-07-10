@@ -45,6 +45,10 @@
                 </div>
             </div>
             <div class="ml-3 flex-shrink-0 flex items-center gap-2">
+                
+                {% if (user.nivel == 'ADMIN' or user.nivel == 'MASTER') and h.id_controle and h.id_controle.startswith('AVULSA-') %}
+                <button onclick="abrirModalEditAvulsa('{{ h.id }}', '{{ h.cliente | string | replace('\'', '\\\'') }}', '{{ h.obrigacao | string | replace('\'', '\\\'') }}', '{{ h.mes_ano }}', '{{ h.vencimento.strftime('%Y-%m-%d') if h.vencimento else '' }}', '{{ h.vencimento_legal.strftime('%Y-%m-%d') if h.vencimento_legal else '' }}', '{{ h.departamento | string | replace('\'', '\\\'') }}'); event.stopPropagation();" class="text-amber-500 hover:text-amber-700 transition-colors p-1 bg-amber-50 hover:bg-amber-100 rounded-md mr-1" title="Editar Tarefa Avulsa"><i class="fa-solid fa-pen text-xs"></i></button>
+                {% endif %}
                 <button hx-post="/historico/{{ h.id }}/reverter" hx-swap="outerHTML" hx-confirm="Tem certeza que deseja reverter esta tarefa? Ela voltará para a fila de pendentes e o protocolo será cancelado." class="text-amber-500 hover:text-amber-700 transition-colors p-1 bg-amber-50 hover:bg-amber-100 rounded-md" title="Reverter Baixa Indevida"><i class="fa-solid fa-rotate-left text-xs"></i></button>
                 {% if h.protocolo %}
                 <button hx-post="/historico/{{ h.id }}/reenviar" hx-swap="outerHTML" class="text-indigo-500 hover:text-indigo-700 transition-colors p-1 bg-indigo-50 hover:bg-indigo-100 rounded-md" title="Reenviar"><i class="fa-solid fa-paper-plane text-xs"></i></button>
@@ -137,3 +141,99 @@ function carregarPrevia(elemento) {
 }
 </script>
 {% endblock %}
+
+{% block modals %}
+<!-- MODAL EDICAO AVULSA -->
+<div id="modalEditAvulsa" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden transform scale-95 transition-transform duration-300" id="modalEditContent">
+        <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-sm"><i class="fa-solid fa-pen text-amber-500 mr-2"></i> Editar Tarefa Avulsa</h3>
+            <button onclick="fecharModalEditAvulsa()" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <form id="formEditAvulsa" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4" onsubmit="salvarEditAvulsa(event)">
+            <input type="hidden" id="editAvulsaId">
+            <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Cliente</label>
+                <input type="text" id="editAvulsaCliente" name="cliente" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Obrigação</label>
+                <input type="text" id="editAvulsaObrigacao" name="obrigacao" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Mês/Ano (MM/YYYY)</label>
+                <input type="text" id="editAvulsaMesAno" name="mes_ano" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Departamento</label>
+                <input type="text" id="editAvulsaDepto" name="departamento" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Vencimento Interno</label>
+                <input type="date" id="editAvulsaVcto" name="vencimento" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Vencimento Legal</label>
+                <input type="date" id="editAvulsaVctoLegal" name="vencimento_legal" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div class="md:col-span-2 mt-2 flex justify-end gap-2">
+                <button type="button" onclick="fecharModalEditAvulsa()" class="px-4 py-2 bg-slate-100 text-slate-600 font-bold rounded-lg hover:bg-slate-200">Cancelar</button>
+                <button type="submit" id="btnSaveEditAvulsa" class="px-4 py-2 bg-amber-500 text-white font-bold rounded-lg hover:bg-amber-600 shadow-sm"><i class="fa-solid fa-save mr-1"></i> Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+<script>
+function abrirModalEditAvulsa(id, cliente, obrigacao, mes_ano, vcto, vcto_legal, depto) {
+    document.getElementById('editAvulsaId').value = id;
+    document.getElementById('editAvulsaCliente').value = cliente;
+    document.getElementById('editAvulsaObrigacao').value = obrigacao;
+    document.getElementById('editAvulsaMesAno').value = mes_ano;
+    document.getElementById('editAvulsaVcto').value = vcto;
+    document.getElementById('editAvulsaVctoLegal').value = vcto_legal;
+    document.getElementById('editAvulsaDepto').value = depto;
+    
+    const m = document.getElementById('modalEditAvulsa');
+    const c = document.getElementById('modalEditContent');
+    m.classList.remove('hidden');
+    setTimeout(() => { m.classList.remove('opacity-0'); c.classList.remove('scale-95'); }, 10);
+}
+function fecharModalEditAvulsa() {
+    const m = document.getElementById('modalEditAvulsa');
+    const c = document.getElementById('modalEditContent');
+    m.classList.add('opacity-0');
+    c.classList.add('scale-95');
+    setTimeout(() => m.classList.add('hidden'), 300);
+}
+async function salvarEditAvulsa(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveEditAvulsa');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    
+    const id = document.getElementById('editAvulsaId').value;
+    const form = new FormData(document.getElementById('formEditAvulsa'));
+    
+    try {
+        const resp = await fetch(`/tarefas/${id}/editar-avulsa`, {
+            method: 'POST',
+            body: form
+        });
+        const data = await resp.json();
+        if(data.success) {
+            alert('Tarefa atualizada com sucesso!');
+            window.location.reload();
+        } else {
+            alert(data.message || 'Erro ao atualizar.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-save mr-1"></i> Salvar';
+        }
+    } catch(err) {
+        alert('Erro de conexão.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-save mr-1"></i> Salvar';
+    }
+}
+</script>

@@ -770,3 +770,56 @@ async def rejeitar_revisao(
         
     db.commit()
     return RedirectResponse(url="/revisoes", status_code=303)
+
+
+@router.post("/tarefas/{tarefa_id}/editar-avulsa", response_class=JSONResponse)
+async def editar_tarefa_avulsa(
+    request: Request,
+    tarefa_id: str,
+    cliente: str = Form(...),
+    obrigacao: str = Form(...),
+    mes_ano: str = Form(...),
+    vencimento: str = Form(""),
+    vencimento_legal: str = Form(""),
+    departamento: str = Form(...),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_login)
+):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        raise HTTPException(status_code=403, detail="Apenas administradores podem editar tarefas.")
+        
+    tarefa = db.query(models.Tarefa).filter(
+        models.Tarefa.id == tarefa_id,
+        models.Tarefa.tenant_id == current_user.tenant_id
+    ).first()
+    
+    is_historico = False
+    if not tarefa:
+        tarefa = db.query(models.HistoricoTarefa).filter(
+            models.HistoricoTarefa.id == tarefa_id,
+            models.HistoricoTarefa.tenant_id == current_user.tenant_id
+        ).first()
+        is_historico = True
+        
+    if not tarefa:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+        
+    if not tarefa.id_controle or not tarefa.id_controle.startswith('AVULSA-'):
+        return JSONResponse(content={"success": False, "message": "Apenas tarefas avulsas podem ser editadas por esta ferramenta."}, status_code=400)
+        
+    import datetime
+    try:
+        tarefa.cliente = cliente
+        tarefa.obrigacao = obrigacao
+        tarefa.mes_ano = mes_ano
+        tarefa.departamento = departamento
+        if vencimento:
+            tarefa.vencimento = datetime.datetime.strptime(vencimento, '%Y-%m-%d').date()
+        if vencimento_legal:
+            tarefa.vencimento_legal = datetime.datetime.strptime(vencimento_legal, '%Y-%m-%d').date()
+        
+        db.commit()
+        return JSONResponse(content={"success": True, "message": "Tarefa avulsa editada com sucesso."})
+    except Exception as e:
+        db.rollback()
+        return JSONResponse(content={"success": False, "message": f"Erro ao editar: {str(e)}"}, status_code=500)
