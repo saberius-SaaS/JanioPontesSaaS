@@ -49,7 +49,7 @@ async def list_societario(
     hoje = datetime.date.today()
     for doc in documentos:
         if doc.vencimento is None:
-            doc.status = "INDETERMINADO"
+            doc.status = "ATIVO"
         elif doc.vencimento < hoje:
             doc.status = "VENCIDO"
         elif (doc.vencimento - hoje).days <= 30:
@@ -108,7 +108,7 @@ async def create_societario(
             
         doc.cliente_id = cliente_id
         doc.vencimento = dt_venc
-        doc.status = "INDETERMINADO" if dt_venc is None else "ATIVO"
+        doc.status = "ATIVO"
         doc.anotacao = anotacao.strip() if anotacao else None
         if arquivo_url:
             doc.arquivo_url = arquivo_url
@@ -122,7 +122,7 @@ async def create_societario(
             Model.tenant_id == current_user.tenant_id
         )
         if dt_venc is None:
-            query_dup = query_dup.filter(Model.vencimento == None, Model.status == "INDETERMINADO")
+            query_dup = query_dup.filter(Model.vencimento == None, Model.status == "ATIVO")
         else:
             query_dup = query_dup.filter(Model.vencimento == dt_venc)
             
@@ -133,7 +133,7 @@ async def create_societario(
             tenant_id=current_user.tenant_id,
             cliente_id=cliente_id,
             vencimento=dt_venc,
-            status="INDETERMINADO" if dt_venc is None else "ATIVO",
+            status="ATIVO",
             arquivo_url=arquivo_url,
             anotacao=anotacao.strip() if anotacao else None
         )

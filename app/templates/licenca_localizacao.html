@@ -70,8 +70,7 @@
                         <span class="px-2.5 py-1 text-[10px] uppercase font-black rounded-md border bg-emerald-50 text-emerald-600 border-emerald-200"><i class="fa-solid fa-check-circle mr-1"></i>Ativo</span>
                         {% elif d.status == 'ALERTA' %}
                         <span class="px-2.5 py-1 text-[10px] uppercase font-black rounded-md border bg-amber-50 text-amber-600 border-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Alerta (<30d)</span>
-                        {% elif d.status == 'INDETERMINADO' %}
-                        <span class="px-2.5 py-1 text-[10px] uppercase font-black rounded-md border bg-sky-50 text-sky-600 border-sky-200"><i class="fa-solid fa-infinity mr-1"></i>Indeterminado</span>
+                        
                         {% else %}
                         <span class="px-2.5 py-1 text-[10px] uppercase font-black rounded-md border bg-red-50 text-red-600 border-red-200"><i class="fa-solid fa-circle-xmark mr-1"></i>Vencido</span>
                         {% endif %}
