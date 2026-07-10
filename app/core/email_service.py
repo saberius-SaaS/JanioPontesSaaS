@@ -45,7 +45,7 @@ class EmailService:
         self._service = build('gmail', 'v1', credentials=delegated_credentials)
         return self._service
 
-    def _build_message(self, para: str, assunto: str, corpo_html: str, anexos: list = None) -> dict:
+    def _build_message(self, para: str, assunto: str, corpo_html: str, anexos: list = None, imagens_inline: list = None) -> dict:
         """Monta o objeto EmailMessage codificado em base64 para a Gmail API."""
         message = EmailMessage()
         message['To'] = para
@@ -54,6 +54,13 @@ class EmailService:
 
         message.set_content("Por favor, ative a visualização em HTML para ler esta mensagem.")
         message.add_alternative(corpo_html, subtype='html')
+
+        if imagens_inline:
+            html_part = message.get_payload()[1]
+            html_part.make_related()
+            for img in imagens_inline:
+                mt, st = img['mimetype'].split('/', 1)
+                html_part.add_related(img['content'], maintype=mt, subtype=st, cid=img['cid'])
 
         if anexos:
             for arq in anexos:
@@ -67,7 +74,7 @@ class EmailService:
         encoded = base64.urlsafe_b64encode(message.as_bytes()).decode()
         return {'raw': encoded}
 
-    async def enviar_email(self, para: str, assunto: str, corpo_html: str, anexos: list = None) -> bool:
+    async def enviar_email(self, para: str, assunto: str, corpo_html: str, anexos: list = None, imagens_inline: list = None) -> bool:
         """
         Envia um e-mail.
         Em modo 'mock', apenas loga no console.
@@ -87,7 +94,7 @@ class EmailService:
 
         try:
             service = self._get_service()
-            body = self._build_message(destino_final, assunto, corpo_html, anexos)
+            body = self._build_message(destino_final, assunto, corpo_html, anexos, imagens_inline)
             service.users().messages().send(userId='me', body=body).execute()
             logger.info(f"[EMAIL ENVIADO] Para: {destino_final} | Assunto: {assunto} | Anexos: {len(anexos) if anexos else 0}")
             return True

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, Form, BackgroundTasks
+from fastapi import APIRouter, Depends, Request, Form, BackgroundTasks, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -67,8 +67,10 @@ async def trigger_comunicado(
     request: Request,
     background_tasks: BackgroundTasks,
     assunto: str = Form(...),
-    mensagem: str = Form(...),
+    mensagem: str = Form(""),
     alvo: str = Form(...),
+    tipo: str = Form("texto"),
+    imagem: UploadFile = File(None),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -98,10 +100,35 @@ async def trigger_comunicado(
         logger.warning("Comunicado não enviado: Nenhum e-mail de destino válido encontrado.")
         return RedirectResponse(url="/ferramentas", status_code=303)
 
-    # Convert newlines to HTML <br>
-    mensagem_html = mensagem.replace('\n', '<br>')
+    imagens_inline = None
 
-    corpo = f"""
+    if tipo == "imagem" and imagem and imagem.size:
+        conteudo = await imagem.read()
+        mime = imagem.content_type or "image/png"
+        cid = "comunicado_img"
+        imagens_inline = [{'content': conteudo, 'cid': cid, 'mimetype': mime}]
+
+        corpo = f"""
+    <div style="font-family: 'Inter', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
+        <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
+            <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
+            <p style="margin: 8px 0 0; opacity: 0.8; font-size: 12px; font-weight: bold; text-transform: uppercase;">Comunicado Oficial</p>
+        </div>
+        <div style="background: white; border-radius: 0 0 16px 16px; border: 1px solid #e2e8f0; border-top: none; overflow: hidden;">
+            <div style="padding: 20px;">
+                <img src="cid:{cid}" style="width: 100%; height: auto; display: block; border-radius: 8px;" alt="Comunicado">
+            </div>
+            <div style="text-align: center; border-top: 1px solid #e2e8f0; padding: 20px;">
+                <p style="color: #64748b; font-size: 12px; margin: 0; font-weight: bold;">Enviado por: {current_user.nome}</p>
+                <p style="color: #94a3b8; font-size: 10px; margin: 5px 0 0;">Este é um aviso automático.</p>
+            </div>
+        </div>
+    </div>
+    """
+    else:
+        mensagem_html = mensagem.replace('\n', '<br>')
+
+        corpo = f"""
     <div style="font-family: 'Inter', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
         <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
             <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
@@ -119,11 +146,10 @@ async def trigger_comunicado(
         </div>
     </div>
     """
-    
-    # Enviar em background (se for "TODOS", envia um loop)
+
     for email in clientes_emails:
-        background_tasks.add_task(email_service.enviar_email, email, assunto, corpo)
-        
+        background_tasks.add_task(email_service.enviar_email, email, assunto, corpo, imagens_inline=imagens_inline)
+
     logger.info(f"Comunicado '{assunto}' enviado para {len(clientes_emails)} emails.")
     
     return RedirectResponse(url="/ferramentas", status_code=303)

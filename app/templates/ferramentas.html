@@ -43,7 +43,7 @@
             </div>
         </div>
         
-        <form action="/ferramentas/comunicado" method="POST" class="space-y-4" onsubmit="event.preventDefault(); showConfirm('Confirmar o envio do Comunicado Oficial?').then(res => { if(res) this.submit(); });">
+        <form action="/ferramentas/comunicado" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="event.preventDefault(); showConfirm('Confirmar o envio do Comunicado Oficial?').then(res => { if(res) this.submit(); });">
             <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Público Alvo</label>
                 <select name="alvo" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
@@ -60,8 +60,34 @@
             </div>
             
             <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tipo de Conteúdo</label>
+                <div class="flex rounded-lg overflow-hidden border border-slate-200">
+                    <label class="flex-1 text-center cursor-pointer">
+                        <input type="radio" name="tipo" value="texto" checked class="hidden peer">
+                        <span class="peer-checked:bg-emerald-600 peer-checked:text-white block py-2 text-sm font-bold transition-all bg-slate-50 text-slate-600 hover:bg-slate-100">
+                            <i class="fa-solid fa-align-left mr-1"></i> Texto
+                        </span>
+                    </label>
+                    <label class="flex-1 text-center cursor-pointer">
+                        <input type="radio" name="tipo" value="imagem" class="hidden peer">
+                        <span class="peer-checked:bg-emerald-600 peer-checked:text-white block py-2 text-sm font-bold transition-all bg-slate-50 text-slate-600 hover:bg-slate-100">
+                            <i class="fa-solid fa-image mr-1"></i> Imagem
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="campo-texto">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Mensagem</label>
                 <textarea name="mensagem" required rows="4" placeholder="Escreva o comunicado aqui..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <div id="campo-imagem" style="display: none;">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Imagem do Comunicado</label>
+                <input type="file" name="imagem" accept="image/*" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                <div id="preview-imagem" class="hidden mt-3 rounded-lg overflow-hidden border border-slate-200 shadow-sm">
+                    <img id="preview-img" src="" class="w-full object-contain max-h-64" alt="Preview">
+                </div>
             </div>
             
             <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition-all text-sm flex items-center justify-center gap-2">
@@ -71,4 +97,28 @@
     </div>
 
 </div>
+
+<script>
+document.querySelectorAll('input[name="tipo"]').forEach(r => {
+    r.addEventListener('change', function() {
+        const img = this.value === 'imagem';
+        document.getElementById('campo-texto').style.display = img ? 'none' : '';
+        document.getElementById('campo-imagem').style.display = img ? '' : 'none';
+        const ta = document.querySelector('textarea[name="mensagem"]');
+        const fi = document.querySelector('input[name="imagem"]');
+        if (ta) ta.required = !img;
+        if (fi) fi.required = img;
+    });
+});
+const fi = document.querySelector('input[name="imagem"]');
+if (fi) fi.addEventListener('change', function() {
+    const p = document.getElementById('preview-imagem');
+    const im = document.getElementById('preview-img');
+    if (this.files && this.files[0]) {
+        const r = new FileReader();
+        r.onload = e => { im.src = e.target.result; p.classList.remove('hidden'); };
+        r.readAsDataURL(this.files[0]);
+    } else { p.classList.add('hidden'); }
+});
+</script>
 {% endblock %}
