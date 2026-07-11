@@ -534,10 +534,30 @@ async def get_cliente_panorama(
             "tipo": "protocolo",
             "data": dt.isoformat(),
             "has_time": True,
-            "titulo": f"Protocolo: {p.protocolo}",
+            "titulo": f"Protocolo Isolado: {p.protocolo}",
             "detalhes": detalhes,
             "cor": "bg-purple-500",
-            "icone": "fa-paper-plane"
+            "icone": "fa-paper-plane",
+            "linhas": {
+                "linha1": {
+                    "tarefa": p.obrigacao or "N/A",
+                    "mes_ano": "N/A",
+                    "vcto_interno": "N/A",
+                    "vcto_legal": p.vcto_legal.strftime('%d/%m/%Y') if getattr(p, 'vcto_legal', None) else "N/A",
+                    "acao": p.acao or "ENVIAR"
+                },
+                "linha2": {
+                    "depto": "N/A",
+                    "responsavel": p.responsavel or "N/A",
+                    "destino": p.email if p.email else "N/A"
+                },
+                "linha3": {
+                    "protocolo": p.protocolo or "N/A",
+                    "status": p.status_envio or "N/A",
+                    "data_entrega": formata_dt(p.data) if p.data else "N/A",
+                    "lido": formata_dt(p.conf_recto) if p.conf_recto else "NÃO"
+                }
+            }
         })
 
     # Solicitacoes
