@@ -424,7 +424,27 @@ async def get_cliente_panorama(
             "titulo": f"Tarefa: {t.obrigacao}",
             "detalhes": detalhes,
             "cor": "bg-blue-500",
-            "icone": "fa-list-check"
+            "icone": "fa-list-check",
+            "linhas": {
+                "linha1": {
+                    "tarefa": t.obrigacao,
+                    "mes_ano": t.mes_ano,
+                    "vcto_interno": t.vencimento.strftime('%d/%m/%Y') if t.vencimento else "N/A",
+                    "vcto_legal": t.vencimento_legal.strftime('%d/%m/%Y') if t.vencimento_legal else "N/A",
+                    "acao": t.acao or "N/A"
+                },
+                "linha2": {
+                    "depto": t.departamento or "N/A",
+                    "responsavel": t.responsavel or "N/A",
+                    "destino": p.email if p and p.email else "N/A"
+                },
+                "linha3": {
+                    "protocolo": t.protocolo or "N/A",
+                    "status": t.status or "N/A",
+                    "data_entrega": formata_dt(p.data) if p and p.data else "N/A",
+                    "lido": formata_dt(p.conf_recto) if p and p.conf_recto else "NÃO"
+                }
+            }
         })
 
     # Historico
@@ -465,7 +485,27 @@ async def get_cliente_panorama(
             "titulo": f"Concluída: {h.obrigacao}",
             "detalhes": detalhes,
             "cor": "bg-emerald-500",
-            "icone": "fa-check-double"
+            "icone": "fa-check-double",
+            "linhas": {
+                "linha1": {
+                    "tarefa": h.obrigacao,
+                    "mes_ano": h.mes_ano,
+                    "vcto_interno": h.vencimento.strftime('%d/%m/%Y') if h.vencimento else "N/A",
+                    "vcto_legal": h.vencimento_legal.strftime('%d/%m/%Y') if getattr(h, 'vencimento_legal', None) else "N/A",
+                    "acao": h.acao or "N/A"
+                },
+                "linha2": {
+                    "depto": h.departamento or "N/A",
+                    "responsavel": h.responsavel or "N/A",
+                    "destino": p.email if p and p.email else "N/A"
+                },
+                "linha3": {
+                    "protocolo": h.protocolo or "N/A",
+                    "status": h.status or "N/A",
+                    "data_entrega": formata_dt(p.data) if p and p.data else "N/A",
+                    "lido": formata_dt(p.conf_recto) if p and p.conf_recto else (formata_dt(h.conf_recto) if h.conf_recto else "NÃO")
+                }
+            }
         })
 
     # Protocolos (Apenas os não mesclados)
