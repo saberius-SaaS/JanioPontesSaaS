@@ -14,7 +14,7 @@
                 </div>
             </div>
         </td>
-        <td class="py-3 px-4 text-sm text-slate-600">{{ c.cnpj or '-' }}</td>
+        <td class="py-3 px-4 text-sm text-slate-600">{{ c.cnpj | cnpj }}</td>
         <td class="py-3 px-4">
             <p class="text-sm text-slate-800">{{ c.responsavel or '-' }}</p>
             {% if c.email %}

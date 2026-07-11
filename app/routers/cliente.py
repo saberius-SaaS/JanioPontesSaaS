@@ -21,6 +21,25 @@ templates = Jinja2Templates(directory="app/templates")
 PAGE_SIZE = 1000
 
 
+def sanitizar_cnpj(cnpj: str | None) -> str | None:
+    """Remove formatting from CNPJ, keeping only digits."""
+    if not cnpj:
+        return cnpj
+    return re.sub(r'\D', '', cnpj.strip()) or None
+
+
+def _filtro_formatar_cnpj(value: str | None) -> str:
+    """Jinja filter: formats raw CNPJ digits as 00.000.000/0000-00."""
+    if not value:
+        return '-'
+    digits = re.sub(r'\D', '', value)
+    if len(digits) == 14:
+        return f"{digits[:2]}.{digits[2:5]}.{digits[5:8]}/{digits[8:12]}-{digits[12:]}"
+    return value
+
+templates.env.filters["cnpj"] = _filtro_formatar_cnpj
+
+
 @router.get("/clientes", response_class=HTMLResponse)
 async def list_clientes_page(
     request: Request,
@@ -103,6 +122,8 @@ async def create_cliente(
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
 ):
+    cnpj = sanitizar_cnpj(cnpj)
+
     if cnpj:
         existente = db.query(models.Cliente).filter(models.Cliente.cnpj == cnpj).first()
         if existente:
@@ -180,6 +201,8 @@ async def update_cliente(
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
 ):
+    cnpj = sanitizar_cnpj(cnpj)
+
     obj = db.query(models.Cliente).filter(models.Cliente.id == cliente_id).first()
     if not obj:
         return HTMLResponse("<p class='text-red-500'>Cliente não encontrado.</p>", status_code=404)
