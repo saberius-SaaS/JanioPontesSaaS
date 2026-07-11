@@ -383,6 +383,10 @@ async def get_cliente_panorama(
     protocolos_dict_tarefa = {p.id_tarefa: p for p in todos_protocolos if p.id_tarefa}
     protocolos_utilizados = set()
 
+    # Pré-carregar IDs do histórico para evitar duplicidade de tarefas
+    q_hist_ids = db.query(models.HistoricoTarefa.id_controle).filter(models.HistoricoTarefa.cliente == nome).all()
+    hist_ids_set = {r[0] for r in q_hist_ids if r[0]}
+
     eventos = []
 
     # Tarefas
@@ -393,6 +397,8 @@ async def get_cliente_panorama(
     if data_limite:
         q_tarefas = q_tarefas.filter(models.Tarefa.vencimento >= data_limite)
     for t in q_tarefas.all():
+        if t.id_controle and t.id_controle in hist_ids_set:
+            continue
         p = protocolos_dict_prot.get(t.protocolo) or protocolos_dict_tarefa.get(t.id_controle)
         
         has_time = False
