@@ -373,6 +373,16 @@ async def get_cliente_panorama(
         if isinstance(dt, str): return dt
         return dt.strftime('%d/%m/%Y %H:%M')
 
+    # Carregar protocolos primeiro para mesclagem
+    q_prot = db.query(models.Protocolo).filter(models.Protocolo.cliente == nome)
+    if data_limite:
+        q_prot = q_prot.filter(models.Protocolo.data >= data_limite)
+    
+    todos_protocolos = q_prot.all()
+    protocolos_dict_prot = {p.protocolo: p for p in todos_protocolos if p.protocolo}
+    protocolos_dict_tarefa = {p.id_tarefa: p for p in todos_protocolos if p.id_tarefa}
+    protocolos_utilizados = set()
+
     eventos = []
 
     # Tarefas
@@ -383,7 +393,15 @@ async def get_cliente_panorama(
     if data_limite:
         q_tarefas = q_tarefas.filter(models.Tarefa.vencimento >= data_limite)
     for t in q_tarefas.all():
-        data_evento = datetime.datetime.combine(t.vencimento, datetime.time.min) if t.vencimento else hoje.replace(tzinfo=None)
+        p = protocolos_dict_prot.get(t.protocolo) or protocolos_dict_tarefa.get(t.id_controle)
+        
+        has_time = False
+        if p and p.data:
+            data_evento = p.data
+            has_time = True
+            protocolos_utilizados.add(p.id)
+        else:
+            data_evento = datetime.datetime.combine(t.vencimento, datetime.time.min) if t.vencimento else hoje.replace(tzinfo=None)
         
         detalhes = [
             {"label": "Status", "valor": t.status, "cor": "blue"},
@@ -392,10 +410,17 @@ async def get_cliente_panorama(
         if t.responsavel: detalhes.append({"label": "Responsável", "valor": t.responsavel, "cor": "slate"})
         if t.acao: detalhes.append({"label": "Ação", "valor": t.acao, "cor": "slate"})
         if t.protocolo: detalhes.append({"label": "Protocolo", "valor": t.protocolo, "cor": "purple"})
+        
+        # Merge info from Protocolo
+        if p:
+            if p.email: detalhes.append({"label": "Destino", "valor": p.email, "cor": "slate"})
+            if p.conf_recto: detalhes.append({"label": "Lido em", "valor": formata_dt(p.conf_recto), "cor": "indigo"})
+            if p.wpp_notif: detalhes.append({"label": "WPP", "valor": formata_dt(p.wpp_notif), "cor": "emerald"})
 
         eventos.append({
             "tipo": "tarefa",
             "data": data_evento.isoformat(),
+            "has_time": has_time,
             "titulo": f"Tarefa: {t.obrigacao}",
             "detalhes": detalhes,
             "cor": "bg-blue-500",
@@ -410,7 +435,15 @@ async def get_cliente_panorama(
     if data_limite:
         q_hist = q_hist.filter(models.HistoricoTarefa.vencimento >= data_limite)
     for h in q_hist.all():
-        data_evento = datetime.datetime.combine(h.vencimento, datetime.time.min) if h.vencimento else hoje.replace(tzinfo=None)
+        p = protocolos_dict_prot.get(h.protocolo) or protocolos_dict_tarefa.get(h.id_controle)
+        
+        has_time = False
+        if p and p.data:
+            data_evento = p.data
+            has_time = True
+            protocolos_utilizados.add(p.id)
+        else:
+            data_evento = datetime.datetime.combine(h.vencimento, datetime.time.min) if h.vencimento else hoje.replace(tzinfo=None)
         
         detalhes = [
             {"label": "Status", "valor": h.status, "cor": "emerald"},
@@ -419,20 +452,27 @@ async def get_cliente_panorama(
         if h.conf_recto: detalhes.append({"label": "Recebido", "valor": formata_dt(h.conf_recto), "cor": "indigo"})
         if h.protocolo: detalhes.append({"label": "Protocolo", "valor": h.protocolo, "cor": "purple"})
 
+        # Merge info from Protocolo
+        if p:
+            if p.email: detalhes.append({"label": "Destino", "valor": p.email, "cor": "slate"})
+            if p.conf_recto and not h.conf_recto: detalhes.append({"label": "Lido em", "valor": formata_dt(p.conf_recto), "cor": "indigo"})
+            if p.wpp_notif: detalhes.append({"label": "WPP", "valor": formata_dt(p.wpp_notif), "cor": "emerald"})
+
         eventos.append({
             "tipo": "historico",
             "data": data_evento.isoformat(),
+            "has_time": has_time,
             "titulo": f"Concluída: {h.obrigacao}",
             "detalhes": detalhes,
             "cor": "bg-emerald-500",
             "icone": "fa-check-double"
         })
 
-    # Protocolos
-    q_prot = db.query(models.Protocolo).filter(models.Protocolo.cliente == nome)
-    if data_limite:
-        q_prot = q_prot.filter(models.Protocolo.data >= data_limite)
-    for p in q_prot.all():
+    # Protocolos (Apenas os não mesclados)
+    for p in todos_protocolos:
+        if p.id in protocolos_utilizados:
+            continue
+            
         dt = p.data if p.data else hoje
         
         detalhes = [
@@ -447,6 +487,7 @@ async def get_cliente_panorama(
         eventos.append({
             "tipo": "protocolo",
             "data": dt.isoformat(),
+            "has_time": True,
             "titulo": f"Protocolo: {p.protocolo}",
             "detalhes": detalhes,
             "cor": "bg-purple-500",
@@ -471,6 +512,7 @@ async def get_cliente_panorama(
         eventos.append({
             "tipo": "solicitacao",
             "data": dt.isoformat(),
+            "has_time": True,
             "titulo": f"Solicitação: {s.id_legado or 'N/A'}",
             "detalhes": detalhes,
             "cor": "bg-amber-500",
