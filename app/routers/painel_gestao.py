@@ -163,6 +163,9 @@ async def obter_dados_painel(
     # Agrupar com sub-resumo
     agrupado = {}
     for r in resultados:
+        if visao == "atrasos" and "ATRASADA" not in r["status_visual"]:
+            continue
+
         chave = "Outros"
         if visao == "cliente":
             chave = r["cliente"]
@@ -172,6 +175,9 @@ async def obter_dados_painel(
             chave = r["mes_ano"]
         elif visao == "responsavel":
             chave = r["responsavel"]
+        elif visao == "atrasos":
+            chave = "Atraso Legal" if r["status_visual"] == "ATRASADA_LEGAL" else "Atraso Interno"
+
         if chave not in agrupado:
             agrupado[chave] = []
         agrupado[chave].append(r)
