@@ -117,7 +117,6 @@ def login_page(request: Request):
                     Entrar com Google
                 </a>
             </div>
-            </div>
 
             <div id="error-msg" class="hidden mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm text-center"></div>
             <div id="loading-msg" class="hidden mt-4 p-3 bg-indigo-50 border border-indigo-200 rounded-lg text-indigo-700 text-sm text-center">
@@ -266,8 +265,14 @@ def login_google_oauth(
 @limiter.limit("10/minute")
 def auth_google_redirect(request: Request):
     state = secrets.token_urlsafe(32)
-    # Detecta a origem dinamicamente para suportar dev e prod
-    redirect_uri = str(request.base_url).rstrip("/") + "/auth/google/callback"
+    # Reconhece headers de proxy e força HTTPS em produção para evitar erro "Acesso Bloqueado" no Google
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.hostname))
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+    if "janiopontes.com.br" in host:
+        scheme = "https"
+        
+    redirect_uri = f"{scheme}://{host}/auth/google/callback"
+    
     params = urllib.parse.urlencode({
         "client_id": GOOGLE_CLIENT_ID,
         "redirect_uri": redirect_uri,
@@ -306,7 +311,13 @@ def auth_google_callback(
     if not code:
         raise HTTPException(status_code=400, detail="Código de autorização ausente.")
 
-    redirect_uri = str(request.base_url).rstrip("/") + "/auth/google/callback"
+    # Reconhece headers de proxy e força HTTPS em produção
+    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.hostname))
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+    if "janiopontes.com.br" in host:
+        scheme = "https"
+        
+    redirect_uri = f"{scheme}://{host}/auth/google/callback"
 
     # Troca authorization code por tokens
     try:
