@@ -265,14 +265,13 @@ def login_google_oauth(
 @limiter.limit("10/minute")
 def auth_google_redirect(request: Request):
     state = secrets.token_urlsafe(32)
-    # Reconhece headers de proxy e força HTTPS em produção para evitar erro "Acesso Bloqueado" no Google
-    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.hostname))
-    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
-    if "janiopontes.com.br" in host:
-        scheme = "https"
+    # Se não for localhost, força a URL de produção para evitar problemas de proxy do Firebase/Cloud Run
+    host = request.url.hostname or ""
+    if "localhost" in host or "127.0.0.1" in host:
+        redirect_uri = str(request.base_url).rstrip("/") + "/auth/google/callback"
+    else:
+        redirect_uri = "https://app.janiopontes.com.br/auth/google/callback"
         
-    redirect_uri = f"{scheme}://{host}/auth/google/callback"
-    
     params = urllib.parse.urlencode({
         "client_id": GOOGLE_CLIENT_ID,
         "redirect_uri": redirect_uri,
@@ -311,13 +310,12 @@ def auth_google_callback(
     if not code:
         raise HTTPException(status_code=400, detail="Código de autorização ausente.")
 
-    # Reconhece headers de proxy e força HTTPS em produção
-    host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.hostname))
-    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
-    if "janiopontes.com.br" in host:
-        scheme = "https"
-        
-    redirect_uri = f"{scheme}://{host}/auth/google/callback"
+    # Mesma lógica do redirect
+    host = request.url.hostname or ""
+    if "localhost" in host or "127.0.0.1" in host:
+        redirect_uri = str(request.base_url).rstrip("/") + "/auth/google/callback"
+    else:
+        redirect_uri = "https://app.janiopontes.com.br/auth/google/callback"
 
     # Troca authorization code por tokens
     try:
