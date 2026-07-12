@@ -303,8 +303,12 @@ def auth_google_callback(
         token_resp.raise_for_status()
         token_data = token_resp.json()
         async_client.close()
-    except Exception:
-        raise HTTPException(status_code=502, detail="Erro ao comunicar com o Google. Tente novamente.")
+    except httpx.HTTPStatusError as exc:
+        print(f"Google Token Error: {exc.response.text}", flush=True)
+        raise HTTPException(status_code=502, detail=f"Erro do Google: {exc.response.text}")
+    except Exception as e:
+        print(f"Google Token Request Exception: {e}", flush=True)
+        raise HTTPException(status_code=502, detail=f"Erro ao comunicar com o Google: {str(e)}")
 
     id_token_str = token_data.get("id_token")
     if not id_token_str:
