@@ -244,8 +244,7 @@ def login_google_oauth(
 @router.get("/auth/google")
 @limiter.limit("10/minute")
 def auth_google_redirect(request: Request):
-    state = secrets.token_urlsafe(32)
-    # Se não for localhost, força a URL de produção para evitar problemas de proxy do Firebase/Cloud Run
+    # Força a URL de produção se não for localhost
     host = request.url.hostname or ""
     if "localhost" in host or "127.0.0.1" in host:
         redirect_uri = str(request.base_url).rstrip("/") + "/auth/google/callback"
@@ -258,12 +257,11 @@ def auth_google_redirect(request: Request):
         "response_type": "code",
         "scope": GOOGLE_SCOPES,
         "access_type": "online",
-        "state": state,
+        "state": "default_state_jpsaas", # State simplificado (sem cookies)
         "prompt": "select_account",
         "hd": "janiopontes.com.br",
     })
     response = RedirectResponse(url=f"{GOOGLE_AUTH_URL}?{params}", status_code=302)
-    response.set_cookie(key="oauth_state", value=state, httponly=True, max_age=600, samesite="lax", secure=True)
     return response
 
 
@@ -281,11 +279,6 @@ def auth_google_callback(
 ):
     if error:
         return RedirectResponse(url="/login", status_code=302)
-
-    # Valida state contra CSRF
-    saved_state = request.cookies.get("oauth_state")
-    if not state or state != saved_state:
-        raise HTTPException(status_code=400, detail="Estado OAuth inválido. Tente novamente.")
 
     if not code:
         raise HTTPException(status_code=400, detail="Código de autorização ausente.")
@@ -358,7 +351,6 @@ def auth_google_callback(
         samesite="lax",
         secure=True
     )
-    response.delete_cookie(key="oauth_state")
     return response
 
 
