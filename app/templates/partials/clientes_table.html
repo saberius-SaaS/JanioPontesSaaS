@@ -16,9 +16,14 @@
         </td>
         <td class="py-3 px-4 text-sm text-slate-600 whitespace-nowrap">{{ c.cnpj | cnpj }}</td>
         <td class="py-3 px-4 whitespace-nowrap">
-            <p class="text-sm text-slate-800">{{ c.responsavel or '-' }}</p>
+            {% if c.responsavel %}
+            <p class="text-sm text-slate-800">{{ c.responsavel }}</p>
+            {% endif %}
             {% if c.email %}
             <p class="text-[10px] text-indigo-500"><i class="fa-regular fa-envelope mr-1"></i>{{ c.email }}</p>
+            {% endif %}
+            {% if not c.responsavel and not c.email %}
+            <p class="text-sm text-slate-800">-</p>
             {% endif %}
         </td>
         <td class="py-3 px-4 whitespace-nowrap">

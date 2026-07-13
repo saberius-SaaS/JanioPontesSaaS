@@ -27,6 +27,25 @@ def sanitizar_cnpj(cnpj: str | None) -> str | None:
         return cnpj
     return re.sub(r'\D', '', cnpj.strip()) or None
 
+def sanitizar_responsavel(texto: str | None) -> str | None:
+    if not texto: return None
+    t = texto.strip().strip('-').strip()
+    return t if t else None
+
+def validar_e_sanitizar_emails(emails_str: str | None) -> str | None:
+    if not emails_str:
+        return None
+    partes = re.split(r'[;,\n\r]+', emails_str)
+    limpos = []
+    for parte in partes:
+        p = parte.strip().strip('-').strip()
+        if not p:
+            continue
+        if not re.match(r'^[\w\.-]+@[\w\.-]+\.\w+$', p):
+            raise ValueError(f"E-mail inválido detectado: {p}")
+        limpos.append(p.lower())
+    return ", ".join(limpos) if limpos else None
+
 
 def _filtro_formatar_cnpj(value: str | None) -> str:
     """Jinja filter: formats raw CNPJ digits as 00.000.000/0000-00."""
@@ -133,6 +152,20 @@ async def create_cliente(
                 "erro": f"CNPJ {cnpj} já cadastrado para {existente.cliente}"
             })
 
+    try:
+        email = validar_e_sanitizar_emails(email)
+        email_fiscal = validar_e_sanitizar_emails(email_fiscal)
+        email_contabil = validar_e_sanitizar_emails(email_contabil)
+        email_pessoal = validar_e_sanitizar_emails(email_pessoal)
+        email_societario = validar_e_sanitizar_emails(email_societario)
+        responsavel = sanitizar_responsavel(responsavel)
+    except ValueError as e:
+        clientes = db.query(models.Cliente).order_by(models.Cliente.cliente).limit(PAGE_SIZE).all()
+        return templates.TemplateResponse(request, "partials/clientes_table.html", {
+            "clientes": clientes,
+            "erro": str(e)
+        })
+
     # Parse data_entrada: se não informada, usa a data de hoje
     dt_entrada = datetime.date.today()
     if data_entrada:
@@ -207,6 +240,20 @@ async def update_cliente(
     if not obj:
         return HTMLResponse("<p class='text-red-500'>Cliente não encontrado.</p>", status_code=404)
 
+    try:
+        email = validar_e_sanitizar_emails(email)
+        email_fiscal = validar_e_sanitizar_emails(email_fiscal)
+        email_contabil = validar_e_sanitizar_emails(email_contabil)
+        email_pessoal = validar_e_sanitizar_emails(email_pessoal)
+        email_societario = validar_e_sanitizar_emails(email_societario)
+        responsavel = sanitizar_responsavel(responsavel)
+    except ValueError as e:
+        clientes = db.query(models.Cliente).order_by(models.Cliente.cliente).limit(PAGE_SIZE).all()
+        return templates.TemplateResponse(request, "partials/clientes_table.html", {
+            "clientes": clientes,
+            "erro": str(e)
+        })
+
     obj.cliente = cliente
     obj.cnpj = cnpj
     obj.responsavel = responsavel
@@ -244,7 +291,6 @@ async def update_cliente(
 
     clientes = db.query(models.Cliente).order_by(models.Cliente.cliente).limit(PAGE_SIZE).all()
     return templates.TemplateResponse(request, "partials/clientes_table.html", {"clientes": clientes})
-
 
 @router.delete("/clientes/{cliente_id}", response_class=HTMLResponse)
 async def delete_cliente(

@@ -35,3 +35,4 @@ Fluxo: `deploy.ps1` -> testes locais -> git push -> `gcloud run deploy --source 
 
 - **Entry point**: `app/main.py` → `app.main:app`
 - **Este projeto é PRODUÇÃO**. DB via unix socket (`/cloudsql/...`), `EMAIL_MODE=production`, `ENVIRONMENT=production`.
+- **Regra Absoluta de Banco (ATENÇÃO IA)**: O ambiente local (seu workspace) ESTÁ conectado ao banco do Google Cloud (Produção). **NÃO EXISTE banco de dados local com dados**. Devido à política de segurança (Row-Level Security - RLS), qualquer script Python ou query direta que você executar retornará 0 resultados se não injetar a permissão. Você DEVE obrigatoriamente incluir `db.execute(text("SET LOCAL app.bypass_rls = 'on';"))` antes de qualquer `db.query()` em scripts utilitários.
