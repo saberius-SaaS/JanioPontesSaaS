@@ -597,3 +597,113 @@ async def portal_solicitacao_reply(
         "solicitacao": solic,
         "sucesso": True
     })
+
+@router.get("/portal/repositorio", response_class=HTMLResponse)
+async def portal_repositorio(
+    request: Request,
+    db: Session = Depends(get_db),
+    cliente_data: dict = Depends(require_cliente_login)
+):
+    cliente_nome = cliente_data["cliente"]
+    tenant_id = cliente_data["tenant_id"]
+    email_usuario = cliente_data.get("email_usuario", "")
+
+    try:
+        db.execute(text(f"SET LOCAL app.current_tenant = '{tenant_id}';"))
+        db.execute(text("SET LOCAL app.bypass_rls = 'off';"))
+    except Exception:
+        pass
+
+    cliente = db.query(models.Cliente).filter(
+        models.Cliente.cliente == cliente_nome
+    ).first()
+
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+
+    acesso_negado = False
+    if not cliente.email_societario or not email_usuario:
+        acesso_negado = True
+    else:
+        # Verifica se o email logado está no campo email_societario (que pode ter múltiplos emails separados por vírgula)
+        emails_permitidos = [e.strip().lower() for e in cliente.email_societario.split(",")]
+        if email_usuario.strip().lower() not in emails_permitidos:
+            acesso_negado = True
+
+    documentos_lista = []
+    
+    if not acesso_negado:
+        # Busca documentos do Repositório Legal
+        docs_rep = db.query(models.DocumentoRepositorioLegal).filter(
+            models.DocumentoRepositorioLegal.cliente_id == cliente.id,
+            models.DocumentoRepositorioLegal.arquivo_url.isnot(None)
+        ).all()
+        for d in docs_rep:
+            documentos_lista.append({
+                "nome": d.nome_documento,
+                "tipo": "Documento Legal",
+                "vencimento": None,
+                "url": d.arquivo_url
+            })
+
+        # Busca Alvarás Sanitários
+        alv_san = db.query(models.AlvaraSanitario).filter(
+            models.AlvaraSanitario.cliente_id == cliente.id,
+            models.AlvaraSanitario.arquivo_url.isnot(None)
+        ).all()
+        for d in alv_san:
+            documentos_lista.append({
+                "nome": "Alvará Sanitário",
+                "tipo": "Alvará Sanitário",
+                "vencimento": d.vencimento.strftime("%d/%m/%Y") if d.vencimento else "Indeterminado",
+                "url": d.arquivo_url
+            })
+
+        # Busca Licenças de Localização
+        lic_loc = db.query(models.LicencaLocalizacao).filter(
+            models.LicencaLocalizacao.cliente_id == cliente.id,
+            models.LicencaLocalizacao.arquivo_url.isnot(None)
+        ).all()
+        for d in lic_loc:
+            documentos_lista.append({
+                "nome": "Licença/Localização",
+                "tipo": "Licença/Localização",
+                "vencimento": d.vencimento.strftime("%d/%m/%Y") if d.vencimento else "Indeterminado",
+                "url": d.arquivo_url
+            })
+
+        # Busca AVCBs
+        avcbs = db.query(models.AVCB).filter(
+            models.AVCB.cliente_id == cliente.id,
+            models.AVCB.arquivo_url.isnot(None)
+        ).all()
+        for d in avcbs:
+            documentos_lista.append({
+                "nome": "AVCB",
+                "tipo": "AVCB",
+                "vencimento": d.vencimento.strftime("%d/%m/%Y") if d.vencimento else "Indeterminado",
+                "url": d.arquivo_url
+            })
+
+        # Busca Inscrições Municipais
+        insc = db.query(models.InscricaoMunicipal).filter(
+            models.InscricaoMunicipal.cliente_id == cliente.id,
+            models.InscricaoMunicipal.arquivo_url.isnot(None)
+        ).all()
+        for d in insc:
+            documentos_lista.append({
+                "nome": "Inscrição Municipal",
+                "tipo": "Inscrição Municipal",
+                "vencimento": d.vencimento.strftime("%d/%m/%Y") if d.vencimento else "Indeterminado",
+                "url": d.arquivo_url
+            })
+
+        # Ordenar por nome (case insensitive)
+        documentos_lista.sort(key=lambda x: x["nome"].lower())
+
+    return templates.TemplateResponse(request, "portal/repositorio.html", {
+        "request": request,
+        "cliente": cliente_nome,
+        "acesso_negado": acesso_negado,
+        "documentos": documentos_lista
+    })

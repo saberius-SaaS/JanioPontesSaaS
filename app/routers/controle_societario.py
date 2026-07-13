@@ -29,6 +29,8 @@ def get_model_and_template(tipo_servico: str):
         return models.AVCB, "avcb.html", "AVCB"
     elif tipo_servico == "inscricoes":
         return models.InscricaoMunicipal, "inscricao_municipal.html", "Inscrição Municipal"
+    elif tipo_servico == "repositorio":
+        return models.DocumentoRepositorioLegal, "repositorio_legal.html", "Repositório Legal"
     else:
         raise HTTPException(status_code=404, detail="Serviço não encontrado.")
 
@@ -42,20 +44,25 @@ async def list_societario(
     check_permission(current_user)
     Model, template_name, title = get_model_and_template(tipo_servico)
     
-    documentos = db.query(Model).filter(
-        Model.tenant_id == current_user.tenant_id
-    ).order_by(Model.vencimento.asc().nullslast()).all()
-    
-    hoje = datetime.date.today()
-    for doc in documentos:
-        if doc.vencimento is None:
-            doc.status = "ATIVO"
-        elif doc.vencimento < hoje:
-            doc.status = "VENCIDO"
-        elif (doc.vencimento - hoje).days <= 30:
-            doc.status = "ALERTA"
-        else:
-            doc.status = "ATIVO"
+    if tipo_servico == "repositorio":
+        documentos = db.query(Model).filter(
+            Model.tenant_id == current_user.tenant_id
+        ).order_by(Model.nome_documento.asc()).all()
+    else:
+        documentos = db.query(Model).filter(
+            Model.tenant_id == current_user.tenant_id
+        ).order_by(Model.vencimento.asc().nullslast()).all()
+        
+        hoje = datetime.date.today()
+        for doc in documentos:
+            if doc.vencimento is None:
+                doc.status = "ATIVO"
+            elif doc.vencimento < hoje:
+                doc.status = "VENCIDO"
+            elif (doc.vencimento - hoje).days <= 30:
+                doc.status = "ALERTA"
+            else:
+                doc.status = "ATIVO"
 
     clientes = db.query(models.Cliente).filter(
         models.Cliente.tenant_id == current_user.tenant_id,
@@ -76,6 +83,7 @@ async def create_societario(
     cliente_id: UUID = Form(...),
     vencimento: str = Form(""),
     anotacao: str = Form(""),
+    nome_documento: str = Form(""),
     doc_id: str = Form(""),
     arquivo: UploadFile = File(None),
     db: Session = Depends(get_db),
@@ -85,7 +93,7 @@ async def create_societario(
     Model, _, _ = get_model_and_template(tipo_servico)
     
     dt_venc = None
-    if vencimento and vencimento.strip():
+    if tipo_servico != "repositorio" and vencimento and vencimento.strip():
         try:
             dt_venc = datetime.datetime.strptime(vencimento.strip(), '%Y-%m-%d').date()
         except ValueError:
@@ -107,15 +115,33 @@ async def create_societario(
             return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Documento não encontrado.', 'error');}</script>")
             
         doc.cliente_id = cliente_id
-        doc.vencimento = dt_venc
-        doc.status = "ATIVO"
-        doc.anotacao = anotacao.strip() if anotacao else None
+        if tipo_servico == "repositorio":
+            doc.nome_documento = nome_documento.strip() if nome_documento else "Documento sem nome"
+        else:
+            doc.vencimento = dt_venc
+            doc.status = "ATIVO"
+            doc.anotacao = anotacao.strip() if anotacao else None
+
         if arquivo_url:
             doc.arquivo_url = arquivo_url
             
         db.commit()
         return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Sucesso', 'Atualizado com sucesso.', 'success'); setTimeout(() => window.location.reload(), 1000);}else{window.location.reload();}</script>")
     else:
+        if tipo_servico == "repositorio":
+            if not nome_documento or not nome_documento.strip():
+                return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Nome do documento é obrigatório.', 'error');}</script>")
+            
+            novo_doc = Model(
+                tenant_id=current_user.tenant_id,
+                cliente_id=cliente_id,
+                nome_documento=nome_documento.strip(),
+                arquivo_url=arquivo_url
+            )
+            db.add(novo_doc)
+            db.commit()
+            return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Sucesso', 'Cadastrado com sucesso.', 'success'); setTimeout(() => window.location.reload(), 1000);}else{window.location.reload();}</script>")
+
         # Bloquear duplicidade de registros (especialmente indeterminado)
         query_dup = db.query(Model).filter(
             Model.cliente_id == cliente_id,
