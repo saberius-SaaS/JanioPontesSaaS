@@ -646,6 +646,18 @@ async def portal_repositorio(
                 "url": d.arquivo_url
             })
 
+        # Busca Certificados Digitais (Apenas informativo)
+        certificados = db.query(models.CertificadoDigital).filter(
+            models.CertificadoDigital.cliente_id == cliente.id
+        ).all()
+        for c in certificados:
+            documentos_lista.append({
+                "nome": f"Certificado Digital - {c.tipo}",
+                "tipo": "Certificado",
+                "vencimento": c.vencimento.strftime("%d/%m/%Y") if c.vencimento else "Indeterminado",
+                "url": None
+            })
+
         # Busca Alvarás Sanitários
         alv_san = db.query(models.AlvaraSanitario).filter(
             models.AlvaraSanitario.cliente_id == cliente.id,
