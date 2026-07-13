@@ -157,7 +157,7 @@ async def create_protocolo(
             </div>
         </div>
         """
-        background_tasks.add_task(email_service.enviar_email, email, f"Novo Documento: {obrigacao}", corpo_html)
+        await email_service.enviar_email(email, f"Novo Documento: {obrigacao}", corpo_html)
 
     protocolos = db.query(models.Protocolo).order_by(models.Protocolo.data.desc()).limit(PAGE_SIZE).all()
     return templates.TemplateResponse(request, "partials/protocolos_table.html", {"protocolos": protocolos})
@@ -165,7 +165,6 @@ async def create_protocolo(
 @router.post("/protocolos/{protocolo_id}/reenviar")
 async def reenviar_protocolo(
     protocolo_id: str,
-    background_tasks: BackgroundTasks,
     request: Request,
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
@@ -206,9 +205,11 @@ async def reenviar_protocolo(
     </div>
     """
     
-    background_tasks.add_task(email_service.enviar_email, protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
+    ok = await email_service.enviar_email(protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
     
-    return HTMLResponse(content='<span class="text-[9px] font-black uppercase text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200"><i class="fa-solid fa-paper-plane mr-1"></i>Reenviado</span>')
+    if ok:
+        return HTMLResponse(content='<span class="text-[9px] font-black uppercase text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200"><i class="fa-solid fa-paper-plane mr-1"></i>Reenviado</span>')
+    return HTMLResponse(content='<span class="text-[9px] font-black uppercase text-red-600 bg-red-50 px-2 py-0.5 rounded-md border border-red-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Falha no envio</span>')
 
 @router.post("/protocolos/{protocolo_id}/baixa")
 async def baixa_manual_protocolo(

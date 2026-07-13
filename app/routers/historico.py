@@ -80,7 +80,6 @@ async def list_historico(
 @router.post("/historico/{id}/reenviar")
 async def reenviar_historico(
     id: str,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -129,9 +128,11 @@ async def reenviar_historico(
     </div>
     """
     
-    background_tasks.add_task(email_service.enviar_email, protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
+    ok = await email_service.enviar_email(protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
     
-    return HTMLResponse(content='<span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-check mr-1"></i>Reenviado</span>')
+    if ok:
+        return HTMLResponse(content='<span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-check mr-1"></i>Reenviado</span>')
+    return HTMLResponse(content='<span class="text-xs font-bold text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Falha no envio</span>')
 
 @router.post("/historico/{id}/reverter")
 async def reverter_historico(
