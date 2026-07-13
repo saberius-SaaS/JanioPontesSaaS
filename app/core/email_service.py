@@ -31,9 +31,6 @@ class EmailService:
 
     def _get_service(self):
         """Inicializa o serviço Gmail API com Service Account + delegação."""
-        if self._service:
-            return self._service
-
         from google.oauth2 import service_account
         from googleapiclient.discovery import build
 
@@ -42,8 +39,8 @@ class EmailService:
         )
         # Delegação de domínio: a Service Account "se passa" pelo usuário do Workspace
         delegated_credentials = credentials.with_subject(GMAIL_DELEGATED_USER)
-        self._service = build('gmail', 'v1', credentials=delegated_credentials)
-        return self._service
+        # Cria uma nova instância a cada chamada para garantir thread-safety em chamadas async
+        return build('gmail', 'v1', credentials=delegated_credentials)
 
     def _build_message(self, para: str, assunto: str, corpo_html: str, anexos: list = None, imagens_inline: list = None) -> dict:
         """Monta o objeto EmailMessage codificado em base64 para a Gmail API."""
