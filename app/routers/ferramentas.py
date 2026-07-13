@@ -65,7 +65,6 @@ async def trigger_gerador(
 @router.post("/ferramentas/comunicado", response_class=HTMLResponse)
 async def trigger_comunicado(
     request: Request,
-    background_tasks: BackgroundTasks,
     assunto: str = Form(...),
     mensagem: str = Form(""),
     alvo: str = Form(...),
@@ -148,7 +147,7 @@ async def trigger_comunicado(
     """
 
     for email in clientes_emails:
-        background_tasks.add_task(email_service.enviar_email, email, assunto, corpo, imagens_inline=imagens_inline)
+        await email_service.enviar_email(email, assunto, corpo, imagens_inline=imagens_inline)
 
     logger.info(f"Comunicado '{assunto}' enviado para {len(clientes_emails)} emails.")
     

@@ -206,7 +206,6 @@ async def ver_solicitacao_publica(
 async def responder_solicitacao_publica(
     request: Request,
     id_legado: str,
-    background_tasks: BackgroundTasks,
     mensagem: str = Form(None),
     arquivo: UploadFile = File(None),
     db: Session = Depends(get_db)
@@ -267,7 +266,7 @@ async def responder_solicitacao_publica(
                 </div>
             </div>
             """
-            background_tasks.add_task(email_service.enviar_email, user_responsavel.email, assunto, corpo)
+            await email_service.enviar_email(user_responsavel.email, assunto, corpo)
             
     return templates.TemplateResponse(request=request, name="portal_solicitacao.html", context={
         "request": request,

@@ -52,7 +52,6 @@ async def check_overdue_tasks(
 
 @router.post("/daily-report")
 async def daily_report(
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     _auth: bool = Depends(verify_scheduler_key)
 ):
@@ -87,7 +86,7 @@ async def daily_report(
     """
 
     admin_email = "gerencia@janiopontes.com.br"
-    background_tasks.add_task(email_service.enviar_email, admin_email, f"Relatório Diário — {today.strftime('%d/%m/%Y')}", corpo_html)
+    await email_service.enviar_email(admin_email, f"Relatório Diário — {today.strftime('%d/%m/%Y')}", corpo_html)
 
     return {"status": "success", "report_sent_to": admin_email, "entregas_hoje": entregas_hoje}
 
@@ -271,7 +270,6 @@ async def backup_database(
 
 @router.post("/societario-alerts")
 async def send_societario_alerts(
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     _auth: bool = Depends(verify_scheduler_key)
 ):
@@ -336,7 +334,7 @@ async def send_societario_alerts(
                 """
                 
                 for email in emails_alvo:
-                    background_tasks.add_task(email_service.enviar_email, email, assunto, corpo_html)
+                    await email_service.enviar_email(email, assunto, corpo_html)
                     alertas_enviados += 1
 
     return {"status": "success", "alertas_enviados": alertas_enviados, "emails_alvo": emails_alvo}
