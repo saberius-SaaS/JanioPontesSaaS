@@ -592,7 +592,7 @@ async def finalizar_tarefa(
                 logger.warning(f"[DEBUG EMAIL] deve_enviar={deve_enviar}")
                 
                 if deve_enviar:
-                    msg_texto = mensagem_comunicar if "COMUNICAR" in acao else justificativa
+                    msg_texto = mensagem_comunicar if "COMUNICAR" in acao else None
                     
                     tem_portal = False
                     cliente_obj = db.query(models.Cliente).filter(
