@@ -15,7 +15,7 @@ from app.models.equipe import Equipe, UsuarioEquipe
 from app.models.certificado import CertificadoDigital
 from app.models.solicitacao_recorrente import SolicitacaoRecorrente
 from app.models.tentativa_login import TentativaLogin
-from app.models.documentos_societarios import LicencaLocalizacao, AlvaraSanitario, AVCB, InscricaoMunicipal
+from app.models.documentos_societarios import LicencaLocalizacao, AlvaraSanitario, AVCB, InscricaoMunicipal, DocumentoRepositorioLegal
 
 __all__ = [
     "Base",
@@ -43,5 +43,6 @@ __all__ = [
     "LicencaLocalizacao",
     "AlvaraSanitario",
     "AVCB",
-    "InscricaoMunicipal"
+    "InscricaoMunicipal",
+    "DocumentoRepositorioLegal"
 ]
