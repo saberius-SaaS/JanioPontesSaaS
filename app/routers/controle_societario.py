@@ -132,10 +132,22 @@ async def create_societario(
             if not nome_documento or not nome_documento.strip():
                 return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Nome do documento é obrigatório.', 'error');}</script>")
             
+            nome_clean = nome_documento.strip()
+            
+            # Bloquear duplicidade de registros com mesmo nome para o mesmo cliente
+            doc_existente = db.query(Model).filter(
+                Model.cliente_id == cliente_id,
+                Model.tenant_id == current_user.tenant_id,
+                Model.nome_documento == nome_clean
+            ).first()
+            
+            if doc_existente:
+                return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Já existe um documento com este nome para o cliente selecionado.', 'error'); setTimeout(() => window.location.reload(), 1500);}else{alert('Já existe um documento com este nome.'); window.location.reload();}</script>")
+
             novo_doc = Model(
                 tenant_id=current_user.tenant_id,
                 cliente_id=cliente_id,
-                nome_documento=nome_documento.strip(),
+                nome_documento=nome_clean,
                 arquivo_url=arquivo_url
             )
             db.add(novo_doc)
