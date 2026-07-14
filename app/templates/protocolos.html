@@ -55,6 +55,9 @@
                     </div>
                     <div class="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
                         <span class="bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-indigo-100 uppercase max-w-[200px] truncate" title="{{ p.obrigacao or '-' }}">{{ p.obrigacao or '-' }}</span>
+                        {% if p.mes_ano %}
+                        <span class="bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-indigo-100 uppercase"><i class="fa-regular fa-calendar mr-1"></i>{{ p.mes_ano }}</span>
+                        {% endif %}
                         <span class="bg-slate-50 text-slate-400 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-slate-100 uppercase">{{ p.protocolo }}</span>
                         <span class="bg-slate-50 text-slate-400 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-slate-100 uppercase"><i class="fa-regular fa-clock mr-1"></i>{{ p.data.strftime('%d/%m/%Y %H:%M') }}</span>
                     </div>
@@ -94,6 +97,9 @@
                     </div>
                     <div class="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
                         <span class="bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-indigo-100 uppercase max-w-[200px] truncate" title="{{ p.obrigacao or '-' }}">{{ p.obrigacao or '-' }}</span>
+                        {% if p.mes_ano %}
+                        <span class="bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-indigo-100 uppercase"><i class="fa-regular fa-calendar mr-1"></i>{{ p.mes_ano }}</span>
+                        {% endif %}
                         <span class="bg-slate-50 text-slate-400 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-slate-100 uppercase">{{ p.protocolo }}</span>
                         <span class="bg-slate-50 text-slate-400 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-slate-100 uppercase"><i class="fa-regular fa-clock mr-1"></i>{{ p.data.strftime('%d/%m/%Y %H:%M') }}</span>
                         {% if p.conf_recto %}

@@ -31,11 +31,25 @@ async def list_protocolos_page(
 ):
     offset = (page - 1) * PAGE_SIZE
     total = db.query(models.Protocolo).count()
-    protocolos = db.query(models.Protocolo).order_by(models.Protocolo.data.desc()).offset(offset).limit(PAGE_SIZE).all()
+    results_prot = db.query(models.Protocolo, models.HistoricoTarefa.mes_ano).outerjoin(
+        models.HistoricoTarefa,
+        (models.HistoricoTarefa.tenant_id == models.Protocolo.tenant_id) &
+        (models.HistoricoTarefa.protocolo == models.Protocolo.protocolo)
+    ).order_by(models.Protocolo.data.desc()).offset(offset).limit(PAGE_SIZE).all()
+    
+    protocolos = []
+    for p, ma in results_prot:
+        p.mes_ano = ma
+        protocolos.append(p)
+
     clientes = db.query(models.Cliente).filter(models.Cliente.status == "ATIVO").order_by(models.Cliente.cliente).all()
     total_pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
 
-    protocolos_nao_lidos = db.query(models.Protocolo).filter(
+    results_nao_lidos = db.query(models.Protocolo, models.HistoricoTarefa.mes_ano).outerjoin(
+        models.HistoricoTarefa,
+        (models.HistoricoTarefa.tenant_id == models.Protocolo.tenant_id) &
+        (models.HistoricoTarefa.protocolo == models.Protocolo.protocolo)
+    ).filter(
         models.Protocolo.tenant_id == current_user.tenant_id,
         models.Protocolo.conf_recto == None,
         models.Protocolo.status_envio == 'ENVIADO',
@@ -45,6 +59,11 @@ async def list_protocolos_page(
             not_(models.Protocolo.link_arquivo.startswith('SEM_ENVIO:'))
         )
     ).order_by(models.Protocolo.data.desc()).all()
+
+    protocolos_nao_lidos = []
+    for p, ma in results_nao_lidos:
+        p.mes_ano = ma
+        protocolos_nao_lidos.append(p)
 
     return templates.TemplateResponse(request, "protocolos.html", {
         "protocolos": protocolos,
@@ -64,7 +83,7 @@ async def search_protocolos(
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
-    query = db.query(models.Protocolo).outerjoin(
+    query = db.query(models.Protocolo, models.HistoricoTarefa.mes_ano).outerjoin(
         models.HistoricoTarefa,
         (models.HistoricoTarefa.tenant_id == models.Protocolo.tenant_id) &
         (models.HistoricoTarefa.protocolo == models.Protocolo.protocolo)
@@ -81,7 +100,11 @@ async def search_protocolos(
                 models.HistoricoTarefa.departamento.ilike(search_term)
             )
             
-    protocolos = query.order_by(models.Protocolo.data.desc()).limit(100).all()
+    results = query.order_by(models.Protocolo.data.desc()).limit(100).all()
+    protocolos = []
+    for p, ma in results:
+        p.mes_ano = ma
+        protocolos.append(p)
     return templates.TemplateResponse(request, "partials/protocolos_list.html", {"protocolos": protocolos})
 
 
@@ -159,7 +182,16 @@ async def create_protocolo(
         """
         await email_service.enviar_email(email, f"Novo Documento: {obrigacao}", corpo_html)
 
-    protocolos = db.query(models.Protocolo).order_by(models.Protocolo.data.desc()).limit(PAGE_SIZE).all()
+    results_prot = db.query(models.Protocolo, models.HistoricoTarefa.mes_ano).outerjoin(
+        models.HistoricoTarefa,
+        (models.HistoricoTarefa.tenant_id == models.Protocolo.tenant_id) &
+        (models.HistoricoTarefa.protocolo == models.Protocolo.protocolo)
+    ).order_by(models.Protocolo.data.desc()).limit(PAGE_SIZE).all()
+    
+    protocolos = []
+    for p, ma in results_prot:
+        p.mes_ano = ma
+        protocolos.append(p)
     return templates.TemplateResponse(request, "partials/protocolos_table.html", {"protocolos": protocolos})
 
 @router.post("/protocolos/{protocolo_id}/reenviar")
