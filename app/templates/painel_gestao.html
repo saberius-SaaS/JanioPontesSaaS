@@ -89,6 +89,7 @@
         <button onclick="mudarVisao('periodo')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-calendar-day mr-1"></i> Por Período</button>
         <button onclick="mudarVisao('responsavel')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-user-tie mr-1"></i> Por Responsável</button>
         <button onclick="mudarVisao('atrasos')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-triangle-exclamation mr-1 text-red-500"></i> Em Atraso</button>
+        <button onclick="mudarVisao('diario')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-calendar-week mr-1 text-emerald-500"></i> Produtividade Diária</button>
     </div>
 
     <!-- Search + Controls -->
@@ -111,6 +112,17 @@
 
     <!-- Data Container -->
     <div id="dados-container" class="space-y-4"></div>
+
+    <!-- Modal Tarefas -->
+    <div id="modalTarefas" class="fixed inset-0 bg-slate-900/50 hidden z-50 flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 m-4">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-2xl">
+                <h3 id="modalTarefasTitle" class="text-lg font-bold text-jp-navy"><i class="fa-solid fa-list-check mr-2 text-sky-500"></i> Tarefas Finalizadas</h3>
+                <button onclick="fecharModalTarefas()" class="text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto" id="modalTarefasContent"></div>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -133,6 +145,8 @@ function mudarVisao(visao) {
         btn.classList.remove('text-slate-500', 'hover:bg-slate-50');
         if (visao === 'atrasos') {
             btn.classList.add('bg-red-50', 'text-red-700', 'border', 'border-red-200', 'active');
+        } else if (visao === 'diario') {
+            btn.classList.add('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200', 'active');
         } else {
             btn.classList.add('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active');
         }
@@ -258,6 +272,11 @@ function renderizarGraficos(resumo, topAtrasos) {
 
 // === Data Rendering ===
 function renderizarDados(agrupado) {
+    if (visaoAtual === 'diario') {
+        renderizarMatrizDiaria(agrupado);
+        return;
+    }
+
     const container = document.getElementById('dados-container');
     const keys = Object.keys(agrupado);
     if (keys.length === 0) {
@@ -434,6 +453,114 @@ function filtrarGrupos(query) {
         const text = g.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         g.style.display = text.includes(q) ? '' : 'none';
     });
+}
+
+// === Matriz Diaria e Modal ===
+function renderizarMatrizDiaria(agrupado) {
+    const container = document.getElementById('dados-container');
+    if (!agrupado['Produtividade'] || agrupado['Produtividade'].itens.length === 0) {
+        container.innerHTML = '<div class="text-center py-10 text-slate-400 font-bold uppercase tracking-widest bg-slate-50 rounded-xl border border-slate-100">Nenhum registro entregue neste período.</div>';
+        return;
+    }
+
+    const itens = agrupado['Produtividade'].itens;
+    const matrix = {};
+    const datesSet = new Set();
+    
+    itens.forEach(t => {
+        const d = (t.data_entrega && t.data_entrega !== '-') ? t.data_entrega.split(' ')[0] : 'Sem Data';
+        const u = t.responsavel;
+        datesSet.add(d);
+        if (!matrix[u]) matrix[u] = {};
+        if (!matrix[u][d]) matrix[u][d] = [];
+        matrix[u][d].push(t);
+    });
+
+    const dates = Array.from(datesSet).sort((a, b) => {
+        if (a === 'Sem Data') return 1;
+        if (b === 'Sem Data') return -1;
+        const [d1, m1, y1] = a.split('/');
+        const [d2, m2, y2] = b.split('/');
+        return new Date(y1, m1-1, d1) - new Date(y2, m2-1, d2);
+    });
+    const users = Object.keys(matrix).sort();
+
+    let html = `
+    <div class="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
+                    <th class="p-3 font-bold border-r border-slate-200 sticky left-0 bg-slate-50 z-10 w-48 shadow-[1px_0_0_#e2e8f0]">Responsável</th>`;
+    
+    dates.forEach(d => { html += `<th class="p-3 font-bold text-center min-w-[80px]">${d.substring(0,5)}</th>`; });
+    html += `       <th class="p-3 font-bold text-center border-l border-slate-200">Total</th>
+                </tr>
+            </thead>
+            <tbody class="text-sm">`;
+
+    let totaisPorData = {};
+    dates.forEach(d => totaisPorData[d] = 0);
+    let totalGeral = 0;
+
+    users.forEach(u => {
+        let totalUsuario = 0;
+        html += `<tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                    <td class="p-3 font-semibold text-slate-700 border-r border-slate-200 sticky left-0 bg-white z-10 shadow-[1px_0_0_#e2e8f0] truncate max-w-[200px]" title="${u}">${u}</td>`;
+        
+        dates.forEach(d => {
+            const arr = matrix[u][d] || [];
+            const count = arr.length;
+            totalUsuario += count;
+            totaisPorData[d] += count;
+            if (count > 0) {
+                const arrStr = encodeURIComponent(JSON.stringify(arr));
+                html += `<td class="p-3 text-center">
+                            <button onclick="abrirModalTarefas('${u}', '${d}', '${arrStr}')" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 font-bold hover:bg-emerald-500 hover:text-white hover:shadow-md transition-all">${count}</button>
+                         </td>`;
+            } else {
+                html += `<td class="p-3 text-center text-slate-300">-</td>`;
+            }
+        });
+
+        totalGeral += totalUsuario;
+        html += `<td class="p-3 text-center font-bold text-slate-700 border-l border-slate-200 bg-slate-50/30">${totalUsuario}</td></tr>`;
+    });
+
+    html += `<tr class="bg-slate-50 text-slate-700 font-bold border-t border-slate-200">
+                <td class="p-3 border-r border-slate-200 sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_#e2e8f0]">TOTAL</td>`;
+    dates.forEach(d => { html += `<td class="p-3 text-center">${totaisPorData[d]}</td>`; });
+    html += `<td class="p-3 text-center border-l border-slate-200 text-sky-600">${totalGeral}</td></tr>`;
+    html += `</tbody></table></div>`;
+    container.innerHTML = html;
+}
+
+function abrirModalTarefas(usuario, dataStr, jsonEncoded) {
+    const arr = JSON.parse(decodeURIComponent(jsonEncoded));
+    document.getElementById('modalTarefasTitle').innerHTML = `<i class="fa-solid fa-list-check mr-2 text-sky-500"></i> ${usuario} <span class="text-slate-400 text-sm ml-2 font-medium">${dataStr}</span>`;
+    let html = `<table class="w-full text-left border-collapse">
+        <thead>
+            <tr class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 bg-white">
+                <th class="py-2.5 px-4 font-bold">Cliente</th>
+                <th class="py-2.5 px-2 font-bold">Obrigação</th>
+                <th class="py-2.5 px-2 font-bold text-center">Hora Entrega</th>
+            </tr>
+        </thead>
+        <tbody class="text-xs">`;
+    arr.forEach(t => {
+        const hora = t.data_entrega.includes(' ') ? t.data_entrega.split(' ')[1] : '-';
+        html += `<tr class="border-b border-slate-50 hover:bg-sky-50/40 transition-colors">
+            <td class="py-2.5 px-4 font-bold text-slate-700">${t.cliente}</td>
+            <td class="py-2.5 px-2 text-slate-600">${t.obrigacao}</td>
+            <td class="py-2.5 px-2 text-center text-slate-500 font-medium">${hora}</td>
+        </tr>`;
+    });
+    html += `</tbody></table>`;
+    document.getElementById('modalTarefasContent').innerHTML = html;
+    document.getElementById('modalTarefas').classList.remove('hidden');
+}
+
+function fecharModalTarefas() {
+    document.getElementById('modalTarefas').classList.add('hidden');
 }
 
 // === Init ===

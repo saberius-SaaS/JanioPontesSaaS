@@ -165,6 +165,8 @@ async def obter_dados_painel(
     for r in resultados:
         if visao == "atrasos" and "ATRASADA" not in r["status_visual"]:
             continue
+        if visao == "diario" and r["status_visual"] != "ENTREGUE":
+            continue
 
         chave = "Outros"
         if visao == "cliente":
@@ -177,6 +179,8 @@ async def obter_dados_painel(
             chave = r["responsavel"]
         elif visao == "atrasos":
             chave = "Atraso Legal" if r["status_visual"] == "ATRASADA_LEGAL" else "Atraso Interno"
+        elif visao == "diario":
+            chave = "Produtividade"
 
         if chave not in agrupado:
             agrupado[chave] = []
