@@ -490,45 +490,50 @@ function renderizarMatrizDiaria(agrupado) {
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
-                    <th class="p-3 font-bold border-r border-slate-200 sticky left-0 bg-slate-50 z-10 w-48 shadow-[1px_0_0_#e2e8f0]">Responsável</th>`;
+                    <th class="p-3 font-bold border-r border-slate-200 sticky left-0 bg-slate-50 z-10 w-24 shadow-[1px_0_0_#e2e8f0]">Data</th>`;
     
-    dates.forEach(d => { html += `<th class="p-3 font-bold text-center min-w-[80px]">${d.substring(0,5)}</th>`; });
-    html += `       <th class="p-3 font-bold text-center border-l border-slate-200">Total</th>
+    users.forEach(u => { 
+        html += `<th class="p-2 font-bold text-center border-r border-slate-100 align-bottom">
+                    <div class="[writing-mode:vertical-rl] rotate-180 max-h-32 inline-block truncate" title="${u}">${u.split('@')[0]}</div>
+                 </th>`; 
+    });
+    html += `       <th class="p-3 font-bold text-center border-l border-slate-200 align-bottom"><div class="[writing-mode:vertical-rl] rotate-180 inline-block">Total</div></th>
                 </tr>
             </thead>
             <tbody class="text-sm">`;
 
-    let totaisPorData = {};
-    dates.forEach(d => totaisPorData[d] = 0);
+    let totaisPorUsuario = {};
+    users.forEach(u => totaisPorUsuario[u] = 0);
     let totalGeral = 0;
 
-    users.forEach(u => {
-        let totalUsuario = 0;
+    dates.forEach(d => {
+        let totalData = 0;
+        const dStr = d === 'Sem Data' ? d : d.substring(0,5);
         html += `<tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
-                    <td class="p-3 font-semibold text-slate-700 border-r border-slate-200 sticky left-0 bg-white z-10 shadow-[1px_0_0_#e2e8f0] truncate max-w-[200px]" title="${u}">${u}</td>`;
+                    <td class="p-3 font-semibold text-slate-700 border-r border-slate-200 sticky left-0 bg-white z-10 shadow-[1px_0_0_#e2e8f0]">${dStr}</td>`;
         
-        dates.forEach(d => {
+        users.forEach(u => {
             const arr = matrix[u][d] || [];
             const count = arr.length;
-            totalUsuario += count;
-            totaisPorData[d] += count;
+            totalData += count;
+            totaisPorUsuario[u] += count;
             if (count > 0) {
                 const arrStr = encodeURIComponent(JSON.stringify(arr));
-                html += `<td class="p-3 text-center">
-                            <button onclick="abrirModalTarefas('${u}', '${d}', '${arrStr}')" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 font-bold hover:bg-emerald-500 hover:text-white hover:shadow-md transition-all">${count}</button>
+                html += `<td class="p-2 text-center border-r border-slate-100">
+                            <button onclick="abrirModalTarefas('${u}', '${d}', '${arrStr}')" class="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 font-bold hover:bg-emerald-500 hover:text-white hover:shadow-md transition-all text-xs mx-auto flex items-center justify-center">${count}</button>
                          </td>`;
             } else {
-                html += `<td class="p-3 text-center text-slate-300">-</td>`;
+                html += `<td class="p-2 text-center border-r border-slate-100 text-slate-300">-</td>`;
             }
         });
 
-        totalGeral += totalUsuario;
-        html += `<td class="p-3 text-center font-bold text-slate-700 border-l border-slate-200 bg-slate-50/30">${totalUsuario}</td></tr>`;
+        totalGeral += totalData;
+        html += `<td class="p-3 text-center font-bold text-slate-700 border-l border-slate-200 bg-slate-50/30">${totalData}</td></tr>`;
     });
 
     html += `<tr class="bg-slate-50 text-slate-700 font-bold border-t border-slate-200">
                 <td class="p-3 border-r border-slate-200 sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_#e2e8f0]">TOTAL</td>`;
-    dates.forEach(d => { html += `<td class="p-3 text-center">${totaisPorData[d]}</td>`; });
+    users.forEach(u => { html += `<td class="p-3 text-center border-r border-slate-100">${totaisPorUsuario[u]}</td>`; });
     html += `<td class="p-3 text-center border-l border-slate-200 text-sky-600">${totalGeral}</td></tr>`;
     html += `</tbody></table></div>`;
     container.innerHTML = html;
