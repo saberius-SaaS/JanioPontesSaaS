@@ -37,7 +37,7 @@
     border-l-4 text-emerald-500 text-red-500 text-amber-500 text-sky-500"></div>
 
 <!-- Header -->
-<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+<div id="header-controls" class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
     <div>
         <h2 class="text-xl font-bold text-jp-navy"><i class="fa-solid fa-chart-gantt text-sky-500 mr-2"></i> Painel de Gestão</h2>
         <p class="text-sm text-slate-500">Acompanhamento detalhado das obrigações e prazos.</p>
@@ -60,6 +60,18 @@
 
 <!-- KPI Cards -->
 <div id="kpi-container" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
+
+<!-- Produtividade Controls (hidden by default) -->
+<div id="produtividade-controls" class="hidden mb-6">
+    <div class="card-premium p-4">
+        <div class="flex items-center gap-4 flex-wrap">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">
+                <i class="fa-solid fa-calendar-days mr-1.5 text-emerald-500"></i> Mês de Referência
+            </span>
+            <div class="flex gap-2 flex-wrap" id="mesesProdutividade"></div>
+        </div>
+    </div>
+</div>
 
 <!-- Charts Row -->
 <div id="charts-container" class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6 hidden">
@@ -93,7 +105,7 @@
     </div>
 
     <!-- Search + Controls -->
-    <div class="flex flex-col sm:flex-row items-center gap-3 mb-5">
+    <div id="search-controls" class="flex flex-col sm:flex-row items-center gap-3 mb-5">
         <div class="relative flex-1 w-full">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
             <input type="text" id="buscaGrupo" placeholder="Buscar cliente, tarefa ou responsável..." oninput="filtrarGrupos(this.value)"
@@ -134,10 +146,12 @@ let donutChart = null;
 let todosExpandidos = false;
 
 // === Tab Management ===
+let mesProdSelecionado = null;
+
 function mudarVisao(visao) {
     visaoAtual = visao;
     document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active', 'bg-red-50', 'text-red-700', 'border-red-200');
+        btn.classList.remove('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
         btn.classList.add('text-slate-500', 'hover:bg-slate-50');
     });
     const btn = event.currentTarget || document.querySelector(`button[onclick="mudarVisao('${visao}')"]`);
@@ -153,7 +167,20 @@ function mudarVisao(visao) {
     }
     sortField = null;
     sortDir = 'asc';
-    carregarDados();
+
+    const isDiario = visao === 'diario';
+    document.getElementById('header-controls').classList.toggle('hidden', isDiario);
+    document.getElementById('kpi-container').classList.toggle('hidden', isDiario);
+    document.getElementById('charts-container').classList.add('hidden');
+    document.getElementById('produtividade-controls').classList.toggle('hidden', !isDiario);
+    document.getElementById('search-controls').classList.toggle('hidden', isDiario);
+
+    if (isDiario) {
+        gerarMesesProdutividade();
+        carregarProdutividade();
+    } else {
+        carregarDados();
+    }
 }
 
 // === Data Loading ===
@@ -272,10 +299,7 @@ function renderizarGraficos(resumo, topAtrasos) {
 
 // === Data Rendering ===
 function renderizarDados(agrupado) {
-    if (visaoAtual === 'diario') {
-        renderizarMatrizDiaria(agrupado);
-        return;
-    }
+    if (visaoAtual === 'diario') return;
 
     const container = document.getElementById('dados-container');
     const keys = Object.keys(agrupado);
@@ -455,35 +479,79 @@ function filtrarGrupos(query) {
     });
 }
 
-// === Matriz Diaria e Modal ===
-function renderizarMatrizDiaria(agrupado) {
+// === Produtividade Diária ===
+function gerarMesesProdutividade() {
+    const hoje = new Date();
+    const nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const container = document.getElementById('mesesProdutividade');
+    let html = '';
+    if (!mesProdSelecionado) {
+        const m = String(hoje.getMonth() + 1).padStart(2, '0');
+        mesProdSelecionado = `${m}/${hoje.getFullYear()}`;
+    }
+    for (let i = 3; i >= 0; i--) {
+        const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const y = d.getFullYear();
+        const mesAno = `${m}/${y}`;
+        const label = `${nomes[d.getMonth()]}/${y}`;
+        const isActive = mesAno === mesProdSelecionado;
+        html += `<button onclick="selecionarMesProdutividade('${mesAno}', this)"
+            class="mes-prod-btn px-4 py-2 rounded-lg text-sm font-bold transition-all ${isActive
+                ? 'bg-emerald-500 text-white shadow-md shadow-emerald-200'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${label}</button>`;
+    }
+    container.innerHTML = html;
+}
+
+function selecionarMesProdutividade(mesAno, btnEl) {
+    mesProdSelecionado = mesAno;
+    document.querySelectorAll('.mes-prod-btn').forEach(b => {
+        b.classList.remove('bg-emerald-500', 'text-white', 'shadow-md', 'shadow-emerald-200');
+        b.classList.add('bg-slate-100', 'text-slate-600', 'hover:bg-slate-200');
+    });
+    if (btnEl) {
+        btnEl.classList.remove('bg-slate-100', 'text-slate-600', 'hover:bg-slate-200');
+        btnEl.classList.add('bg-emerald-500', 'text-white', 'shadow-md', 'shadow-emerald-200');
+    }
+    carregarProdutividade();
+}
+
+async function carregarProdutividade() {
+    const loader = document.getElementById('loader');
     const container = document.getElementById('dados-container');
-    if (!agrupado['Produtividade'] || agrupado['Produtividade'].itens.length === 0) {
-        container.innerHTML = '<div class="text-center py-10 text-slate-400 font-bold uppercase tracking-widest bg-slate-50 rounded-xl border border-slate-100">Nenhum registro entregue neste período.</div>';
+    container.innerHTML = '';
+    loader.classList.remove('hidden');
+
+    try {
+        const res = await fetch(`/painel-gestao/produtividade-diaria?mes_ano=${mesProdSelecionado}`);
+        if (!res.ok) throw new Error('Falha ao carregar produtividade');
+        const data = await res.json();
+        renderizarMatrizDiaria(data);
+    } catch (err) {
+        console.error(err);
+        showToast('Erro', 'Não foi possível carregar a produtividade.', 'error');
+    } finally {
+        loader.classList.add('hidden');
+    }
+}
+
+function renderizarMatrizDiaria(data) {
+    const container = document.getElementById('dados-container');
+    const matrix = data.matrix;
+    const equipes = Object.keys(matrix).sort();
+
+    if (equipes.length === 0) {
+        container.innerHTML = '<div class="text-center py-10 text-slate-400 font-bold uppercase tracking-widest bg-slate-50 rounded-xl border border-slate-100"><i class="fa-regular fa-calendar-xmark mr-2"></i>Nenhuma entrega registrada neste mês.</div>';
         return;
     }
 
-    const itens = agrupado['Produtividade'].itens;
-    const matrix = {};
     const datesSet = new Set();
-    
-    itens.forEach(t => {
-        const d = (t.data_entrega && t.data_entrega !== '-') ? t.data_entrega.split(' ')[0] : 'Sem Data';
-        const u = t.responsavel;
-        datesSet.add(d);
-        if (!matrix[u]) matrix[u] = {};
-        if (!matrix[u][d]) matrix[u][d] = [];
-        matrix[u][d].push(t);
-    });
-
+    equipes.forEach(eq => Object.keys(matrix[eq]).forEach(d => datesSet.add(d)));
     const dates = Array.from(datesSet).sort((a, b) => {
-        if (a === 'Sem Data') return 1;
-        if (b === 'Sem Data') return -1;
-        const [d1, m1, y1] = a.split('/');
-        const [d2, m2, y2] = b.split('/');
-        return new Date(y1, m1-1, d1) - new Date(y2, m2-1, d2);
+        const [d1,m1,y1] = a.split('/'); const [d2,m2,y2] = b.split('/');
+        return new Date(y1,m1-1,d1) - new Date(y2,m2-1,d2);
     });
-    const users = Object.keys(matrix).sort();
 
     let html = `
     <div class="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
@@ -491,72 +559,70 @@ function renderizarMatrizDiaria(agrupado) {
             <thead>
                 <tr class="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
                     <th class="p-3 font-bold border-r border-slate-200 sticky left-0 bg-slate-50 z-10 w-24 shadow-[1px_0_0_#e2e8f0]">Data</th>`;
-    
-    users.forEach(u => { 
-        html += `<th class="p-2 font-bold text-center border-r border-slate-100 align-bottom">
-                    <div class="[writing-mode:vertical-rl] rotate-180 max-h-32 inline-block truncate" title="${u}">${u.split('@')[0]}</div>
-                 </th>`; 
-    });
-    html += `       <th class="p-3 font-bold text-center border-l border-slate-200 align-bottom"><div class="[writing-mode:vertical-rl] rotate-180 inline-block">Total</div></th>
-                </tr>
-            </thead>
-            <tbody class="text-sm">`;
 
-    let totaisPorUsuario = {};
-    users.forEach(u => totaisPorUsuario[u] = 0);
+    equipes.forEach(eq => {
+        html += `<th class="p-2 font-bold text-center border-r border-slate-100 align-bottom">
+                    <div class="[writing-mode:vertical-rl] rotate-180 max-h-40 inline-block truncate" title="${eq}">${eq}</div>
+                 </th>`;
+    });
+    html += `<th class="p-3 font-bold text-center border-l border-slate-200 align-bottom"><div class="[writing-mode:vertical-rl] rotate-180 inline-block">Total</div></th>
+            </tr></thead><tbody class="text-sm">`;
+
+    const totais = {};
+    equipes.forEach(eq => totais[eq] = 0);
     let totalGeral = 0;
 
     dates.forEach(d => {
-        let totalData = 0;
-        const dStr = d === 'Sem Data' ? d : d.substring(0,5);
+        let totalDia = 0;
+        const dStr = d.substring(0, 5);
         html += `<tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
                     <td class="p-3 font-semibold text-slate-700 border-r border-slate-200 sticky left-0 bg-white z-10 shadow-[1px_0_0_#e2e8f0]">${dStr}</td>`;
-        
-        users.forEach(u => {
-            const arr = matrix[u][d] || [];
+
+        equipes.forEach(eq => {
+            const arr = (matrix[eq] && matrix[eq][d]) || [];
             const count = arr.length;
-            totalData += count;
-            totaisPorUsuario[u] += count;
+            totalDia += count;
+            totais[eq] += count;
             if (count > 0) {
                 const arrStr = encodeURIComponent(JSON.stringify(arr));
                 html += `<td class="p-2 text-center border-r border-slate-100">
-                            <button onclick="abrirModalTarefas('${u}', '${d}', '${arrStr}')" class="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 font-bold hover:bg-emerald-500 hover:text-white hover:shadow-md transition-all text-xs mx-auto flex items-center justify-center">${count}</button>
-                         </td>`;
+                    <button onclick="abrirModalTarefas('${eq}', '${d}', '${arrStr}')" class="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 font-bold hover:bg-emerald-500 hover:text-white hover:shadow-md transition-all text-xs mx-auto flex items-center justify-center">${count}</button>
+                </td>`;
             } else {
                 html += `<td class="p-2 text-center border-r border-slate-100 text-slate-300">-</td>`;
             }
         });
-
-        totalGeral += totalData;
-        html += `<td class="p-3 text-center font-bold text-slate-700 border-l border-slate-200 bg-slate-50/30">${totalData}</td></tr>`;
+        totalGeral += totalDia;
+        html += `<td class="p-3 text-center font-bold text-slate-700 border-l border-slate-200 bg-slate-50/30">${totalDia}</td></tr>`;
     });
 
     html += `<tr class="bg-slate-50 text-slate-700 font-bold border-t border-slate-200">
                 <td class="p-3 border-r border-slate-200 sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_#e2e8f0]">TOTAL</td>`;
-    users.forEach(u => { html += `<td class="p-3 text-center border-r border-slate-100">${totaisPorUsuario[u]}</td>`; });
-    html += `<td class="p-3 text-center border-l border-slate-200 text-sky-600">${totalGeral}</td></tr>`;
+    equipes.forEach(eq => { html += `<td class="p-3 text-center border-r border-slate-100">${totais[eq]}</td>`; });
+    html += `<td class="p-3 text-center border-l border-slate-200 text-emerald-600 text-lg">${totalGeral}</td></tr>`;
     html += `</tbody></table></div>`;
     container.innerHTML = html;
 }
 
-function abrirModalTarefas(usuario, dataStr, jsonEncoded) {
+function abrirModalTarefas(equipe, dataStr, jsonEncoded) {
     const arr = JSON.parse(decodeURIComponent(jsonEncoded));
-    document.getElementById('modalTarefasTitle').innerHTML = `<i class="fa-solid fa-list-check mr-2 text-sky-500"></i> ${usuario} <span class="text-slate-400 text-sm ml-2 font-medium">${dataStr}</span>`;
+    document.getElementById('modalTarefasTitle').innerHTML = `<i class="fa-solid fa-list-check mr-2 text-sky-500"></i> ${equipe} <span class="text-slate-400 text-sm ml-2 font-medium">${dataStr}</span>`;
     let html = `<table class="w-full text-left border-collapse">
         <thead>
             <tr class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100 bg-white">
                 <th class="py-2.5 px-4 font-bold">Cliente</th>
                 <th class="py-2.5 px-2 font-bold">Obrigação</th>
-                <th class="py-2.5 px-2 font-bold text-center">Hora Entrega</th>
+                <th class="py-2.5 px-2 font-bold text-center">Hora</th>
+                <th class="py-2.5 px-2 font-bold text-center">Responsável</th>
             </tr>
         </thead>
         <tbody class="text-xs">`;
     arr.forEach(t => {
-        const hora = t.data_entrega.includes(' ') ? t.data_entrega.split(' ')[1] : '-';
         html += `<tr class="border-b border-slate-50 hover:bg-sky-50/40 transition-colors">
             <td class="py-2.5 px-4 font-bold text-slate-700">${t.cliente}</td>
             <td class="py-2.5 px-2 text-slate-600">${t.obrigacao}</td>
-            <td class="py-2.5 px-2 text-center text-slate-500 font-medium">${hora}</td>
+            <td class="py-2.5 px-2 text-center text-slate-500 font-medium">${t.hora || '-'}</td>
+            <td class="py-2.5 px-2 text-center text-slate-400 text-[10px] truncate max-w-[150px]" title="${t.responsavel}">${t.responsavel}</td>
         </tr>`;
     });
     html += `</tbody></table>`;

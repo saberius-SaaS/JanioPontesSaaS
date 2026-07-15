@@ -98,6 +98,14 @@ async def obter_dados_painel(
         for p in prots:
             protocolos_db[p.protocolo] = p
 
+    # Pre-fetch equipes
+    q_equipes = db.query(models.Usuario.email, models.Equipe.nome).join(
+        models.UsuarioEquipe, models.Usuario.id == models.UsuarioEquipe.usuario_id
+    ).join(
+        models.Equipe, models.UsuarioEquipe.equipe_id == models.Equipe.id
+    ).filter(models.Equipe.tenant_id == current_user.tenant_id).all()
+    mapa_equipes = {email: equipe for email, equipe in q_equipes}
+
     resultados = []
     
     for t in tarefas:
@@ -120,12 +128,18 @@ async def obter_dados_painel(
             data_entrega = prot.data.strftime('%d/%m/%Y %H:%M') if prot.data else None
             data_leitura = prot.conf_recto.strftime('%d/%m/%Y %H:%M') if prot.conf_recto else None
 
+        equipe_nome = "Sem Equipe"
+        if t.responsavel:
+            primeiro_email = t.responsavel.split(',')[0].strip()
+            equipe_nome = mapa_equipes.get(primeiro_email, "Sem Equipe")
+
         resultados.append({
             "id": str(t.id),
             "cliente": t.cliente,
             "obrigacao": t.obrigacao,
             "mes_ano": t.mes_ano,
             "responsavel": t.responsavel or "Não atribuído",
+            "equipe": equipe_nome,
             "vencimento_interno": t.vencimento.strftime('%d/%m/%Y') if t.vencimento else "-",
             "vencimento_legal": t.vencimento_legal.strftime('%d/%m/%Y') if t.vencimento_legal else "-",
             "data_entrega": data_entrega or "-",
@@ -205,4 +219,73 @@ async def obter_dados_painel(
         "visao": visao,
         "resumo": resumo,
         "top_atrasos": top_atrasos
+    }
+
+
+@router.get("/painel-gestao/produtividade-diaria")
+async def produtividade_diaria(
+    mes_ano: Optional[str] = Query(None, description="MM/YYYY"),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_login)
+):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        raise HTTPException(status_code=403, detail="Acesso negado")
+
+    if not mes_ano:
+        mes_ano = date.today().strftime('%m/%Y')
+
+    try:
+        mes, ano = mes_ano.split('/')
+        mes, ano = int(mes), int(ano)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Formato inválido. Use MM/YYYY")
+
+    protocolos = db.query(models.Protocolo).filter(
+        models.Protocolo.tenant_id == current_user.tenant_id,
+        extract('month', models.Protocolo.data) == mes,
+        extract('year', models.Protocolo.data) == ano,
+        models.Protocolo.status_envio != "ERRO"
+    ).order_by(models.Protocolo.data).all()
+
+    q_equipes = db.query(models.Usuario.email, models.Equipe.nome).join(
+        models.UsuarioEquipe, models.Usuario.id == models.UsuarioEquipe.usuario_id
+    ).join(
+        models.Equipe, models.UsuarioEquipe.equipe_id == models.Equipe.id
+    ).filter(models.Equipe.tenant_id == current_user.tenant_id).all()
+    mapa_equipes = {email: equipe for email, equipe in q_equipes}
+
+    matrix = {}
+    for p in protocolos:
+        if not p.data:
+            continue
+        data_str = p.data.strftime('%d/%m/%Y')
+        hora = p.data.strftime('%H:%M')
+
+        equipe = "Sem Equipe"
+        if p.responsavel:
+            primeiro_email = p.responsavel.split(',')[0].strip()
+            equipe = mapa_equipes.get(primeiro_email, "Sem Equipe")
+
+        if equipe not in matrix:
+            matrix[equipe] = {}
+        if data_str not in matrix[equipe]:
+            matrix[equipe][data_str] = []
+
+        matrix[equipe][data_str].append({
+            "cliente": p.cliente,
+            "obrigacao": p.obrigacao or "-",
+            "responsavel": p.responsavel or "Não atribuído",
+            "data_entrega": f"{data_str} {hora}",
+            "hora": hora,
+            "protocolo": p.protocolo
+        })
+
+    totais_equipe = {eq: sum(len(t) for t in dias.values()) for eq, dias in matrix.items()}
+    total_geral = sum(totais_equipe.values())
+
+    return {
+        "matrix": matrix,
+        "totais_equipe": totais_equipe,
+        "total_geral": total_geral,
+        "mes_ano": mes_ano
     }

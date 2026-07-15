@@ -146,7 +146,7 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                         continue
                 
                 dep_norm = normalize(reg.departamento)
-                resp = cli.responsavel or "SISTEMA"
+                resp = "SISTEMA"
                 if "FISCAL" in dep_norm: resp = cli.fiscal or resp
                 elif "CONTABIL" in dep_norm: resp = cli.contabil or resp
                 elif "PESSOAL" in dep_norm: resp = cli.pessoal or resp
