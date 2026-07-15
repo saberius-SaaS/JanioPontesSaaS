@@ -142,9 +142,10 @@ def get_cliente_from_cookie(request: Request) -> Optional[dict]:
         cliente_nome = payload.get("cliente")
         tenant_id = payload.get("tenant_id")
         email_usuario = payload.get("email_usuario", "")
+        magic_link = payload.get("magic_link", False)
         if not cliente_nome or not tenant_id:
             return None
-        return {"cliente": cliente_nome, "tenant_id": tenant_id, "email_usuario": email_usuario}
+        return {"cliente": cliente_nome, "tenant_id": tenant_id, "email_usuario": email_usuario, "magic_link": magic_link}
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning(f"Erro ao decodificar token do cliente: {e}")

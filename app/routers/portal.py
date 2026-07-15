@@ -82,7 +82,7 @@ async def acesso_magico(
     expires = timedelta(days=30)
     expire = agora_br() + expires
     email_usuario = protocolo.email or ""
-    token_data = {"exp": expire, "cliente": cliente_nome, "tenant_id": tenant_id_str, "email_usuario": email_usuario}
+    token_data = {"exp": expire, "cliente": cliente_nome, "tenant_id": tenant_id_str, "email_usuario": email_usuario, "magic_link": True}
     
     if admin_sub:
         token_data["sub"] = admin_sub
@@ -621,14 +621,17 @@ async def portal_repositorio(
     if not cliente:
         raise HTTPException(status_code=404, detail="Cliente não encontrado")
 
+    magic_link = cliente_data.get("magic_link", False)
+
     acesso_negado = False
-    if not cliente.email_societario or not email_usuario:
-        acesso_negado = True
-    else:
-        # Verifica se o email logado está no campo email_societario (que pode ter múltiplos emails separados por vírgula)
-        emails_permitidos = [e.strip().lower() for e in cliente.email_societario.split(",")]
-        if email_usuario.strip().lower() not in emails_permitidos:
+    if not magic_link:
+        if not cliente.email_societario or not email_usuario:
             acesso_negado = True
+        else:
+            # Verifica se o email logado está no campo email_societario (que pode ter múltiplos emails separados por vírgula)
+            emails_permitidos = [e.strip().lower() for e in cliente.email_societario.split(",")]
+            if email_usuario.strip().lower() not in emails_permitidos:
+                acesso_negado = True
 
     documentos_lista = []
     
