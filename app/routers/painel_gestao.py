@@ -247,12 +247,17 @@ async def produtividade_diaria(
         models.Protocolo.status_envio != "ERRO"
     ).order_by(models.Protocolo.data).all()
 
-    q_equipes = db.query(models.Usuario.email, models.Equipe.nome).join(
+    q_equipes = db.query(models.Usuario.nome, models.Equipe.nome).join(
         models.UsuarioEquipe, models.Usuario.id == models.UsuarioEquipe.usuario_id
     ).join(
         models.Equipe, models.UsuarioEquipe.equipe_id == models.Equipe.id
     ).filter(models.Equipe.tenant_id == current_user.tenant_id).all()
-    mapa_equipes = {email: equipe for email, equipe in q_equipes}
+    
+    mapa_equipes = {}
+    for nome_usuario, nome_equipe in q_equipes:
+        if nome_usuario:
+            mapa_equipes[nome_usuario.strip()] = nome_equipe
+            mapa_equipes[nome_usuario.split()[0].strip()] = nome_equipe
 
     matrix = {}
     for p in protocolos:
@@ -263,8 +268,8 @@ async def produtividade_diaria(
 
         equipe = "Sem Equipe"
         if p.responsavel:
-            primeiro_email = p.responsavel.split(',')[0].strip()
-            equipe = mapa_equipes.get(primeiro_email, "Sem Equipe")
+            resp_nome = p.responsavel.split(',')[0].strip()
+            equipe = mapa_equipes.get(resp_nome, mapa_equipes.get(resp_nome.split()[0], "Sem Equipe"))
 
         if equipe not in matrix:
             matrix[equipe] = {}

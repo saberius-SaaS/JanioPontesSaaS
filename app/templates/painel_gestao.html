@@ -64,11 +64,16 @@
 <!-- Produtividade Controls (hidden by default) -->
 <div id="produtividade-controls" class="hidden mb-6">
     <div class="card-premium p-4">
-        <div class="flex items-center gap-4 flex-wrap">
-            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">
-                <i class="fa-solid fa-calendar-days mr-1.5 text-emerald-500"></i> Mês de Referência
-            </span>
-            <div class="flex gap-2 flex-wrap" id="mesesProdutividade"></div>
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4 flex-wrap">
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">
+                    <i class="fa-solid fa-calendar-days mr-1.5 text-emerald-500"></i> Mês de Referência
+                </span>
+                <div class="flex gap-2 flex-wrap" id="mesesProdutividade"></div>
+            </div>
+            <button onclick="mudarVisao('cliente')" class="shrink-0 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-all">
+                <i class="fa-solid fa-arrow-left mr-1"></i> Voltar ao Painel Geral
+            </button>
         </div>
     </div>
 </div>
