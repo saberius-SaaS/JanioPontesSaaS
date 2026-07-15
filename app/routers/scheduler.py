@@ -232,6 +232,10 @@ async def send_whatsapp_reminders(
             for p in lista_p:
                 p.wpp_notif = agora
             db.commit()  # Commitar a cada sucesso evita reenvios por timeout do Cloud Scheduler
+            try:
+                db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+            except Exception:
+                pass
             contador_mensagens += 1
             logger.info(f"[WPP] ✅ Enviado com sucesso para '{nome_cliente}' ({wpp})")
         else:
