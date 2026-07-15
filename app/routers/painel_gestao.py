@@ -254,10 +254,27 @@ async def produtividade_diaria(
     ).filter(models.Equipe.tenant_id == current_user.tenant_id).all()
     
     mapa_equipes = {}
+    nomes_equipes_validas = set()
     for nome_usuario, nome_equipe in q_equipes:
+        nomes_equipes_validas.add(nome_equipe)
         if nome_usuario:
             mapa_equipes[nome_usuario.strip()] = nome_equipe
             mapa_equipes[nome_usuario.split()[0].strip()] = nome_equipe
+
+    # Pre-fetch responsaveis das tarefas/historico
+    ids_tarefas = [p.id_tarefa for p in protocolos if p.id_tarefa]
+    mapa_tarefas_resp = {}
+    if ids_tarefas:
+        tarefas = db.query(models.Tarefa.id_controle, models.Tarefa.responsavel).filter(
+            models.Tarefa.tenant_id == current_user.tenant_id,
+            models.Tarefa.id_controle.in_(ids_tarefas)
+        ).all()
+        hist = db.query(models.HistoricoTarefa.id_controle, models.HistoricoTarefa.responsavel).filter(
+            models.HistoricoTarefa.tenant_id == current_user.tenant_id,
+            models.HistoricoTarefa.id_controle.in_(ids_tarefas)
+        ).all()
+        for id_ctrl, resp in (tarefas + hist):
+            mapa_tarefas_resp[id_ctrl] = resp
 
     matrix = {}
     for p in protocolos:
@@ -266,10 +283,21 @@ async def produtividade_diaria(
         data_str = p.data.strftime('%d/%m/%Y')
         hora = p.data.strftime('%H:%M')
 
+        # Tentar pegar responsavel do Protocolo, senao da Tarefa
+        resp_bruto = p.responsavel
+        if not resp_bruto and p.id_tarefa:
+            resp_bruto = mapa_tarefas_resp.get(p.id_tarefa)
+            
         equipe = "Sem Equipe"
-        if p.responsavel:
-            resp_nome = p.responsavel.split(',')[0].strip()
-            equipe = mapa_equipes.get(resp_nome, mapa_equipes.get(resp_nome.split()[0], "Sem Equipe"))
+        resp_final = "Não atribuído"
+        
+        if resp_bruto:
+            resp_nome = resp_bruto.split(',')[0].strip()
+            resp_final = resp_bruto
+            if resp_nome in nomes_equipes_validas:
+                equipe = resp_nome
+            else:
+                equipe = mapa_equipes.get(resp_nome, mapa_equipes.get(resp_nome.split()[0], "Sem Equipe"))
 
         if equipe not in matrix:
             matrix[equipe] = {}
@@ -279,7 +307,7 @@ async def produtividade_diaria(
         matrix[equipe][data_str].append({
             "cliente": p.cliente,
             "obrigacao": p.obrigacao or "-",
-            "responsavel": p.responsavel or "Não atribuído",
+            "responsavel": resp_final,
             "data_entrega": f"{data_str} {hora}",
             "hora": hora,
             "protocolo": p.protocolo
