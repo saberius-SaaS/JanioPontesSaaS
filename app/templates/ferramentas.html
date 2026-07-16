@@ -48,9 +48,18 @@
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Público Alvo</label>
                 <select name="alvo" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
                     <option value="TODOS">Todos os Clientes (Disparo em Massa)</option>
-                    {% for c in clientes %}
-                    <option value="{{ c.cliente }}">{{ c.cliente }}</option>
-                    {% endfor %}
+                    {% if regimes %}
+                    <optgroup label="📋 Por Regime Tributário">
+                        {% for r in regimes %}
+                        <option value="REGIME:{{ r }}">{{ r }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                    <optgroup label="👤 Cliente Específico">
+                        {% for c in clientes %}
+                        <option value="{{ c.cliente }}">{{ c.cliente }}</option>
+                        {% endfor %}
+                    </optgroup>
                 </select>
             </div>
             

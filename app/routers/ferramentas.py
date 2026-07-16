@@ -29,10 +29,13 @@ async def list_ferramentas(
         models.Cliente.status == 'ATIVO'
     ).order_by(models.Cliente.cliente).all()
 
+    regimes = sorted({c.regime for c in clientes if c.regime})
+
     return templates.TemplateResponse(request=request, name="ferramentas.html", context={
         "request": request,
         "user": current_user,
         "clientes": clientes,
+        "regimes": regimes,
         "chatwoot_token": getattr(request.state, "chatwoot_token", ""),
         "chatwoot_base_url": getattr(request.state, "chatwoot_base_url", "")
     })
@@ -85,6 +88,14 @@ async def trigger_comunicado(
         clientes = db.query(models.Cliente).filter(
             models.Cliente.tenant_id == current_user.tenant_id,
             models.Cliente.status == 'ATIVO'
+        ).all()
+        clientes_emails = [c.email for c in clientes if c.email]
+    elif alvo.startswith("REGIME:"):
+        regime_filtro = alvo.replace("REGIME:", "", 1)
+        clientes = db.query(models.Cliente).filter(
+            models.Cliente.tenant_id == current_user.tenant_id,
+            models.Cliente.status == 'ATIVO',
+            models.Cliente.regime == regime_filtro
         ).all()
         clientes_emails = [c.email for c in clientes if c.email]
     else:
