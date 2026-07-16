@@ -73,4 +73,53 @@
         </table>
     </div>
 </div>
+
+<div class="card-premium p-6 mt-8">
+    <div class="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
+        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-clock-rotate-left mr-2 text-indigo-400"></i> Últimas Tarefas Validadas</h3>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+            <thead class="bg-slate-50 text-xs uppercase font-semibold text-slate-500">
+                <tr>
+                    <th class="px-4 py-3 rounded-tl-lg">Competência</th>
+                    <th class="px-4 py-3">Cliente</th>
+                    <th class="px-4 py-3">Obrigação</th>
+                    <th class="px-4 py-3">Protocolo</th>
+                    <th class="px-4 py-3">Resultado</th>
+                    <th class="px-4 py-3 text-right rounded-tr-lg">Data Validação</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for v in validadas %}
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3 font-semibold text-slate-800">
+                        {{ v.mes_ano_ref }}
+                    </td>
+                    <td class="px-4 py-3 font-medium text-jp-navy">{{ v.cliente }}</td>
+                    <td class="px-4 py-3 text-slate-500">{{ v.obrigacao }}</td>
+                    <td class="px-4 py-3 text-xs"><span class="bg-indigo-50 text-indigo-600 px-2 py-1 rounded-md">{{ v.protocolo or 'N/A' }}</span></td>
+                    <td class="px-4 py-3 text-xs font-bold">
+                        {% if v.resultado_validacao == 'APROVADA' %}
+                            <span class="text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md"><i class="fa-solid fa-check mr-1"></i> APROVADA</span>
+                        {% elif v.resultado_validacao == 'REJEITADA' %}
+                            <span class="text-red-600 bg-red-50 px-2 py-1 rounded-md"><i class="fa-solid fa-xmark mr-1"></i> REJEITADA</span>
+                        {% else %}
+                            <span class="text-slate-600 bg-slate-100 px-2 py-1 rounded-md">{{ v.resultado_validacao }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right text-xs text-slate-500">
+                        {{ v.data.strftime('%d/%m/%Y %H:%M') if v.data else '-' }}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">Nenhuma validação recente encontrada.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 {% endblock %}

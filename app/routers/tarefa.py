@@ -276,11 +276,52 @@ async def list_revisoes(request: Request, db: Session = Depends(get_db), current
         t.arquivos_anexos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
         
         revisoes.append(t)
+        
+    # Buscar as últimas 30 tarefas validadas (Aprovadas ou Rejeitadas)
+    validadas_raw = db.query(
+        models.Protocolo,
+        models.RegraObrigacao.revisao,
+        models.Tarefa.mes_ano.label('t_mes_ano'),
+        models.HistoricoTarefa.mes_ano.label('h_mes_ano')
+    ).outerjoin(
+        models.RegraObrigacao,
+        (models.RegraObrigacao.tenant_id == models.Protocolo.tenant_id) &
+        (models.RegraObrigacao.obrigacao == models.Protocolo.obrigacao)
+    ).outerjoin(
+        models.Tarefa,
+        models.Tarefa.id_controle == models.Protocolo.id_tarefa
+    ).outerjoin(
+        models.HistoricoTarefa,
+        models.HistoricoTarefa.id_controle == models.Protocolo.id_tarefa
+    ).filter(
+        models.Protocolo.tenant_id == current_user.tenant_id,
+        models.RegraObrigacao.revisao == 'S',
+        models.Protocolo.status_envio.in_(['ENVIADO', 'REJEITADO'])
+    ).order_by(models.Protocolo.data.desc()).limit(30).all()
+
+    validadas = []
+    for p, rev, t_mes, h_mes in validadas_raw:
+        link = p.link_arquivo or ""
+        obs_match = re.search(r'\[(.*?)\]', link)
+        p.justificativa = obs_match.group(1) if obs_match else ""
+        base_link = re.sub(r'\[.*?\]', '', link).strip()
+        p.arquivos_anexos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
+        p.mes_ano_ref = t_mes or h_mes or "N/A"
+        
+        if p.status_envio == 'ENVIADO':
+            p.resultado_validacao = 'APROVADA'
+        elif p.status_envio == 'REJEITADO':
+            p.resultado_validacao = 'REJEITADA'
+        else:
+            p.resultado_validacao = p.status_envio
+            
+        validadas.append(p)
     
     return templates.TemplateResponse(request=request, name="revisoes.html", context={
         "request": request,
         "user": current_user,
         "revisoes": revisoes,
+        "validadas": validadas,
         "chatwoot_token": getattr(request.state, "chatwoot_token", ""),
         "chatwoot_base_url": getattr(request.state, "chatwoot_base_url", "")
     })
