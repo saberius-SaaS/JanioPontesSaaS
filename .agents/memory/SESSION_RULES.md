@@ -11,6 +11,7 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 - GCP: `jp-saas-producao` | GCS: `janio-pontes-saas-docs-us`
 - Cloud Run: `jp-saas-app` (us-east1, port 8080, 2 workers, max 10 inst)
 - Cloud SQL: `jp-saas-producao:us-east1:jpsaas-db-us` (PostgreSQL, user: `app_user`, db: `postgres`, via unix socket)
+- VM Secundária (Chatwoot & Typebot): `chatwoot-server-us` (us-east1-c, e2-medium). Acesso via `gcloud compute ssh chatwoot-server-us --zone=us-east1-c --project=jp-saas-producao`. Deploy via Docker Compose nativo (containers `janiopontes-rails-1`, `typebot-typebot-builder-1`, etc).
 - Domínio: `app.janiopontes.com.br` (Firebase Hosting -> Cloud Run) | Chatwoot: `chat.janiopontes.com.br`
 - SA: `jpsaas-backend@jp-saas-producao.iam.gserviceaccount.com`
 - Secrets: `JPSAAS_DB_PASSWORD`, `JPSAAS_SECRET_KEY`, `JPSAAS_GOOGLE_CLIENT_SECRET`, `JPSAAS_GCP_CREDENTIALS`

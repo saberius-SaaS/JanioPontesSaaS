@@ -70,6 +70,7 @@
         <ul class="space-y-3 text-sm text-slate-600">
             <li class="flex items-start gap-2"><i class="fa-solid fa-cloud text-slate-400 mt-1 w-4"></i> <span><strong>Projeto GCP:</strong> <code>jp-saas-producao</code></span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-server text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Run:</strong> Serviço <code>jp-saas-app</code> (us-east1)</span></li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-server text-slate-400 mt-1 w-4"></i> <span><strong>Compute Engine (VM):</strong> Instância <code>chatwoot-server-us</code> (us-east1-c) — Hospeda o Chatwoot e Typebot nativamente via Docker Compose.</span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-database text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud SQL:</strong> Instância <code>jpsaas-db-us</code> (us-east1)</span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-hard-drive text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Storage (GCS):</strong> Bucket <code>janio-pontes-saas-docs-us</code></span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-globe text-slate-400 mt-1 w-4"></i> <span><strong>Firebase Hosting:</strong> Conectado ao Cloud Run para gerenciar o domínio.</span></li>
@@ -86,7 +87,7 @@
         <ul class="space-y-2 text-sm text-slate-600 ml-5 list-decimal mb-4">
             <li>Administrador e Proprietário (Owner) no <strong>Google Cloud (IAM)</strong> do projeto <code>jp-saas-producao</code>. Estão configurados como proprietários o e-mail principal (janiopontes@janiopontes.com.br) e o e-mail de contingência oficial (<code>tecnologia@janiopontes.com.br</code>).</li>
             <li>Acesso Técnico/Administrativo ao <strong>Registro.br</strong> (domínio janiopontes.com.br). O acesso de contingência está vinculado ao ID <strong>JAPTE25</strong>.</li>
-            <li>Acesso Root (Administrador) na plataforma do <strong>Chatwoot</strong> (utilizando a conta tecnologia@janiopontes.com.br).</li>
+            <li>Acesso Root (Administrador) na plataforma do <strong>Chatwoot</strong> (utilizando a conta tecnologia@janiopontes.com.br). O servidor pode ser acessado via terminal com: <code class="bg-slate-100 px-1 py-0.5 rounded text-xs">gcloud compute ssh chatwoot-server-us --zone=us-east1-c --project=jp-saas-producao</code>.</li>
             <li>Acesso ao provedor onde o <strong>Código Fonte</strong> está hospedado (Google Drive / Repositório Git).</li>
         </ul>
         
