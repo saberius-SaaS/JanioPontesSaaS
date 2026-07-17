@@ -85,6 +85,7 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
     
     novas = 0
     atualizadas = 0
+    cache_inseridas = set()
     
     for cli in clientes:
         exc_str = normalize(cli.excecoes)
@@ -123,6 +124,10 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                 
                 dt_legal = calcular_data_complexa(inicio_mes, reg.vencimento_legal, reg.desloca, reg.antecipa_fds) if reg.vencimento_legal else dt_prazo
                 
+                chave_cache = (tenant_id, mes_ano_ref, cli.cliente, reg.obrigacao)
+                if chave_cache in cache_inseridas:
+                    continue
+
                 tarefa_existente = db.query(models.Tarefa).filter(
                     models.Tarefa.tenant_id == tenant_id,
                     models.Tarefa.mes_ano == mes_ano_ref,
@@ -168,6 +173,7 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                         nivel=cli.nivel
                     )
                     db.add(nova_tarefa)
+                    cache_inseridas.add(chave_cache)
                     novas += 1
                 else:
                     if tarefa_existente.status in ["PENDENTE", "ATRASADO"]:
