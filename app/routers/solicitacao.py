@@ -180,6 +180,16 @@ async def concluir_solicitacao(
     return RedirectResponse(url="/solicitacoes", status_code=303)
 
 
+@router.get("/solicitacoes/download")
+async def solicitacoes_download(
+    url: str,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_login)
+):
+    from app.core.storage_service import storage_service
+    fresh_url = storage_service.refresh_signed_url(url)
+    return RedirectResponse(url=fresh_url, status_code=302)
+
 @router.get("/s/{id_legado}", response_class=HTMLResponse)
 async def ver_solicitacao_publica(
     request: Request,

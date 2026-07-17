@@ -276,16 +276,26 @@ async def root(
     entregues = entregues_ativas + entregues_historico
 
     # Risco Legal: Tarefas não entregues (PENDENTE, REVISAO, etc) com vencimento_legal ou interno vencidos
-    atrasadas = db.query(models.Tarefa).filter(
+    filtro_atrasadas_base = [
         models.Tarefa.tenant_id == current_user.tenant_id,
-        models.Tarefa.status.notin_(['ENTREGUE']),
-        or_(
-            models.Tarefa.vencimento < hoje,
-            models.Tarefa.vencimento_legal < hoje
-        ),
-        *filtro_depto,
-        *filtro_periodo
+        models.Tarefa.status.notin_(['ENTREGUE'])
+    ] + filtro_depto + filtro_periodo
+
+    atrasadas_legal = db.query(models.Tarefa).filter(
+        *filtro_atrasadas_base,
+        models.Tarefa.vencimento_legal < hoje
     ).count()
+
+    atrasadas_interno = db.query(models.Tarefa).filter(
+        *filtro_atrasadas_base,
+        models.Tarefa.vencimento < hoje,
+        or_(
+            models.Tarefa.vencimento_legal >= hoje,
+            models.Tarefa.vencimento_legal == None
+        )
+    ).count()
+
+    atrasadas = atrasadas_legal + atrasadas_interno
 
     
     # Protocolos pendentes de leitura foram movidos para o endpoint /api/badges
@@ -396,6 +406,8 @@ async def root(
         "pendentes": pendentes,
         "entregues": entregues,
         "atrasadas": atrasadas,
+        "atrasadas_legal": atrasadas_legal,
+        "atrasadas_interno": atrasadas_interno,
         "desempenho_setorial": desempenho_setorial,
         "ranking_equipe": ranking_equipe,
         "departamentos": departamentos_lista,

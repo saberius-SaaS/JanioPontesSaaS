@@ -125,7 +125,7 @@
                                     {% set lnk = s.pedido.split('[ARQUIVO ANEXADO]:')[1].strip() %}
                                     <div class="font-bold text-slate-400 uppercase tracking-widest text-[9px] mb-1">Anexo</div>
                                     <div>
-                                        <a href="{{ lnk }}" target="_blank" class="inline-flex items-center justify-center gap-1.5 w-full bg-emerald-50 text-emerald-600 border border-emerald-100 px-3 py-2 rounded-lg font-bold hover:bg-emerald-500 hover:text-white transition-colors">
+                                        <a href="/solicitacoes/download?url={{ lnk | urlencode }}" target="_blank" class="inline-flex items-center justify-center gap-1.5 w-full bg-emerald-50 text-emerald-600 border border-emerald-100 px-3 py-2 rounded-lg font-bold hover:bg-emerald-500 hover:text-white transition-colors">
                                             <i class="fa-solid fa-download"></i> Baixar Arquivo Anexado
                                         </a>
                                     </div>

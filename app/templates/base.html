@@ -564,6 +564,9 @@
             <div class="bg-red-50 text-red-500 p-2.5 rounded-xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
           </div>
           <p class="text-3xl font-extrabold text-slate-800 kpi-value">{{ atrasadas }}</p>
+          {% if atrasadas_legal is defined %}
+          <p class="text-[10px] text-slate-400 mt-1 font-medium">{% if atrasadas_legal > 0 %}{{ atrasadas_legal }} atraso legal{% else %}atraso interno{% endif %}</p>
+          {% endif %}
         </div>
 
       </div>
