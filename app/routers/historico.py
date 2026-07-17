@@ -15,6 +15,7 @@ templates = Jinja2Templates(directory="app/templates")
 async def list_historico(
     request: Request,
     mes: str = Query(default="", description="Filtro por mes_ano"),
+    q: str = Query(default="", description="Busca por cliente ou obrigacao"),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -38,6 +39,14 @@ async def list_historico(
     
     if mes:
         query = query.filter(models.HistoricoTarefa.mes_ano == mes)
+        
+    if q:
+        from sqlalchemy import or_
+        query = query.filter(or_(
+            models.HistoricoTarefa.cliente.ilike(f"%{q}%"),
+            models.HistoricoTarefa.obrigacao.ilike(f"%{q}%"),
+            models.HistoricoTarefa.protocolo.ilike(f"%{q}%")
+        ))
     
     historicos_raw = query.order_by(models.HistoricoTarefa.criado_em.desc()).limit(300).all()
     
@@ -67,12 +76,21 @@ async def list_historico(
     ).distinct().all()
     meses = sorted(set(m[0] for m in meses_raw if m[0]), reverse=True)
 
+    is_htmx = request.headers.get("hx-request") == "true"
+    if is_htmx:
+        return templates.TemplateResponse(request=request, name="partials/historico_list.html", context={
+            "request": request,
+            "user": current_user,
+            "historicos": historicos,
+        })
+
     return templates.TemplateResponse(request=request, name="historico.html", context={
         "request": request,
         "user": current_user,
         "historicos": historicos,
         "meses": meses,
         "mes_selecionado": mes,
+        "q": q,
         "chatwoot_token": getattr(request.state, "chatwoot_token", ""),
         "chatwoot_base_url": getattr(request.state, "chatwoot_base_url", "")
     })
