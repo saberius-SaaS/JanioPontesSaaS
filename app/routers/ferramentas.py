@@ -136,8 +136,6 @@ async def trigger_comunicado(
     </div>
     """
     else:
-        mensagem_html = mensagem.replace('\n', '<br>')
-
         corpo = f"""
     <div style="font-family: 'Inter', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
         <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
@@ -147,7 +145,7 @@ async def trigger_comunicado(
         <div style="background: white; padding: 30px; border-radius: 0 0 16px 16px; border: 1px solid #e2e8f0; border-top: none;">
             <p style="color: #334155; font-size: 14px; margin: 0 0 20px;">Prezado(a) Cliente,</p>
             <div style="background: #f1f5f9; padding: 20px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; color: #1e293b; line-height: 1.6;">
-                {mensagem_html}
+                {mensagem}
             </div>
             <div style="margin-top: 30px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px;">
                 <p style="color: #64748b; font-size: 12px; margin: 0; font-weight: bold;">Enviado por: {current_user.nome}</p>

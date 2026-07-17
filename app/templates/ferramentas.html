@@ -1,5 +1,16 @@
 {% extends "base.html" %}
 
+{% block head %}
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+<style>
+  #quill-editor { min-height: 180px; background: #f8fafc; border-radius: 0 0 8px 8px; font-size: 14px; }
+  #quill-editor .ql-editor { min-height: 180px; line-height: 1.7; }
+  .ql-toolbar.ql-snow { border-radius: 8px 8px 0 0; background: white; border-color: #e2e8f0; }
+  .ql-container.ql-snow { border-color: #e2e8f0; border-radius: 0 0 8px 8px; }
+  .ql-editor.ql-blank::before { font-style: normal; color: #94a3b8; }
+</style>
+{% endblock %}
+
 {% block page_title %}Ferramentas (Admin){% endblock %}
 
 {% block hero_title %}Painel de Ferramentas e Rotinas{% endblock %}
@@ -88,7 +99,8 @@
 
             <div id="campo-texto">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Mensagem</label>
-                <textarea name="mensagem" required rows="4" placeholder="Escreva o comunicado aqui..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+                <input type="hidden" name="mensagem" id="mensagem-hidden">
+                <div id="quill-editor"></div>
             </div>
 
             <div id="campo-imagem" style="display: none;">
@@ -107,18 +119,53 @@
 
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
 <script>
+// Quill Rich Text Editor
+const quill = new Quill('#quill-editor', {
+    theme: 'snow',
+    placeholder: 'Escreva o comunicado aqui...',
+    modules: {
+        toolbar: [
+            ['bold', 'italic', 'underline', 'strike'],
+            [{ 'header': [1, 2, 3, false] }],
+            [{ 'align': [] }],
+            [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+            [{ 'color': [] }, { 'background': [] }],
+            ['link'],
+            ['clean']
+        ]
+    }
+});
+
+// Form submission: copy Quill HTML to hidden input
+const form = document.querySelector('form[action="/ferramentas/comunicado"]');
+form.addEventListener('submit', function(e) {
+    const html = quill.root.innerHTML;
+    const isEmpty = quill.getText().trim().length === 0;
+    const tipo = document.querySelector('input[name="tipo"]:checked').value;
+
+    if (tipo === 'texto' && isEmpty) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert('Por favor, escreva a mensagem do comunicado.');
+        return false;
+    }
+    document.getElementById('mensagem-hidden').value = html;
+}, true);
+
+// Toggle Texto / Imagem
 document.querySelectorAll('input[name="tipo"]').forEach(r => {
     r.addEventListener('change', function() {
         const img = this.value === 'imagem';
         document.getElementById('campo-texto').style.display = img ? 'none' : '';
         document.getElementById('campo-imagem').style.display = img ? '' : 'none';
-        const ta = document.querySelector('textarea[name="mensagem"]');
         const fi = document.querySelector('input[name="imagem"]');
-        if (ta) ta.required = !img;
         if (fi) fi.required = img;
     });
 });
+
+// Image preview
 const fi = document.querySelector('input[name="imagem"]');
 if (fi) fi.addEventListener('change', function() {
     const p = document.getElementById('preview-imagem');
