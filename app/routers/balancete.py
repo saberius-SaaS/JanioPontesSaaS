@@ -18,7 +18,13 @@ async def list_balancetes(request: Request, db: Session = Depends(get_db), curre
         return RedirectResponse(url="/", status_code=303)
         
     clientes = db.query(Cliente).filter(Cliente.tenant_id == current_user.tenant_id, Cliente.status == 'ATIVO').order_by(Cliente.cliente).all()
-    balancetes = db.query(BalanceteAnalise).filter(BalanceteAnalise.tenant_id == current_user.tenant_id).order_by(BalanceteAnalise.mes_ano.desc()).all()
+    from sqlalchemy import func
+    balancetes = db.query(BalanceteAnalise).filter(
+        BalanceteAnalise.tenant_id == current_user.tenant_id
+    ).order_by(
+        func.substr(BalanceteAnalise.mes_ano, 4, 4).desc(),
+        func.substr(BalanceteAnalise.mes_ano, 1, 2).desc()
+    ).all()
     
     # Supondo que templates seja importado, mas como estamos no router precisamos do jinja2 ou passar para o main.
     # Assumindo que request.app.state.templates ou similar está configurado ou importamos localmente.
