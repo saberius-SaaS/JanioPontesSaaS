@@ -121,14 +121,33 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
     if not balancete:
         raise HTTPException(status_code=404, detail="Balancete não encontrado")
         
-    # Extrair dados para a IA
-    dados = {
-        "Faturamento Bruto": float(balancete.receita_bruta),
-        "EBITDA": float(balancete.ebitda) if balancete.ebitda else 0.0,
-        "Margem EBITDA": float(balancete.margem_ebitda) if balancete.margem_ebitda else 0.0,
-        "Lucro Liquido": float(balancete.lucro_liquido),
-        "Patrimonio Liquido": float(balancete.patrimonio_liquido)
-    }
+    # Extrair dados COMPLETOS para a IA (Econômico, Financeiro e Operacional)
+    def extract_full_data(b_obj):
+        return {
+            "mes_ano": b_obj.mes_ano,
+            "Operacional": {
+                "Faturamento Bruto": float(b_obj.receita_bruta),
+                "Deducoes/Impostos": float(b_obj.deducoes_impostos),
+                "Custos (CMV/CPV)": float(b_obj.cmv),
+                "Despesas Operacionais": float(b_obj.despesas_operacionais),
+                "Despesas de Pessoal": float(b_obj.despesas_pessoal),
+            },
+            "Economico": {
+                "Resultado Financeiro": float(b_obj.resultado_financeiro),
+                "EBITDA": float(b_obj.ebitda) if b_obj.ebitda else 0.0,
+                "Margem EBITDA": float(b_obj.margem_ebitda) if b_obj.margem_ebitda else 0.0,
+                "Lucro Liquido": float(b_obj.lucro_liquido)
+            },
+            "Financeiro": {
+                "Saldo em Caixa": float(b_obj.saldo_caixa),
+                "Ativo Circulante": float(b_obj.ativo_circulante),
+                "Passivo Circulante": float(b_obj.passivo_circulante),
+                "Patrimonio Liquido": float(b_obj.patrimonio_liquido),
+                "Liquidez Corrente": float(b_obj.liquidez_corrente) if b_obj.liquidez_corrente else 0.0
+            }
+        }
+        
+    dados = extract_full_data(balancete)
     
     # Buscar todos os balancetes do cliente para montar o histórico e fazer validação em cascata
     from sqlalchemy import func
@@ -155,13 +174,7 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
         
         # Para meses anteriores ao atual
         if b_key < current_key:
-            historico.append({
-                "mes_ano": b.mes_ano,
-                "Faturamento Bruto": float(b.receita_bruta),
-                "EBITDA": float(b.ebitda) if b.ebitda else 0.0,
-                "Margem EBITDA": float(b.margem_ebitda) if b.margem_ebitda else 0.0,
-                "Lucro Liquido": float(b.lucro_liquido)
-            })
+            historico.append(extract_full_data(b))
             
             # Validação em cascata: aprova os rascunhos antigos automaticamente
             if not b.disponibilizado_cliente:
