@@ -553,10 +553,10 @@ async def finalizar_tarefa(
     links_gerados = []
     arquivos_tentados = 0
     
+    erros_upload = []
+    
     if lista_arquivos:
         for arq in lista_arquivos:
-            # Duck-typing: form.getlist() retorna starlette.datastructures.UploadFile,
-            # que NÃO é isinstance de fastapi.UploadFile. Usamos hasattr para aceitar ambos.
             fname = getattr(arq, 'filename', None)
             has_read = hasattr(arq, 'read')
             logger.warning(f"[DEBUG GCS] Processando: has_read={has_read}, filename='{fname}', type={type(arq).__name__}")
@@ -568,8 +568,10 @@ async def finalizar_tarefa(
                     if url and "ERRO" not in url:
                         links_gerados.append(url)
                     else:
+                        erros_upload.append(url)
                         logger.error(f"[GCS FALHA] Upload retornou erro: {url}")
                 except Exception as e:
+                    erros_upload.append(str(e))
                     logger.error(f"Falha ao subir arquivo {fname}: {str(e)}")
             else:
                 logger.warning(f"[DEBUG GCS] Arquivo ignorado: has_read={has_read}, fname='{fname}'")
@@ -579,9 +581,10 @@ async def finalizar_tarefa(
     logger.warning(f"[DEBUG RESULTADO] links_gerados: {len(links_gerados)}")
     
     if arquivos_tentados > 0 and len(links_gerados) == 0:
+        detalhe_erro = erros_upload[0] if erros_upload else "Erro desconhecido."
         return JSONResponse(content={
             "success": False, 
-            "message": "Falha de conexão com a nuvem ao anexar os arquivos. A tarefa NÃO foi finalizada. Por favor, tente novamente."
+            "message": f"Falha de conexão com a nuvem. Detalhe: {detalhe_erro}"
         })
     
     if precisa_revisao and not links_gerados:
