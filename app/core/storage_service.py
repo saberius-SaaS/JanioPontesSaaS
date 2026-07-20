@@ -35,6 +35,17 @@ class StorageService:
             
         from google.cloud import storage
         from google.oauth2 import service_account
+        import json
+        
+        gcp_creds_env = os.getenv("JPSAAS_GCP_CREDENTIALS")
+        if gcp_creds_env:
+            try:
+                creds_dict = json.loads(gcp_creds_env)
+                self._credentials = service_account.Credentials.from_service_account_info(creds_dict)
+                self._client = storage.Client(credentials=self._credentials)
+                return self._client
+            except Exception as e:
+                logger.error(f"[GCS] Erro ao carregar credenciais da variavel de ambiente: {e}")
         
         if os.path.exists(CREDENTIALS_FILE):
             self._credentials = service_account.Credentials.from_service_account_file(CREDENTIALS_FILE)
