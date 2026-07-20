@@ -565,7 +565,7 @@ async def finalizar_tarefa(
                 try:
                     url = await storage_service.upload_file(arq, cliente_nome=tarefa.cliente)
                     logger.warning(f"[DEBUG GCS] Resultado upload: url='{url[:80] if url else 'None'}...'")
-                    if url and "ERRO" not in url:
+                    if url and not url.startswith("ERRO:"):
                         links_gerados.append(url)
                     else:
                         erros_upload.append(url)
