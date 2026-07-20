@@ -551,6 +551,7 @@ async def finalizar_tarefa(
     
     # Upload dos arquivos no Google Cloud Storage (GCS)
     links_gerados = []
+    arquivos_tentados = 0
     
     if lista_arquivos:
         for arq in lista_arquivos:
@@ -560,6 +561,7 @@ async def finalizar_tarefa(
             has_read = hasattr(arq, 'read')
             logger.warning(f"[DEBUG GCS] Processando: has_read={has_read}, filename='{fname}', type={type(arq).__name__}")
             if has_read and fname:
+                arquivos_tentados += 1
                 try:
                     url = await storage_service.upload_file(arq, cliente_nome=tarefa.cliente)
                     logger.warning(f"[DEBUG GCS] Resultado upload: url='{url[:80] if url else 'None'}...'")
@@ -575,6 +577,12 @@ async def finalizar_tarefa(
         logger.warning("[DEBUG GCS] lista_arquivos está vazia, nenhum upload tentado")
                     
     logger.warning(f"[DEBUG RESULTADO] links_gerados: {len(links_gerados)}")
+    
+    if arquivos_tentados > 0 and len(links_gerados) == 0:
+        return JSONResponse(content={
+            "success": False, 
+            "message": "Falha de conexão com a nuvem ao anexar os arquivos. A tarefa NÃO foi finalizada. Por favor, tente novamente."
+        })
     
     if precisa_revisao and not links_gerados:
         return JSONResponse(content={
@@ -730,26 +738,48 @@ async def aprovar_revisao(
     email_destino = obter_email_cliente(db, current_user.tenant_id, tarefa.cliente, tarefa.departamento, tarefa.obrigacao)
     acao = (tarefa.acao or "").upper()
     
+    # Busca o protocolo associado
+    protocolo_obj = db.query(models.Protocolo).filter(
+        models.Protocolo.tenant_id == current_user.tenant_id,
+        models.Protocolo.protocolo == tarefa.protocolo
+    ).first()
+    
     try:
         if email_destino and "ARQUIVAR" not in acao:
-            tem_portal = False
-            cliente_obj = db.query(models.Cliente).filter(
-                models.Cliente.tenant_id == current_user.tenant_id,
-                models.Cliente.cliente == tarefa.cliente
-            ).first()
-            if cliente_obj and getattr(cliente_obj, "chaves_acesso", None):
-                try:
-                    chaves = json.loads(cliente_obj.chaves_acesso)
-                    if email_destino.lower() in chaves:
-                        tem_portal = True
-                except Exception:
-                    pass
+            deve_enviar = True
+            links_documentos = None
+            
+            if protocolo_obj and protocolo_obj.link_arquivo:
+                import re
+                base_link = re.sub(r'\[.*?\]', '', protocolo_obj.link_arquivo).strip()
+                links_extraidos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
+                if links_extraidos:
+                    links_documentos = links_extraidos
 
-            await enviar_notificacao_entrega(
-                tarefa, tarefa.protocolo or "N/A", email_destino,
-                current_user.nome,
-                cliente_tem_portal=tem_portal
-            )
+            if "ENVIAR" in acao and not links_documentos:
+                deve_enviar = False
+                logger.warning(f"[SEM ENVIO] {tarefa.obrigacao} ({tarefa.cliente}) aprovada mas sem links de arquivo. E-mail bloqueado.")
+
+            if deve_enviar:
+                tem_portal = False
+                cliente_obj = db.query(models.Cliente).filter(
+                    models.Cliente.tenant_id == current_user.tenant_id,
+                    models.Cliente.cliente == tarefa.cliente
+                ).first()
+                if cliente_obj and getattr(cliente_obj, "chaves_acesso", None):
+                    try:
+                        chaves = json.loads(cliente_obj.chaves_acesso)
+                        if email_destino.lower() in chaves:
+                            tem_portal = True
+                    except Exception:
+                        pass
+    
+                await enviar_notificacao_entrega(
+                    tarefa, tarefa.protocolo or "N/A", email_destino,
+                    current_user.nome,
+                    links_documentos=links_documentos,
+                    cliente_tem_portal=tem_portal
+                )
     except Exception as e:
         logger.error(f"[EMAIL ERRO APROVACAO] {str(e)}")
         
@@ -773,12 +803,8 @@ async def aprovar_revisao(
     db.add(historico)
     
     # Atualizar o status do Protocolo associado
-    protocolo = db.query(models.Protocolo).filter(
-        models.Protocolo.tenant_id == current_user.tenant_id,
-        models.Protocolo.protocolo == tarefa.protocolo
-    ).first()
-    if protocolo:
-        protocolo.status_envio = "ENVIADO"
+    if protocolo_obj:
+        protocolo_obj.status_envio = "ENVIADO"
     
     # Dispara workflow, se aplicável
     processar_workflow(db, tarefa)

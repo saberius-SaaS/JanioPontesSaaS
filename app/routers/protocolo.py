@@ -209,6 +209,11 @@ async def reenviar_protocolo(
     if not protocolo or not protocolo.email:
         return JSONResponse(status_code=400, content={"detail": "E-mail ou dados do protocolo não encontrados."})
     
+    if protocolo.acao and "ENVIAR" in protocolo.acao.upper():
+        links = _extrair_links(protocolo.link_arquivo)
+        if not links:
+            return HTMLResponse(content='<span class="text-[9px] font-black uppercase text-red-600 bg-red-50 px-2 py-0.5 rounded-md border border-red-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Bloqueado: Sem Arquivo</span>')
+    
     corpo_html = f"""
     <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
         <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
