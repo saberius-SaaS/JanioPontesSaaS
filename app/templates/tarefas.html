@@ -99,7 +99,7 @@
         {% set acao = (t.acao or 'ENVIAR')|upper %}
         <div class="task-card flex items-center justify-between p-2.5 bg-white border border-slate-100 rounded-lg shadow-sm hover:shadow hover:bg-slate-50 transition group cursor-pointer border-l-4 {% if t.status == 'ATRASADO' %}border-l-red-500{% elif 'COMUNICAR' in acao %}border-l-indigo-500{% elif 'ARQUIVAR' in acao %}border-l-slate-400{% elif 'AUDITAR' in acao %}border-l-amber-400{% else %}border-l-emerald-500{% endif %}"
              id="row-{{ t.id }}"
-             onclick="abrirModal('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}', '{{ t.acao or 'ENVIAR' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.precisa_revisao_flag }}')">
+             onclick="abrirModal('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}', '{{ t.acao or 'ENVIAR' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.precisa_revisao_flag }}', {{ t.notas_validacao | tojson | default('null') }})">
             
             <div class="flex-1 min-w-0 flex items-center justify-between gap-4">
                 <!-- Info Principal: Cliente -->
@@ -254,6 +254,17 @@
                 <textarea id="txtComunicar" rows="4" placeholder="Digite a mensagem que será enviada ao cliente por e-mail..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 transition-shadow resize-none"></textarea>
             </div>
 
+            <!-- Notas de Validação (se tarefa rejeitada retornou com notas) -->
+            <div id="areaNotasRevisao" class="hidden bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div class="flex items-start gap-3">
+                    <i class="fa-solid fa-note-sticky text-amber-500 mt-0.5"></i>
+                    <div class="flex-1">
+                        <p class="text-xs font-bold text-amber-700 uppercase tracking-wider mb-2">Notas do Revisor</p>
+                        <div class="text-sm text-amber-900 leading-relaxed" id="notasRevisaoConteudo" style="font-size: 13px; line-height: 1.6;"></div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Área de Validação Dupla -->
             <div id="areaValidacaoDupla" class="hidden bg-red-50 border border-red-200 rounded-lg p-4 mt-2">
                 <div class="flex items-start gap-3">
@@ -343,8 +354,8 @@ async function salvarEditAvulsa(e) {
     }
 }
 
-function abrirModal(id, cliente, obrigacao, vencimento, acao, depto, mesAno, revisaoFlag) {
-    tarefaAtual = { id, cliente, obrigacao, vencimento, acao: acao.toUpperCase(), depto, mesAno, revisaoFlag };
+function abrirModal(id, cliente, obrigacao, vencimento, acao, depto, mesAno, revisaoFlag, notasValidacao) {
+    tarefaAtual = { id, cliente, obrigacao, vencimento, acao: acao.toUpperCase(), depto, mesAno, revisaoFlag, notasValidacao };
     
     document.getElementById('modalCliente').textContent = cliente;
     document.getElementById('modalObrigacao').textContent = obrigacao;
@@ -444,6 +455,17 @@ function abrirModal(id, cliente, obrigacao, vencimento, acao, depto, mesAno, rev
     document.getElementById('txtComunicar').value = '';
     document.getElementById('modalFeedback').className = 'hidden';
     btn.disabled = false;
+
+    // Notas de validação (se tarefa rejeitada voltou com notas)
+    const areaNotas = document.getElementById('areaNotasRevisao');
+    const notasDiv = document.getElementById('notasRevisaoConteudo');
+    if (tarefaAtual.notasValidacao) {
+        notasDiv.innerHTML = tarefaAtual.notasValidacao;
+        areaNotas.classList.remove('hidden');
+    } else {
+        areaNotas.classList.add('hidden');
+        notasDiv.innerHTML = '';
+    }
     
     // Abrir com animação
     const modal = document.getElementById('modalTarefa');

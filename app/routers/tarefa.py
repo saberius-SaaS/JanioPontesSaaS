@@ -282,7 +282,9 @@ async def list_revisoes(request: Request, db: Session = Depends(get_db), current
         models.Protocolo,
         models.RegraObrigacao.revisao,
         models.Tarefa.mes_ano.label('t_mes_ano'),
-        models.HistoricoTarefa.mes_ano.label('h_mes_ano')
+        models.HistoricoTarefa.mes_ano.label('h_mes_ano'),
+        models.Tarefa.notas_validacao.label('t_notas'),
+        models.HistoricoTarefa.notas_validacao.label('h_notas')
     ).outerjoin(
         models.RegraObrigacao,
         (models.RegraObrigacao.tenant_id == models.Protocolo.tenant_id) &
@@ -300,13 +302,14 @@ async def list_revisoes(request: Request, db: Session = Depends(get_db), current
     ).order_by(models.Protocolo.data.desc()).limit(30).all()
 
     validadas = []
-    for p, rev, t_mes, h_mes in validadas_raw:
+    for p, rev, t_mes, h_mes, t_notas, h_notas in validadas_raw:
         link = p.link_arquivo or ""
         obs_match = re.search(r'\[(.*?)\]', link)
         p.justificativa = obs_match.group(1) if obs_match else ""
         base_link = re.sub(r'\[.*?\]', '', link).strip()
         p.arquivos_anexos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
         p.mes_ano_ref = t_mes or h_mes or "N/A"
+        p.notas_html = h_notas or t_notas or ""
         
         if p.status_envio == 'ENVIADO':
             p.resultado_validacao = 'APROVADA'
@@ -316,6 +319,7 @@ async def list_revisoes(request: Request, db: Session = Depends(get_db), current
             p.resultado_validacao = p.status_envio
             
         validadas.append(p)
+
     
     return templates.TemplateResponse(request=request, name="revisoes.html", context={
         "request": request,
@@ -706,6 +710,9 @@ async def aprovar_revisao(
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         raise HTTPException(status_code=403, detail="Apenas administradores podem aprovar tarefas.")
 
+    form = await request.form()
+    notas_validacao = form.get("notas_validacao", "").strip() or None
+
     tarefa = db.query(models.Tarefa).filter(
         models.Tarefa.id == tarefa_id,
         models.Tarefa.tenant_id == current_user.tenant_id,
@@ -715,6 +722,10 @@ async def aprovar_revisao(
     if not tarefa:
         raise HTTPException(status_code=404, detail="Tarefa em revisão não encontrada")
     
+    # Salvar notas de validação na tarefa
+    if notas_validacao:
+        tarefa.notas_validacao = notas_validacao
+
     # Ao aprovar, dispara o e-mail que ficou pendente
     email_destino = obter_email_cliente(db, current_user.tenant_id, tarefa.cliente, tarefa.departamento, tarefa.obrigacao)
     acao = (tarefa.acao or "").upper()
@@ -756,7 +767,8 @@ async def aprovar_revisao(
         acao=tarefa.acao,
         responsavel=tarefa.responsavel,
         id_controle=tarefa.id_controle,
-        vencimento_legal=tarefa.vencimento_legal
+        vencimento_legal=tarefa.vencimento_legal,
+        notas_validacao=tarefa.notas_validacao
     )
     db.add(historico)
     
@@ -785,6 +797,9 @@ async def rejeitar_revisao(
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         raise HTTPException(status_code=403, detail="Apenas administradores podem rejeitar tarefas.")
 
+    form = await request.form()
+    notas_validacao = form.get("notas_validacao", "").strip() or None
+
     tarefa = db.query(models.Tarefa).filter(
         models.Tarefa.id == tarefa_id,
         models.Tarefa.tenant_id == current_user.tenant_id,
@@ -793,6 +808,10 @@ async def rejeitar_revisao(
     
     if not tarefa:
         raise HTTPException(status_code=404, detail="Tarefa em revisão não encontrada")
+
+    # Salvar notas de validação na tarefa
+    if notas_validacao:
+        tarefa.notas_validacao = notas_validacao
 
     # Atualizar o status do Protocolo associado para REJEITADO
     protocolo = db.query(models.Protocolo).filter(

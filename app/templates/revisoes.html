@@ -1,5 +1,19 @@
 {% extends "base.html" %}
 
+{% block head %}
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+<style>
+  .quill-rev { min-height: 100px; background: #f8fafc; border-radius: 0 0 8px 8px; font-size: 13px; }
+  .quill-rev .ql-editor { min-height: 100px; line-height: 1.6; }
+  .ql-toolbar.ql-snow { border-radius: 8px 8px 0 0; background: white; border-color: #e2e8f0; }
+  .ql-container.ql-snow { border-color: #e2e8f0; border-radius: 0 0 8px 8px; }
+  .ql-editor.ql-blank::before { font-style: normal; color: #94a3b8; }
+  .notas-preview { font-size: 13px; line-height: 1.6; color: #334155; }
+  .notas-preview p { margin: 0 0 4px; }
+  .notas-preview ul, .notas-preview ol { margin: 4px 0; padding-left: 20px; }
+</style>
+{% endblock %}
+
 {% block page_title %}Revisão de Tarefas{% endblock %}
 
 {% block hero_title %}Revisão de Entregas{% endblock %}
@@ -52,16 +66,12 @@
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 flex justify-end gap-2">
-                        <form action="/tarefas/{{ r.id }}/aprovar" method="POST" class="inline m-0">
-                            <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
-                                <i class="fa-solid fa-check mr-1"></i> Aprovar
-                            </button>
-                        </form>
-                        <form action="/tarefas/{{ r.id }}/rejeitar" method="POST" class="inline m-0">
-                            <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
-                                <i class="fa-solid fa-xmark mr-1"></i> Rejeitar
-                            </button>
-                        </form>
+                        <button type="button" onclick="abrirModalValidacao('{{ r.id }}', 'aprovar', '{{ r.cliente | replace(\"'\", \"\\\\'\" ) }}', '{{ r.obrigacao | replace(\"'\", \"\\\\'\" ) }}')" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                            <i class="fa-solid fa-check mr-1"></i> Aprovar
+                        </button>
+                        <button type="button" onclick="abrirModalValidacao('{{ r.id }}', 'rejeitar', '{{ r.cliente | replace(\"'\", \"\\\\'\" ) }}', '{{ r.obrigacao | replace(\"'\", \"\\\\'\" ) }}')" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                            <i class="fa-solid fa-xmark mr-1"></i> Rejeitar
+                        </button>
                     </td>
                 </tr>
                 {% else %}
@@ -88,6 +98,7 @@
                     <th class="px-4 py-3">Obrigação</th>
                     <th class="px-4 py-3">Protocolo</th>
                     <th class="px-4 py-3">Resultado</th>
+                    <th class="px-4 py-3">Notas</th>
                     <th class="px-4 py-3 text-right rounded-tr-lg">Data Validação</th>
                 </tr>
             </thead>
@@ -109,17 +120,178 @@
                             <span class="text-slate-600 bg-slate-100 px-2 py-1 rounded-md">{{ v.resultado_validacao }}</span>
                         {% endif %}
                     </td>
+                    <td class="px-4 py-3 text-xs">
+                        {% if v.notas_html %}
+                            <button type="button" onclick="verNotas(this)" data-notas="{{ v.notas_html | e }}" class="text-indigo-600 hover:text-indigo-800 font-medium">
+                                <i class="fa-solid fa-note-sticky mr-1"></i> Ver notas
+                            </button>
+                        {% else %}
+                            <span class="text-slate-400">—</span>
+                        {% endif %}
+                    </td>
                     <td class="px-4 py-3 text-right text-xs text-slate-500">
                         {{ v.data.strftime('%d/%m/%Y %H:%M') if v.data else '-' }}
                     </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">Nenhuma validação recente encontrada.</td>
+                    <td colspan="7" class="px-4 py-8 text-center text-slate-400 text-sm">Nenhuma validação recente encontrada.</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+<!-- MODAL VALIDAÇÃO (Aprovar / Rejeitar com Notas) -->
+<div id="modalValidacao" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[90vh] m-auto transform scale-95 transition-transform duration-300" id="modalValContent">
+        <!-- Header -->
+        <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+            <div>
+                <h3 class="font-bold text-jp-navy uppercase tracking-widest text-sm" id="modalValTitle">
+                    <i class="fa-solid fa-check-double text-indigo-400 mr-2"></i> Validar Tarefa
+                </h3>
+                <p class="text-xs text-slate-400 mt-1" id="modalValSubtitle">—</p>
+            </div>
+            <button onclick="fecharModalValidacao()" class="text-slate-400 hover:text-red-500 transition-colors p-1">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Body -->
+        <div class="p-6">
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                <i class="fa-solid fa-note-sticky mr-1 text-amber-500"></i> Anotações da Validação (Opcional)
+            </label>
+            <input type="hidden" id="notasHidden">
+            <div id="quill-validacao" class="quill-rev"></div>
+        </div>
+
+        <!-- Footer -->
+        <form id="formValidacao" method="POST" class="p-5 border-t border-slate-100 bg-slate-50/30 flex justify-between items-center">
+            <input type="hidden" name="notas_validacao" id="formNotasInput">
+            <button type="button" onclick="fecharModalValidacao()" class="px-5 py-2 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors text-sm">
+                Cancelar
+            </button>
+            <button type="submit" id="btnConfirmVal" class="px-6 py-2.5 font-bold rounded-xl shadow-md transition-all text-sm flex items-center gap-2 text-white">
+                <i class="fa-solid fa-check"></i> Confirmar
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL VER NOTAS -->
+<div id="modalNotas" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[90vh] m-auto transform scale-95 transition-transform duration-300" id="modalNotasContent">
+        <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-sm">
+                <i class="fa-solid fa-note-sticky text-amber-500 mr-2"></i> Notas da Validação
+            </h3>
+            <button onclick="fecharModalNotas()" class="text-slate-400 hover:text-red-500 transition-colors p-1">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <div class="p-6 notas-preview" id="notasConteudo"></div>
+        <div class="p-4 border-t border-slate-100 bg-slate-50/30 flex justify-end">
+            <button onclick="fecharModalNotas()" class="px-5 py-2 bg-slate-100 text-slate-600 font-bold rounded-xl hover:bg-slate-200 text-sm">Fechar</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+<script>
+// Quill Editor para validação
+const quillVal = new Quill('#quill-validacao', {
+    theme: 'snow',
+    placeholder: 'Registre anotações sobre esta validação...',
+    modules: {
+        toolbar: [
+            ['bold', 'italic', 'underline'],
+            [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+            [{ 'color': [] }],
+            ['clean']
+        ]
+    }
+});
+
+let validacaoAtual = { id: null, tipo: null };
+
+function abrirModalValidacao(id, tipo, cliente, obrigacao) {
+    validacaoAtual = { id, tipo };
+    
+    const title = document.getElementById('modalValTitle');
+    const subtitle = document.getElementById('modalValSubtitle');
+    const btn = document.getElementById('btnConfirmVal');
+    const form = document.getElementById('formValidacao');
+    
+    subtitle.textContent = cliente + ' — ' + obrigacao;
+    
+    if (tipo === 'aprovar') {
+        title.innerHTML = '<i class="fa-solid fa-check-double text-emerald-500 mr-2"></i> Aprovar Tarefa';
+        btn.className = 'px-6 py-2.5 font-bold rounded-xl shadow-md transition-all text-sm flex items-center gap-2 text-white bg-emerald-500 hover:bg-emerald-600';
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Aprovar';
+        form.action = '/tarefas/' + id + '/aprovar';
+    } else {
+        title.innerHTML = '<i class="fa-solid fa-xmark text-red-500 mr-2"></i> Rejeitar Tarefa';
+        btn.className = 'px-6 py-2.5 font-bold rounded-xl shadow-md transition-all text-sm flex items-center gap-2 text-white bg-red-500 hover:bg-red-600';
+        btn.innerHTML = '<i class="fa-solid fa-xmark"></i> Rejeitar';
+        form.action = '/tarefas/' + id + '/rejeitar';
+    }
+    
+    // Reset editor
+    quillVal.setContents([]);
+    
+    // Abrir modal
+    const m = document.getElementById('modalValidacao');
+    const c = document.getElementById('modalValContent');
+    m.classList.remove('hidden');
+    setTimeout(() => { m.classList.remove('opacity-0'); c.classList.remove('scale-95'); }, 10);
+}
+
+function fecharModalValidacao() {
+    const m = document.getElementById('modalValidacao');
+    const c = document.getElementById('modalValContent');
+    m.classList.add('opacity-0');
+    c.classList.add('scale-95');
+    setTimeout(() => m.classList.add('hidden'), 300);
+}
+
+// Copiar HTML do Quill para o form antes de submeter
+document.getElementById('formValidacao').addEventListener('submit', function() {
+    const html = quillVal.root.innerHTML;
+    const isEmpty = quillVal.getText().trim().length === 0;
+    document.getElementById('formNotasInput').value = isEmpty ? '' : html;
+});
+
+// Ver Notas (tabela de validadas)
+function verNotas(btn) {
+    const html = btn.getAttribute('data-notas');
+    document.getElementById('notasConteudo').innerHTML = html;
+    
+    const m = document.getElementById('modalNotas');
+    const c = document.getElementById('modalNotasContent');
+    m.classList.remove('hidden');
+    setTimeout(() => { m.classList.remove('opacity-0'); c.classList.remove('scale-95'); }, 10);
+}
+
+function fecharModalNotas() {
+    const m = document.getElementById('modalNotas');
+    const c = document.getElementById('modalNotasContent');
+    m.classList.add('opacity-0');
+    c.classList.add('scale-95');
+    setTimeout(() => m.classList.add('hidden'), 300);
+}
+
+// Fechar modais com ESC
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        fecharModalValidacao();
+        fecharModalNotas();
+    }
+});
+</script>
 {% endblock %}

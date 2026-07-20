@@ -26,6 +26,7 @@ class Tarefa(TenantMixin, Base):
     id_controle = Column(String(50), nullable=False, unique=True, index=True, comment="Identificador único da tarefa")
     nivel = Column(Integer, nullable=True, default=1, comment="Prioridade (1-5)")
     vencimento_legal = Column(Date, nullable=True, comment="Data legal original do vencimento")
+    notas_validacao = Column(Text, nullable=True, comment="Anotações do admin na aprovação/rejeição")
 
 
 class Protocolo(TenantMixin, Base):
@@ -73,6 +74,7 @@ class HistoricoTarefa(TenantMixin, Base):
     # --- Colunas 13-14 (extras do histórico) ---
     status_envio = Column(String(50), nullable=True, comment="Copiado de DB_PROTOCOLOS")
     conf_recto = Column(String(100), nullable=True, comment="Confirmação de recebimento")
+    notas_validacao = Column(Text, nullable=True, comment="Anotações do admin na aprovação/rejeição")
 
 
 class Solicitacao(TenantMixin, Base):
