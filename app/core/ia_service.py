@@ -6,7 +6,7 @@ def _get_genai():
     """Lazy import do google.generativeai para não quebrar testes quando o pacote não está instalado."""
     import google.generativeai as genai
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(override=True)
     
     api_key = os.getenv("GEMINI_API_KEY", "")
     if api_key:

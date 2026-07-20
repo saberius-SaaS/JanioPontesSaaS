@@ -731,6 +731,7 @@ async def portal_analise_financeira(
 ):
     cliente_nome = cliente_data["cliente"]
     tenant_id = cliente_data["tenant_id"]
+    email_usuario = cliente_data.get("email_usuario", "")
 
 
     try:
