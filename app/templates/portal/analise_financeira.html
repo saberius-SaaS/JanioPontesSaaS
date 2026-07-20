@@ -208,9 +208,12 @@
                     </table>
                 </div>
             </div>
+
+            <!-- ═══ CFO VIRTUAL INTERATIVO ═══ -->
+            {% include "portal/partials/chat_cfo.html" %}
         </div>
 
-        <!-- COLUNA DIREITA: Resumo IA + Chat (1/4) -->
+        <!-- COLUNA DIREITA: Resumo IA (1/4) -->
         <div class="lg:col-span-1 space-y-4">
             <div class="cfo-summary">
                 <h3 class="font-bold flex items-center gap-1">
@@ -221,8 +224,6 @@
                     {{ resumo_ia | safe }}
                 </div>
             </div>
-
-            {% include "portal/partials/chat_cfo.html" %}
         </div>
     </div>
 
