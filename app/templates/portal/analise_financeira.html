@@ -3,7 +3,7 @@
 <style>
     .kpi-card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; transition: transform 0.15s; }
     .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-    .kpi-value { font-size: 1.5rem; font-weight: 800; color: #1C3051; line-height: 1.2; }
+    .kpi-value { font-size: 1.15rem; font-weight: 800; color: #1C3051; line-height: 1.2; }
     .kpi-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; margin-bottom: 4px; }
     .kpi-badge { display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; }
     .section-title { font-size: 1rem; font-weight: 700; color: #1C3051; display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; margin-bottom: 16px; }
@@ -217,7 +217,7 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     Resumo CFO ({{ kpis.mes_ano }})
                 </h3>
-                <div class="text-xs text-slate-600 mt-2 prose prose-xs max-w-none">
+                <div class="text-xs text-slate-600 mt-2">
                     {{ resumo_ia | safe }}
                 </div>
             </div>
