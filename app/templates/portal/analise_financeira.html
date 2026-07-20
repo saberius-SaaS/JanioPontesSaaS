@@ -1,10 +1,22 @@
 {% extends "portal/base.html" %}
 {% block content %}
+
+{%- macro fmt_kpi(val) -%}
+{%- set av = val if val >= 0 else -val -%}
+{%- if av >= 1000000 -%}
+{{ '{:,.1f}'.format(val / 1000000).replace(',','X').replace('.',',').replace('X','.') }} mi
+{%- elif av >= 1000 -%}
+{{ '{:,.1f}'.format(val / 1000).replace(',','X').replace('.',',').replace('X','.') }} mil
+{%- else -%}
+{{ '{:,.0f}'.format(val).replace(',','.') }}
+{%- endif -%}
+{%- endmacro -%}
+
 <style>
-    .kpi-card { background: #fff; border-radius: 12px; padding: 14px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; transition: transform 0.15s; min-width: 0; overflow: hidden; }
+    .kpi-card { background: #fff; border-radius: 12px; padding: 14px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; transition: transform 0.15s; min-width: 0; }
     .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-    .kpi-value { font-size: clamp(0.72rem, 1.1vw, 1.05rem); font-weight: 800; color: #1C3051; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-    .kpi-label { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-value { font-size: clamp(0.78rem, 1.2vw, 1rem); font-weight: 800; color: #1C3051; line-height: 1.3; font-variant-numeric: tabular-nums; }
+    .kpi-label { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; margin-bottom: 4px; }
     .kpi-badge { display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; }
     .section-title { font-size: 1rem; font-weight: 700; color: #1C3051; display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; margin-bottom: 16px; }
     .section-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -52,11 +64,11 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 mb-6">
         <div class="kpi-card">
             <div class="kpi-label">Receita Bruta</div>
-            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.receita).replace(',','.') }}">R$ {{ '{:,.0f}'.format(kpis.receita).replace(',','.') }}</div>
+            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.receita).replace(',','.') }}">R$ {{ fmt_kpi(kpis.receita) }}</div>
         </div>
         <div class="kpi-card">
             <div class="kpi-label">EBITDA</div>
-            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.ebitda).replace(',','.') }}">R$ {{ '{:,.0f}'.format(kpis.ebitda).replace(',','.') }}</div>
+            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.ebitda).replace(',','.') }}">R$ {{ fmt_kpi(kpis.ebitda) }}</div>
         </div>
         <div class="kpi-card">
             <div class="kpi-label">Margem EBITDA</div>
@@ -64,19 +76,19 @@
         </div>
         <div class="kpi-card">
             <div class="kpi-label">Lucro Líquido</div>
-            <div class="kpi-value {% if kpis.lucro >= 0 %}fmt-pos{% else %}fmt-neg{% endif %}" title="R$ {{ '{:,.0f}'.format(kpis.lucro).replace(',','.') }}">R$ {{ '{:,.0f}'.format(kpis.lucro).replace(',','.') }}</div>
+            <div class="kpi-value {% if kpis.lucro >= 0 %}fmt-pos{% else %}fmt-neg{% endif %}" title="R$ {{ '{:,.0f}'.format(kpis.lucro).replace(',','.') }}">R$ {{ fmt_kpi(kpis.lucro) }}</div>
         </div>
         <div class="kpi-card">
             <div class="kpi-label">Saldo em Caixa</div>
-            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.caixa).replace(',','.') }}">R$ {{ '{:,.0f}'.format(kpis.caixa).replace(',','.') }}</div>
+            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.caixa).replace(',','.') }}">R$ {{ fmt_kpi(kpis.caixa) }}</div>
         </div>
         <div class="kpi-card">
-            <div class="kpi-label">Liquidez Corrente</div>
+            <div class="kpi-label">Liquidez</div>
             <div class="kpi-value">{{ '{:.2f}'.format(kpis.liquidez).replace('.',',') }}</div>
         </div>
         <div class="kpi-card">
             <div class="kpi-label">Patrimônio Líq.</div>
-            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.patrimonio).replace(',','.') }}">R$ {{ '{:,.0f}'.format(kpis.patrimonio).replace(',','.') }}</div>
+            <div class="kpi-value" title="R$ {{ '{:,.0f}'.format(kpis.patrimonio).replace(',','.') }}">R$ {{ fmt_kpi(kpis.patrimonio) }}</div>
         </div>
         <div class="kpi-card">
             <div class="kpi-label">Comprom. Desp.</div>
