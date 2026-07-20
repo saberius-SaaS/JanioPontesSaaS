@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.api.deps import require_login
+from app.api.deps import require_login, require_cliente_login
 from app.models import Usuario, BalanceteAnalise, SessaoChatCFO, MensagemChatCFO, Cliente
 from app.core import ia_service
 
@@ -12,60 +12,62 @@ router = APIRouter()
 @router.post("/chat/cfo")
 async def chat_cfo(
     request: Request,
-    mensagem: str = "",
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_login)
+    cliente_data: dict = Depends(require_cliente_login)
 ):
     data = await request.json()
     mensagem = data.get("mensagem")
     if not mensagem:
         raise HTTPException(status_code=400, detail="Mensagem vazia")
 
-    # Verifica se o usuario é cliente e qual cliente ele é (supondo que email do usuario == email do cliente ou o user.nivel == CLIENTE)
-    # Por simplicidade da base, vamos buscar o cliente associado ao email
+    cliente_nome = cliente_data["cliente"]
+    tenant_id = cliente_data["tenant_id"]
+    email_usuario = cliente_data.get("email_usuario", "")
+
+    try:
+        from sqlalchemy import text
+        db.execute(text(f"SET LOCAL app.current_tenant = '{tenant_id}';"))
+        db.execute(text("SET LOCAL app.bypass_rls = 'off';"))
+    except Exception:
+        pass
+
     cliente = db.query(Cliente).filter(
-        Cliente.tenant_id == current_user.tenant_id,
-        Cliente.email == current_user.email
+        Cliente.cliente == cliente_nome
     ).first()
 
-    if not cliente:
-        raise HTTPException(status_code=403, detail="Apenas clientes podem acessar o CFO Virtual.")
-        
-    # Verificar acesso societário (se aplicável ao chat)
-    # Se magic_link estivesse no token seria ideal, mas para simplificar:
+    magic_link = cliente_data.get("magic_link", False)
     acesso_negado = False
-    if not cliente.email_societario or not current_user.email:
-        acesso_negado = True
-    else:
-        emails_permitidos = [e.strip().lower() for e in cliente.email_societario.split(",")]
-        if current_user.email.strip().lower() not in emails_permitidos:
+    if not magic_link:
+        if not cliente or not cliente.email_societario or not email_usuario:
             acesso_negado = True
-            
+        else:
+            emails_permitidos = [e.strip().lower() for e in cliente.email_societario.split(",")]
+            if email_usuario.strip().lower() not in emails_permitidos:
+                acesso_negado = True
+
     if acesso_negado:
         raise HTTPException(status_code=403, detail="Acesso restrito. Sem permissão de nível societário.")
 
-    nome_cliente = cliente.cliente
-
     # Busca a sessão atual ou cria nova
     sessao = db.query(SessaoChatCFO).filter(
-        SessaoChatCFO.tenant_id == current_user.tenant_id,
-        SessaoChatCFO.cliente == nome_cliente,
-        SessaoChatCFO.email_usuario == current_user.email
+        SessaoChatCFO.tenant_id == tenant_id,
+        SessaoChatCFO.cliente == cliente_nome,
+        SessaoChatCFO.email_usuario == email_usuario
     ).first()
 
     if not sessao:
         sessao = SessaoChatCFO(
-            tenant_id=current_user.tenant_id,
-            cliente=nome_cliente,
-            email_usuario=current_user.email
+            tenant_id=tenant_id,
+            cliente=cliente_nome,
+            email_usuario=email_usuario
         )
         db.add(sessao)
         db.commit()
 
     # Busca os últimos dados do balancete para contexto
     ultimos_balancetes = db.query(BalanceteAnalise).filter(
-        BalanceteAnalise.tenant_id == current_user.tenant_id,
-        BalanceteAnalise.cliente == nome_cliente,
+        BalanceteAnalise.tenant_id == tenant_id,
+        BalanceteAnalise.cliente == cliente_nome,
         BalanceteAnalise.disponibilizado_cliente == True
     ).order_by(BalanceteAnalise.mes_ano.desc()).limit(3).all()
 
@@ -88,7 +90,7 @@ async def chat_cfo(
 
     # Salva mensagem do user
     msg_user = MensagemChatCFO(
-        tenant_id=current_user.tenant_id,
+        tenant_id=tenant_id,
         sessao_id=sessao.id,
         role="user",
         conteudo=mensagem
@@ -101,7 +103,7 @@ async def chat_cfo(
 
     # Salva resposta
     msg_model = MensagemChatCFO(
-        tenant_id=current_user.tenant_id,
+        tenant_id=tenant_id,
         sessao_id=sessao.id,
         role="model",
         conteudo=resposta_ia
