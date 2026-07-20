@@ -140,3 +140,76 @@ async def disponibilizar_balancete(id: str, db: Session = Depends(get_db), curre
     db.commit()
     
     return JSONResponse(content={"success": True, "message": "Disponibilizado com sucesso e notificado!"})
+
+@router.get("/balancetes/{id}/json")
+async def get_balancete_json(id: str, db: Session = Depends(get_db), current_user: Usuario = Depends(require_login)):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        raise HTTPException(status_code=403, detail="Acesso negado")
+    
+    b = db.query(BalanceteAnalise).filter(
+        BalanceteAnalise.id == id,
+        BalanceteAnalise.tenant_id == current_user.tenant_id
+    ).first()
+    
+    if not b:
+        raise HTTPException(status_code=404, detail="Balancete não encontrado")
+    
+    return JSONResponse(content={
+        "id": str(b.id), "cliente": b.cliente, "mes_ano": b.mes_ano,
+        "receita_bruta": float(b.receita_bruta), "deducoes_impostos": float(b.deducoes_impostos),
+        "cmv": float(b.cmv), "despesas_operacionais": float(b.despesas_operacionais),
+        "despesas_pessoal": float(b.despesas_pessoal), "depreciacao_amortizacao": float(b.depreciacao_amortizacao),
+        "resultado_financeiro": float(b.resultado_financeiro), "lucro_liquido": float(b.lucro_liquido),
+        "ativo_circulante": float(b.ativo_circulante), "ativo_nao_circulante": float(b.ativo_nao_circulante),
+        "passivo_circulante": float(b.passivo_circulante), "passivo_nao_circulante": float(b.passivo_nao_circulante),
+        "patrimonio_liquido": float(b.patrimonio_liquido), "saldo_caixa": float(b.saldo_caixa)
+    })
+
+@router.post("/balancetes/{id}/editar")
+async def editar_balancete(
+    id: str,
+    receita_bruta: float = Form(0), deducoes_impostos: float = Form(0),
+    cmv: float = Form(0), despesas_operacionais: float = Form(0),
+    despesas_pessoal: float = Form(0), depreciacao_amortizacao: float = Form(0),
+    resultado_financeiro: float = Form(0), lucro_liquido: float = Form(0),
+    ativo_circulante: float = Form(0), ativo_nao_circulante: float = Form(0),
+    passivo_circulante: float = Form(0), passivo_nao_circulante: float = Form(0),
+    patrimonio_liquido: float = Form(0), saldo_caixa: float = Form(0),
+    db: Session = Depends(get_db), current_user: Usuario = Depends(require_login)
+):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        raise HTTPException(status_code=403, detail="Acesso negado")
+    
+    b = db.query(BalanceteAnalise).filter(
+        BalanceteAnalise.id == id,
+        BalanceteAnalise.tenant_id == current_user.tenant_id
+    ).first()
+    
+    if not b:
+        raise HTTPException(status_code=404, detail="Balancete não encontrado")
+    
+    if b.disponibilizado_cliente:
+        raise HTTPException(status_code=400, detail="Balancete já disponibilizado. Não é possível editar.")
+    
+    b.receita_bruta = receita_bruta
+    b.deducoes_impostos = deducoes_impostos
+    b.cmv = cmv
+    b.despesas_operacionais = despesas_operacionais
+    b.despesas_pessoal = despesas_pessoal
+    b.depreciacao_amortizacao = depreciacao_amortizacao
+    b.resultado_financeiro = resultado_financeiro
+    b.lucro_liquido = lucro_liquido
+    b.ativo_circulante = ativo_circulante
+    b.ativo_nao_circulante = ativo_nao_circulante
+    b.passivo_circulante = passivo_circulante
+    b.passivo_nao_circulante = passivo_nao_circulante
+    b.patrimonio_liquido = patrimonio_liquido
+    b.saldo_caixa = saldo_caixa
+    
+    receita_liquida = receita_bruta - deducoes_impostos
+    b.ebitda = lucro_liquido + resultado_financeiro + depreciacao_amortizacao + deducoes_impostos
+    b.margem_ebitda = (b.ebitda / receita_liquida) if receita_liquida > 0 else 0
+    b.liquidez_corrente = (ativo_circulante / passivo_circulante) if passivo_circulante > 0 else 0
+    
+    db.commit()
+    return RedirectResponse(url="/balancetes", status_code=303)
