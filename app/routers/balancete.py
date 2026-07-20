@@ -130,7 +130,45 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
         "Patrimonio Liquido": float(balancete.patrimonio_liquido)
     }
     
-    historico = [] # Seria preenchido com dados dos meses anteriores do mesmo cliente
+    # Buscar todos os balancetes do cliente para montar o histórico e fazer validação em cascata
+    from sqlalchemy import func
+    todos_balancetes = db.query(BalanceteAnalise).filter(
+        BalanceteAnalise.cliente == balancete.cliente,
+        BalanceteAnalise.tenant_id == current_user.tenant_id
+    ).order_by(
+        func.substr(BalanceteAnalise.mes_ano, 4, 4).asc(),
+        func.substr(BalanceteAnalise.mes_ano, 1, 2).asc()
+    ).all()
+    
+    def get_sort_key(ma):
+        try:
+            m, y = ma.split('/')
+            return int(y) * 100 + int(m)
+        except:
+            return 0
+            
+    current_key = get_sort_key(balancete.mes_ano)
+    historico = []
+    
+    for b in todos_balancetes:
+        b_key = get_sort_key(b.mes_ano)
+        
+        # Para meses anteriores ao atual
+        if b_key < current_key:
+            historico.append({
+                "mes_ano": b.mes_ano,
+                "Faturamento Bruto": float(b.receita_bruta),
+                "EBITDA": float(b.ebitda) if b.ebitda else 0.0,
+                "Margem EBITDA": float(b.margem_ebitda) if b.margem_ebitda else 0.0,
+                "Lucro Liquido": float(b.lucro_liquido)
+            })
+            
+            # Validação em cascata: aprova os rascunhos antigos automaticamente
+            if not b.disponibilizado_cliente:
+                b.disponibilizado_cliente = True
+                b.disponibilizado_em = datetime.now()
+                if not b.resumo_ia:
+                    b.resumo_ia = "<p>Dados validados em lote.</p>"
     
     resumo_ia = await ia_service.gerar_resumo_executivo(dados, historico)
     
