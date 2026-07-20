@@ -112,7 +112,8 @@ $ENV_VARS = @(
     "CHATWOOT_WEB_TOKEN=VD2dxy7b93oDV3ZFvfg28LtK",
     "CHATWOOT_API_TOKEN=ZvSD3VwFyWphBgkiBKtXzXwN",
     "CHATWOOT_PLATFORM_TOKEN=4SdUibmgmgQe7VGRgooDm1a7",
-    "SCHEDULER_API_KEY=jp-saas-cron-key-8a7b6c5d4e3f"
+    "SCHEDULER_API_KEY=jp-saas-cron-key-8a7b6c5d4e3f",
+    "GEMINI_API_KEY=AIzaSyClCSG3PSmE_nQR6FtQ2IG31ZR59cMW5Zg"
 ) -join ","
 
 gcloud run deploy $CLOUDRUN_SVC `

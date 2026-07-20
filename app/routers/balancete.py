@@ -161,7 +161,7 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
             lucro=fmt_br(float(balancete.lucro_liquido)),
             margem=f"{margem_pct:.2f}".replace(".", ","),
             resumo_ia=resumo_ia,
-            link_portal=f"{request.base_url}portal/analise-financeira"
+            link_portal="https://app.janiopontes.com.br/portal/analise-financeira"
         )
         
         emails = [e.strip() for e in cliente_obj.email_societario.split(",") if e.strip()]
