@@ -781,37 +781,83 @@ async def portal_analise_financeira(
     ultimo = balancetes[-1]
     resumo_ia = ultimo.resumo_ia if ultimo.resumo_ia else ""
 
-    # Formatar dados para Chart.js
-    dados_grafico = {
-        "labels": [b.mes_ano for b in balancetes],
+    labels = [b.mes_ano for b in balancetes]
+
+    # Dados para gráficos e tabelas dos 3 pilares
+    dados_financeiro = {
+        "labels": labels,
+        "caixa": [float(b.saldo_caixa) for b in balancetes],
+        "ativo_circ": [float(b.ativo_circulante) for b in balancetes],
+        "passivo_circ": [float(b.passivo_circulante) for b in balancetes],
+        "patrimonio": [float(b.patrimonio_liquido) for b in balancetes],
+        "liquidez": [float(b.liquidez_corrente) if b.liquidez_corrente else 0 for b in balancetes],
+    }
+
+    dados_economico = {
+        "labels": labels,
         "receita": [float(b.receita_bruta) for b in balancetes],
         "ebitda": [float(b.ebitda) if b.ebitda else 0 for b in balancetes],
         "lucro": [float(b.lucro_liquido) for b in balancetes],
+        "margem": [round(float(b.margem_ebitda) * 100, 2) if b.margem_ebitda else 0 for b in balancetes],
+        "resultado_fin": [float(b.resultado_financeiro) for b in balancetes],
     }
-    
-    # Preparar comparativo de tabela
+
+    dados_operacional = {
+        "labels": labels,
+        "receita": [float(b.receita_bruta) for b in balancetes],
+        "impostos": [float(b.deducoes_impostos) for b in balancetes],
+        "cmv": [float(b.cmv) for b in balancetes],
+        "desp_oper": [float(b.despesas_operacionais) for b in balancetes],
+        "desp_pessoal": [float(b.despesas_pessoal) for b in balancetes],
+        "deprec": [float(b.depreciacao_amortizacao) for b in balancetes],
+    }
+
+    # Tabela comparativa completa (mais recente primeiro)
     tabela = []
     for b in reversed(balancetes):
+        rec = float(b.receita_bruta)
+        desp_total = float(b.despesas_operacionais) + float(b.despesas_pessoal) + float(b.cmv) + float(b.deducoes_impostos)
         tabela.append({
             "mes_ano": b.mes_ano,
-            "receita": float(b.receita_bruta),
+            "receita": rec,
+            "cmv": float(b.cmv),
+            "impostos": float(b.deducoes_impostos),
+            "desp_oper": float(b.despesas_operacionais),
+            "desp_pessoal": float(b.despesas_pessoal),
             "ebitda": float(b.ebitda) if b.ebitda else 0,
             "margem_ebitda": float(b.margem_ebitda) if b.margem_ebitda else 0,
             "lucro": float(b.lucro_liquido),
-            "liquidez": float(b.liquidez_corrente) if b.liquidez_corrente else 0
+            "caixa": float(b.saldo_caixa),
+            "ativo_circ": float(b.ativo_circulante),
+            "passivo_circ": float(b.passivo_circulante),
+            "patrimonio": float(b.patrimonio_liquido),
+            "liquidez": float(b.liquidez_corrente) if b.liquidez_corrente else 0,
+            "comprometimento": round((desp_total / rec * 100), 1) if rec else 0,
         })
+
+    # KPIs do último período
+    ult_rec = float(ultimo.receita_bruta)
+    ult_desp = float(ultimo.despesas_operacionais) + float(ultimo.despesas_pessoal)
+    kpis = {
+        "mes_ano": ultimo.mes_ano,
+        "receita": ult_rec,
+        "ebitda": float(ultimo.ebitda) if ultimo.ebitda else 0,
+        "lucro": float(ultimo.lucro_liquido),
+        "margem": round(float(ultimo.margem_ebitda) * 100, 2) if ultimo.margem_ebitda else 0,
+        "caixa": float(ultimo.saldo_caixa),
+        "liquidez": float(ultimo.liquidez_corrente) if ultimo.liquidez_corrente else 0,
+        "patrimonio": float(ultimo.patrimonio_liquido),
+        "comprometimento": round((ult_desp / ult_rec * 100), 1) if ult_rec else 0,
+    }
 
     return templates.TemplateResponse(request, "portal/analise_financeira.html", {
         "request": request,
         "cliente": cliente_nome,
-        "dados_grafico": dados_grafico,
+        "kpis": kpis,
+        "dados_financeiro": dados_financeiro,
+        "dados_economico": dados_economico,
+        "dados_operacional": dados_operacional,
         "tabela": tabela,
-        "ultimo": {
-            "mes_ano": ultimo.mes_ano,
-            "receita": float(ultimo.receita_bruta),
-            "ebitda": float(ultimo.ebitda) if ultimo.ebitda else 0,
-            "lucro": float(ultimo.lucro_liquido)
-        },
         "resumo_ia": resumo_ia
     })
 

@@ -1,8 +1,37 @@
 {% extends "portal/base.html" %}
 {% block content %}
+<style>
+    .kpi-card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; transition: transform 0.15s; }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .kpi-value { font-size: 1.5rem; font-weight: 800; color: #1C3051; line-height: 1.2; }
+    .kpi-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; margin-bottom: 4px; }
+    .kpi-badge { display: inline-block; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; }
+    .section-title { font-size: 1rem; font-weight: 700; color: #1C3051; display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; margin-bottom: 16px; }
+    .section-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .chart-box { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; }
+    .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.75rem; }
+    .data-table thead th { background: #f8fafc; color: #475569; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; font-size: 0.65rem; padding: 10px 12px; border-bottom: 2px solid #e2e8f0; position: sticky; top: 0; }
+    .data-table tbody td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+    .data-table tbody tr:hover { background: #f8fafc; }
+    .data-table .num { text-align: right; font-variant-numeric: tabular-nums; font-family: 'Inter', monospace; }
+    .cfo-summary { background: linear-gradient(135deg, #f0f7ff 0%, #f8fafc 100%); border: 1px solid #dbeafe; border-radius: 12px; padding: 16px; }
+    .cfo-summary h3 { font-size: 0.85rem; color: #1C3051; margin-bottom: 6px; }
+    .cfo-summary p, .cfo-summary li { font-size: 0.8rem; color: #475569; line-height: 1.5; }
+    .pillar-tab { padding: 10px 18px; font-size: 0.8rem; font-weight: 600; border-radius: 8px 8px 0 0; cursor: pointer; border: 1px solid transparent; border-bottom: none; color: #64748b; transition: all 0.2s; }
+    .pillar-tab.active { background: #fff; color: #1C3051; border-color: #e2e8f0; box-shadow: 0 -2px 4px rgba(0,0,0,0.04); }
+    .pillar-tab:hover:not(.active) { color: #1C3051; background: #f8fafc; }
+    .pillar-content { display: none; }
+    .pillar-content.active { display: block; }
+    .fmt-pos { color: #16a34a; }
+    .fmt-neg { color: #dc2626; }
+</style>
+
 <div class="px-4 py-6 sm:px-0">
     <div class="flex justify-between items-center mb-6">
-        <h1 class="text-2xl font-bold text-gray-800">Análise Financeira Premium</h1>
+        <div>
+            <h1 class="text-xl font-bold text-gray-800">Painel de Análise Financeira</h1>
+            <p class="text-xs text-gray-500 mt-1">Dados consolidados • {{ kpis.mes_ano if kpis else '' }}</p>
+        </div>
     </div>
 
     {% if acesso_negado %}
@@ -13,57 +42,166 @@
         <h4 class="font-bold text-slate-700 text-lg mb-2">Acesso Restrito</h4>
         <p class="text-sm font-medium">Seu e-mail não possui permissão para acessar o Painel de Análise Financeira.<br>Entre em contato para solicitar o acesso societário.</p>
     </div>
-    {% elif not dados_grafico %}
+    {% elif not kpis %}
     <div class="bg-white shadow overflow-hidden sm:rounded-lg p-6 text-center">
         <p class="text-gray-500">Ainda não há análises contábeis disponibilizadas para a sua empresa.</p>
     </div>
     {% else %}
-    
-    <!-- KPIs -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div class="bg-white rounded-lg shadow p-5">
-            <h3 class="text-sm font-semibold text-gray-500 uppercase">Receita Bruta ({{ ultimo.mes_ano }})</h3>
-            <p class="text-2xl font-bold text-gray-800 mt-2">R$ {{ '{:,.2f}'.format(ultimo.receita).replace(',','X').replace('.',',').replace('X','.') }}</p>
+
+    <!-- ═══ KPIs ═══ -->
+    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mb-6">
+        <div class="kpi-card">
+            <div class="kpi-label">Receita Bruta</div>
+            <div class="kpi-value text-base">R$ {{ '{:,.0f}'.format(kpis.receita).replace(',','.') }}</div>
         </div>
-        <div class="bg-white rounded-lg shadow p-5">
-            <h3 class="text-sm font-semibold text-gray-500 uppercase">EBITDA ({{ ultimo.mes_ano }})</h3>
-            <p class="text-2xl font-bold text-gray-800 mt-2">R$ {{ '{:,.2f}'.format(ultimo.ebitda).replace(',','X').replace('.',',').replace('X','.') }}</p>
+        <div class="kpi-card">
+            <div class="kpi-label">EBITDA</div>
+            <div class="kpi-value text-base">R$ {{ '{:,.0f}'.format(kpis.ebitda).replace(',','.') }}</div>
         </div>
-        <div class="bg-white rounded-lg shadow p-5">
-            <h3 class="text-sm font-semibold text-gray-500 uppercase">Lucro Líquido ({{ ultimo.mes_ano }})</h3>
-            <p class="text-2xl font-bold text-gray-800 mt-2">R$ {{ '{:,.2f}'.format(ultimo.lucro).replace(',','X').replace('.',',').replace('X','.') }}</p>
+        <div class="kpi-card">
+            <div class="kpi-label">Margem EBITDA</div>
+            <div class="kpi-value text-base">{{ '{:.1f}'.format(kpis.margem).replace('.',',') }}%</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Lucro Líquido</div>
+            <div class="kpi-value text-base {% if kpis.lucro >= 0 %}fmt-pos{% else %}fmt-neg{% endif %}">R$ {{ '{:,.0f}'.format(kpis.lucro).replace(',','.') }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Saldo em Caixa</div>
+            <div class="kpi-value text-base">R$ {{ '{:,.0f}'.format(kpis.caixa).replace(',','.') }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Liquidez Corrente</div>
+            <div class="kpi-value text-base">{{ '{:.2f}'.format(kpis.liquidez).replace('.',',') }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Patrimônio Líq.</div>
+            <div class="kpi-value text-base">R$ {{ '{:,.0f}'.format(kpis.patrimonio).replace(',','.') }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Comprom. Desp.</div>
+            <div class="kpi-value text-base">{{ '{:.1f}'.format(kpis.comprometimento).replace('.',',') }}%</div>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <!-- Resumo IA e Gráfico -->
-        <div class="lg:col-span-2">
-            <div class="bg-white shadow rounded-lg p-6 mb-6">
-                <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Evolução Financeira</h3>
-                <canvas id="financeChart" height="100"></canvas>
+    <!-- ═══ LAYOUT PRINCIPAL ═══ -->
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- COLUNA ESQUERDA: Gráficos e Dados (3/4) -->
+        <div class="lg:col-span-3 space-y-6">
+
+            <!-- Tabs dos 3 Pilares -->
+            <div>
+                <div class="flex gap-1 border-b border-gray-200">
+                    <div class="pillar-tab active" onclick="switchPillar('financeiro', this)">💰 Financeiro</div>
+                    <div class="pillar-tab" onclick="switchPillar('economico', this)">📊 Econômico</div>
+                    <div class="pillar-tab" onclick="switchPillar('operacional', this)">⚙️ Operacional</div>
+                </div>
+
+                <!-- PILAR 1: FINANCEIRO -->
+                <div id="pillar-financeiro" class="pillar-content active bg-white rounded-b-xl border border-t-0 border-gray-200 p-5">
+                    <div class="section-title">
+                        <div class="section-icon bg-emerald-50 text-emerald-600">💰</div>
+                        Saúde Financeira e Liquidez
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Evolução do Caixa</p>
+                            <canvas id="chartCaixa" height="180"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Ativo vs Passivo Circulante</p>
+                            <canvas id="chartAtivoPassivo" height="180"></canvas>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Liquidez Corrente</p>
+                            <canvas id="chartLiquidez" height="180"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Patrimônio Líquido</p>
+                            <canvas id="chartPatrimonio" height="180"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PILAR 2: ECONÔMICO -->
+                <div id="pillar-economico" class="pillar-content bg-white rounded-b-xl border border-t-0 border-gray-200 p-5">
+                    <div class="section-title">
+                        <div class="section-icon bg-blue-50 text-blue-600">📊</div>
+                        Resultado Econômico e Rentabilidade
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Receita × EBITDA × Lucro</p>
+                            <canvas id="chartEconomico" height="180"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Margem EBITDA (%)</p>
+                            <canvas id="chartMargem" height="180"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-box">
+                        <p class="text-xs font-bold text-gray-500 uppercase mb-2">Resultado Financeiro</p>
+                        <canvas id="chartResultFin" height="140"></canvas>
+                    </div>
+                </div>
+
+                <!-- PILAR 3: OPERACIONAL -->
+                <div id="pillar-operacional" class="pillar-content bg-white rounded-b-xl border border-t-0 border-gray-200 p-5">
+                    <div class="section-title">
+                        <div class="section-icon bg-amber-50 text-amber-600">⚙️</div>
+                        Estrutura Operacional de Custos e Despesas
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Composição de Gastos (Último Período)</p>
+                            <canvas id="chartDespPizza" height="220"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Evolução de Custos e Despesas</p>
+                            <canvas id="chartDespEvolucao" height="220"></canvas>
+                        </div>
+                    </div>
+                </div>
             </div>
-            
-            <div class="bg-white shadow rounded-lg p-6">
-                <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Comparativo Histórico</h3>
+
+            <!-- TABELA COMPARATIVA -->
+            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <div class="p-4 border-b border-gray-100">
+                    <h3 class="text-sm font-bold text-[#1C3051]">📋 Comparativo Histórico Completo</h3>
+                </div>
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50">
+                    <table class="data-table">
+                        <thead>
                             <tr>
-                                <th class="px-4 py-2 text-left font-medium text-gray-500">Mês</th>
-                                <th class="px-4 py-2 text-right font-medium text-gray-500">Receita</th>
-                                <th class="px-4 py-2 text-right font-medium text-gray-500">EBITDA</th>
-                                <th class="px-4 py-2 text-right font-medium text-gray-500">Lucro</th>
-                                <th class="px-4 py-2 text-right font-medium text-gray-500">Mg. EBITDA</th>
+                                <th class="text-left">Período</th>
+                                <th class="num">Receita</th>
+                                <th class="num">CMV</th>
+                                <th class="num">Desp. Oper.</th>
+                                <th class="num">Desp. Pessoal</th>
+                                <th class="num">EBITDA</th>
+                                <th class="num">Mg. EBITDA</th>
+                                <th class="num">Lucro Líq.</th>
+                                <th class="num">Caixa</th>
+                                <th class="num">Liquidez</th>
+                                <th class="num">Compr. %</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200">
+                        <tbody>
                             {% for row in tabela %}
                             <tr>
-                                <td class="px-4 py-2 text-gray-900">{{ row.mes_ano }}</td>
-                                <td class="px-4 py-2 text-right text-gray-500">R$ {{ '{:,.2f}'.format(row.receita) }}</td>
-                                <td class="px-4 py-2 text-right text-gray-500">R$ {{ '{:,.2f}'.format(row.ebitda) }}</td>
-                                <td class="px-4 py-2 text-right text-gray-500">R$ {{ '{:,.2f}'.format(row.lucro) }}</td>
-                                <td class="px-4 py-2 text-right text-gray-500">{{ '{:,.2f}'.format(row.margem_ebitda * 100) }}%</td>
+                                <td class="font-semibold text-[#1C3051]">{{ row.mes_ano }}</td>
+                                <td class="num">{{ '{:,.0f}'.format(row.receita).replace(',','.') }}</td>
+                                <td class="num">{{ '{:,.0f}'.format(row.cmv).replace(',','.') }}</td>
+                                <td class="num">{{ '{:,.0f}'.format(row.desp_oper).replace(',','.') }}</td>
+                                <td class="num">{{ '{:,.0f}'.format(row.desp_pessoal).replace(',','.') }}</td>
+                                <td class="num">{{ '{:,.0f}'.format(row.ebitda).replace(',','.') }}</td>
+                                <td class="num">{{ '{:.1f}'.format(row.margem_ebitda * 100).replace('.',',') }}%</td>
+                                <td class="num {% if row.lucro >= 0 %}fmt-pos{% else %}fmt-neg{% endif %}">{{ '{:,.0f}'.format(row.lucro).replace(',','.') }}</td>
+                                <td class="num">{{ '{:,.0f}'.format(row.caixa).replace(',','.') }}</td>
+                                <td class="num">{{ '{:.2f}'.format(row.liquidez).replace('.',',') }}</td>
+                                <td class="num">{{ '{:.1f}'.format(row.comprometimento).replace('.',',') }}%</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -71,19 +209,19 @@
                 </div>
             </div>
         </div>
-        
-        <!-- Lateral: CFO Virtual e Resumo -->
-        <div class="lg:col-span-1 space-y-6">
-            <div class="bg-blue-50 border border-blue-200 shadow-sm rounded-lg p-5">
-                <h3 class="text-md font-bold text-blue-900 mb-3 flex items-center">
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    Resumo do CFO ({{ ultimo.mes_ano }})
+
+        <!-- COLUNA DIREITA: Resumo IA + Chat (1/4) -->
+        <div class="lg:col-span-1 space-y-4">
+            <div class="cfo-summary">
+                <h3 class="font-bold flex items-center gap-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Resumo CFO ({{ kpis.mes_ano }})
                 </h3>
-                <div class="text-sm text-blue-800 prose">
+                <div class="text-xs text-slate-600 mt-2 prose prose-xs max-w-none">
                     {{ resumo_ia | safe }}
                 </div>
             </div>
-            
+
             {% include "portal/partials/chat_cfo.html" %}
         </div>
     </div>
@@ -91,64 +229,117 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            const ctx = document.getElementById('financeChart').getContext('2d');
-            const data = {{ dados_grafico | tojson | safe }};
-            
-            new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: data.labels,
-                    datasets: [
-                        {
-                            label: 'Receita Bruta',
-                            data: data.receita,
-                            borderColor: '#3b82f6',
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            borderWidth: 2,
-                            fill: true,
-                            tension: 0.3
-                        },
-                        {
-                            label: 'EBITDA',
-                            data: data.ebitda,
-                            borderColor: '#10b981',
-                            backgroundColor: 'transparent',
-                            borderWidth: 2,
-                            tension: 0.3
-                        },
-                        {
-                            label: 'Lucro Líquido',
-                            data: data.lucro,
-                            borderColor: '#6366f1',
-                            backgroundColor: 'transparent',
-                            borderWidth: 2,
-                            tension: 0.3
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
-                    },
-                    plugins: {
-                        legend: { position: 'top' }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: function(value) {
-                                    return 'R$ ' + value.toLocaleString('pt-BR');
-                                }
-                            }
-                        }
-                    }
-                }
-            });
+    document.addEventListener("DOMContentLoaded", function() {
+        const fin = {{ dados_financeiro | tojson | safe }};
+        const eco = {{ dados_economico | tojson | safe }};
+        const ope = {{ dados_operacional | tojson | safe }};
+
+        const colors = {
+            navy: '#1C3051', blue: '#3b82f6', green: '#10b981', emerald: '#059669',
+            red: '#ef4444', amber: '#f59e0b', purple: '#8b5cf6', slate: '#64748b',
+            cyan: '#06b6d4', rose: '#f43f5e'
+        };
+
+        const chartOpts = (showLegend = true) => ({
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: showLegend, position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+            scales: {
+                y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: v => 'R$ ' + v.toLocaleString('pt-BR') } },
+                x: { ticks: { font: { size: 10 } } }
+            }
         });
+
+        const pctOpts = (showLegend = false) => ({
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: showLegend, position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+            scales: {
+                y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: v => v + '%' } },
+                x: { ticks: { font: { size: 10 } } }
+            }
+        });
+
+        // FINANCEIRO
+        new Chart(document.getElementById('chartCaixa'), {
+            type: 'bar', data: { labels: fin.labels, datasets: [
+                { label: 'Saldo em Caixa', data: fin.caixa, backgroundColor: colors.emerald + '99', borderColor: colors.emerald, borderWidth: 1, borderRadius: 4 }
+            ]}, options: chartOpts(false)
+        });
+
+        new Chart(document.getElementById('chartAtivoPassivo'), {
+            type: 'bar', data: { labels: fin.labels, datasets: [
+                { label: 'Ativo Circulante', data: fin.ativo_circ, backgroundColor: colors.blue + '80', borderColor: colors.blue, borderWidth: 1, borderRadius: 4 },
+                { label: 'Passivo Circulante', data: fin.passivo_circ, backgroundColor: colors.red + '80', borderColor: colors.red, borderWidth: 1, borderRadius: 4 }
+            ]}, options: chartOpts(true)
+        });
+
+        new Chart(document.getElementById('chartLiquidez'), {
+            type: 'line', data: { labels: fin.labels, datasets: [
+                { label: 'Liquidez Corrente', data: fin.liquidez, borderColor: colors.cyan, backgroundColor: colors.cyan + '20', fill: true, tension: 0.3, borderWidth: 2, pointRadius: 4 },
+                { label: 'Referência (1.0)', data: fin.labels.map(() => 1), borderColor: '#94a3b8', borderDash: [5, 5], borderWidth: 1, pointRadius: 0, fill: false }
+            ]}, options: { responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+                scales: { y: { beginAtZero: true, ticks: { font: { size: 10 } } }, x: { ticks: { font: { size: 10 } } } }
+            }
+        });
+
+        new Chart(document.getElementById('chartPatrimonio'), {
+            type: 'line', data: { labels: fin.labels, datasets: [
+                { label: 'Patrimônio Líquido', data: fin.patrimonio, borderColor: colors.navy, backgroundColor: colors.navy + '15', fill: true, tension: 0.3, borderWidth: 2, pointRadius: 4 }
+            ]}, options: chartOpts(false)
+        });
+
+        // ECONÔMICO
+        new Chart(document.getElementById('chartEconomico'), {
+            type: 'bar', data: { labels: eco.labels, datasets: [
+                { label: 'Receita', data: eco.receita, backgroundColor: colors.blue + '70', borderColor: colors.blue, borderWidth: 1, borderRadius: 4 },
+                { label: 'EBITDA', data: eco.ebitda, backgroundColor: colors.green + '70', borderColor: colors.green, borderWidth: 1, borderRadius: 4 },
+                { label: 'Lucro', data: eco.lucro, backgroundColor: colors.navy + '70', borderColor: colors.navy, borderWidth: 1, borderRadius: 4 }
+            ]}, options: chartOpts(true)
+        });
+
+        new Chart(document.getElementById('chartMargem'), {
+            type: 'line', data: { labels: eco.labels, datasets: [
+                { label: 'Margem EBITDA', data: eco.margem, borderColor: colors.amber, backgroundColor: colors.amber + '20', fill: true, tension: 0.3, borderWidth: 2, pointRadius: 4 }
+            ]}, options: pctOpts(false)
+        });
+
+        new Chart(document.getElementById('chartResultFin'), {
+            type: 'bar', data: { labels: eco.labels, datasets: [
+                { label: 'Resultado Financeiro', data: eco.resultado_fin, backgroundColor: eco.resultado_fin.map(v => v >= 0 ? colors.green + '80' : colors.red + '80'),
+                  borderColor: eco.resultado_fin.map(v => v >= 0 ? colors.green : colors.red), borderWidth: 1, borderRadius: 4 }
+            ]}, options: chartOpts(false)
+        });
+
+        // OPERACIONAL
+        const lastIdx = ope.labels.length - 1;
+        new Chart(document.getElementById('chartDespPizza'), {
+            type: 'doughnut', data: {
+                labels: ['Impostos', 'CMV/CPV', 'Desp. Operacionais', 'Desp. Pessoal', 'Depreciação'],
+                datasets: [{ data: [ope.impostos[lastIdx], ope.cmv[lastIdx], ope.desp_oper[lastIdx], ope.desp_pessoal[lastIdx], ope.deprec[lastIdx]],
+                    backgroundColor: [colors.red + 'cc', colors.amber + 'cc', colors.blue + 'cc', colors.green + 'cc', colors.slate + 'cc'],
+                    borderWidth: 0 }]
+            }, options: { responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+        });
+
+        new Chart(document.getElementById('chartDespEvolucao'), {
+            type: 'line', data: { labels: ope.labels, datasets: [
+                { label: 'Impostos', data: ope.impostos, borderColor: colors.red, borderWidth: 2, tension: 0.3, pointRadius: 3, fill: false },
+                { label: 'CMV', data: ope.cmv, borderColor: colors.amber, borderWidth: 2, tension: 0.3, pointRadius: 3, fill: false },
+                { label: 'Desp. Oper.', data: ope.desp_oper, borderColor: colors.blue, borderWidth: 2, tension: 0.3, pointRadius: 3, fill: false },
+                { label: 'Pessoal', data: ope.desp_pessoal, borderColor: colors.green, borderWidth: 2, tension: 0.3, pointRadius: 3, fill: false },
+            ]}, options: chartOpts(true)
+        });
+    });
+
+    function switchPillar(id, el) {
+        document.querySelectorAll('.pillar-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.pillar-tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('pillar-' + id).classList.add('active');
+        el.classList.add('active');
+    }
     </script>
     {% endif %}
 </div>

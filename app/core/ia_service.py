@@ -69,13 +69,15 @@ async def gerar_resumo_executivo(dados_contabeis: Dict[str, Any], historico: Lis
     FORMATO DE SAÍDA:
     ═══════════════════════════════════════════
     
-    Gere o resumo em HTML puro (sem markdown). Estruture ASSIM:
-    - <h3>Visão Operacional e Econômica</h3> (Analise evolução de margens, receitas, controle de despesas e lucratividade).
-    - <h3>Saúde Financeira e Liquidez</h3> (Analise fluxo de caixa, capital de giro, liquidez corrente e equilíbrio entre ativos/passivos).
-    - <h3>Evolução e Oportunidades</h3> (Contextualize as tendências do histórico e apresente sugestões estratégicas construtivas).
+    Gere um resumo ABSOLUTAMENTE SUCINTO em HTML puro (sem markdown).
+    MÁXIMO 80 PALAVRAS. Este texto é apenas um complemento — os gráficos e tabelas já mostram os dados.
     
-    Use apenas tags: <h3>, <p>, <ul>, <li>, <strong>.
-    Aprofunde-se nos números cruzados (ex: Lucro vs Caixa, Receita vs Despesas). Seja analítico, denso, porém usando linguagem profissional e premium (máximo 400 palavras).
+    Estrutura obrigatória (sem subtítulos, apenas um bloco):
+    - 1 parágrafo <p> com o destaque principal do período (positivo).
+    - 1 parágrafo <p> com uma oportunidade estratégica (se aplicável).
+    
+    Use apenas tags: <p>, <strong>. NÃO use <h3>, <ul> ou <li>.
+    Tom: executivo, direto, confiante. Sem rodeios.
     """
     
     try:

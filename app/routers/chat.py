@@ -74,11 +74,24 @@ async def chat_cfo(
     contexto_dados = {}
     for b in ultimos_balancetes:
         contexto_dados[b.mes_ano] = {
+            "Período": b.mes_ano,
             "Receita Bruta": float(b.receita_bruta),
+            "Deduções e Impostos": float(b.deducoes_impostos),
+            "Custos (CMV/CPV)": float(b.cmv),
+            "Despesas Operacionais": float(b.despesas_operacionais),
+            "Despesas de Pessoal": float(b.despesas_pessoal),
+            "Depreciação e Amortização": float(b.depreciacao_amortizacao),
+            "Resultado Financeiro": float(b.resultado_financeiro),
             "EBITDA": float(b.ebitda) if b.ebitda else 0,
-            "Lucro Liquido": float(b.lucro_liquido),
-            "Ativo Total": float(b.ativo_circulante + b.ativo_nao_circulante),
-            "Passivo Total": float(b.passivo_circulante + b.passivo_nao_circulante)
+            "Margem EBITDA": float(b.margem_ebitda) if b.margem_ebitda else 0,
+            "Lucro Líquido": float(b.lucro_liquido),
+            "Saldo em Caixa": float(b.saldo_caixa),
+            "Ativo Circulante": float(b.ativo_circulante),
+            "Ativo Não Circulante": float(b.ativo_nao_circulante),
+            "Passivo Circulante": float(b.passivo_circulante),
+            "Passivo Não Circulante": float(b.passivo_nao_circulante),
+            "Patrimônio Líquido": float(b.patrimonio_liquido),
+            "Liquidez Corrente": float(b.liquidez_corrente) if b.liquidez_corrente else 0,
         }
 
     # Busca histórico do chat
