@@ -69,7 +69,7 @@ async def chat_cfo(
         BalanceteAnalise.tenant_id == tenant_id,
         BalanceteAnalise.cliente == cliente_nome,
         BalanceteAnalise.disponibilizado_cliente == True
-    ).order_by(BalanceteAnalise.mes_ano.desc()).limit(3).all()
+    ).order_by(BalanceteAnalise.mes_ano.desc()).limit(12).all()
 
     contexto_dados = {}
     for b in ultimos_balancetes:

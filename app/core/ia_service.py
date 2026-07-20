@@ -146,8 +146,8 @@ async def responder_cliente(mensagem: str, historico_chat: List[Dict[str, str]],
     {dados_financeiros_cliente}
     """
     
-    mensagens_formatadas.append({{"role": "user", "parts": [prompt_sistema]}})
-    mensagens_formatadas.append({{"role": "model", "parts": ["Entendido. Atuarei como CFO Virtual estratégico, analisando os dados financeiros para oferecer orientações práticas e consultivas ao cliente."]}})
+    mensagens_formatadas.append({"role": "user", "parts": [prompt_sistema]})
+    mensagens_formatadas.append({"role": "model", "parts": ["Entendido. Atuarei como CFO Virtual estratégico, analisando os dados financeiros para oferecer orientações práticas e consultivas ao cliente."]})
     
     for msg in historico_chat:
         role = "user" if msg["role"] == "user" else "model"
