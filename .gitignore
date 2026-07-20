@@ -29,3 +29,7 @@ key.json
 *.gsheet
 *.gdoc
 *.gslides
+
+# Security - Ignorar arquivos de ambiente com chaves sensiveis
+.env
+.env.*

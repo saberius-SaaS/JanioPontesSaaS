@@ -5,6 +5,9 @@ from typing import Dict, Any, List
 def _get_genai():
     """Lazy import do google.generativeai para não quebrar testes quando o pacote não está instalado."""
     import google.generativeai as genai
+    from dotenv import load_dotenv
+    load_dotenv()
+    
     api_key = os.getenv("GEMINI_API_KEY", "")
     if api_key:
         genai.configure(api_key=api_key)
