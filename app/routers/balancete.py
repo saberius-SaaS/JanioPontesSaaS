@@ -109,7 +109,7 @@ async def create_balancete(
     return RedirectResponse(url="/balancetes", status_code=303)
 
 @router.post("/balancetes/{id}/disponibilizar")
-async def disponibilizar_balancete(id: str, db: Session = Depends(get_db), current_user: Usuario = Depends(require_login)):
+async def disponibilizar_balancete(request: Request, id: str, db: Session = Depends(get_db), current_user: Usuario = Depends(require_login)):
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         raise HTTPException(status_code=403, detail="Acesso negado")
         
@@ -124,8 +124,8 @@ async def disponibilizar_balancete(id: str, db: Session = Depends(get_db), curre
     # Extrair dados para a IA
     dados = {
         "Faturamento Bruto": float(balancete.receita_bruta),
-        "EBITDA": float(balancete.ebitda),
-        "Margem EBITDA": float(balancete.margem_ebitda),
+        "EBITDA": float(balancete.ebitda) if balancete.ebitda else 0.0,
+        "Margem EBITDA": float(balancete.margem_ebitda) if balancete.margem_ebitda else 0.0,
         "Lucro Liquido": float(balancete.lucro_liquido),
         "Patrimonio Liquido": float(balancete.patrimonio_liquido)
     }
@@ -137,9 +137,55 @@ async def disponibilizar_balancete(id: str, db: Session = Depends(get_db), curre
     balancete.resumo_ia = resumo_ia
     balancete.disponibilizado_cliente = True
     balancete.disponibilizado_em = datetime.now()
+    
+    # Enviar e-mail para o cliente (Depto Societário)
+    cliente_obj = db.query(Cliente).filter(Cliente.cliente == balancete.cliente).first()
+    email_enviado = False
+    
+    if cliente_obj and cliente_obj.email_societario:
+        from jinja2 import Environment, FileSystemLoader
+        from app.core.email_service import email_service
+        
+        env = Environment(loader=FileSystemLoader("app/templates/emails"))
+        template = env.get_template("analise_balancete.html")
+        
+        # Formata os números para o e-mail
+        def fmt_br(val):
+            return f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            
+        margem_pct = (balancete.margem_ebitda * 100) if balancete.margem_ebitda else 0
+        
+        html_content = template.render(
+            mes_ano=balancete.mes_ano,
+            receita=fmt_br(float(balancete.receita_bruta)),
+            lucro=fmt_br(float(balancete.lucro_liquido)),
+            margem=f"{margem_pct:.2f}".replace(".", ","),
+            resumo_ia=resumo_ia,
+            link_portal=f"{request.base_url}portal/analise-financeira"
+        )
+        
+        emails = [e.strip() for e in cliente_obj.email_societario.split(",") if e.strip()]
+        for email_dest in emails:
+            try:
+                await email_service.enviar_email(
+                    para=email_dest,
+                    assunto=f"Sua Análise Financeira Premium ({balancete.mes_ano})",
+                    corpo_html=html_content
+                )
+                email_enviado = True
+            except Exception as e:
+                import logging
+                logging.error(f"Erro ao enviar email de análise contábil para {email_dest}: {e}")
+                
     db.commit()
     
-    return JSONResponse(content={"success": True, "message": "Disponibilizado com sucesso e notificado!"})
+    msg = "Disponibilizado com sucesso!"
+    if email_enviado:
+        msg = "Disponibilizado com sucesso e notificado por e-mail!"
+    elif cliente_obj and not cliente_obj.email_societario:
+        msg = "Disponibilizado, mas o cliente NÃO possui e-mail societário cadastrado."
+        
+    return JSONResponse(content={"success": True, "message": msg})
 
 @router.get("/balancetes/{id}/json")
 async def get_balancete_json(id: str, db: Session = Depends(get_db), current_user: Usuario = Depends(require_login)):
@@ -187,9 +233,6 @@ async def editar_balancete(
     
     if not b:
         raise HTTPException(status_code=404, detail="Balancete não encontrado")
-    
-    if b.disponibilizado_cliente:
-        raise HTTPException(status_code=400, detail="Balancete já disponibilizado. Não é possível editar.")
     
     b.receita_bruta = receita_bruta
     b.deducoes_impostos = deducoes_impostos
