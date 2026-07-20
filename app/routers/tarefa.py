@@ -854,13 +854,11 @@ async def editar_tarefa_avulsa(
         models.Tarefa.tenant_id == current_user.tenant_id
     ).first()
     
-    is_historico = False
     if not tarefa:
         tarefa = db.query(models.HistoricoTarefa).filter(
             models.HistoricoTarefa.id == tarefa_id,
             models.HistoricoTarefa.tenant_id == current_user.tenant_id
         ).first()
-        is_historico = True
         
     if not tarefa:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada")

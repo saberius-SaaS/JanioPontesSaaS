@@ -4,7 +4,6 @@ Fluxo: Google Identity Services (One Tap) → validação backend → JWT em coo
 Fallback: OAuth 2.0 Authorization Code Flow (redirect) para navegadores mobile.
 """
 from datetime import timedelta
-import secrets
 import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, status

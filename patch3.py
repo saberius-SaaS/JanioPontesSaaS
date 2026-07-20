@@ -1,4 +1,3 @@
-import os
 
 router_path = r'g:\Meu Drive\JanioPontesSaas\app\routers\cliente.py'
 with open(router_path, 'r', encoding='utf-8') as f:

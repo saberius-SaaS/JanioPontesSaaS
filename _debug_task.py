@@ -1,4 +1,4 @@
-from sqlalchemy import text, extract, or_
+from sqlalchemy import text, extract
 from app.database import SessionLocal
 from app.models import Protocolo, Tarefa, HistoricoTarefa
 

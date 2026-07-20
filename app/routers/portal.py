@@ -722,3 +722,95 @@ async def portal_repositorio(
         "acesso_negado": acesso_negado,
         "documentos": documentos_lista
     })
+
+@router.get("/portal/analise-financeira", response_class=HTMLResponse)
+async def portal_analise_financeira(
+    request: Request,
+    db: Session = Depends(get_db),
+    cliente_data: dict = Depends(require_cliente_login)
+):
+    cliente_nome = cliente_data["cliente"]
+    tenant_id = cliente_data["tenant_id"]
+
+
+    try:
+        db.execute(text(f"SET LOCAL app.current_tenant = '{tenant_id}';"))
+        db.execute(text("SET LOCAL app.bypass_rls = 'off';"))
+    except Exception:
+        pass
+
+    cliente = db.query(models.Cliente).filter(
+        models.Cliente.cliente == cliente_nome
+    ).first()
+
+    magic_link = cliente_data.get("magic_link", False)
+    acesso_negado = False
+    if not magic_link:
+        if not cliente or not cliente.email_societario or not email_usuario:
+            acesso_negado = True
+        else:
+            emails_permitidos = [e.strip().lower() for e in cliente.email_societario.split(",")]
+            if email_usuario.strip().lower() not in emails_permitidos:
+                acesso_negado = True
+
+    if acesso_negado:
+        return templates.TemplateResponse(request, "portal/analise_financeira.html", {
+            "request": request,
+            "cliente": cliente_nome,
+            "acesso_negado": True,
+            "dados_grafico": None
+        })
+
+    # Busca balancetes do cliente
+    from app.models import BalanceteAnalise
+    balancetes = db.query(BalanceteAnalise).filter(
+        BalanceteAnalise.cliente == cliente_nome,
+        BalanceteAnalise.disponibilizado_cliente == True
+    ).order_by(BalanceteAnalise.mes_ano.asc()).all()
+
+    if not balancetes:
+        return templates.TemplateResponse(request, "portal/analise_financeira.html", {
+            "request": request,
+            "cliente": cliente_nome,
+            "dados": [],
+            "ultimo": None,
+            "resumo_ia": "<p>Nenhuma análise contábil disponível ainda.</p>"
+        })
+
+    ultimo = balancetes[-1]
+    resumo_ia = ultimo.resumo_ia if ultimo.resumo_ia else ""
+
+    # Formatar dados para Chart.js
+    dados_grafico = {
+        "labels": [b.mes_ano for b in balancetes],
+        "receita": [float(b.receita_bruta) for b in balancetes],
+        "ebitda": [float(b.ebitda) if b.ebitda else 0 for b in balancetes],
+        "lucro": [float(b.lucro_liquido) for b in balancetes],
+    }
+    
+    # Preparar comparativo de tabela
+    tabela = []
+    for b in reversed(balancetes):
+        tabela.append({
+            "mes_ano": b.mes_ano,
+            "receita": float(b.receita_bruta),
+            "ebitda": float(b.ebitda) if b.ebitda else 0,
+            "margem_ebitda": float(b.margem_ebitda) if b.margem_ebitda else 0,
+            "lucro": float(b.lucro_liquido),
+            "liquidez": float(b.liquidez_corrente) if b.liquidez_corrente else 0
+        })
+
+    return templates.TemplateResponse(request, "portal/analise_financeira.html", {
+        "request": request,
+        "cliente": cliente_nome,
+        "dados_grafico": dados_grafico,
+        "tabela": tabela,
+        "ultimo": {
+            "mes_ano": ultimo.mes_ano,
+            "receita": float(ultimo.receita_bruta),
+            "ebitda": float(ultimo.ebitda) if ultimo.ebitda else 0,
+            "lucro": float(ultimo.lucro_liquido)
+        },
+        "resumo_ia": resumo_ia
+    })
+

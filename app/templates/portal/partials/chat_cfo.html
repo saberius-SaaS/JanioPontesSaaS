@@ -1,0 +1,98 @@
+<div class="bg-white shadow rounded-lg overflow-hidden flex flex-col h-[500px]">
+    <div class="bg-[#1C3051] p-4 text-white">
+        <h3 class="font-bold flex items-center">
+            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+            CFO Virtual Interativo
+        </h3>
+        <p class="text-xs opacity-80 mt-1">Pergunte sobre os números do seu balancete.</p>
+    </div>
+    
+    <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 bg-gray-50 text-sm">
+        <div class="flex flex-col space-y-2 max-w-[85%]">
+            <span class="text-xs text-gray-500 font-semibold">CFO Virtual</span>
+            <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-800">
+                Olá! Estou pronto para responder perguntas sobre o seu desempenho financeiro. O que você gostaria de saber?
+            </div>
+        </div>
+    </div>
+    
+    <div class="p-4 bg-white border-t">
+        <form id="chat-form" class="flex items-center space-x-2">
+            <input type="text" id="chat-input" required class="flex-1 border-gray-300 rounded-full shadow-sm text-sm focus:ring-[#1C3051] focus:border-[#1C3051] px-4 py-2" placeholder="Ex: Onde posso cortar custos?">
+            <button type="submit" id="chat-submit" class="bg-[#1C3051] text-white p-2 rounded-full hover:bg-opacity-90 transition-colors shadow-sm disabled:opacity-50">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.getElementById('chat-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        const submitBtn = document.getElementById('chat-submit');
+        const messagesDiv = document.getElementById('chat-messages');
+        const msg = input.value.trim();
+        
+        if(!msg) return;
+        
+        // Add user message
+        const userHtml = `
+        <div class="flex flex-col space-y-2 max-w-[85%] self-end ml-auto">
+            <span class="text-xs text-gray-500 font-semibold text-right">Você</span>
+            <div class="bg-blue-100 p-3 rounded-lg rounded-tr-none shadow-sm text-blue-900 border border-blue-200">
+                ${msg}
+            </div>
+        </div>`;
+        messagesDiv.insertAdjacentHTML('beforeend', userHtml);
+        
+        // Loading state
+        input.value = '';
+        input.disabled = true;
+        submitBtn.disabled = true;
+        
+        const loadingId = 'loading-' + Date.now();
+        const loadingHtml = `
+        <div id="${loadingId}" class="flex flex-col space-y-2 max-w-[85%]">
+            <span class="text-xs text-gray-500 font-semibold">CFO Virtual</span>
+            <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-500 flex space-x-1 items-center">
+                <span class="animate-bounce">•</span>
+                <span class="animate-bounce" style="animation-delay: 0.1s">•</span>
+                <span class="animate-bounce" style="animation-delay: 0.2s">•</span>
+            </div>
+        </div>`;
+        messagesDiv.insertAdjacentHTML('beforeend', loadingHtml);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        
+        try {
+            const response = await fetch('/chat/cfo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mensagem: msg })
+            });
+            
+            const data = await response.json();
+            document.getElementById(loadingId).remove();
+            
+            let htmlFormated = data.resposta.replace(/\n/g, '<br>');
+            
+            const modelHtml = `
+            <div class="flex flex-col space-y-2 max-w-[85%]">
+                <span class="text-xs text-gray-500 font-semibold">CFO Virtual</span>
+                <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-800 prose prose-sm">
+                    ${htmlFormated}
+                </div>
+            </div>`;
+            messagesDiv.insertAdjacentHTML('beforeend', modelHtml);
+            
+        } catch (error) {
+            document.getElementById(loadingId).remove();
+            messagesDiv.insertAdjacentHTML('beforeend', `<div class="text-red-500 text-xs text-center">Erro ao conectar com o CFO.</div>`);
+        } finally {
+            input.disabled = false;
+            submitBtn.disabled = false;
+            input.focus();
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+    });
+</script>

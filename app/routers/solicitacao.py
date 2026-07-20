@@ -1,5 +1,5 @@
 from app.core.timezone import agora_br
-from fastapi import APIRouter, Depends, Request, Form, UploadFile, File, BackgroundTasks
+from fastapi import APIRouter, Depends, Request, Form, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session

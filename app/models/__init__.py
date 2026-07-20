@@ -16,6 +16,8 @@ from app.models.certificado import CertificadoDigital
 from app.models.solicitacao_recorrente import SolicitacaoRecorrente
 from app.models.tentativa_login import TentativaLogin
 from app.models.documentos_societarios import LicencaLocalizacao, AlvaraSanitario, AVCB, InscricaoMunicipal, DocumentoRepositorioLegal
+from app.models.balancete import BalanceteAnalise
+from app.models.chat_cfo import SessaoChatCFO, MensagemChatCFO
 
 __all__ = [
     "Base",
@@ -44,5 +46,8 @@ __all__ = [
     "AlvaraSanitario",
     "AVCB",
     "InscricaoMunicipal",
-    "DocumentoRepositorioLegal"
+    "DocumentoRepositorioLegal",
+    "BalanceteAnalise",
+    "SessaoChatCFO",
+    "MensagemChatCFO"
 ]

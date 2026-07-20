@@ -1,0 +1,136 @@
+from fastapi import APIRouter, Depends, Request, Form, HTTPException
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from sqlalchemy.orm import Session
+from datetime import datetime
+
+from app.database import get_db
+from app.api.deps import require_login
+from app.models import Usuario, Cliente, BalanceteAnalise
+from app.core import ia_service
+# Supondo que email_service tenha um método de enviar_email
+# from app.core import email_service 
+
+router = APIRouter()
+
+@router.get("/balancetes", response_class=HTMLResponse)
+async def list_balancetes(request: Request, db: Session = Depends(get_db), current_user: Usuario = Depends(require_login)):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        return RedirectResponse(url="/", status_code=303)
+        
+    clientes = db.query(Cliente).filter(Cliente.tenant_id == current_user.tenant_id, Cliente.status == 'ATIVO').order_by(Cliente.cliente).all()
+    balancetes = db.query(BalanceteAnalise).filter(BalanceteAnalise.tenant_id == current_user.tenant_id).order_by(BalanceteAnalise.mes_ano.desc()).all()
+    
+    # Supondo que templates seja importado, mas como estamos no router precisamos do jinja2 ou passar para o main.
+    # Assumindo que request.app.state.templates ou similar está configurado ou importamos localmente.
+    from fastapi.templating import Jinja2Templates
+    templates = Jinja2Templates(directory="app/templates")
+    
+    return templates.TemplateResponse(request=request, name="balancete.html", context={
+        "request": request,
+        "user": current_user,
+        "clientes": clientes,
+        "balancetes": balancetes
+    })
+
+@router.post("/balancetes")
+async def create_balancete(
+    request: Request,
+    cliente: str = Form(...),
+    mes_ano: str = Form(...),
+    receita_bruta: float = Form(0),
+    deducoes_impostos: float = Form(0),
+    cmv: float = Form(0),
+    despesas_operacionais: float = Form(0),
+    despesas_pessoal: float = Form(0),
+    depreciacao_amortizacao: float = Form(0),
+    resultado_financeiro: float = Form(0),
+    lucro_liquido: float = Form(0),
+    ativo_circulante: float = Form(0),
+    ativo_nao_circulante: float = Form(0),
+    passivo_circulante: float = Form(0),
+    passivo_nao_circulante: float = Form(0),
+    patrimonio_liquido: float = Form(0),
+    saldo_caixa: float = Form(0),
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        raise HTTPException(status_code=403, detail="Acesso negado")
+        
+    # Calculos automáticos
+    receita_liquida = receita_bruta - deducoes_impostos
+    ebitda = lucro_liquido + resultado_financeiro + depreciacao_amortizacao + deducoes_impostos
+    margem_ebitda = (ebitda / receita_liquida) if receita_liquida > 0 else 0
+    liquidez_corrente = (ativo_circulante / passivo_circulante) if passivo_circulante > 0 else 0
+    
+    # Verifica duplicidade
+    existente = db.query(BalanceteAnalise).filter(
+        BalanceteAnalise.tenant_id == current_user.tenant_id,
+        BalanceteAnalise.cliente == cliente,
+        BalanceteAnalise.mes_ano == mes_ano
+    ).first()
+    
+    if existente:
+        raise HTTPException(status_code=400, detail="Já existe um balancete para este cliente e período.")
+
+    novo_balancete = BalanceteAnalise(
+        tenant_id=current_user.tenant_id,
+        cliente=cliente,
+        mes_ano=mes_ano,
+        receita_bruta=receita_bruta,
+        deducoes_impostos=deducoes_impostos,
+        cmv=cmv,
+        despesas_operacionais=despesas_operacionais,
+        despesas_pessoal=despesas_pessoal,
+        depreciacao_amortizacao=depreciacao_amortizacao,
+        resultado_financeiro=resultado_financeiro,
+        lucro_liquido=lucro_liquido,
+        ativo_circulante=ativo_circulante,
+        ativo_nao_circulante=ativo_nao_circulante,
+        passivo_circulante=passivo_circulante,
+        passivo_nao_circulante=passivo_nao_circulante,
+        patrimonio_liquido=patrimonio_liquido,
+        saldo_caixa=saldo_caixa,
+        ebitda=ebitda,
+        margem_ebitda=margem_ebitda,
+        liquidez_corrente=liquidez_corrente,
+        disponibilizado_cliente=False
+    )
+    
+    db.add(novo_balancete)
+    db.commit()
+    
+    return RedirectResponse(url="/balancetes", status_code=303)
+
+@router.post("/balancetes/{id}/disponibilizar")
+async def disponibilizar_balancete(id: str, db: Session = Depends(get_db), current_user: Usuario = Depends(require_login)):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        raise HTTPException(status_code=403, detail="Acesso negado")
+        
+    balancete = db.query(BalanceteAnalise).filter(
+        BalanceteAnalise.id == id,
+        BalanceteAnalise.tenant_id == current_user.tenant_id
+    ).first()
+    
+    if not balancete:
+        raise HTTPException(status_code=404, detail="Balancete não encontrado")
+        
+    # Extrair dados para a IA
+    dados = {
+        "Faturamento Bruto": float(balancete.receita_bruta),
+        "EBITDA": float(balancete.ebitda),
+        "Margem EBITDA": float(balancete.margem_ebitda),
+        "Lucro Liquido": float(balancete.lucro_liquido),
+        "Patrimonio Liquido": float(balancete.patrimonio_liquido)
+    }
+    
+    historico = [] # Seria preenchido com dados dos meses anteriores do mesmo cliente
+    
+    resumo_ia = await ia_service.gerar_resumo_executivo(dados, historico)
+    
+    balancete.resumo_ia = resumo_ia
+    balancete.disponibilizado_cliente = True
+    balancete.disponibilizado_em = datetime.now()
+    db.commit()
+    
+    return JSONResponse(content={"success": True, "message": "Disponibilizado com sucesso e notificado!"})

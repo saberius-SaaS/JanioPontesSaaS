@@ -1,0 +1,155 @@
+{% extends "portal/base_portal.html" %}
+{% block content %}
+<div class="px-4 py-6 sm:px-0">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-800">Análise Financeira Premium</h1>
+    </div>
+
+    {% if acesso_negado %}
+    <div class="p-8 text-center text-slate-500 bg-white border border-red-100 rounded-xl shadow-sm">
+        <div class="w-16 h-16 bg-red-50 text-red-400 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        </div>
+        <h4 class="font-bold text-slate-700 text-lg mb-2">Acesso Restrito</h4>
+        <p class="text-sm font-medium">Seu e-mail não possui permissão para acessar o Painel de Análise Financeira.<br>Entre em contato para solicitar o acesso societário.</p>
+    </div>
+    {% elif not dados_grafico %}
+    <div class="bg-white shadow overflow-hidden sm:rounded-lg p-6 text-center">
+        <p class="text-gray-500">Ainda não há análises contábeis disponibilizadas para a sua empresa.</p>
+    </div>
+    {% else %}
+    
+    <!-- KPIs -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow p-5">
+            <h3 class="text-sm font-semibold text-gray-500 uppercase">Receita Bruta ({{ ultimo.mes_ano }})</h3>
+            <p class="text-2xl font-bold text-gray-800 mt-2">R$ {{ '{:,.2f}'.format(ultimo.receita).replace(',','X').replace('.',',').replace('X','.') }}</p>
+        </div>
+        <div class="bg-white rounded-lg shadow p-5">
+            <h3 class="text-sm font-semibold text-gray-500 uppercase">EBITDA ({{ ultimo.mes_ano }})</h3>
+            <p class="text-2xl font-bold text-gray-800 mt-2">R$ {{ '{:,.2f}'.format(ultimo.ebitda).replace(',','X').replace('.',',').replace('X','.') }}</p>
+        </div>
+        <div class="bg-white rounded-lg shadow p-5">
+            <h3 class="text-sm font-semibold text-gray-500 uppercase">Lucro Líquido ({{ ultimo.mes_ano }})</h3>
+            <p class="text-2xl font-bold text-gray-800 mt-2">R$ {{ '{:,.2f}'.format(ultimo.lucro).replace(',','X').replace('.',',').replace('X','.') }}</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        <!-- Resumo IA e Gráfico -->
+        <div class="lg:col-span-2">
+            <div class="bg-white shadow rounded-lg p-6 mb-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Evolução Financeira</h3>
+                <canvas id="financeChart" height="100"></canvas>
+            </div>
+            
+            <div class="bg-white shadow rounded-lg p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Comparativo Histórico</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left font-medium text-gray-500">Mês</th>
+                                <th class="px-4 py-2 text-right font-medium text-gray-500">Receita</th>
+                                <th class="px-4 py-2 text-right font-medium text-gray-500">EBITDA</th>
+                                <th class="px-4 py-2 text-right font-medium text-gray-500">Lucro</th>
+                                <th class="px-4 py-2 text-right font-medium text-gray-500">Mg. EBITDA</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            {% for row in tabela %}
+                            <tr>
+                                <td class="px-4 py-2 text-gray-900">{{ row.mes_ano }}</td>
+                                <td class="px-4 py-2 text-right text-gray-500">R$ {{ '{:,.2f}'.format(row.receita) }}</td>
+                                <td class="px-4 py-2 text-right text-gray-500">R$ {{ '{:,.2f}'.format(row.ebitda) }}</td>
+                                <td class="px-4 py-2 text-right text-gray-500">R$ {{ '{:,.2f}'.format(row.lucro) }}</td>
+                                <td class="px-4 py-2 text-right text-gray-500">{{ '{:,.2f}'.format(row.margem_ebitda * 100) }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Lateral: CFO Virtual e Resumo -->
+        <div class="lg:col-span-1 space-y-6">
+            <div class="bg-blue-50 border border-blue-200 shadow-sm rounded-lg p-5">
+                <h3 class="text-md font-bold text-blue-900 mb-3 flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Resumo do CFO ({{ ultimo.mes_ano }})
+                </h3>
+                <div class="text-sm text-blue-800 prose">
+                    {{ resumo_ia | safe }}
+                </div>
+            </div>
+            
+            {% include "portal/partials/chat_cfo.html" %}
+        </div>
+    </div>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const ctx = document.getElementById('financeChart').getContext('2d');
+            const data = {{ dados_grafico | tojson | safe }};
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [
+                        {
+                            label: 'Receita Bruta',
+                            data: data.receita,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'EBITDA',
+                            data: data.ebitda,
+                            borderColor: '#10b981',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Lucro Líquido',
+                            data: data.lucro,
+                            borderColor: '#6366f1',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return 'R$ ' + value.toLocaleString('pt-BR');
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+    {% endif %}
+</div>
+{% endblock %}

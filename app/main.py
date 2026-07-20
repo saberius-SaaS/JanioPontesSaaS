@@ -147,6 +147,10 @@ app.include_router(cliente.router, tags=["Clientes"])
 app.include_router(certificados.router, tags=["Certificados"])
 from app.routers import controle_societario
 app.include_router(controle_societario.router, tags=["Controle Societário"])
+from app.routers import balancete, chat
+app.include_router(balancete.router, tags=["Balancetes Analise"])
+app.include_router(chat.router, tags=["CFO Virtual"])
+
 app.include_router(regra.router, tags=["Regras e Obrigações"])
 app.include_router(usuario.router, tags=["Usuários"])
 app.include_router(equipe.router, tags=["Equipes"])

@@ -6,7 +6,6 @@ from app import models
 from app.database import get_db
 from app.api.deps import require_login
 from app.core.email_service import email_service
-from fastapi import BackgroundTasks
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")

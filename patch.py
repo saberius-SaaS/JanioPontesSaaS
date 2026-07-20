@@ -1,5 +1,3 @@
-import os
-import re
 
 # 1. Update app/routers/cliente.py
 router_path = r'g:\Meu Drive\JanioPontesSaas\app\routers\cliente.py'

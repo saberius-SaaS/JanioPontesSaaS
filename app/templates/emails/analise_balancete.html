@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Sua Análise Contábil</title>
+    <style>
+        body { font-family: 'Inter', Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-w-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .header { background-color: #1C3051; color: #ffffff; padding: 30px 20px; text-align: center; }
+        .header h1 { margin: 0; font-size: 24px; font-weight: 600; }
+        .content { padding: 30px 20px; }
+        .kpi-row { display: flex; justify-content: space-between; margin-bottom: 20px; }
+        .kpi-card { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 6px; width: 30%; text-align: center; }
+        .kpi-title { font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: bold; margin-bottom: 5px; }
+        .kpi-value { font-size: 18px; color: #1e293b; font-weight: bold; }
+        .ai-summary { background: #eff6ff; border-left: 4px solid #3b82f6; padding: 15px; margin-bottom: 30px; border-radius: 4px; font-size: 14px; line-height: 1.6; }
+        .cta-container { text-align: center; margin-top: 30px; }
+        .cta-button { display: inline-block; background-color: #3b82f6; color: #ffffff; text-decoration: none; padding: 12px 25px; border-radius: 4px; font-weight: bold; }
+        .footer { background-color: #f1f5f9; padding: 20px; text-align: center; font-size: 12px; color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Análise Financeira Premium</h1>
+            <p style="margin-top: 10px; opacity: 0.9;">O balancete de {{ mes_ano }} foi fechado e analisado.</p>
+        </div>
+        <div class="content">
+            <p>Olá,</p>
+            <p>Nossa equipe técnica finalizou as validações do seu período contábil. Seguem os destaques:</p>
+            
+            <div class="kpi-row">
+                <div class="kpi-card">
+                    <div class="kpi-title">Receita Bruta</div>
+                    <div class="kpi-value">R$ {{ receita }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Lucro Líquido</div>
+                    <div class="kpi-value">R$ {{ lucro }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Margem EBITDA</div>
+                    <div class="kpi-value">{{ margem }}%</div>
+                </div>
+            </div>
+
+            <div class="ai-summary">
+                <strong>Análise do CFO Virtual:</strong><br>
+                {{ resumo_ia | safe }}
+            </div>
+
+            <div class="cta-container">
+                <a href="{{ link_portal }}" class="cta-button">Acessar Gráficos no Portal</a>
+                <p style="margin-top: 15px; font-size: 13px; color: #64748b;">Você pode fazer perguntas sobre esses números ao nosso CFO Virtual.</p>
+            </div>
+        </div>
+        <div class="footer">
+            <p>Janio Pontes Consultoria Contábil &copy; 2024</p>
+            <p>Esta é uma mensagem automática, por favor não responda a este e-mail.</p>
+        </div>
+    </div>
+</body>
+</html>
