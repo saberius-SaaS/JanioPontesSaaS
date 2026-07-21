@@ -41,11 +41,14 @@ async def list_historico(
         
     if q:
         from sqlalchemy import or_
-        query = query.filter(or_(
-            models.HistoricoTarefa.cliente.ilike(f"%{q}%"),
-            models.HistoricoTarefa.obrigacao.ilike(f"%{q}%"),
-            models.HistoricoTarefa.protocolo.ilike(f"%{q}%")
-        ))
+        termos = [t.strip() for t in q.split() if t.strip()]
+        for termo in termos:
+            search_term = f"%{termo}%"
+            query = query.filter(or_(
+                models.HistoricoTarefa.cliente.ilike(search_term),
+                models.HistoricoTarefa.obrigacao.ilike(search_term),
+                models.HistoricoTarefa.protocolo.ilike(search_term)
+            ))
     
     historicos_raw = query.order_by(models.HistoricoTarefa.criado_em.desc()).limit(300).all()
     
