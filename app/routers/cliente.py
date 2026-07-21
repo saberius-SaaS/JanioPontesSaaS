@@ -336,7 +336,7 @@ async def gerar_chave_portal(
         raise HTTPException(status_code=404, detail="Cliente nao encontrado")
 
     emails_dest = set()
-    campos_email = ["email", "email_fiscal", "email_contabil", "email_pessoal", "email_societario"]
+    campos_email = ["email", "email_fiscal", "email_contabil", "email_pessoal", "email_societario", "email_acesso_sensivel"]
     for campo in campos_email:
         val = getattr(cliente, campo, None)
         if val:
