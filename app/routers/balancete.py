@@ -189,11 +189,11 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
     balancete.disponibilizado_cliente = True
     balancete.disponibilizado_em = datetime.now()
     
-    # Enviar e-mail para o cliente (Depto Societário)
+    # Enviar e-mail para o cliente (Acesso Sensível)
     cliente_obj = db.query(Cliente).filter(Cliente.cliente == balancete.cliente).first()
     email_enviado = False
     
-    if cliente_obj and cliente_obj.email_societario:
+    if cliente_obj and cliente_obj.email_acesso_sensivel:
         from jinja2 import Environment, FileSystemLoader
         from app.core.email_service import email_service
         
@@ -215,7 +215,7 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
             link_portal="https://app.janiopontes.com.br/portal/analise-financeira"
         )
         
-        emails = [e.strip() for e in cliente_obj.email_societario.split(",") if e.strip()]
+        emails = [e.strip() for e in cliente_obj.email_acesso_sensivel.split(",") if e.strip()]
         for email_dest in emails:
             try:
                 await email_service.enviar_email(
@@ -233,8 +233,8 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
     msg = "Disponibilizado com sucesso!"
     if email_enviado:
         msg = "Disponibilizado com sucesso e notificado por e-mail!"
-    elif cliente_obj and not cliente_obj.email_societario:
-        msg = "Disponibilizado, mas o cliente NÃO possui e-mail societário cadastrado."
+    elif cliente_obj and not cliente_obj.email_acesso_sensivel:
+        msg = "Disponibilizado, mas o cliente NÃO possui e-mail de acesso sensível cadastrado."
         
     return JSONResponse(content={"success": True, "message": msg})
 

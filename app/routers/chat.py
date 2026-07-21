@@ -46,7 +46,7 @@ async def chat_cfo(
                 acesso_negado = True
 
     if acesso_negado:
-        raise HTTPException(status_code=403, detail="Acesso restrito. Sem permissão de nível societário.")
+        raise HTTPException(status_code=403, detail="Acesso restrito. Sem permissão de acesso sensível.")
 
     # Busca a sessão atual ou cria nova
     sessao = db.query(SessaoChatCFO).filter(
