@@ -2,16 +2,16 @@
     <div class="bg-[#1C3051] p-4 text-white">
         <h3 class="font-bold flex items-center">
             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
-            CFO Virtual Interativo
+            Agente NCE Virtual Interativo
         </h3>
         <p class="text-xs opacity-80 mt-1">Pergunte sobre os números do seu balancete.</p>
     </div>
     
     <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 bg-gray-50 text-sm">
         <div class="flex flex-col space-y-2 max-w-[85%]">
-            <span class="text-xs text-gray-500 font-semibold">CFO Virtual</span>
+            <span class="text-xs text-gray-500 font-semibold">Agente NCE Virtual</span>
             <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-800">
-                Olá! Estou pronto para responder perguntas sobre o seu desempenho financeiro. O que você gostaria de saber?
+                Olá! Sou o Agente NCE Virtual da Jânio Pontes Contabilidade e estou pronto para responder perguntas sobre o desempenho da sua empresa. O que gostaria de saber?
             </div>
         </div>
     </div>
@@ -54,7 +54,7 @@
         const loadingId = 'loading-' + Date.now();
         const loadingHtml = `
         <div id="${loadingId}" class="flex flex-col space-y-2 max-w-[85%]">
-            <span class="text-xs text-gray-500 font-semibold">CFO Virtual</span>
+            <span class="text-xs text-gray-500 font-semibold">Agente NCE Virtual</span>
             <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-500 flex space-x-1 items-center">
                 <span class="animate-bounce">•</span>
                 <span class="animate-bounce" style="animation-delay: 0.1s">•</span>
@@ -78,7 +78,7 @@
             
             const modelHtml = `
             <div class="flex flex-col space-y-2 max-w-[85%]">
-                <span class="text-xs text-gray-500 font-semibold">CFO Virtual</span>
+                <span class="text-xs text-gray-500 font-semibold">Agente NCE Virtual</span>
                 <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-800 prose prose-sm">
                     ${htmlFormated}
                 </div>

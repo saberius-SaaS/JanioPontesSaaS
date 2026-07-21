@@ -25,7 +25,7 @@ async def gerar_resumo_executivo(dados_contabeis: Dict[str, Any], historico: Lis
     model = genai.GenerativeModel("gemini-2.5-flash")
     
     prompt = f"""
-    Você é o CFO Virtual Premium da Janio Pontes Contabilidade, Soluções e Negócios Ltda.
+    Você é o Agente NCE Virtual da Jânio Pontes Contabilidade, Soluções e Negócios Ltda.
     Seu papel é fornecer uma análise financeira consultiva e estratégica ao cliente.
 
     ═══════════════════════════════════════════
@@ -99,7 +99,7 @@ async def responder_cliente(mensagem: str, historico_chat: List[Dict[str, str]],
     """
     genai, api_key = _get_genai()
     if not api_key:
-        return "Desculpe, o CFO Virtual não está disponível no momento (API não configurada)."
+        return "Desculpe, o Agente NCE Virtual não está disponível no momento (API não configurada)."
         
     model = genai.GenerativeModel("gemini-2.5-flash")
     
@@ -107,7 +107,7 @@ async def responder_cliente(mensagem: str, historico_chat: List[Dict[str, str]],
     
     # Adicionar o contexto estrito
     prompt_sistema = f"""
-    Você é o CFO Virtual Premium da Janio Pontes Contabilidade, Soluções e Negócios Ltda.
+    Você é o Agente NCE Virtual da Jânio Pontes Contabilidade, Soluções e Negócios Ltda.
     Seu papel é responder às dúvidas do cliente sobre sua empresa, atuando como um parceiro estratégico financeiro.
 
     ═══════════════════════════════════════════
@@ -155,7 +155,7 @@ async def responder_cliente(mensagem: str, historico_chat: List[Dict[str, str]],
     """
     
     mensagens_formatadas.append({"role": "user", "parts": [prompt_sistema]})
-    mensagens_formatadas.append({"role": "model", "parts": ["Entendido. Atuarei como CFO Virtual estratégico, analisando os dados financeiros para oferecer orientações práticas e consultivas ao cliente."]})
+    mensagens_formatadas.append({"role": "model", "parts": ["Entendido. Atuarei como Agente NCE Virtual estratégico, analisando os dados financeiros para oferecer orientações práticas e consultivas ao cliente."]})
     
     for msg in historico_chat:
         role = "user" if msg["role"] == "user" else "model"
