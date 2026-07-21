@@ -1,3 +1,22 @@
+<style>
+    .chat-prose { line-height: 1.65; color: #334155; }
+    .chat-prose p { margin: 0 0 8px 0; }
+    .chat-prose p:last-child { margin-bottom: 0; }
+    .chat-prose strong { color: #1C3051; font-weight: 700; }
+    .chat-prose ul, .chat-prose ol { margin: 8px 0; padding: 0; list-style: none; }
+    .chat-prose li { position: relative; padding: 8px 10px 8px 14px; margin: 6px 0; background: linear-gradient(135deg, #f0f7ff 0%, #f8fafc 100%); border-left: 3px solid #3b82f6; border-radius: 0 8px 8px 0; font-size: 0.8rem; }
+    .chat-prose ol { counter-reset: chat-counter; }
+    .chat-prose ol li { counter-increment: chat-counter; padding-left: 30px; }
+    .chat-prose ol li::before { content: counter(chat-counter); position: absolute; left: 8px; top: 8px; width: 18px; height: 18px; background: #1C3051; color: #fff; border-radius: 50%; font-size: 0.65rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .chat-prose h1, .chat-prose h2, .chat-prose h3, .chat-prose h4 { font-size: 0.85rem; font-weight: 700; color: #1C3051; margin: 10px 0 4px 0; }
+    .chat-prose code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 0.78rem; color: #1C3051; }
+    .chat-prose hr { border: none; border-top: 1px solid #e2e8f0; margin: 10px 0; }
+    .chat-prose table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.78rem; }
+    .chat-prose table th { background: #f0f7ff; color: #1C3051; font-weight: 700; padding: 6px 8px; border: 1px solid #e2e8f0; text-align: left; }
+    .chat-prose table td { padding: 5px 8px; border: 1px solid #e2e8f0; }
+    .chat-prose blockquote { margin: 8px 0; padding: 8px 12px; background: #fef3c7; border-left: 3px solid #f59e0b; border-radius: 0 8px 8px 0; font-style: italic; color: #92400e; }
+</style>
+
 <div class="bg-white shadow rounded-lg overflow-hidden flex flex-col h-[500px]">
     <div class="bg-[#1C3051] p-4 text-white">
         <h3 class="font-bold flex items-center">
@@ -26,7 +45,10 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script>
+    marked.setOptions({ breaks: true, gfm: true });
+
     document.getElementById('chat-form').addEventListener('submit', async function(e) {
         e.preventDefault();
         const input = document.getElementById('chat-input');
@@ -74,13 +96,13 @@
             const data = await response.json();
             document.getElementById(loadingId).remove();
             
-            let htmlFormated = data.resposta.replace(/\n/g, '<br>');
+            const htmlFormatted = marked.parse(data.resposta);
             
             const modelHtml = `
             <div class="flex flex-col space-y-2 max-w-[85%]">
                 <span class="text-xs text-gray-500 font-semibold">Agente NCE Virtual</span>
-                <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-800 prose prose-sm">
-                    ${htmlFormated}
+                <div class="bg-white p-3 rounded-lg rounded-tl-none shadow-sm border border-gray-100 text-gray-800 chat-prose">
+                    ${htmlFormatted}
                 </div>
             </div>`;
             messagesDiv.insertAdjacentHTML('beforeend', modelHtml);
