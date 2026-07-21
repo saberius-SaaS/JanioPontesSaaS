@@ -254,15 +254,23 @@
                     <!-- Chave de Acesso ao Portal (Apenas Edição) -->
                     <div id="campo-chave-portal" class="mt-4 hidden">
                         <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Portal do Cliente</label>
-                        <div class="bg-indigo-50/50 border border-indigo-100/50 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                            <div class="space-y-1">
-                                <span class="block text-xs font-bold text-jp-navy">Chave de Acesso Direto</span>
-                                <span id="portal-chave-status" class="block text-[11px] text-slate-500">Nenhuma chave gerada para este cliente.</span>
+                        <div class="bg-indigo-50/50 border border-indigo-100/50 rounded-xl p-4 flex flex-col gap-3">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                <div class="space-y-1">
+                                    <span class="block text-xs font-bold text-jp-navy">Chaves de Acesso Direto</span>
+                                    <span id="portal-chave-status" class="block text-[11px] text-slate-500">Nenhuma chave gerada para este cliente.</span>
+                                </div>
+                                <button type="button" id="btn-gerar-chave-portal" onclick="gerarChavePortal()"
+                                        class="px-4 py-2 bg-jp-navy hover:bg-[#15243e] text-white text-xs font-bold rounded-lg shadow transition-all whitespace-nowrap flex items-center gap-1.5 font-sans">
+                                    <i class="fa-solid fa-key"></i> Gerar e Enviar
+                                </button>
                             </div>
-                            <button type="button" id="btn-gerar-chave-portal" onclick="gerarChavePortal()"
-                                    class="px-4 py-2 bg-jp-navy hover:bg-[#15243e] text-white text-xs font-bold rounded-lg shadow transition-all whitespace-nowrap flex items-center gap-1.5 font-sans">
-                                <i class="fa-solid fa-key"></i> Gerar e Enviar Chave
-                            </button>
+                            <div class="pt-2 border-t border-indigo-100/50 flex items-center">
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" id="preservar-chaves" class="form-checkbox h-3.5 w-3.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" checked>
+                                    <span class="text-[11px] font-medium text-slate-600">Preservar chaves ativas (enviar apenas para novos e-mails)</span>
+                                </label>
+                            </div>
                         </div>
                     </div>
                     
@@ -581,7 +589,7 @@ function abrirEdicaoCliente(dados) {
     if (dados.chave_portal_gerada_em) {
         const dataGerada = new Date(dados.chave_portal_gerada_em);
         const dataFormatada = dataGerada.toLocaleDateString('pt-BR') + ' às ' + dataGerada.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
-        chaveStatus.innerHTML = `Chave ativa gerada em <strong class="text-indigo-900">${dataFormatada}</strong>`;
+        chaveStatus.innerHTML = `Chaves ativas processadas em <strong class="text-indigo-900">${dataFormatada}</strong>`;
     } else {
         chaveStatus.textContent = 'Nenhuma chave gerada para este cliente.';
     }
@@ -669,8 +677,14 @@ async function gerarChavePortal() {
     const clienteId = btn.getAttribute('data-cliente-id');
     if (!clienteId) return;
 
+    const preservar = document.getElementById('preservar-chaves').checked;
+    
     // Usar o modal de confirmação padrão do sistema
-    const confirmed = await showConfirm('Deseja realmente gerar uma nova chave de acesso para este cliente? A chave atual (se houver) será invalidada.', 'Gerar Chave');
+    const msgConfirmacao = preservar 
+        ? 'Deseja gerar chaves apenas para os novos e-mails (que ainda não possuem acesso)?' 
+        : 'Deseja realmente gerar NOVAS chaves para todos os e-mails? As chaves atuais serão invalidadas e todos receberão novos acessos.';
+        
+    const confirmed = await showConfirm(msgConfirmacao, 'Gerar Chaves');
     if (!confirmed) {
         return;
     }
@@ -679,7 +693,7 @@ async function gerarChavePortal() {
     btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Gerando...';
 
     try {
-        const response = await fetch(`/api/clientes/${clienteId}/gerar-chave-portal`, {
+        const response = await fetch(`/api/clientes/${clienteId}/gerar-chave-portal?forcar_todos=${!preservar}`, {
             method: 'POST'
         });
 
@@ -690,24 +704,28 @@ async function gerarChavePortal() {
         const data = await response.json();
         
         if (data.ok) {
-            const emails = data.destinatarios && data.destinatarios.length > 0 
-                ? data.destinatarios.join(', ') 
-                : 'nenhum e-mail configurado';
-            
-            showToast('Chave Gerada', `Chave: ${data.chave} — Enviada para: ${emails}`, 'success');
-            
-            const chaveStatus = document.getElementById('portal-chave-status');
-            const agora = new Date();
-            const dataFormatada = agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
-            chaveStatus.innerHTML = `Chave ativa gerada em <strong class="text-indigo-900">${dataFormatada}</strong>`;
+            if (data.nenhum_novo) {
+                showToast('Aviso', data.message, 'info');
+            } else {
+                const emails = data.destinatarios && data.destinatarios.length > 0 
+                    ? data.destinatarios.join(', ') 
+                    : 'nenhum e-mail configurado';
+                
+                showToast('Chaves Geradas', `Enviadas para: ${emails}`, 'success');
+                
+                const chaveStatus = document.getElementById('portal-chave-status');
+                const agora = new Date();
+                const dataFormatada = agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+                chaveStatus.innerHTML = `Chaves ativas processadas em <strong class="text-indigo-900">${dataFormatada}</strong>`;
+            }
         } else {
             showToast('Erro', data.error || 'Não foi possível gerar a chave.', 'error');
         }
     } catch (err) {
-        showToast('Erro', 'Falha ao gerar chave de acesso: ' + err.message, 'error');
+        showToast('Erro', 'Falha ao gerar chaves: ' + err.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-key"></i> Gerar e Enviar Chave';
+        btn.innerHTML = '<i class="fa-solid fa-key"></i> Gerar e Enviar';
     }
 }
 </script>

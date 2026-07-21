@@ -328,6 +328,7 @@ def gerar_chave_aleatoria() -> str:
 @router.post("/api/clientes/{cliente_id}/gerar-chave-portal")
 async def gerar_chave_portal(
     cliente_id: UUID,
+    forcar_todos: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
 ):
@@ -374,6 +375,10 @@ async def gerar_chave_portal(
     assunto = f"Chave de Acesso ao Portal do Cliente - {cliente.cliente}"
     
     for email in sorted(list(emails_dest)):
+        # Pula se o cliente pediu para preservar as ativas e o email já tem chave
+        if not forcar_todos and email in chaves_map and chaves_map[email].get("hash"):
+            continue
+            
         chave_pura = gerar_chave_aleatoria()
         hash_chave = get_password_hash(chave_pura)
         
@@ -414,12 +419,18 @@ async def gerar_chave_portal(
         if ok:
             enviados_com_sucesso.append(email)
 
+    if not enviados_com_sucesso and len(emails_dest) > 0 and not forcar_todos:
+        return {
+            "ok": True,
+            "nenhum_novo": True,
+            "message": "Todos os e-mails configurados já possuem chaves de acesso ativas."
+        }
+
     cliente.chaves_acesso = json.dumps(chaves_map)
     cliente.chave_portal_gerada_em = agora_br()
     db.commit()
     return {
         "ok": True,
-        "chave": chave_pura,
         "destinatarios": enviados_com_sucesso,
         "total_destinatarios": len(emails_dest)
     }
