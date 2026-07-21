@@ -38,6 +38,7 @@ class ClienteBase(BaseModel):
     email_contabil: Optional[str] = None
     email_pessoal: Optional[str] = None
     email_societario: Optional[str] = None
+    email_acesso_sensivel: Optional[str] = None
     pasta_drive: Optional[str] = None
     perfis_ativos: Optional[str] = None
     excecoes: Optional[str] = None

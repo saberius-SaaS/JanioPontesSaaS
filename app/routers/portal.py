@@ -747,10 +747,10 @@ async def portal_analise_financeira(
     magic_link = cliente_data.get("magic_link", False)
     acesso_negado = False
     if not magic_link:
-        if not cliente or not cliente.email_societario or not email_usuario:
+        if not cliente or not cliente.email_acesso_sensivel or not email_usuario:
             acesso_negado = True
         else:
-            emails_permitidos = [e.strip().lower() for e in cliente.email_societario.split(",")]
+            emails_permitidos = [e.strip().lower() for e in cliente.email_acesso_sensivel.split(",")]
             if email_usuario.strip().lower() not in emails_permitidos:
                 acesso_negado = True
 
