@@ -69,15 +69,16 @@ async def gerar_resumo_executivo(dados_contabeis: Dict[str, Any], historico: Lis
     FORMATO DE SAÍDA:
     ═══════════════════════════════════════════
     
-    Gere um resumo ABSOLUTAMENTE SUCINTO em HTML puro (sem markdown).
-    MÁXIMO 80 PALAVRAS. Este texto é apenas um complemento — os gráficos e tabelas já mostram os dados.
+    Gere um resumo executivo premium e elegante em HTML puro (sem blocos de markdown ```html).
     
-    Estrutura obrigatória (sem subtítulos, apenas um bloco):
-    - 1 parágrafo <p> com o destaque principal do período (positivo).
-    - 1 parágrafo <p> com uma oportunidade estratégica (se aplicável).
+    Estrutura obrigatória:
+    - Utilize a tag <p style="margin-bottom: 12px; text-align: justify; line-height: 1.6;"> para cada parágrafo.
+    - O 1º parágrafo deve apresentar um panorama geral elegante, destacando as principais conquistas financeiras e econômicas do período.
+    - O 2º parágrafo deve focar em uma oportunidade estratégica de otimização (operacional, financeira ou de estrutura).
+    - O texto deve ser sucinto, contendo no MÁXIMO 2 a 3 parágrafos curtos.
     
-    Use apenas tags: <p>, <strong>. NÃO use <h3>, <ul> ou <li>.
-    Tom: executivo, direto, confiante. Sem rodeios.
+    Use apenas as tags <p> (com o style indicado) e <strong> para dar ênfase a termos essenciais ou números. NÃO use <h3>, <ul> ou <li>.
+    Tom: executivo de alto nível, sofisticado, construtivo e direto.
     """
     
     try:
@@ -124,7 +125,14 @@ async def responder_cliente(mensagem: str, historico_chat: List[Dict[str, str]],
     
     3. COMPARAÇÃO HISTÓRICA: Se houver dados de múltiplos períodos, compare evolução e tendências.
     
-    4. FORA DO ESCOPO: Apenas se a pergunta for COMPLETAMENTE alheia a finanças/contabilidade
+    4. INDICADORES PREMIUM DO PAINEL: Você tem acesso a novos indicadores avançados. Se o cliente perguntar sobre algum deles, explique e analise com base nos dados:
+       - Capital Circulante Líquido (CCL), Liquidez Geral e Grau de Endividamento.
+       - Rentabilidade: Margem Líquida, ROE (Retorno sobre Patrimônio) e ROA (Retorno sobre Ativos).
+       - Operacional: Margem de Contribuição Bruta, Peso Tributário e Representatividade de Pessoal.
+       - Runway: Meses de sobrevivência de caixa.
+       - Comprom. Desp.: Percentual da Receita Bruta consumido por Despesas Operacionais e de Pessoal.
+    
+    5. FORA DO ESCOPO: Apenas se a pergunta for COMPLETAMENTE alheia a finanças/contabilidade
        (ex: "qual a previsão do tempo?", "me conte uma piada"), responda:
        "Esta pergunta está fora do escopo da análise financeira. Posso ajudá-lo com qualquer
        dúvida sobre os indicadores, despesas, receitas ou estratégias financeiras da sua empresa."

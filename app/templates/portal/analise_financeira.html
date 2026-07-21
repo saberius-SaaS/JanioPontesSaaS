@@ -135,6 +135,16 @@
                             <div class="relative w-full" style="height: 180px;"><canvas id="chartPatrimonio"></canvas></div>
                         </div>
                     </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Capital Circulante Líquido (CCL)</p>
+                            <div class="relative w-full" style="height: 180px;"><canvas id="chartCcl"></canvas></div>
+                        </div>
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Grau de Endividamento (%)</p>
+                            <div class="relative w-full" style="height: 180px;"><canvas id="chartEndividamento"></canvas></div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- PILAR 2: ECONÔMICO -->
@@ -157,6 +167,16 @@
                         <p class="text-xs font-bold text-gray-500 uppercase mb-2">Resultado Financeiro</p>
                         <div class="relative w-full" style="height: 140px;"><canvas id="chartResultFin"></canvas></div>
                     </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Margem Líquida (%)</p>
+                            <div class="relative w-full" style="height: 140px;"><canvas id="chartMargemLiquida"></canvas></div>
+                        </div>
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Rentabilidade (ROE e ROA)</p>
+                            <div class="relative w-full" style="height: 140px;"><canvas id="chartRentabilidade"></canvas></div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- PILAR 3: OPERACIONAL -->
@@ -173,6 +193,16 @@
                         <div class="chart-box">
                             <p class="text-xs font-bold text-gray-500 uppercase mb-2">Evolução de Custos e Despesas</p>
                             <div class="relative w-full" style="height: 220px;"><canvas id="chartDespEvolucao"></canvas></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Margem de Contribuição Bruta (%)</p>
+                            <div class="relative w-full" style="height: 180px;"><canvas id="chartMargemContrib"></canvas></div>
+                        </div>
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-2">Peso de Gastos (%)</p>
+                            <div class="relative w-full" style="height: 180px;"><canvas id="chartPesoGastos"></canvas></div>
                         </div>
                     </div>
                 </div>
@@ -198,6 +228,15 @@
                                 <th class="num">Caixa</th>
                                 <th class="num">Liquidez</th>
                                 <th class="num">Compr. %</th>
+                                <th class="num">CCL</th>
+                                <th class="num">Endividamento</th>
+                                <th class="num">Margem Líq.</th>
+                                <th class="num">ROE</th>
+                                <th class="num">ROA</th>
+                                <th class="num">Mg. Contrib</th>
+                                <th class="num">Peso Tributário</th>
+                                <th class="num">Rep. Pessoal</th>
+                                <th class="num">Runway (M)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -214,6 +253,15 @@
                                 <td class="num">{{ '{:,.0f}'.format(row.caixa).replace(',','.') }}</td>
                                 <td class="num">{{ '{:.2f}'.format(row.liquidez).replace('.',',') }}</td>
                                 <td class="num">{{ '{:.1f}'.format(row.comprometimento).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:,.0f}'.format(row.ccl).replace(',','.') }}</td>
+                                <td class="num">{{ '{:.1f}'.format(row.endividamento).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:.1f}'.format(row.margem_liquida).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:.1f}'.format(row.roe).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:.1f}'.format(row.roa).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:.1f}'.format(row.margem_contrib).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:.1f}'.format(row.peso_trib).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:.1f}'.format(row.rep_pessoal).replace('.',',') }}%</td>
+                                <td class="num">{{ '{:.1f}'.format(row.runway).replace('.',',') }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -303,6 +351,19 @@
             ]}, options: chartOpts(false)
         });
 
+        new Chart(document.getElementById('chartCcl'), {
+            type: 'bar', data: { labels: fin.labels, datasets: [
+                { label: 'Capital Circulante Líquido', data: fin.ccl, backgroundColor: fin.ccl.map(v => v >= 0 ? colors.blue + '80' : colors.red + '80'),
+                  borderColor: fin.ccl.map(v => v >= 0 ? colors.blue : colors.red), borderWidth: 1, borderRadius: 4 }
+            ]}, options: chartOpts(false)
+        });
+
+        new Chart(document.getElementById('chartEndividamento'), {
+            type: 'line', data: { labels: fin.labels, datasets: [
+                { label: 'Grau de Endividamento', data: fin.endividamento, borderColor: colors.red, backgroundColor: colors.red + '20', fill: true, tension: 0.3, borderWidth: 2, pointRadius: 4 }
+            ]}, options: pctOpts(false)
+        });
+
         // ECONÔMICO
         new Chart(document.getElementById('chartEconomico'), {
             type: 'bar', data: { labels: eco.labels, datasets: [
@@ -325,6 +386,19 @@
             ]}, options: chartOpts(false)
         });
 
+        new Chart(document.getElementById('chartMargemLiquida'), {
+            type: 'line', data: { labels: eco.labels, datasets: [
+                { label: 'Margem Líquida', data: eco.margem_liquida, borderColor: colors.emerald, backgroundColor: colors.emerald + '20', fill: true, tension: 0.3, borderWidth: 2, pointRadius: 4 }
+            ]}, options: pctOpts(false)
+        });
+
+        new Chart(document.getElementById('chartRentabilidade'), {
+            type: 'bar', data: { labels: eco.labels, datasets: [
+                { label: 'ROE (Patrimônio)', data: eco.roe, backgroundColor: colors.purple + '80', borderColor: colors.purple, borderWidth: 1, borderRadius: 4 },
+                { label: 'ROA (Ativos)', data: eco.roa, backgroundColor: colors.cyan + '80', borderColor: colors.cyan, borderWidth: 1, borderRadius: 4 }
+            ]}, options: pctOpts(true)
+        });
+
         // OPERACIONAL
         const lastIdx = ope.labels.length - 1;
         new Chart(document.getElementById('chartDespPizza'), {
@@ -344,6 +418,19 @@
                 { label: 'Desp. Oper.', data: ope.desp_oper, borderColor: colors.blue, borderWidth: 2, tension: 0.3, pointRadius: 3, fill: false },
                 { label: 'Pessoal', data: ope.desp_pessoal, borderColor: colors.green, borderWidth: 2, tension: 0.3, pointRadius: 3, fill: false },
             ]}, options: chartOpts(true)
+        });
+
+        new Chart(document.getElementById('chartMargemContrib'), {
+            type: 'line', data: { labels: ope.labels, datasets: [
+                { label: 'Margem Contribuição Bruta', data: ope.margem_contrib, borderColor: colors.amber, backgroundColor: colors.amber + '20', fill: true, tension: 0.3, borderWidth: 2, pointRadius: 4 }
+            ]}, options: pctOpts(false)
+        });
+
+        new Chart(document.getElementById('chartPesoGastos'), {
+            type: 'bar', data: { labels: ope.labels, datasets: [
+                { label: 'Peso Tributário', data: ope.peso_trib, backgroundColor: colors.red + '70', borderColor: colors.red, borderWidth: 1, borderRadius: 4 },
+                { label: 'Rep. Pessoal', data: ope.rep_pessoal, backgroundColor: colors.green + '70', borderColor: colors.green, borderWidth: 1, borderRadius: 4 }
+            ]}, options: pctOpts(true)
         });
     });
 

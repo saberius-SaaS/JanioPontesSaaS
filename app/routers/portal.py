@@ -791,6 +791,10 @@ async def portal_analise_financeira(
         "passivo_circ": [float(b.passivo_circulante) for b in balancetes],
         "patrimonio": [float(b.patrimonio_liquido) for b in balancetes],
         "liquidez": [float(b.liquidez_corrente) if b.liquidez_corrente else 0 for b in balancetes],
+        "ccl": [float(b.ativo_circulante) - float(b.passivo_circulante) for b in balancetes],
+        "liq_geral": [(float(b.ativo_circulante) + float(b.ativo_nao_circulante)) / (float(b.passivo_circulante) + float(b.passivo_nao_circulante)) if (float(b.passivo_circulante) + float(b.passivo_nao_circulante)) > 0 else 0 for b in balancetes],
+        "endividamento": [(float(b.passivo_circulante) + float(b.passivo_nao_circulante)) / float(b.patrimonio_liquido) * 100 if float(b.patrimonio_liquido) > 0 else 0 for b in balancetes],
+        "comp_endividamento": [float(b.passivo_circulante) / (float(b.passivo_circulante) + float(b.passivo_nao_circulante)) * 100 if (float(b.passivo_circulante) + float(b.passivo_nao_circulante)) > 0 else 0 for b in balancetes],
     }
 
     dados_economico = {
@@ -800,6 +804,9 @@ async def portal_analise_financeira(
         "lucro": [float(b.lucro_liquido) for b in balancetes],
         "margem": [round(float(b.margem_ebitda) * 100, 2) if b.margem_ebitda else 0 for b in balancetes],
         "resultado_fin": [float(b.resultado_financeiro) for b in balancetes],
+        "margem_liquida": [float(b.lucro_liquido) / float(b.receita_bruta) * 100 if float(b.receita_bruta) > 0 else 0 for b in balancetes],
+        "roe": [float(b.lucro_liquido) / float(b.patrimonio_liquido) * 100 if float(b.patrimonio_liquido) > 0 else 0 for b in balancetes],
+        "roa": [float(b.lucro_liquido) / (float(b.ativo_circulante) + float(b.ativo_nao_circulante)) * 100 if (float(b.ativo_circulante) + float(b.ativo_nao_circulante)) > 0 else 0 for b in balancetes],
     }
 
     dados_operacional = {
@@ -810,6 +817,10 @@ async def portal_analise_financeira(
         "desp_oper": [float(b.despesas_operacionais) for b in balancetes],
         "desp_pessoal": [float(b.despesas_pessoal) for b in balancetes],
         "deprec": [float(b.depreciacao_amortizacao) for b in balancetes],
+        "margem_contrib": [(float(b.receita_bruta) - float(b.deducoes_impostos) - float(b.cmv)) / float(b.receita_bruta) * 100 if float(b.receita_bruta) > 0 else 0 for b in balancetes],
+        "peso_trib": [float(b.deducoes_impostos) / float(b.receita_bruta) * 100 if float(b.receita_bruta) > 0 else 0 for b in balancetes],
+        "rep_pessoal": [float(b.despesas_pessoal) / float(b.receita_bruta) * 100 if float(b.receita_bruta) > 0 else 0 for b in balancetes],
+        "runway": [float(b.saldo_caixa) / (float(b.despesas_operacionais) + float(b.despesas_pessoal)) if (float(b.despesas_operacionais) + float(b.despesas_pessoal)) > 0 else 0 for b in balancetes],
     }
 
     # Tabela comparativa completa (mais recente primeiro)
@@ -817,6 +828,11 @@ async def portal_analise_financeira(
     for b in reversed(balancetes):
         rec = float(b.receita_bruta)
         desp_total = float(b.despesas_operacionais) + float(b.despesas_pessoal) + float(b.cmv) + float(b.deducoes_impostos)
+        ativo_total = float(b.ativo_circulante) + float(b.ativo_nao_circulante)
+        passivo_total = float(b.passivo_circulante) + float(b.passivo_nao_circulante)
+        patrimonio = float(b.patrimonio_liquido)
+        lucro = float(b.lucro_liquido)
+        
         tabela.append({
             "mes_ano": b.mes_ano,
             "receita": rec,
@@ -826,13 +842,24 @@ async def portal_analise_financeira(
             "desp_pessoal": float(b.despesas_pessoal),
             "ebitda": float(b.ebitda) if b.ebitda else 0,
             "margem_ebitda": float(b.margem_ebitda) if b.margem_ebitda else 0,
-            "lucro": float(b.lucro_liquido),
+            "lucro": lucro,
             "caixa": float(b.saldo_caixa),
             "ativo_circ": float(b.ativo_circulante),
             "passivo_circ": float(b.passivo_circulante),
-            "patrimonio": float(b.patrimonio_liquido),
+            "patrimonio": patrimonio,
             "liquidez": float(b.liquidez_corrente) if b.liquidez_corrente else 0,
             "comprometimento": round((desp_total / rec * 100), 1) if rec else 0,
+            "ccl": float(b.ativo_circulante) - float(b.passivo_circulante),
+            "liq_geral": ativo_total / passivo_total if passivo_total > 0 else 0,
+            "endividamento": (passivo_total / patrimonio * 100) if patrimonio > 0 else 0,
+            "comp_endividamento": (float(b.passivo_circulante) / passivo_total * 100) if passivo_total > 0 else 0,
+            "margem_liquida": (lucro / rec * 100) if rec > 0 else 0,
+            "roe": (lucro / patrimonio * 100) if patrimonio > 0 else 0,
+            "roa": (lucro / ativo_total * 100) if ativo_total > 0 else 0,
+            "margem_contrib": ((rec - float(b.deducoes_impostos) - float(b.cmv)) / rec * 100) if rec > 0 else 0,
+            "peso_trib": (float(b.deducoes_impostos) / rec * 100) if rec > 0 else 0,
+            "rep_pessoal": (float(b.despesas_pessoal) / rec * 100) if rec > 0 else 0,
+            "runway": float(b.saldo_caixa) / (float(b.despesas_operacionais) + float(b.despesas_pessoal)) if (float(b.despesas_operacionais) + float(b.despesas_pessoal)) > 0 else 0,
         })
 
     # KPIs do último período
