@@ -136,6 +136,7 @@ async def create_cliente(
     email_contabil: str = Form(None),
     email_pessoal: str = Form(None),
     email_societario: str = Form(None),
+    email_acesso_sensivel: str = Form(None),
     regras_roteamento: str = Form(None),
     data_entrada: str = Form(None),
     db: Session = Depends(get_db),
@@ -158,6 +159,7 @@ async def create_cliente(
         email_contabil = validar_e_sanitizar_emails(email_contabil)
         email_pessoal = validar_e_sanitizar_emails(email_pessoal)
         email_societario = validar_e_sanitizar_emails(email_societario)
+        email_acesso_sensivel = validar_e_sanitizar_emails(email_acesso_sensivel)
         responsavel = sanitizar_responsavel(responsavel)
     except ValueError as e:
         clientes = db.query(models.Cliente).order_by(models.Cliente.cliente).limit(PAGE_SIZE).all()
@@ -195,6 +197,7 @@ async def create_cliente(
         email_contabil=email_contabil,
         email_pessoal=email_pessoal,
         email_societario=email_societario,
+        email_acesso_sensivel=email_acesso_sensivel,
         regras_roteamento=regras_roteamento,
         data_entrada=dt_entrada
     )
@@ -228,6 +231,7 @@ async def update_cliente(
     email_contabil: str = Form(None),
     email_pessoal: str = Form(None),
     email_societario: str = Form(None),
+    email_acesso_sensivel: str = Form(None),
     regras_roteamento: str = Form(None),
     data_entrada: str = Form(None),
     status: str = Form("ATIVO"),
@@ -246,6 +250,7 @@ async def update_cliente(
         email_contabil = validar_e_sanitizar_emails(email_contabil)
         email_pessoal = validar_e_sanitizar_emails(email_pessoal)
         email_societario = validar_e_sanitizar_emails(email_societario)
+        email_acesso_sensivel = validar_e_sanitizar_emails(email_acesso_sensivel)
         responsavel = sanitizar_responsavel(responsavel)
     except ValueError as e:
         clientes = db.query(models.Cliente).order_by(models.Cliente.cliente).limit(PAGE_SIZE).all()
@@ -273,6 +278,7 @@ async def update_cliente(
     obj.email_contabil = email_contabil
     obj.email_pessoal = email_pessoal
     obj.email_societario = email_societario
+    obj.email_acesso_sensivel = email_acesso_sensivel
     obj.regras_roteamento = regras_roteamento
     obj.status = status
     if status == "INATIVO":
