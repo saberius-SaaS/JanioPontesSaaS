@@ -143,9 +143,31 @@ def get_cliente_from_cookie(request: Request) -> Optional[dict]:
         tenant_id = payload.get("tenant_id")
         email_usuario = payload.get("email_usuario", "")
         magic_link = payload.get("magic_link", False)
+        cliente_id = payload.get("cliente_id")
         if not cliente_nome or not tenant_id:
             return None
-        return {"cliente": cliente_nome, "tenant_id": tenant_id, "email_usuario": email_usuario, "magic_link": magic_link}
+
+        if not cliente_id:
+            # Fallback para sessoes antigas: buscar o ID pelo nome no banco
+            from app.database import SessionLocal
+            from app.models import Cliente
+            from sqlalchemy import text
+            db = SessionLocal()
+            try:
+                db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+                c_obj = db.query(Cliente).filter(Cliente.cliente == cliente_nome, Cliente.tenant_id == tenant_id).first()
+                if c_obj:
+                    cliente_id = str(c_obj.id)
+            finally:
+                db.close()
+
+        return {
+            "cliente": cliente_nome,
+            "cliente_id": cliente_id,
+            "tenant_id": tenant_id,
+            "email_usuario": email_usuario,
+            "magic_link": magic_link
+        }
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning(f"Erro ao decodificar token do cliente: {e}")

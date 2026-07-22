@@ -58,12 +58,14 @@ async def create_solicitacao(
     current_user: models.Usuario = Depends(require_login)
 ):
     # Se o email não veio no form, busca no cadastro do cliente ANTES de instanciar a Solicitação
-    if not email:
-        cli = db.query(models.Cliente).filter(
-            models.Cliente.tenant_id == current_user.tenant_id,
-            models.Cliente.cliente == cliente
-        ).first()
-        if cli and cli.email:
+    cliente_id = None
+    cli = db.query(models.Cliente).filter(
+        models.Cliente.tenant_id == current_user.tenant_id,
+        models.Cliente.cliente == cliente
+    ).first()
+    if cli:
+        cliente_id = cli.id
+        if not email:
             email = cli.email
 
     id_legado_gerado = f"SOL-{agora_br().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:4]}"
@@ -73,6 +75,7 @@ async def create_solicitacao(
         id_legado=id_legado_gerado,
         data=agora_br(),
         cliente=cliente,
+        cliente_id=cliente_id,
         email=email,
         pedido=pedido,
         id_tarefa=id_tarefa,

@@ -8,6 +8,7 @@ class BalanceteAnalise(TenantMixin, Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
     cliente = Column(String(255), nullable=False, index=True, comment="Nome do cliente (ou ID futuro)")
+    cliente_id = Column(UUID(as_uuid=True), nullable=True, index=True, comment="FK para clientes.id")
     mes_ano = Column(String(20), nullable=False, index=True, comment="Competência MM/YYYY")
     
     # --- DRE ---

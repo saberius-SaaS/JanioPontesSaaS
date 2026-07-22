@@ -91,7 +91,7 @@ async def run_cron_solicitacoes_recorrentes(db: Session, tenant_id: str, force_d
             # O uuid da solicitação é gerado na criação ou instanciamento
             ja_existe = db.query(Solicitacao).filter(
                 Solicitacao.tenant_id == tenant_id,
-                Solicitacao.cliente == cliente.cliente,
+                Solicitacao.cliente_id == cliente.id,
                 Solicitacao.data >= hoje_inicio,
                 Solicitacao.data <= hoje_fim,
                 Solicitacao.id_tarefa == "AVULSA",
@@ -108,6 +108,7 @@ async def run_cron_solicitacoes_recorrentes(db: Session, tenant_id: str, force_d
                 tenant_id=tenant_id,
                 data=agora_br(),
                 cliente=cliente.cliente,
+                cliente_id=cliente.id,
                 email=email_destino,
                 pedido=pedido_completo,
                 id_tarefa="AVULSA",

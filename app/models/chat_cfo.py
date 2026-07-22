@@ -8,6 +8,7 @@ class SessaoChatCFO(TenantMixin, Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
     cliente = Column(String(255), nullable=False, index=True, comment="Cliente que está interagindo")
+    cliente_id = Column(UUID(as_uuid=True), nullable=True, index=True, comment="FK para clientes.id")
     email_usuario = Column(String(255), nullable=False, index=True, comment="Email do usuário no portal logado")
 
 class MensagemChatCFO(TenantMixin, Base):

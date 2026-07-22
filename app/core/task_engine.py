@@ -124,14 +124,14 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                 
                 dt_legal = calcular_data_complexa(inicio_mes, reg.vencimento_legal, reg.desloca, reg.antecipa_fds) if reg.vencimento_legal else dt_prazo
                 
-                chave_cache = (tenant_id, mes_ano_ref, cli.cliente, reg.obrigacao)
+                chave_cache = (tenant_id, mes_ano_ref, str(cli.id), reg.obrigacao)
                 if chave_cache in cache_inseridas:
                     continue
 
                 tarefa_existente = db.query(models.Tarefa).filter(
                     models.Tarefa.tenant_id == tenant_id,
                     models.Tarefa.mes_ano == mes_ano_ref,
-                    models.Tarefa.cliente == cli.cliente,
+                    models.Tarefa.cliente_id == cli.id,
                     models.Tarefa.obrigacao == reg.obrigacao
                 ).first()
                 
@@ -139,7 +139,7 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                     from sqlalchemy import or_
                     historico_existente = db.query(models.HistoricoTarefa).filter(
                         models.HistoricoTarefa.tenant_id == tenant_id,
-                        models.HistoricoTarefa.cliente == cli.cliente,
+                        models.HistoricoTarefa.cliente_id == cli.id,
                         models.HistoricoTarefa.obrigacao == reg.obrigacao,
                         or_(
                             models.HistoricoTarefa.mes_ano == mes_ano_ref,
@@ -162,6 +162,7 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                         tenant_id=tenant_id,
                         mes_ano=mes_ano_ref,
                         cliente=cli.cliente,
+                        cliente_id=cli.id,
                         obrigacao=reg.obrigacao,
                         vencimento=dt_prazo,
                         vencimento_legal=dt_legal,

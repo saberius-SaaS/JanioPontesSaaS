@@ -63,6 +63,15 @@ async def create_balancete(
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         raise HTTPException(status_code=403, detail="Acesso negado")
         
+    # Obter id do cliente pelo nome
+    c_obj = db.query(Cliente).filter(
+        Cliente.cliente == cliente,
+        Cliente.tenant_id == current_user.tenant_id
+    ).first()
+    if not c_obj:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+    cliente_id = c_obj.id
+
     # Calculos automáticos
     receita_liquida = receita_bruta - deducoes_impostos
     ebitda = lucro_liquido + resultado_financeiro + depreciacao_amortizacao + deducoes_impostos
@@ -72,7 +81,7 @@ async def create_balancete(
     # Verifica duplicidade
     existente = db.query(BalanceteAnalise).filter(
         BalanceteAnalise.tenant_id == current_user.tenant_id,
-        BalanceteAnalise.cliente == cliente,
+        BalanceteAnalise.cliente_id == cliente_id,
         BalanceteAnalise.mes_ano == mes_ano
     ).first()
     
@@ -82,6 +91,7 @@ async def create_balancete(
     novo_balancete = BalanceteAnalise(
         tenant_id=current_user.tenant_id,
         cliente=cliente,
+        cliente_id=cliente_id,
         mes_ano=mes_ano,
         receita_bruta=receita_bruta,
         deducoes_impostos=deducoes_impostos,
@@ -152,7 +162,7 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
     # Buscar todos os balancetes do cliente para montar o histórico e fazer validação em cascata
     from sqlalchemy import func
     todos_balancetes = db.query(BalanceteAnalise).filter(
-        BalanceteAnalise.cliente == balancete.cliente,
+        BalanceteAnalise.cliente_id == balancete.cliente_id,
         BalanceteAnalise.tenant_id == current_user.tenant_id
     ).order_by(
         func.substr(BalanceteAnalise.mes_ano, 4, 4).asc(),
@@ -190,7 +200,7 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
     balancete.disponibilizado_em = datetime.now()
     
     # Enviar e-mail para o cliente (Acesso Sensível)
-    cliente_obj = db.query(Cliente).filter(Cliente.cliente == balancete.cliente).first()
+    cliente_obj = db.query(Cliente).filter(Cliente.id == balancete.cliente_id).first()
     email_enviado = False
     
     if cliente_obj and cliente_obj.email_acesso_sensivel:
@@ -308,19 +318,30 @@ async def editar_balancete(
     db.commit()
     return RedirectResponse(url="/balancetes", status_code=303)
 
-@router.get("/balancetes/preview/{cliente_nome}", response_class=HTMLResponse)
+@router.get("/balancetes/preview/{cliente_id}", response_class=HTMLResponse)
 async def preview_analise_financeira(
     request: Request,
-    cliente_nome: str,
+    cliente_id: str,
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login)
 ):
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         raise HTTPException(status_code=403, detail="Acesso negado")
     
+    from uuid import UUID
+    try:
+        c_uuid = UUID(cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido")
+        
+    cliente_obj = db.query(Cliente).filter(Cliente.id == c_uuid).first()
+    if not cliente_obj:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+    cliente_nome = cliente_obj.cliente
+    
     from sqlalchemy import func
     balancetes = db.query(BalanceteAnalise).filter(
-        BalanceteAnalise.cliente == cliente_nome,
+        BalanceteAnalise.cliente_id == c_uuid,
         BalanceteAnalise.tenant_id == current_user.tenant_id
     ).order_by(
         func.substr(BalanceteAnalise.mes_ano, 4, 4).asc(),

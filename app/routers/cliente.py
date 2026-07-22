@@ -283,7 +283,7 @@ async def update_cliente(
     obj.status = status
     if status == "INATIVO":
         db.query(models.Tarefa).filter(
-            models.Tarefa.cliente == obj.cliente,
+            models.Tarefa.cliente_id == obj.id,
             models.Tarefa.tenant_id == current_user.tenant_id,
             models.Tarefa.status != 'ENTREGUE'
         ).delete(synchronize_session=False)
@@ -309,7 +309,7 @@ async def delete_cliente(
     if obj:
         obj.status = "INATIVO"
         db.query(models.Tarefa).filter(
-            models.Tarefa.cliente == obj.cliente,
+            models.Tarefa.cliente_id == obj.id,
             models.Tarefa.tenant_id == current_user.tenant_id,
             models.Tarefa.status != 'ENTREGUE'
         ).delete(synchronize_session=False)
@@ -460,7 +460,7 @@ async def get_cliente_panorama(
         return dt.strftime('%d/%m/%Y %H:%M')
 
     # Carregar protocolos primeiro para mesclagem
-    q_prot = db.query(models.Protocolo).filter(models.Protocolo.cliente == nome)
+    q_prot = db.query(models.Protocolo).filter(models.Protocolo.cliente_id == cliente_id)
     if data_limite:
         q_prot = q_prot.filter(models.Protocolo.data >= data_limite)
     
@@ -470,14 +470,14 @@ async def get_cliente_panorama(
     protocolos_utilizados = set()
 
     # Pré-carregar IDs do histórico para evitar duplicidade de tarefas
-    q_hist_ids = db.query(models.HistoricoTarefa.id_controle).filter(models.HistoricoTarefa.cliente == nome).all()
+    q_hist_ids = db.query(models.HistoricoTarefa.id_controle).filter(models.HistoricoTarefa.cliente_id == cliente_id).all()
     hist_ids_set = {r[0] for r in q_hist_ids if r[0]}
 
     eventos = []
 
     # Tarefas
     q_tarefas = db.query(models.Tarefa).filter(
-        models.Tarefa.cliente == nome,
+        models.Tarefa.cliente_id == cliente_id,
         models.Tarefa.vencimento <= hoje.date()
     )
     if data_limite:
@@ -541,7 +541,7 @@ async def get_cliente_panorama(
 
     # Historico
     q_hist = db.query(models.HistoricoTarefa).filter(
-        models.HistoricoTarefa.cliente == nome,
+        models.HistoricoTarefa.cliente_id == cliente_id,
         models.HistoricoTarefa.vencimento <= hoje.date()
     )
     if data_limite:
@@ -647,7 +647,7 @@ async def get_cliente_panorama(
         })
 
     # Solicitacoes
-    q_sol = db.query(models.Solicitacao).filter(models.Solicitacao.cliente == nome)
+    q_sol = db.query(models.Solicitacao).filter(models.Solicitacao.cliente_id == cliente_id)
     if data_limite:
         q_sol = q_sol.filter(models.Solicitacao.data >= data_limite)
     for s in q_sol.all():

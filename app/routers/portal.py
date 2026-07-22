@@ -262,6 +262,7 @@ async def portal_auth(
     token_data = {
         "exp": expire,
         "cliente": cliente_nome,
+        "cliente_id": str(cliente.id),
         "tenant_id": cliente_tenant,
         "email_usuario": email_limpo
     }
@@ -307,9 +308,10 @@ async def portal_dashboard(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     # Buscar protocolos recentes (até 50 para uma timeline legal)
     query = db.query(models.Protocolo).filter(
-        models.Protocolo.cliente == cliente_nome
+        models.Protocolo.cliente_id == cliente_id
     )
     if email_usuario:
         query = query.filter(models.Protocolo.email.ilike(f"%{email_usuario}%"))
@@ -417,9 +419,10 @@ async def portal_documento(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     query = db.query(models.Protocolo).filter(
         models.Protocolo.id == id,
-        models.Protocolo.cliente == cliente_nome
+        models.Protocolo.cliente_id == cliente_id
     )
     if email_usuario:
         query = query.filter(models.Protocolo.email.ilike(f"%{email_usuario}%"))
@@ -487,8 +490,9 @@ async def portal_solicitacoes_list(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     query = db.query(models.Solicitacao).filter(
-        models.Solicitacao.cliente == cliente_nome
+        models.Solicitacao.cliente_id == cliente_id
     )
     if email_usuario:
         query = query.filter(models.Solicitacao.email.ilike(f"%{email_usuario}%"))
@@ -517,9 +521,10 @@ async def portal_solicitacao_view(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     query = db.query(models.Solicitacao).filter(
         models.Solicitacao.id_legado == id_legado,
-        models.Solicitacao.cliente == cliente_nome
+        models.Solicitacao.cliente_id == cliente_id
     )
     if email_usuario:
         query = query.filter(models.Solicitacao.email.ilike(f"%{email_usuario}%"))
@@ -566,9 +571,10 @@ async def portal_solicitacao_reply(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     query = db.query(models.Solicitacao).filter(
         models.Solicitacao.id_legado == id_legado,
-        models.Solicitacao.cliente == cliente_nome
+        models.Solicitacao.cliente_id == cliente_id
     )
     if email_usuario:
         query = query.filter(models.Solicitacao.email.ilike(f"%{email_usuario}%"))
@@ -626,8 +632,9 @@ async def portal_repositorio(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     cliente = db.query(models.Cliente).filter(
-        models.Cliente.cliente == cliente_nome
+        models.Cliente.id == cliente_id
     ).first()
 
     if not cliente:
@@ -752,8 +759,9 @@ async def portal_analise_financeira(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     cliente = db.query(models.Cliente).filter(
-        models.Cliente.cliente == cliente_nome
+        models.Cliente.id == cliente_id
     ).first()
 
     magic_link = cliente_data.get("magic_link", False)
@@ -777,7 +785,7 @@ async def portal_analise_financeira(
     # Busca balancetes do cliente
     from app.models import BalanceteAnalise
     balancetes = db.query(BalanceteAnalise).filter(
-        BalanceteAnalise.cliente == cliente_nome,
+        BalanceteAnalise.cliente_id == cliente_id,
         BalanceteAnalise.disponibilizado_cliente == True
     ).order_by(BalanceteAnalise.mes_ano.asc()).all()
 
@@ -935,7 +943,7 @@ async def portal_preview_dashboard(
 
     # Buscar protocolos recentes (mesmo comportamento do dashboard principal do portal)
     query = db.query(models.Protocolo).filter(
-        models.Protocolo.cliente == cliente_nome
+        models.Protocolo.cliente_id == cliente.id
     )
     protocolos_db = query.order_by(models.Protocolo.data.desc()).limit(50).all()
 
@@ -1160,7 +1168,7 @@ async def portal_preview_solicitacoes(
         raise HTTPException(status_code=404, detail="Cliente não encontrado")
 
     solicitacoes = db.query(models.Solicitacao).filter(
-        models.Solicitacao.cliente == cliente.cliente
+        models.Solicitacao.cliente_id == cliente.id
     ).order_by(models.Solicitacao.data.desc()).all()
 
     return templates.TemplateResponse(request, "portal/solicitacoes.html", {
@@ -1200,7 +1208,7 @@ async def portal_preview_solicitacao_view(
 
     solic = db.query(models.Solicitacao).filter(
         models.Solicitacao.id_legado == id_legado,
-        models.Solicitacao.cliente == cliente.cliente
+        models.Solicitacao.cliente_id == cliente.id
     ).first()
 
     if not solic:
@@ -1246,7 +1254,7 @@ async def portal_preview_analise_financeira(
     # Busca balancetes do cliente
     from app.models import BalanceteAnalise
     balancetes = db.query(BalanceteAnalise).filter(
-        BalanceteAnalise.cliente == cliente_nome,
+        BalanceteAnalise.cliente_id == cliente.id,
         BalanceteAnalise.disponibilizado_cliente == True
     ).order_by(BalanceteAnalise.mes_ano.asc()).all()
 

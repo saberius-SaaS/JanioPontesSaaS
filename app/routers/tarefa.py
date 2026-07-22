@@ -69,6 +69,7 @@ def registrar_protocolo(db: Session, tenant_id: str, tarefa, protocolo: str,
         tenant_id=tenant_id,
         data=agora_br(),
         cliente=tarefa.cliente,
+        cliente_id=tarefa.cliente_id,
         protocolo=protocolo,
         id_tarefa=tarefa.id_controle,
         obrigacao=tarefa.obrigacao,
@@ -179,6 +180,7 @@ def processar_workflow(db: Session, tarefa: models.Tarefa):
             tenant_id=tarefa.tenant_id,
             mes_ano=tarefa.mes_ano,
             cliente=tarefa.cliente,
+            cliente_id=tarefa.cliente_id,
             obrigacao=wf.proxima_fase,
             vencimento=novo_vcto,
             departamento=wf.departamento or tarefa.departamento,
@@ -653,7 +655,7 @@ async def finalizar_tarefa(
                     tem_portal = False
                     cliente_obj = db.query(models.Cliente).filter(
                         models.Cliente.tenant_id == current_user.tenant_id,
-                        models.Cliente.cliente == tarefa.cliente
+                        models.Cliente.id == tarefa.cliente_id
                     ).first()
                     if cliente_obj and getattr(cliente_obj, "chaves_acesso", None):
                         try:
@@ -683,6 +685,7 @@ async def finalizar_tarefa(
             tenant_id=current_user.tenant_id,
             mes_ano=tarefa.mes_ano,
             cliente=tarefa.cliente,
+            cliente_id=tarefa.cliente_id,
             obrigacao=tarefa.obrigacao,
             vencimento=tarefa.vencimento,
             departamento=tarefa.departamento,
@@ -767,7 +770,7 @@ async def aprovar_revisao(
                 tem_portal = False
                 cliente_obj = db.query(models.Cliente).filter(
                     models.Cliente.tenant_id == current_user.tenant_id,
-                    models.Cliente.cliente == tarefa.cliente
+                    models.Cliente.id == tarefa.cliente_id
                 ).first()
                 if cliente_obj and getattr(cliente_obj, "chaves_acesso", None):
                     try:

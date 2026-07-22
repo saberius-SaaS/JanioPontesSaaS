@@ -45,7 +45,7 @@
                         {% endif %}
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium flex gap-3 justify-end">
-                        <a href="/balancetes/preview/{{ b.cliente|urlencode }}" target="_blank" class="text-blue-600 hover:text-blue-800 transition-colors" title="Visualizar Análise">
+                        <a href="/balancetes/preview/{{ b.cliente_id }}" target="_blank" class="text-blue-600 hover:text-blue-800 transition-colors" title="Visualizar Análise">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </a>
                         <button onclick="abrirEdicao('{{ b.id }}')" class="text-amber-600 hover:text-amber-800 transition-colors" title="Editar"><i class="fa-solid fa-pen-to-square"></i> Editar</button>

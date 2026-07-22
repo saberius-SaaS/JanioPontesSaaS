@@ -31,8 +31,9 @@ async def chat_cfo(
     except Exception:
         pass
 
+    cliente_id = cliente_data["cliente_id"]
     cliente = db.query(Cliente).filter(
-        Cliente.cliente == cliente_nome
+        Cliente.id == cliente_id
     ).first()
 
     magic_link = cliente_data.get("magic_link", False)
@@ -51,7 +52,7 @@ async def chat_cfo(
     # Busca a sessão atual ou cria nova
     sessao = db.query(SessaoChatCFO).filter(
         SessaoChatCFO.tenant_id == tenant_id,
-        SessaoChatCFO.cliente == cliente_nome,
+        SessaoChatCFO.cliente_id == cliente_id,
         SessaoChatCFO.email_usuario == email_usuario
     ).first()
 
@@ -59,6 +60,7 @@ async def chat_cfo(
         sessao = SessaoChatCFO(
             tenant_id=tenant_id,
             cliente=cliente_nome,
+            cliente_id=cliente_id,
             email_usuario=email_usuario
         )
         db.add(sessao)
@@ -67,7 +69,7 @@ async def chat_cfo(
     # Busca os últimos dados do balancete para contexto
     ultimos_balancetes = db.query(BalanceteAnalise).filter(
         BalanceteAnalise.tenant_id == tenant_id,
-        BalanceteAnalise.cliente == cliente_nome,
+        BalanceteAnalise.cliente_id == cliente_id,
         BalanceteAnalise.disponibilizado_cliente == True
     ).order_by(BalanceteAnalise.mes_ano.desc()).limit(12).all()
 
