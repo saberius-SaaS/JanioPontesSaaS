@@ -452,9 +452,21 @@ async def portal_logout():
 @router.get("/portal/download")
 async def portal_download(
     url: str,
-    db: Session = Depends(get_db),
-    cliente_data: dict = Depends(require_cliente_login)
+    request: Request,
+    db: Session = Depends(get_db)
 ):
+    from app.api.deps import get_cliente_from_cookie, get_user_from_cookie
+    cliente_data = get_cliente_from_cookie(request)
+    
+    # Se não for cliente logado, verifica se é admin/master
+    if not cliente_data:
+        user = get_user_from_cookie(request, db)
+        if not user or (user.nivel != "ADMIN" and user.nivel != "MASTER"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Acesso negado para download."
+            )
+            
     from app.core.storage_service import storage_service
     fresh_url = storage_service.refresh_signed_url(url)
     return RedirectResponse(url=fresh_url, status_code=status.HTTP_302_FOUND)
