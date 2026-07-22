@@ -41,7 +41,7 @@
 <div class="px-4 py-6 sm:px-0">
     <div class="flex justify-between items-center mb-6">
         <div>
-            <h1 class="text-xl font-bold text-gray-800">Painel de Análise Financeira</h1>
+            <h1 class="text-xl font-bold text-gray-800">Painel de Análise Econômica/Financeira/Operacional</h1>
             <p class="text-xs text-gray-500 mt-1">Dados consolidados • {{ kpis.mes_ano if kpis else '' }}</p>
         </div>
         {% if preview_mode %}
@@ -59,7 +59,7 @@
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
         </div>
         <h4 class="font-bold text-slate-700 text-lg mb-2">Acesso Restrito</h4>
-        <p class="text-sm font-medium">Seu e-mail não possui permissão para acessar o Painel de Análise Financeira.<br>Entre em contato para solicitar o acesso sensível.</p>
+        <p class="text-sm font-medium">Seu e-mail não possui permissão para acessar o Painel de Análise Econômica/Financeira/Operacional.<br>Entre em contato para solicitar o acesso sensível.</p>
     </div>
     {% elif not kpis %}
     <div class="bg-white shadow overflow-hidden sm:rounded-lg p-6 text-center">
@@ -114,6 +114,7 @@
                     <div class="pillar-tab active" onclick="switchPillar('financeiro', this)">💰 Financeiro</div>
                     <div class="pillar-tab" onclick="switchPillar('economico', this)">📊 Econômico</div>
                     <div class="pillar-tab" onclick="switchPillar('operacional', this)">⚙️ Operacional</div>
+                    <div class="pillar-tab" onclick="switchPillar('projecao', this)">🔮 Projeção</div>
                 </div>
 
                 <!-- PILAR 1: FINANCEIRO -->
@@ -210,6 +211,91 @@
                         <div class="chart-box">
                             <p class="text-xs font-bold text-gray-500 uppercase mb-2">Peso de Gastos (%)</p>
                             <div class="relative w-full" style="height: 180px;"><canvas id="chartPesoGastos"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PILAR 4: PROJEÇÃO -->
+                <div id="pillar-projecao" class="pillar-content bg-white rounded-b-xl border border-t-0 border-gray-200 p-5">
+                    <div class="section-title">
+                        <div class="section-icon bg-blue-50 text-blue-600">🔮</div>
+                        Simulador de Prospecção e Projeções Financeiras
+                    </div>
+                    
+                    <!-- Sliders de Simulação -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50 border border-slate-200/80 rounded-xl p-5 mb-6">
+                        <div>
+                            <label for="sliderCrescimento" class="block text-xs font-bold text-slate-700 uppercase mb-2 flex justify-between">
+                                <span>Crescimento Mensal da Receita (MoM)</span>
+                                <span id="valCrescimento" class="text-blue-600 font-extrabold font-mono">+0.0%</span>
+                            </label>
+                            <input type="range" id="sliderCrescimento" min="-50" max="50" step="1" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-semibold">
+                                <span>-50%</span>
+                                <button id="btnResetCrescimento" class="text-blue-500 hover:text-blue-700">Média Histórica: <span id="lblMediaCrescimento">0.0%</span></button>
+                                <span>+50%</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="sliderDespesas" class="block text-xs font-bold text-slate-700 uppercase mb-2 flex justify-between">
+                                <span>Comprometimento de Despesas (% da Receita)</span>
+                                <span id="valDespesas" class="text-teal-600 font-extrabold font-mono">0.0%</span>
+                            </label>
+                            <input type="range" id="sliderDespesas" min="10" max="150" step="1" value="70" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-600">
+                            <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-semibold">
+                                <span>10%</span>
+                                <button id="btnResetDespesas" class="text-teal-500 hover:text-teal-700">Média Histórica: <span id="lblMediaDespesas">0.0%</span></button>
+                                <span>150%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPIs Dinâmicos da Projeção para o Próximo Período -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Receita Projetada (Próx. Mês)</p>
+                            <h4 id="kpiProjReceita" class="text-base font-extrabold text-slate-800">R$ 0</h4>
+                        </div>
+                        <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Despesas Projetadas</p>
+                            <h4 id="kpiProjDespesas" class="text-base font-extrabold text-slate-800">R$ 0</h4>
+                        </div>
+                        <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Lucro Líquido Projetado</p>
+                            <h4 id="kpiProjLucro" class="text-base font-extrabold text-slate-800">R$ 0</h4>
+                        </div>
+                        <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Margem Líquida Projetada</p>
+                            <h4 id="kpiProjMargem" class="text-base font-extrabold text-slate-800">0.0%</h4>
+                        </div>
+                    </div>
+
+                    <!-- Gráfico e Tabela de Projeção -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="chart-box">
+                            <p class="text-xs font-bold text-gray-500 uppercase mb-3">Histórico vs Projeção (Próximos 3 Meses)</p>
+                            <div class="relative w-full" style="height: 250px;"><canvas id="chartProjecao"></canvas></div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col justify-between">
+                            <div class="p-4 bg-slate-50 border-b border-slate-200/80">
+                                <p class="text-xs font-bold text-slate-700 uppercase">Tabela de Resultados Projetados</p>
+                            </div>
+                            <div class="overflow-x-auto flex-1">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-left">Período</th>
+                                            <th class="num">Receita Projetada</th>
+                                            <th class="num">Despesa Projetada</th>
+                                            <th class="num">Lucro Projetado</th>
+                                            <th class="num">Margem Projetada</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodyProjecao">
+                                        <!-- Inserido dinamicamente via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -439,6 +525,203 @@
                 { label: 'Rep. Pessoal', data: ope.rep_pessoal, backgroundColor: colors.green + '70', borderColor: colors.green, borderWidth: 1, borderRadius: 4 }
             ]}, options: pctOpts(true)
         });
+
+        // PROJEÇÃO INTERATIVA
+        const recs = eco.receita;
+        const lucs = eco.lucro;
+        const exps = recs.map((r, idx) => r - lucs[idx]);
+        const numPeriods = recs.length;
+
+        // Calcular Média de Crescimento de Receita (MoM)
+        let growthRates = [];
+        for (let i = 1; i < numPeriods; i++) {
+            if (recs[i - 1] > 0) {
+                growthRates.push((recs[i] - recs[i - 1]) / recs[i - 1]);
+            }
+        }
+        const avgGrowth = growthRates.length > 0 ? (growthRates.reduce((a, b) => a + b, 0) / growthRates.length) : 0;
+        const avgGrowthPct = Math.round(avgGrowth * 1000) / 10;
+
+        // Calcular Média de Comprometimento de Despesas
+        let expRatios = [];
+        for (let i = 0; i < numPeriods; i++) {
+            if (recs[i] > 0) {
+                expRatios.push(exps[i] / recs[i]);
+            }
+        }
+        const avgExpRatio = expRatios.length > 0 ? (expRatios.reduce((a, b) => a + b, 0) / expRatios.length) : 0.7;
+        const avgExpRatioPct = Math.round(avgExpRatio * 100);
+
+        // Atualizar Labels das Médias Históricas
+        document.getElementById('lblMediaCrescimento').innerText = avgGrowthPct.toFixed(1) + '%';
+        document.getElementById('lblMediaDespesas').innerText = avgExpRatioPct.toFixed(1) + '%';
+
+        // Configurar Sliders com Valores Iniciais
+        const sliderCrescimento = document.getElementById('sliderCrescimento');
+        const sliderDespesas = document.getElementById('sliderDespesas');
+        sliderCrescimento.value = Math.max(-50, Math.min(50, Math.round(avgGrowthPct)));
+        sliderDespesas.value = Math.max(10, Math.min(150, Math.round(avgExpRatioPct)));
+
+        // Função para incrementar mês no formato MM/AAAA
+        function getNextMonthLabel(lastLabel, offset) {
+            const parts = lastLabel.split('/');
+            let m = parseInt(parts[0]);
+            let y = parseInt(parts[1]);
+            m += offset;
+            while (m > 12) {
+                m -= 12;
+                y += 1;
+            }
+            return String(m).padStart(2, '0') + '/' + y;
+        }
+
+        // Criar Gráfico de Projeção
+        const projLabels = [
+            ...eco.labels,
+            getNextMonthLabel(eco.labels[numPeriods - 1], 1),
+            getNextMonthLabel(eco.labels[numPeriods - 1], 2),
+            getNextMonthLabel(eco.labels[numPeriods - 1], 3)
+        ];
+
+        // Preparar datasets do gráfico
+        const histData = [...recs, null, null, null];
+        const projData = eco.labels.map(() => null);
+        projData[numPeriods - 1] = recs[numPeriods - 1]; // conectar a linha
+
+        const chartProjecao = new Chart(document.getElementById('chartProjecao'), {
+            type: 'line',
+            data: {
+                labels: projLabels,
+                datasets: [
+                    {
+                        label: 'Receita Real',
+                        data: histData,
+                        borderColor: colors.navy,
+                        backgroundColor: colors.navy + '10',
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        fill: false
+                    },
+                    {
+                        label: 'Receita Projetada',
+                        data: projData,
+                        borderColor: colors.blue,
+                        backgroundColor: colors.blue + '10',
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        pointRadius: 4,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: true, position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: v => 'R$ ' + v.toLocaleString('pt-BR') } },
+                    x: { ticks: { font: { size: 10 } } }
+                }
+            }
+        });
+
+        // Função principal de recálculo da projeção
+        function updateProjection() {
+            const growthRate = parseFloat(sliderCrescimento.value);
+            const expRatio = parseFloat(sliderDespesas.value);
+
+            // Atualizar spans dos valores atuais dos sliders
+            document.getElementById('valCrescimento').innerText = (growthRate >= 0 ? '+' : '') + growthRate.toFixed(1) + '%';
+            document.getElementById('valDespesas').innerText = expRatio.toFixed(1) + '%';
+
+            // Simular próximos 3 períodos
+            let lastRec = recs[numPeriods - 1];
+            let simulated = [];
+
+            for (let i = 1; i <= 3; i++) {
+                const nextRec = lastRec * (1 + growthRate / 100);
+                const nextExp = nextRec * (expRatio / 100);
+                const nextLuc = nextRec - nextExp;
+                const label = getNextMonthLabel(eco.labels[numPeriods - 1], i);
+
+                simulated.push({
+                    label: label,
+                    receita: nextRec,
+                    despesa: nextExp,
+                    lucro: nextLuc,
+                    margem: nextRec > 0 ? (nextLuc / nextRec * 100) : 0
+                });
+
+                lastRec = nextRec;
+            }
+
+            // Atualizar KPIs Dinâmicos (relativos ao primeiro mês projetado)
+            const first = simulated[0];
+            document.getElementById('kpiProjReceita').innerText = 'R$ ' + Math.round(first.receita).toLocaleString('pt-BR');
+            document.getElementById('kpiProjDespesas').innerText = 'R$ ' + Math.round(first.despesa).toLocaleString('pt-BR');
+            
+            const kpiLucro = document.getElementById('kpiProjLucro');
+            kpiLucro.innerText = 'R$ ' + Math.round(first.lucro).toLocaleString('pt-BR');
+            if (first.lucro >= 0) {
+                kpiLucro.className = 'text-base font-extrabold text-emerald-600';
+            } else {
+                kpiLucro.className = 'text-base font-extrabold text-red-600';
+            }
+
+            const kpiMargem = document.getElementById('kpiProjMargem');
+            kpiMargem.innerText = first.margem.toFixed(1).replace('.', ',') + '%';
+            if (first.margem >= 0) {
+                kpiMargem.className = 'text-base font-extrabold text-emerald-600';
+            } else {
+                kpiMargem.className = 'text-base font-extrabold text-red-600';
+            }
+
+            // Atualizar Tabela
+            const tbody = document.getElementById('tbodyProjecao');
+            tbody.innerHTML = '';
+            simulated.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="font-semibold text-slate-700">${item.label}</td>
+                    <td class="num font-bold text-slate-800">R$ ${Math.round(item.receita).toLocaleString('pt-BR')}</td>
+                    <td class="num text-slate-600">R$ ${Math.round(item.despesa).toLocaleString('pt-BR')}</td>
+                    <td class="num font-semibold ${item.lucro >= 0 ? 'text-emerald-600' : 'text-red-600'}">R$ ${Math.round(item.lucro).toLocaleString('pt-BR')}</td>
+                    <td class="num font-semibold ${item.margem >= 0 ? 'text-emerald-600' : 'text-red-600'}">${item.margem.toFixed(1).replace('.', ',')}%</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Atualizar linha de projeção no gráfico
+            chartProjecao.data.datasets[1].data = [
+                ...eco.labels.slice(0, -1).map(() => null),
+                recs[numPeriods - 1], // início de conexão
+                simulated[0].receita,
+                simulated[1].receita,
+                simulated[2].receita
+            ];
+            chartProjecao.update();
+        }
+
+        // Event Listeners
+        sliderCrescimento.addEventListener('input', updateProjection);
+        sliderDespesas.addEventListener('input', updateProjection);
+
+        document.getElementById('btnResetCrescimento').addEventListener('click', (e) => {
+            e.preventDefault();
+            sliderCrescimento.value = Math.round(avgGrowthPct);
+            updateProjection();
+        });
+
+        document.getElementById('btnResetDespesas').addEventListener('click', (e) => {
+            e.preventDefault();
+            sliderDespesas.value = Math.round(avgExpRatioPct);
+            updateProjection();
+        });
+
+        // Executar simulação inicial
+        updateProjection();
     });
 
     function switchPillar(id, el) {
