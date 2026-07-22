@@ -3,8 +3,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.api.deps import require_login, require_cliente_login
-from app.models import Usuario, BalanceteAnalise, SessaoChatCFO, MensagemChatCFO, Cliente
+from app.api.deps import require_cliente_login
+from app.models import BalanceteAnalise, SessaoChatCFO, MensagemChatCFO, Cliente
 from app.core import ia_service
 
 router = APIRouter()
