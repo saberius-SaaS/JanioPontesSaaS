@@ -42,6 +42,7 @@ async def acesso_magico(
     marca como lido, e faz auto-login redirecionando para o documento.
     """
     # Bypass RLS porque não temos tenant ainda
+    db.info["bypass_rls"] = True
     try:
         db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
     except Exception:
@@ -62,6 +63,7 @@ async def acesso_magico(
     cliente_nome = protocolo.cliente
     tenant_id_str = str(protocolo.tenant_id)
     prot_id = protocolo.id
+    email_usuario = protocolo.email or ""
 
     # Marca como lido se ainda não estiver
     if not protocolo.conf_recto:
@@ -81,7 +83,6 @@ async def acesso_magico(
     # Gera token de sessão do cliente
     expires = timedelta(days=30)
     expire = agora_br() + expires
-    email_usuario = protocolo.email or ""
     token_data = {"exp": expire, "cliente": cliente_nome, "tenant_id": tenant_id_str, "email_usuario": email_usuario, "magic_link": True}
     
     if admin_sub:
@@ -199,6 +200,7 @@ async def portal_auth(
         except Exception as e:
             logger.error(f"Erro ao persistir falha no login: {e}")
 
+    db.info["bypass_rls"] = True
     try:
         db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
     except Exception:
@@ -250,6 +252,7 @@ async def portal_auth(
 
     cliente_nome = cliente.cliente
     cliente_tenant = str(cliente.tenant_id)
+    cliente_id = str(cliente.id)
 
     try:
         db.query(TentativaLogin).filter(TentativaLogin.ip_address == ip).delete()
@@ -262,7 +265,7 @@ async def portal_auth(
     token_data = {
         "exp": expire,
         "cliente": cliente_nome,
-        "cliente_id": str(cliente.id),
+        "cliente_id": cliente_id,
         "tenant_id": cliente_tenant,
         "email_usuario": email_limpo
     }
