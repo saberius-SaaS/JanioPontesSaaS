@@ -125,11 +125,18 @@ async def create_protocolo(
     if arquivo and arquivo.filename:
         link = await storage_service.upload_file(arquivo)
 
+    db_cliente = db.query(models.Cliente).filter(
+        models.Cliente.cliente == cliente,
+        models.Cliente.tenant_id == current_user.tenant_id
+    ).first()
+    cliente_id = db_cliente.id if db_cliente else None
+
     novo_protocolo = models.Protocolo(
         tenant_id=current_user.tenant_id,
         data=agora_br(),
         protocolo=prt_code,
         cliente=cliente,
+        cliente_id=cliente_id,
         obrigacao=obrigacao,
         email=email,
         link_arquivo=link,
@@ -142,6 +149,7 @@ async def create_protocolo(
         tenant_id=current_user.tenant_id,
         mes_ano=agora_br().strftime("%m/%Y"),
         cliente=cliente,
+        cliente_id=cliente_id,
         obrigacao=obrigacao,
         status="ENTREGUE",
         protocolo=prt_code,

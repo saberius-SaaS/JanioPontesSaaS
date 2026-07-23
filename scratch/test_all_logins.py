@@ -1,4 +1,7 @@
-import os, psycopg2, json, re
+import os
+import psycopg2
+import json
+import re
 from datetime import timedelta
 from dotenv import load_dotenv
 load_dotenv()
