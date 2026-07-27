@@ -241,8 +241,7 @@ class ChatwootService:
                 "name": template_name,
                 "language": "pt_BR",
                 "category": "UTILITY",
-                "processed_params": processed_params,
-                "components": components
+                "processed_params": processed_params
             }
         }
         
