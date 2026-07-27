@@ -224,9 +224,7 @@ class ChatwootService:
             processed_params["buttons"] = [
                 {
                     "type": "url",
-                    "parameter": str(bp),
-                    "url": "https://app.janiopontes.com.br/acesso/{{1}}",
-                    "variables": ["1"]
+                    "parameter": str(bp)
                 } for bp in button_params
             ]
 
