@@ -193,7 +193,7 @@
                         </div>
                         <h4 class="text-xs font-bold text-jp-navy uppercase tracking-widest">Configurações</h4>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Regime Tributário</label>
                             <input type="text" name="regime" placeholder="SIMPLES, LUCRO PRESUMIDO..." class="glass-input w-full text-sm">
@@ -206,6 +206,14 @@
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Nível de Prioridade</label>
                             <input type="number" name="nivel" value="1" min="1" max="10" class="glass-input w-full text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Canal de Entrega</label>
+                            <select name="canal_entrega" class="glass-input w-full text-sm">
+                                <option value="EMAIL">Email</option>
+                                <option value="WHATSAPP">WhatsApp</option>
+                                <option value="AMBOS">Ambos</option>
+                            </select>
                         </div>
                     </div>
                     
@@ -541,13 +549,14 @@ function abrirEdicaoCliente(dados) {
     form.setAttribute('hx-put', '/clientes/' + dados.id);
     htmx.process(form);
     
-    const campos = ['cliente', 'cnpj', 'responsavel', 'email', 'telefone', 'fiscal', 'contabil', 'pessoal', 'societario', 'regime', 'nivel', 'excecoes', 'data_entrada', 'email_fiscal', 'email_contabil', 'email_pessoal', 'email_societario', 'email_acesso_sensivel'];
+    const campos = ['cliente', 'cnpj', 'responsavel', 'email', 'telefone', 'fiscal', 'contabil', 'pessoal', 'societario', 'regime', 'nivel', 'excecoes', 'data_entrada', 'email_fiscal', 'email_contabil', 'email_pessoal', 'email_societario', 'email_acesso_sensivel', 'canal_entrega'];
     
     campos.forEach(campo => {
         if(form.elements[campo]) {
             let val = dados[campo];
             if (val === null || val === undefined) {
                 if (campo === 'nivel') val = 1;
+                else if (campo === 'canal_entrega') val = 'EMAIL';
                 else val = '';
             }
             if (campo === 'cnpj') val = formatarCNPJ(val);

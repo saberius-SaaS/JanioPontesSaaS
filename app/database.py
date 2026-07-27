@@ -62,3 +62,45 @@ def set_tenant_on_begin(session, transaction, connection):
             connection.execute(text("SET LOCAL app.bypass_rls = 'off';"))
         except Exception:
             pass
+
+@event.listens_for(SessionLocal, "before_flush")
+def validate_cliente_id_before_flush(session, flush_context, instances):
+    """
+    Monitora inserções/atualizações nas tabelas críticas para avisar se o cliente_id estiver nulo.
+    """
+    import logging
+    import traceback
+    
+    logger = logging.getLogger("app.database.monitor")
+    
+    monitored_tables = {
+        "tarefas", 
+        "protocolos", 
+        "historico_tarefas", 
+        "solicitacoes", 
+        "balancetes", 
+        "chat_cfos"
+    }
+    
+    for obj in session.new.union(session.dirty):
+        table_name = getattr(obj, "__tablename__", None)
+        if table_name in monitored_tables:
+            cliente_id = getattr(obj, "cliente_id", None)
+            if cliente_id is None or str(cliente_id).strip() == "":
+                obj_id = getattr(obj, "id", "N/A")
+                cliente_nome = getattr(obj, "cliente", "Desconhecido")
+                
+                info_extra = ""
+                if table_name == "protocolos":
+                    info_extra = f", Protocolo: {getattr(obj, 'protocolo', 'N/A')}"
+                elif table_name == "tarefas":
+                    info_extra = f", ID Controle: {getattr(obj, 'id_controle', 'N/A')}"
+                
+                # Coleta os últimos frames relevantes para saber onde no código ocorreu o save
+                stack = "".join(traceback.format_stack(limit=6))
+                logger.warning(
+                    f"[MONITOR-CLIENTE-ID] Alerta: Gravação com cliente_id NULO na tabela '{table_name}'. "
+                    f"Cliente: '{cliente_nome}', Registro ID: {obj_id}{info_extra}.\n"
+                    f"Rastro de execução (Stack Trace):\n{stack}"
+                )
+

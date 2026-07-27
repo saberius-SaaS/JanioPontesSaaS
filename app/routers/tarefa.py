@@ -166,6 +166,80 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
     await email_service.enviar_email(email_destino, assunto, corpo)
 
 
+async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo: str, email_destino: str,
+                                 responsavel_nome: str, justificativa: str = None,
+                                 links_documentos: list = None):
+    """Envia notificação ao cliente conforme o canal de entrega escolhido (EMAIL, WHATSAPP, AMBOS)."""
+    cliente_obj = db.query(models.Cliente).filter(
+        models.Cliente.tenant_id == tenant_id,
+        models.Cliente.id == tarefa.cliente_id
+    ).first()
+    
+    canal = "EMAIL"
+    telefone = None
+    tem_portal = False
+    cliente_nome = tarefa.cliente
+    
+    if cliente_obj:
+        canal = cliente_obj.canal_entrega or "EMAIL"
+        telefone = cliente_obj.telefone
+        cliente_nome = cliente_obj.cliente
+        if getattr(cliente_obj, "chaves_acesso", None) and email_destino:
+            try:
+                chaves = json.loads(cliente_obj.chaves_acesso)
+                if email_destino.lower() in chaves:
+                    tem_portal = True
+            except Exception:
+                pass
+
+    # 1. Enviar por E-mail (se canal for EMAIL ou AMBOS)
+    if canal in ["EMAIL", "AMBOS"]:
+        try:
+            if email_destino:
+                await enviar_notificacao_entrega(
+                    tarefa, protocolo, email_destino, 
+                    responsavel_nome,
+                    justificativa=justificativa,
+                    links_documentos=links_documentos,
+                    cliente_tem_portal=tem_portal
+                )
+                logger.info(f"[NOTIFICACAO] E-mail enviado com sucesso para {email_destino}")
+        except Exception as e:
+            logger.error(f"[NOTIFICACAO ERRO] Falha ao enviar e-mail para {email_destino}: {e}")
+
+    # 2. Enviar por WhatsApp (se canal for WHATSAPP ou AMBOS)
+    if canal in ["WHATSAPP", "AMBOS"]:
+        if telefone:
+            try:
+                from app.core.chatwoot_service import chatwoot_service
+                magic_link = f"https://app.janiopontes.com.br/acesso/{protocolo}"
+                
+                # Enviar template do WhatsApp: entrega_documento
+                # Params: 1. Cliente, 2. Obrigacao, 3. Competencia, 4. Link
+                params = [
+                    cliente_nome,
+                    tarefa.obrigacao,
+                    tarefa.mes_ano,
+                    magic_link
+                ]
+                
+                sucesso = await chatwoot_service.send_template_notification(
+                    name=cliente_nome,
+                    email=email_destino or "wpp_contato@cliente.local",
+                    template_name="entrega_documento",
+                    phone_number=telefone,
+                    template_params=params
+                )
+                if sucesso:
+                    logger.info(f"[NOTIFICACAO] WhatsApp enviado com sucesso para {telefone}")
+                else:
+                    logger.error(f"[NOTIFICACAO ERRO] Falha ao enviar WhatsApp para {telefone}")
+            except Exception as e:
+                logger.error(f"[NOTIFICACAO ERRO] Erro ao enviar notificação WhatsApp: {e}")
+        else:
+            logger.warning(f"[NOTIFICACAO AVISO] Canal configurado como WhatsApp/Ambos para '{cliente_nome}', mas telefone está ausente.")
+
+
 def processar_workflow(db: Session, tarefa: models.Tarefa):
     """Verifica se a tarefa concluída é gatilho de um workflow e cria a próxima fase."""
     regras_wf = db.query(models.Workflow).filter(
@@ -644,46 +718,30 @@ async def finalizar_tarefa(
     
     # Só envia email e arquiva se NÃO for revisão
     if not precisa_revisao:
-        # Envia notificação por email conforme o tipo de ação
-        logger.warning(f"[DEBUG EMAIL] acao={acao}, email_destino='{email_destino}', links_gerados={len(links_gerados)}")
+        # Envia notificação conforme o canal escolhido
+        logger.warning(f"[DEBUG NOTIFICACAO] acao={acao}, email_destino='{email_destino}', links_gerados={len(links_gerados)}")
         try:
-            if email_destino and "ARQUIVAR" not in acao:
-                # Para ação ENVIAR: só envia e-mail se houver documentos anexados
-                # Para ação COMUNICAR: sempre envia (é uma mensagem, não um documento)
-                deve_enviar = True
-                if "ENVIAR" in acao and not links_gerados:
-                    deve_enviar = False  # Sem arquivo = sem envio ao cliente
-                
-                logger.warning(f"[DEBUG EMAIL] deve_enviar={deve_enviar}")
-                
-                if deve_enviar:
-                    msg_texto = mensagem_comunicar if "COMUNICAR" in acao else None
-                    
-                    tem_portal = False
-                    cliente_obj = db.query(models.Cliente).filter(
-                        models.Cliente.tenant_id == current_user.tenant_id,
-                        models.Cliente.id == tarefa.cliente_id
-                    ).first()
-                    if cliente_obj and getattr(cliente_obj, "chaves_acesso", None):
-                        try:
-                            chaves = json.loads(cliente_obj.chaves_acesso)
-                            if email_destino.lower() in chaves:
-                                tem_portal = True
-                        except Exception:
-                            pass
-                    
-                    await enviar_notificacao_entrega(
-                        tarefa, protocolo, email_destino, 
-                        current_user.nome,
-                        justificativa=msg_texto if msg_texto else None,
-                        links_documentos=links_gerados if links_gerados else None,
-                        cliente_tem_portal=tem_portal
-                    )
-                    logger.warning(f"[ENTREGA] {tarefa.obrigacao} ({tarefa.cliente}) -> {email_destino} | Proto: {protocolo}")
-                else:
-                    logger.warning(f"[SEM ENVIO] {tarefa.obrigacao} ({tarefa.cliente}) — acao=ENVIAR mas links_gerados vazio. E-mail bloqueado.")
+            # Para ação ENVIAR: só envia se houver documentos anexados
+            # Para ação COMUNICAR: sempre envia (é uma mensagem, não um documento)
+            deve_enviar = True
+            if "ENVIAR" in acao and not links_gerados:
+                deve_enviar = False  # Sem arquivo = sem envio ao cliente
+            if "ARQUIVAR" in acao:
+                deve_enviar = False
+            
+            logger.warning(f"[DEBUG NOTIFICACAO] deve_enviar={deve_enviar}")
+            
+            if deve_enviar:
+                msg_texto = mensagem_comunicar if "COMUNICAR" in acao else None
+                await notificar_cliente_canal(
+                    db, current_user.tenant_id, tarefa, protocolo, email_destino,
+                    current_user.nome,
+                    justificativa=msg_texto if msg_texto else None,
+                    links_documentos=links_gerados if links_gerados else None
+                )
+                logger.warning(f"[ENTREGA] {tarefa.obrigacao} ({tarefa.cliente}) processado envio | Proto: {protocolo}")
             else:
-                logger.warning(f"[DEBUG EMAIL] Email NÃO enviado: email_destino='{email_destino}', acao contém ARQUIVAR={('ARQUIVAR' in acao)}")
+                logger.warning(f"[SEM ENVIO] {tarefa.obrigacao} ({tarefa.cliente}) — acao={acao} mas sem arquivos ou com ação ARQUIVAR. Envio bloqueado.")
         except Exception as e:
             logger.error(f"[EMAIL ERRO] Tarefa finalizada mas email falhou: {str(e)}")
         
@@ -758,43 +816,30 @@ async def aprovar_revisao(
     ).first()
     
     try:
-        if email_destino and "ARQUIVAR" not in acao:
-            deve_enviar = True
-            links_documentos = None
-            
-            if protocolo_obj and protocolo_obj.link_arquivo:
-                import re
-                base_link = re.sub(r'\[.*?\]', '', protocolo_obj.link_arquivo).strip()
-                links_extraidos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
-                if links_extraidos:
-                    links_documentos = links_extraidos
+        deve_enviar = True
+        links_documentos = None
+        
+        if protocolo_obj and protocolo_obj.link_arquivo:
+            import re
+            base_link = re.sub(r'\[.*?\]', '', protocolo_obj.link_arquivo).strip()
+            links_extraidos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
+            if links_extraidos:
+                links_documentos = links_extraidos
 
-            if "ENVIAR" in acao and not links_documentos:
-                deve_enviar = False
-                logger.warning(f"[SEM ENVIO] {tarefa.obrigacao} ({tarefa.cliente}) aprovada mas sem links de arquivo. E-mail bloqueado.")
+        if "ENVIAR" in acao and not links_documentos:
+            deve_enviar = False
+            logger.warning(f"[SEM ENVIO] {tarefa.obrigacao} ({tarefa.cliente}) aprovada mas sem links de arquivo. Envio bloqueado.")
+        if "ARQUIVAR" in acao:
+            deve_enviar = False
 
-            if deve_enviar:
-                tem_portal = False
-                cliente_obj = db.query(models.Cliente).filter(
-                    models.Cliente.tenant_id == current_user.tenant_id,
-                    models.Cliente.id == tarefa.cliente_id
-                ).first()
-                if cliente_obj and getattr(cliente_obj, "chaves_acesso", None):
-                    try:
-                        chaves = json.loads(cliente_obj.chaves_acesso)
-                        if email_destino.lower() in chaves:
-                            tem_portal = True
-                    except Exception:
-                        pass
-    
-                await enviar_notificacao_entrega(
-                    tarefa, tarefa.protocolo or "N/A", email_destino,
-                    current_user.nome,
-                    links_documentos=links_documentos,
-                    cliente_tem_portal=tem_portal
-                )
+        if deve_enviar:
+            await notificar_cliente_canal(
+                db, current_user.tenant_id, tarefa, tarefa.protocolo or "N/A", email_destino,
+                current_user.nome,
+                links_documentos=links_documentos
+            )
     except Exception as e:
-        logger.error(f"[EMAIL ERRO APROVACAO] {str(e)}")
+        logger.error(f"[NOTIFICACAO ERRO APROVACAO] {str(e)}")
         
     tarefa.status = 'ENTREGUE'
     

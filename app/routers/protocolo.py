@@ -250,9 +250,53 @@ async def reenviar_protocolo(
     </div>
     """
     
-    ok = await email_service.enviar_email(protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
+    cliente = None
+    if protocolo.cliente_id:
+        cliente = db.query(models.Cliente).filter(models.Cliente.id == protocolo.cliente_id).first()
+        
+    ok_email = False
+    ok_wpp = False
     
-    if ok:
+    canal = "EMAIL"
+    if cliente:
+        canal = cliente.canal_entrega or "EMAIL"
+        
+    if canal in ["EMAIL", "AMBOS"]:
+        ok_email = await email_service.enviar_email(protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
+        
+    if canal in ["WHATSAPP", "AMBOS"]:
+        if cliente and cliente.telefone:
+            try:
+                from app.core.chatwoot_service import chatwoot_service
+                magic_link = f"{request.base_url}acesso/{protocolo.protocolo}"
+                
+                comp = "N/A"
+                tarefa_ref = db.query(models.Tarefa).filter(models.Tarefa.protocolo == protocolo.protocolo).first()
+                if not tarefa_ref:
+                    tarefa_ref = db.query(models.HistoricoTarefa).filter(models.HistoricoTarefa.protocolo == protocolo.protocolo).first()
+                if tarefa_ref:
+                    comp = tarefa_ref.mes_ano
+                
+                params = [
+                    cliente.cliente,
+                    protocolo.obrigacao,
+                    comp,
+                    magic_link
+                ]
+                
+                ok_wpp = await chatwoot_service.send_template_notification(
+                    name=cliente.cliente,
+                    email=protocolo.email or "wpp_contato@cliente.local",
+                    template_name="entrega_documento",
+                    phone_number=cliente.telefone,
+                    template_params=params
+                )
+            except Exception as e:
+                logger.error(f"[REENVIO WPP ERRO] {e}")
+        else:
+            logger.warning(f"[REENVIO WPP AVISO] WhatsApp indisponível para cliente {protocolo.cliente}")
+            
+    if (canal == "EMAIL" and ok_email) or (canal == "WHATSAPP" and ok_wpp) or (canal == "AMBOS" and (ok_email or ok_wpp)):
         return HTMLResponse(content='<span class="text-[9px] font-black uppercase text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200"><i class="fa-solid fa-paper-plane mr-1"></i>Reenviado</span>')
     return HTMLResponse(content='<span class="text-[9px] font-black uppercase text-red-600 bg-red-50 px-2 py-0.5 rounded-md border border-red-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Falha no envio</span>')
 

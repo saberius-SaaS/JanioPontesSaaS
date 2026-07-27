@@ -35,6 +35,7 @@ class Cliente(TenantMixin, Base):
     nivel = Column(Integer, nullable=True, default=1, comment="Nível de prioridade do cliente")
     perfis_ativos = Column(Text, nullable=True, comment="Tags/Perfis de regras aplicáveis")
     status = Column(String(20), nullable=True, default="ATIVO", comment="ATIVO / INATIVO")
+    canal_entrega = Column(String(20), nullable=True, default="EMAIL", comment="Canal de entrega: EMAIL, WHATSAPP, AMBOS")
 
     # --- Emails Departamentais de Roteamento (Colunas Q-T) ---
     email_fiscal = Column(String(255), nullable=True, comment="Email de roteamento — Fiscal")

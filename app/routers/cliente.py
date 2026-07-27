@@ -139,6 +139,7 @@ async def create_cliente(
     email_acesso_sensivel: str = Form(None),
     regras_roteamento: str = Form(None),
     data_entrada: str = Form(None),
+    canal_entrega: str = Form("EMAIL"),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
 ):
@@ -199,13 +200,15 @@ async def create_cliente(
         email_societario=email_societario,
         email_acesso_sensivel=email_acesso_sensivel,
         regras_roteamento=regras_roteamento,
-        data_entrada=dt_entrada
+        data_entrada=dt_entrada,
+        canal_entrega=canal_entrega
     )
     db.add(novo_cliente)
     db.commit()
 
     clientes = db.query(models.Cliente).order_by(models.Cliente.cliente).limit(PAGE_SIZE).all()
     return templates.TemplateResponse(request, "partials/clientes_table.html", {"clientes": clientes})
+
 
 
 @router.put("/clientes/{cliente_id}", response_class=HTMLResponse)
@@ -235,6 +238,7 @@ async def update_cliente(
     regras_roteamento: str = Form(None),
     data_entrada: str = Form(None),
     status: str = Form("ATIVO"),
+    canal_entrega: str = Form("EMAIL"),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
 ):
@@ -281,6 +285,8 @@ async def update_cliente(
     obj.email_acesso_sensivel = email_acesso_sensivel
     obj.regras_roteamento = regras_roteamento
     obj.status = status
+    obj.canal_entrega = canal_entrega
+
     if status == "INATIVO":
         db.query(models.Tarefa).filter(
             models.Tarefa.cliente_id == obj.id,

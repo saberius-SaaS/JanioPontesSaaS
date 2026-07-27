@@ -148,9 +148,48 @@ async def reenviar_historico(
     </div>
     """
     
-    ok = await email_service.enviar_email(protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
+    cliente = None
+    if protocolo.cliente_id:
+        cliente = db.query(models.Cliente).filter(models.Cliente.id == protocolo.cliente_id).first()
+        
+    ok_email = False
+    ok_wpp = False
     
-    if ok:
+    canal = "EMAIL"
+    if cliente:
+        canal = cliente.canal_entrega or "EMAIL"
+        
+    if canal in ["EMAIL", "AMBOS"]:
+        ok_email = await email_service.enviar_email(protocolo.email, f"[REENVIO] Documento: {protocolo.obrigacao}", corpo_html)
+        
+    if canal in ["WHATSAPP", "AMBOS"]:
+        if cliente and cliente.telefone:
+            try:
+                from app.core.chatwoot_service import chatwoot_service
+                magic_link = f"https://app.janiopontes.com.br/acesso/{protocolo.protocolo}"
+                
+                params = [
+                    cliente.cliente,
+                    protocolo.obrigacao,
+                    historico.mes_ano,
+                    magic_link
+                ]
+                
+                ok_wpp = await chatwoot_service.send_template_notification(
+                    name=cliente.cliente,
+                    email=protocolo.email or "wpp_contato@cliente.local",
+                    template_name="entrega_documento",
+                    phone_number=cliente.telefone,
+                    template_params=params
+                )
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).error(f"[REENVIO HISTORICO WPP ERRO] {e}")
+        else:
+            import logging
+            logging.getLogger(__name__).warning(f"[REENVIO HISTORICO WPP AVISO] WhatsApp indisponível para cliente {protocolo.cliente}")
+            
+    if (canal == "EMAIL" and ok_email) or (canal == "WHATSAPP" and ok_wpp) or (canal == "AMBOS" and (ok_email or ok_wpp)):
         return HTMLResponse(content='<span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-check mr-1"></i>Reenviado</span>')
     return HTMLResponse(content='<span class="text-xs font-bold text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Falha no envio</span>')
 
