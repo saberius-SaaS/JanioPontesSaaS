@@ -201,13 +201,13 @@ class ChatwootService:
                 "parameters": [{"type": "text", "text": str(p)} for p in template_params]
             })
         
-        # Botões CTA com URL dinâmica
+        # Botões CTA com URL dinâmica (padrão Cloud API)
         if button_params:
             for i, bp in enumerate(button_params):
                 components.append({
                     "type": "button",
                     "sub_type": "url",
-                    "index": str(i),
+                    "index": i,
                     "parameters": [{"type": "text", "text": str(bp)}]
                 })
 
@@ -215,6 +215,17 @@ class ChatwootService:
         if template_params:
             for i, p in enumerate(template_params, 1):
                 processed_params[str(i)] = str(p)
+        
+        # Se houver botões, alimenta também no formato legível para provedores legados (360dialog/Twilio)
+        if button_params:
+            processed_params["buttons"] = [
+                {
+                    "type": "url",
+                    "parameter": str(bp),
+                    "url": "https://app.janiopontes.com.br/acesso/{{1}}",
+                    "variables": ["1"]
+                } for bp in button_params
+            ]
 
         # Texto que aparecerá na interface do Chatwoot para os atendentes
         preview_text = f"📱 [Notificação Automática WhatsApp]\nTemplate: {template_name}"
@@ -228,6 +239,7 @@ class ChatwootService:
             "template_params": {
                 "name": template_name,
                 "language": "pt_BR",
+                "category": "UTILITY",
                 "processed_params": processed_params,
                 "components": components
             }
