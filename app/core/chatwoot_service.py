@@ -207,7 +207,7 @@ class ChatwootService:
                 components.append({
                     "type": "button",
                     "sub_type": "url",
-                    "index": i,
+                    "index": str(i),
                     "parameters": [{"type": "text", "text": str(bp)}]
                 })
 
