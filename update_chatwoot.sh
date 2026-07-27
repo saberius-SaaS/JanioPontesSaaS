@@ -1,1 +1,1 @@
-sudo bash -c "cd /home/janiopontes && sed -i 's/chatwoot\/chatwoot:latest/chatwoot\/chatwoot:v4.15.1/g' docker-compose.yaml && docker-compose pull && docker-compose run --rm rails bundle exec rails db:migrate && docker-compose up -d"
+sudo bash -c "cd /home/janiopontes && sed -i 's@chatwoot/chatwoot:[a-zA-Z0-9.-]*@chatwoot/chatwoot:v4.16.1@g' docker-compose.yaml && docker-compose pull && docker-compose run --rm rails bundle exec rails db:migrate && docker-compose up -d"
