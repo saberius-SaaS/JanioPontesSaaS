@@ -216,25 +216,25 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
         if telefone:
             try:
                 from app.core.chatwoot_service import chatwoot_service
-                magic_link = f"https://app.janiopontes.com.br/acesso/{protocolo}"
                 
                 # Enviar template do WhatsApp: entrega_documento
-                # Params: 1. Cliente, 2. Obrigacao, 3. Competencia, 4. Link
-                params = [
+                # Body params: 1. Cliente, 2. Obrigacao
+                # Button CTA parameter: protocolo
+                body_params = [
                     cliente_nome,
-                    tarefa.obrigacao,
-                    tarefa.mes_ano,
-                    magic_link
+                    tarefa.obrigacao
                 ]
+                button_param = protocolo
                 
-                logger.warning(f"[NOTIFICACAO WPP] Enviando template 'entrega_documento' para {telefone} | params={params}")
+                logger.warning(f"[NOTIFICACAO WPP] Enviando template 'entrega_documento' para {telefone} | body={body_params} | button={button_param}")
                 
                 sucesso = await chatwoot_service.send_template_notification(
                     name=cliente_nome,
                     email=email_destino or "wpp_contato@cliente.local",
                     template_name="entrega_documento",
                     phone_number=telefone,
-                    template_params=params
+                    template_params=body_params,
+                    button_params=[button_param]
                 )
                 if sucesso:
                     logger.warning(f"[NOTIFICACAO] WhatsApp enviado com sucesso para {telefone}")

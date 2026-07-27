@@ -268,28 +268,20 @@ async def reenviar_protocolo(
         if cliente and cliente.telefone:
             try:
                 from app.core.chatwoot_service import chatwoot_service
-                magic_link = f"{request.base_url}acesso/{protocolo.protocolo}"
                 
-                comp = "N/A"
-                tarefa_ref = db.query(models.Tarefa).filter(models.Tarefa.protocolo == protocolo.protocolo).first()
-                if not tarefa_ref:
-                    tarefa_ref = db.query(models.HistoricoTarefa).filter(models.HistoricoTarefa.protocolo == protocolo.protocolo).first()
-                if tarefa_ref:
-                    comp = tarefa_ref.mes_ano
-                
-                params = [
+                body_params = [
                     cliente.cliente,
-                    protocolo.obrigacao,
-                    comp,
-                    magic_link
+                    protocolo.obrigacao
                 ]
+                button_param = protocolo.protocolo
                 
                 ok_wpp = await chatwoot_service.send_template_notification(
                     name=cliente.cliente,
                     email=protocolo.email or "wpp_contato@cliente.local",
                     template_name="entrega_documento",
                     phone_number=cliente.telefone,
-                    template_params=params
+                    template_params=body_params,
+                    button_params=[button_param]
                 )
             except Exception as e:
                 logger.error(f"[REENVIO WPP ERRO] {e}")

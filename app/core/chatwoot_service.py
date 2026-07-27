@@ -177,10 +177,11 @@ class ChatwootService:
             
         return await self.send_message(conversation_id, message)
 
-    async def send_template_notification(self, name: str, email: str, template_name: str, phone_number: Optional[str] = None, template_params: list = None) -> bool:
+    async def send_template_notification(self, name: str, email: str, template_name: str, phone_number: Optional[str] = None, template_params: list = None, button_params: list = None) -> bool:
         """
         Busca/cria contato e conversa, depois envia um template aprovado do WhatsApp.
         template_params é uma lista de strings para preencher as variáveis {{1}}, {{2}} do corpo da mensagem.
+        button_params é uma lista de strings para preencher URLs dinâmicas dos botões CTA.
         """
         contact_id = await self.get_or_create_contact(name, email, phone_number)
         if not contact_id:
@@ -192,13 +193,23 @@ class ChatwootService:
             logger.error(f"Falha ao obter/criar conversa no Chatwoot para contato ID: {contact_id}")
             return False
             
-        # Preparar os parâmetros do template (Body components)
+        # Preparar os componentes do template
         components = []
         if template_params:
-            components = [{
+            components.append({
                 "type": "body",
                 "parameters": [{"type": "text", "text": str(p)} for p in template_params]
-            }]
+            })
+        
+        # Botões CTA com URL dinâmica
+        if button_params:
+            for i, bp in enumerate(button_params):
+                components.append({
+                    "type": "button",
+                    "sub_type": "url",
+                    "index": i,
+                    "parameters": [{"type": "text", "text": str(bp)}]
+                })
 
         processed_params = {}
         if template_params:
@@ -223,6 +234,8 @@ class ChatwootService:
         }
         
         result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data)
+        logger.warning(f"[CHATWOOT TEMPLATE] Payload enviado: {msg_data}")
+        logger.warning(f"[CHATWOOT TEMPLATE] Resposta da API: {result}")
         return bool(result and result.get("id"))
 
     async def get_agent_by_email(self, email: str) -> Optional[int]:
