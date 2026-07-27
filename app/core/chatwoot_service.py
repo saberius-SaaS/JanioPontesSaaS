@@ -177,12 +177,115 @@ class ChatwootService:
             
         return await self.send_message(conversation_id, message)
 
+    async def _get_whatsapp_credentials(self) -> Optional[Dict[str, str]]:
+        """Busca phone_number_id e api_key do inbox do WhatsApp no Chatwoot."""
+        inbox = await self._request("GET", f"inboxes/{settings.CHATWOOT_INBOX_ID}")
+        if inbox:
+            # A API pode retornar provider_config direto no inbox ou dentro de channel
+            config = inbox.get("provider_config") or (inbox.get("channel", {}).get("provider_config")) or {}
+            
+            phone_id = config.get("phone_number_id") or inbox.get("phone_number") or inbox.get("channel", {}).get("phone_number")
+            api_key = config.get("api_key")
+            
+            if phone_id and api_key:
+                return {"phone_number_id": str(phone_id), "api_key": api_key}
+                
+        logger.warning(f"[META API] Não foi possível obter credenciais do inbox {settings.CHATWOOT_INBOX_ID}")
+        return None
+
+    async def send_template_via_meta(self, phone_number: str, template_name: str, 
+                                      language: str, body_params: list, 
+                                      button_params: list = None) -> bool:
+        """Envia template diretamente pela API do WhatsApp Cloud (Meta Graph API),
+        contornando a limitação do Chatwoot para templates com botões dinâmicos."""
+        creds = await self._get_whatsapp_credentials()
+        if not creds:
+            logger.warning("[META API] Credenciais não encontradas. Fallback para Chatwoot.")
+            return False
+
+        normalized = _normalize_phone(phone_number)
+        if not normalized:
+            logger.warning(f"[META API] Telefone inválido: {phone_number}")
+            return False
+
+        # Montar componentes no formato oficial da Meta
+        components = []
+        if body_params:
+            components.append({
+                "type": "body",
+                "parameters": [{"type": "text", "text": str(p)} for p in body_params]
+            })
+        if button_params:
+            for i, bp in enumerate(button_params):
+                components.append({
+                    "type": "button",
+                    "sub_type": "url",
+                    "index": str(i),
+                    "parameters": [{"type": "text", "text": str(bp)}]
+                })
+
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": normalized.replace("+", ""),
+            "type": "template",
+            "template": {
+                "name": template_name,
+                "language": {"code": language},
+                "components": components
+            }
+        }
+
+        url = f"https://graph.facebook.com/v21.0/{creds['phone_number_id']}/messages"
+        headers = {
+            "Authorization": f"Bearer {creds['api_key']}",
+            "Content-Type": "application/json"
+        }
+
+        logger.warning(f"[META API] Enviando template '{template_name}' para {normalized} | payload={payload}")
+
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.post(url, headers=headers, json=payload, timeout=15.0)
+                result = response.json()
+                logger.warning(f"[META API] Resposta: {response.status_code} | {result}")
+                if response.status_code == 200 and "messages" in result:
+                    return True
+                return False
+            except Exception as e:
+                logger.warning(f"[META API] Erro ao enviar template: {e}")
+                return False
+
     async def send_template_notification(self, name: str, email: str, template_name: str, phone_number: Optional[str] = None, template_params: list = None, button_params: list = None) -> bool:
         """
         Busca/cria contato e conversa, depois envia um template aprovado do WhatsApp.
-        template_params é uma lista de strings para preencher as variáveis {{1}}, {{2}} do corpo da mensagem.
-        button_params é uma lista de strings para preencher URLs dinâmicas dos botões CTA.
+        Para templates COM botão dinâmico, usa a API da Meta diretamente.
+        Para templates SEM botão, usa a API do Chatwoot.
         """
+        # Templates com botão: enviar direto pela Meta API (Chatwoot não suporta buttons corretamente)
+        if button_params and phone_number:
+            sucesso = await self.send_template_via_meta(
+                phone_number=phone_number,
+                template_name=template_name,
+                language="pt_BR",
+                body_params=template_params or [],
+                button_params=button_params
+            )
+            if sucesso:
+                # Registra a mensagem no Chatwoot para visibilidade dos atendentes
+                contact_id = await self.get_or_create_contact(name, email, phone_number)
+                if contact_id:
+                    conversation_id = await self.get_or_create_conversation(contact_id)
+                    if conversation_id:
+                        preview = f"📱 [WhatsApp Enviado]\nTemplate: {template_name}\nParâmetros: {', '.join(str(p) for p in (template_params or []))}"
+                        await self._request("POST", f"conversations/{conversation_id}/messages", {
+                            "content": preview,
+                            "message_type": "outgoing",
+                            "private": True
+                        })
+                return sucesso
+
+        # Templates sem botão: usar Chatwoot normalmente
         contact_id = await self.get_or_create_contact(name, email, phone_number)
         if not contact_id:
             logger.error(f"Falha ao obter/criar contato no Chatwoot para: {email}")
@@ -192,43 +295,12 @@ class ChatwootService:
         if not conversation_id:
             logger.error(f"Falha ao obter/criar conversa no Chatwoot para contato ID: {contact_id}")
             return False
-            
-        # Preparar os componentes do template
-        components = []
-        if template_params:
-            components.append({
-                "type": "body",
-                "parameters": [{"type": "text", "text": str(p)} for p in template_params]
-            })
-        
-        # Botões CTA com URL dinâmica (padrão Cloud API)
-        if button_params:
-            for i, bp in enumerate(button_params):
-                components.append({
-                    "type": "button",
-                    "sub_type": "url",
-                    "index": i,
-                    "parameters": [{"type": "text", "text": str(bp)}]
-                })
 
         processed_params = {}
         if template_params:
-            body_map = {}
             for i, p in enumerate(template_params, 1):
                 processed_params[str(i)] = str(p)
-                body_map[str(i)] = str(p)
-            processed_params["body"] = body_map
-        
-        # Se houver botões, alimenta também no formato legível para provedores legados (360dialog/Twilio)
-        if button_params:
-            processed_params["buttons"] = [
-                {
-                    "type": "url",
-                    "parameter": str(bp)
-                } for bp in button_params
-            ]
 
-        # Texto que aparecerá na interface do Chatwoot para os atendentes
         preview_text = f"📱 [Notificação Automática WhatsApp]\nTemplate: {template_name}"
         if template_params:
             preview_text += f"\nVariáveis preenchidas: {', '.join(str(p) for p in template_params)}"
@@ -240,7 +312,6 @@ class ChatwootService:
             "template_params": {
                 "name": template_name,
                 "language": "pt_BR",
-                "category": "UTILITY",
                 "processed_params": processed_params
             }
         }
