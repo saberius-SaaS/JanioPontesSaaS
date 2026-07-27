@@ -42,7 +42,7 @@ from sqlalchemy import extract
 
 @router.get("/painel-gestao/dados")
 async def obter_dados_painel(
-    visao: str = Query("cliente", description="cliente | tarefa | periodo | responsavel"),
+    visao: str = Query("cliente", description="cliente | tarefa | periodo | responsavel | vence_hoje"),
     mes_ano: Optional[str] = Query(None, description="Filtro de competencia"),
     tipo_filtro: str = Query("mes_ano", description="mes_ano | vencimento"),
     db: Session = Depends(get_db),
@@ -176,10 +176,13 @@ async def obter_dados_painel(
 
     # Agrupar com sub-resumo
     agrupado = {}
+    hoje_str = hoje.strftime('%d/%m/%Y')
     for r in resultados:
         if visao == "atrasos" and "ATRASADA" not in r["status_visual"]:
             continue
         if visao == "diario" and r["status_visual"] != "ENTREGUE":
+            continue
+        if visao == "vence_hoje" and (r["vencimento_interno"] != hoje_str and r["vencimento_legal"] != hoje_str):
             continue
 
         chave = "Outros"
@@ -190,6 +193,8 @@ async def obter_dados_painel(
         elif visao == "periodo":
             chave = r["mes_ano"]
         elif visao == "responsavel":
+            chave = r["responsavel"]
+        elif visao == "vence_hoje":
             chave = r["responsavel"]
         elif visao == "atrasos":
             chave = "Atraso Legal" if r["status_visual"] == "ATRASADA_LEGAL" else "Atraso Interno"

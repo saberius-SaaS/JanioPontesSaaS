@@ -105,6 +105,7 @@
         <button onclick="mudarVisao('tarefa')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-list-check mr-1"></i> Por Tarefa</button>
         <button onclick="mudarVisao('periodo')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-calendar-day mr-1"></i> Por Período</button>
         <button onclick="mudarVisao('responsavel')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-user-tie mr-1"></i> Por Responsável</button>
+        <button onclick="mudarVisao('vence_hoje')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-bell mr-1 text-amber-500"></i> Vence Hoje</button>
         <button onclick="mudarVisao('atrasos')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-triangle-exclamation mr-1 text-red-500"></i> Em Atraso</button>
         <button onclick="mudarVisao('diario')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-calendar-week mr-1 text-emerald-500"></i> Produtividade Diária</button>
     </div>
@@ -156,7 +157,7 @@ let mesProdSelecionado = null;
 function mudarVisao(visao) {
     visaoAtual = visao;
     document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+        btn.classList.remove('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'bg-amber-50', 'text-amber-700', 'border-amber-200');
         btn.classList.add('text-slate-500', 'hover:bg-slate-50');
     });
     const btn = event.currentTarget || document.querySelector(`button[onclick="mudarVisao('${visao}')"]`);
@@ -166,6 +167,8 @@ function mudarVisao(visao) {
             btn.classList.add('bg-red-50', 'text-red-700', 'border', 'border-red-200', 'active');
         } else if (visao === 'diario') {
             btn.classList.add('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200', 'active');
+        } else if (visao === 'vence_hoje') {
+            btn.classList.add('bg-amber-50', 'text-amber-700', 'border', 'border-amber-200', 'active');
         } else {
             btn.classList.add('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active');
         }
@@ -384,7 +387,7 @@ function renderizarDados(agrupado) {
             const badge = getBadge(item);
             const tooltip = getTooltip(item);
             const showCliente = visaoAtual !== 'cliente' ? `<div class="text-[10px] text-slate-400 truncate max-w-[200px] mt-0.5" title="${item.cliente}"><i class="fa-regular fa-building mr-0.5"></i>${item.cliente}</div>` : '';
-            const showResp = visaoAtual !== 'responsavel' ? `<div class="text-[10px] text-slate-400 truncate max-w-[200px] mt-0.5" title="${item.responsavel}"><i class="fa-solid fa-user-tie mr-0.5"></i>${item.responsavel}</div>` : '';
+            const showResp = (visaoAtual !== 'responsavel' && visaoAtual !== 'vence_hoje') ? `<div class="text-[10px] text-slate-400 truncate max-w-[200px] mt-0.5" title="${item.responsavel}"><i class="fa-solid fa-user-tie mr-0.5"></i>${item.responsavel}</div>` : '';
             const mainLabel = visaoAtual !== 'tarefa' ? item.obrigacao : item.cliente;
 
             html += `
