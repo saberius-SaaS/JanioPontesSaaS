@@ -213,8 +213,11 @@ class ChatwootService:
 
         processed_params = {}
         if template_params:
+            body_map = {}
             for i, p in enumerate(template_params, 1):
                 processed_params[str(i)] = str(p)
+                body_map[str(i)] = str(p)
+            processed_params["body"] = body_map
         
         # Se houver botões, alimenta também no formato legível para provedores legados (360dialog/Twilio)
         if button_params:
