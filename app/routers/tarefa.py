@@ -477,10 +477,17 @@ async def create_tarefa_avulsa(
     else:
         obrigacao_final = obrigacao
 
+    cliente_db = db.query(models.Cliente).filter(
+        models.Cliente.tenant_id == current_user.tenant_id,
+        models.Cliente.cliente == cliente
+    ).first()
+    cliente_id = cliente_db.id if cliente_db else None
+
     nova_tarefa = models.Tarefa(
         tenant_id=current_user.tenant_id,
         mes_ano=datetime.datetime.strptime(vencimento, '%Y-%m-%d').strftime('%m/%Y'),
         cliente=cliente,
+        cliente_id=cliente_id,
         obrigacao=obrigacao_final,
         vencimento=datetime.datetime.strptime(vencimento, '%Y-%m-%d').date(),
         departamento=departamento,
