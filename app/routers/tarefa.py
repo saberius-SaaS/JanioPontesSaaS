@@ -181,7 +181,7 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
     cliente_nome = tarefa.cliente
     
     if cliente_obj:
-        canal = cliente_obj.canal_entrega or "EMAIL"
+        canal = (cliente_obj.canal_entrega or "EMAIL").upper().strip()
         telefone = cliente_obj.telefone
         cliente_nome = cliente_obj.cliente
         if getattr(cliente_obj, "chaves_acesso", None) and email_destino:
@@ -191,6 +191,10 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
                     tem_portal = True
             except Exception:
                 pass
+    else:
+        logger.warning(f"[NOTIFICACAO DEBUG] cliente_obj NÃO encontrado para cliente_id={tarefa.cliente_id}. Fallback para EMAIL.")
+
+    logger.warning(f"[NOTIFICACAO DEBUG] canal={canal} | cliente_id={tarefa.cliente_id} | telefone={telefone} | cliente={cliente_nome}")
 
     # 1. Enviar por E-mail (se canal for EMAIL ou AMBOS)
     if canal in ["EMAIL", "AMBOS"]:
@@ -203,9 +207,9 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
                     links_documentos=links_documentos,
                     cliente_tem_portal=tem_portal
                 )
-                logger.info(f"[NOTIFICACAO] E-mail enviado com sucesso para {email_destino}")
+                logger.warning(f"[NOTIFICACAO] E-mail enviado com sucesso para {email_destino}")
         except Exception as e:
-            logger.error(f"[NOTIFICACAO ERRO] Falha ao enviar e-mail para {email_destino}: {e}")
+            logger.warning(f"[NOTIFICACAO ERRO] Falha ao enviar e-mail para {email_destino}: {e}")
 
     # 2. Enviar por WhatsApp (se canal for WHATSAPP ou AMBOS)
     if canal in ["WHATSAPP", "AMBOS"]:
@@ -223,6 +227,8 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
                     magic_link
                 ]
                 
+                logger.warning(f"[NOTIFICACAO WPP] Enviando template 'entrega_documento' para {telefone} | params={params}")
+                
                 sucesso = await chatwoot_service.send_template_notification(
                     name=cliente_nome,
                     email=email_destino or "wpp_contato@cliente.local",
@@ -231,13 +237,14 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
                     template_params=params
                 )
                 if sucesso:
-                    logger.info(f"[NOTIFICACAO] WhatsApp enviado com sucesso para {telefone}")
+                    logger.warning(f"[NOTIFICACAO] WhatsApp enviado com sucesso para {telefone}")
                 else:
-                    logger.error(f"[NOTIFICACAO ERRO] Falha ao enviar WhatsApp para {telefone}")
+                    logger.warning(f"[NOTIFICACAO ERRO] Falha ao enviar WhatsApp para {telefone} — retorno=False")
             except Exception as e:
-                logger.error(f"[NOTIFICACAO ERRO] Erro ao enviar notificação WhatsApp: {e}")
+                logger.warning(f"[NOTIFICACAO ERRO] Erro ao enviar notificação WhatsApp: {e}")
         else:
             logger.warning(f"[NOTIFICACAO AVISO] Canal configurado como WhatsApp/Ambos para '{cliente_nome}', mas telefone está ausente.")
+
 
 
 def processar_workflow(db: Session, tarefa: models.Tarefa):
