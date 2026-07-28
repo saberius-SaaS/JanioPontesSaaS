@@ -98,13 +98,29 @@ async def obter_dados_painel(
         for p in prots:
             protocolos_db[p.protocolo] = p
 
-    # Pre-fetch equipes
-    q_equipes = db.query(models.Usuario.email, models.Equipe.nome).join(
+    # Pre-fetch equipes (por email E por nome, como em produtividade_diaria)
+    q_equipes_email = db.query(models.Usuario.email, models.Equipe.nome).join(
         models.UsuarioEquipe, models.Usuario.id == models.UsuarioEquipe.usuario_id
     ).join(
         models.Equipe, models.UsuarioEquipe.equipe_id == models.Equipe.id
     ).filter(models.Equipe.tenant_id == current_user.tenant_id).all()
-    mapa_equipes = {email: equipe for email, equipe in q_equipes}
+
+    q_equipes_nome = db.query(models.Usuario.nome, models.Equipe.nome).join(
+        models.UsuarioEquipe, models.Usuario.id == models.UsuarioEquipe.usuario_id
+    ).join(
+        models.Equipe, models.UsuarioEquipe.equipe_id == models.Equipe.id
+    ).filter(models.Equipe.tenant_id == current_user.tenant_id).all()
+
+    mapa_equipes = {}
+    nomes_equipes_validas = set()
+    for email, equipe in q_equipes_email:
+        if email:
+            mapa_equipes[email.strip()] = equipe
+    for nome_usuario, nome_equipe in q_equipes_nome:
+        nomes_equipes_validas.add(nome_equipe)
+        if nome_usuario:
+            mapa_equipes[nome_usuario.strip()] = nome_equipe
+            mapa_equipes[nome_usuario.split()[0].strip()] = nome_equipe
 
     resultados = []
     
@@ -130,8 +146,11 @@ async def obter_dados_painel(
 
         equipe_nome = "Sem Equipe"
         if t.responsavel:
-            primeiro_email = t.responsavel.split(',')[0].strip()
-            equipe_nome = mapa_equipes.get(primeiro_email, "Sem Equipe")
+            resp_nome = t.responsavel.split(',')[0].strip()
+            if resp_nome in nomes_equipes_validas:
+                equipe_nome = resp_nome
+            else:
+                equipe_nome = mapa_equipes.get(resp_nome, mapa_equipes.get(resp_nome.split()[0], "Sem Equipe"))
 
         resultados.append({
             "id": str(t.id),
