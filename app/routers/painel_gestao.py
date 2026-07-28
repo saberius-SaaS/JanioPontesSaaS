@@ -193,9 +193,9 @@ async def obter_dados_painel(
         elif visao == "periodo":
             chave = r["mes_ano"]
         elif visao == "responsavel":
-            chave = r["responsavel"]
+            chave = r["equipe"]
         elif visao == "vence_hoje":
-            chave = r["responsavel"]
+            chave = r["equipe"]
         elif visao == "atrasos":
             chave = "Atraso Legal" if r["status_visual"] == "ATRASADA_LEGAL" else "Atraso Interno"
         elif visao == "diario":
