@@ -71,7 +71,40 @@ async def listar_mensal_admin(
         query = query.filter(models.TicketJustificativa.status == status)
         
     tickets = query.all()
-    return {"success": True, "data": [{"id": str(t.id), "tarefa_ref": t.id_controle_tarefa, "status": t.status} for t in tickets]}
+    
+    data = []
+    for t in tickets:
+        # Localiza a tarefa ativa ou no histórico
+        tarefa = db.query(models.HistoricoTarefa).filter(
+            models.HistoricoTarefa.id_controle == t.id_controle_tarefa,
+            models.HistoricoTarefa.tenant_id == current_user.tenant_id
+        ).first()
+        if not tarefa:
+            tarefa = db.query(models.Tarefa).filter(
+                models.Tarefa.id_controle == t.id_controle_tarefa,
+                models.Tarefa.tenant_id == current_user.tenant_id
+            ).first()
+            
+        # Filtro de competência opcional (mes_ano)
+        if tarefa and mes_ano != "todos" and tarefa.mes_ano != mes_ano:
+            continue
+            
+        solicitante = db.query(models.Usuario).filter(models.Usuario.id == t.solicitante_id).first()
+        
+        data.append({
+            "id": str(t.id),
+            "id_controle_tarefa": t.id_controle_tarefa,
+            "status": t.status,
+            "justificativa_texto": t.justificativa_texto,
+            "arquivos_evidencia": t.arquivos_evidencia,
+            "criado_em": t.criado_em.strftime('%d/%m/%Y %H:%M') if t.criado_em else '—',
+            "solicitante_nome": solicitante.nome if solicitante else 'Desconhecido',
+            "cliente": tarefa.cliente if tarefa else '—',
+            "obrigacao": tarefa.obrigacao if tarefa else '—',
+            "vencimento": tarefa.vencimento.strftime('%d/%m/%Y') if (tarefa and tarefa.vencimento) else '—'
+        })
+        
+    return {"success": True, "data": data}
 
 @router.post("/justificativas/{ticket_id}/avaliar", response_class=JSONResponse)
 async def avaliar_justificativa(

@@ -108,6 +108,7 @@
         <button onclick="mudarVisao('vence_hoje')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-bell mr-1 text-amber-500"></i> Vence Hoje</button>
         <button onclick="mudarVisao('atrasos')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-triangle-exclamation mr-1 text-red-500"></i> Em Atraso</button>
         <button onclick="mudarVisao('diario')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-calendar-week mr-1 text-emerald-500"></i> Produtividade Diária</button>
+        <button onclick="mudarVisao('justificativas')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-ticket-simple mr-1 text-indigo-500"></i> Justificativas</button>
     </div>
 
     <!-- Search + Controls -->
@@ -157,7 +158,7 @@ let mesProdSelecionado = null;
 function mudarVisao(visao) {
     visaoAtual = visao;
     document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'bg-amber-50', 'text-amber-700', 'border-amber-200');
+        btn.classList.remove('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'bg-amber-50', 'text-amber-700', 'border-amber-200', 'bg-indigo-50', 'text-indigo-700', 'border-indigo-100');
         btn.classList.add('text-slate-500', 'hover:bg-slate-50');
     });
     const btn = event.currentTarget || document.querySelector(`button[onclick="mudarVisao('${visao}')"]`);
@@ -169,6 +170,8 @@ function mudarVisao(visao) {
             btn.classList.add('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200', 'active');
         } else if (visao === 'vence_hoje') {
             btn.classList.add('bg-amber-50', 'text-amber-700', 'border', 'border-amber-200', 'active');
+        } else if (visao === 'justificativas') {
+            btn.classList.add('bg-indigo-50', 'text-indigo-700', 'border', 'border-indigo-100', 'active');
         } else {
             btn.classList.add('bg-sky-50', 'text-sky-700', 'border', 'border-sky-100', 'active');
         }
@@ -177,15 +180,18 @@ function mudarVisao(visao) {
     sortDir = 'asc';
 
     const isDiario = visao === 'diario';
-    document.getElementById('header-controls').classList.toggle('hidden', isDiario);
-    document.getElementById('kpi-container').classList.toggle('hidden', isDiario);
+    const isJustificativas = visao === 'justificativas';
+    document.getElementById('header-controls').classList.toggle('hidden', isDiario || isJustificativas);
+    document.getElementById('kpi-container').classList.toggle('hidden', isDiario || isJustificativas);
     document.getElementById('charts-container').classList.add('hidden');
     document.getElementById('produtividade-controls').classList.toggle('hidden', !isDiario);
-    document.getElementById('search-controls').classList.toggle('hidden', isDiario);
+    document.getElementById('search-controls').classList.toggle('hidden', isDiario || isJustificativas);
 
     if (isDiario) {
         gerarMesesProdutividade();
         carregarProdutividade();
+    } else if (isJustificativas) {
+        carregarJustificativas();
     } else {
         carregarDados();
     }
@@ -640,6 +646,123 @@ function abrirModalTarefas(equipe, dataStr, jsonEncoded) {
 
 function fecharModalTarefas() {
     document.getElementById('modalTarefas').classList.add('hidden');
+}
+
+
+async function carregarJustificativas() {
+    const mesAno = document.getElementById('filtroMesAno').value;
+    const loader = document.getElementById('loader');
+    const container = document.getElementById('dados-container');
+    container.innerHTML = '';
+    loader.classList.remove('hidden');
+
+    try {
+        const res = await fetch(`/justificativas/mensal?mes_ano=${mesAno}`);
+        if (!res.ok) throw new Error("Falha ao carregar justificativas");
+        const data = await res.json();
+        renderizarJustificativas(data.data);
+    } catch (err) {
+        console.error(err);
+        alert("Não foi possível carregar as justificativas.");
+    } finally {
+        loader.classList.add('hidden');
+    }
+}
+
+function renderizarJustificativas(tickets) {
+    const container = document.getElementById('dados-container');
+    if (!tickets || tickets.length === 0) {
+        container.innerHTML = '<div class="text-center py-10 text-slate-400 font-bold uppercase tracking-widest bg-slate-50 rounded-xl border border-slate-100">Nenhum ticket de justificativa pendente para este período.</div>';
+        return;
+    }
+
+    let html = `
+    <div class="overflow-x-auto bg-white border border-slate-200 rounded-xl shadow-sm">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200 bg-slate-50/50">
+                    <th class="py-3 px-4 font-bold">Tarefa / Cliente</th>
+                    <th class="py-3 px-2 font-bold text-center">Data Envio</th>
+                    <th class="py-3 px-2 font-bold">Solicitante</th>
+                    <th class="py-3 px-4 font-bold">Justificativa</th>
+                    <th class="py-3 px-2 font-bold text-center">Evidências</th>
+                    <th class="py-3 px-2 font-bold text-center">Status</th>
+                    <th class="py-3 px-4 font-bold text-center">Ações</th>
+                </tr>
+            </thead>
+            <tbody class="text-xs">`;
+
+    tickets.forEach(t => {
+        let badgeCls = 'bg-amber-50 text-amber-700 border-amber-200';
+        if (t.status === 'APROVADO') badgeCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        else if (t.status === 'REJEITADO') badgeCls = 'bg-red-50 text-red-700 border-red-200';
+
+        let evidenciapts = '';
+        if (t.arquivos_evidencia) {
+            const urls = t.arquivos_evidencia.split(' | ');
+            evidenciapts = urls.map((url, i) => `<a href="${url}" target="_blank" class="inline-block bg-sky-50 text-sky-700 px-2 py-0.5 rounded border border-sky-200 font-bold text-[10px] hover:bg-sky-100 mr-1"><i class="fa-solid fa-file mr-0.5"></i>Doc ${i+1}</a>`).join('');
+        } else {
+            evidenciapts = '<span class="text-slate-400">Nenhum anexo</span>';
+        }
+
+        const botoes = t.status === 'PENDENTE' ? `
+            <div class="flex gap-2 justify-center">
+                <button onclick="avaliarTicket('${t.id}', 'APROVADO')" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded shadow-sm text-[10px] uppercase"><i class="fa-solid fa-check mr-0.5"></i>Aprovar</button>
+                <button onclick="recusarTicketPrompt('${t.id}')" class="px-2.5 py-1 bg-red-500 hover:bg-red-600 text-white font-bold rounded shadow-sm text-[10px] uppercase"><i class="fa-solid fa-xmark mr-0.5"></i>Recusar</button>
+            </div>
+        ` : `<span class="text-slate-400 font-medium">—</span>`;
+
+        html += `
+                <tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors">
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-slate-700">${t.obrigacao}</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5"><i class="fa-regular fa-building mr-0.5"></i>${t.cliente}</div>
+                        <div class="text-[9px] text-slate-400">Ref: ${t.id_controle_tarefa} | Venc: ${t.vencimento}</div>
+                    </td>
+                    <td class="py-3 px-2 text-center text-slate-500 font-medium">${t.criado_em}</td>
+                    <td class="py-3 px-2 text-slate-600 font-medium">${t.solicitante_nome}</td>
+                    <td class="py-3 px-4 text-slate-600 leading-relaxed italic max-w-xs break-words">${t.justificativa_texto}</td>
+                    <td class="py-3 px-2 text-center">${evidenciapts}</td>
+                    <td class="py-3 px-2 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">
+                            ${t.status}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-center">${botoes}</td>
+                </tr>`;
+    });
+
+    html += `</tbody></table></div>`;
+    container.innerHTML = html;
+}
+
+function recusarTicketPrompt(id) {
+    const motivo = prompt("Informe o motivo da recusa desta justificativa:");
+    if (motivo === null) return;
+    avaliarTicket(id, 'REJEITADO', motivo);
+}
+
+async function avaliarTicket(id, status, motivo = '') {
+    const formData = new FormData();
+    formData.append('status', status);
+    if (motivo) formData.append('motivo_decisao', motivo);
+
+    try {
+        const res = await fetch(`/justificativas/${id}/avaliar`, {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+            alert(`Justificativa ${status.toLowerCase()} com sucesso.`);
+            carregarJustificativas();
+        } else {
+            alert(data.message || "Erro ao processar.");
+        }
+    } catch (err) {
+        console.error(err);
+        alert("Erro ao conectar ao servidor.");
+    }
 }
 
 // === Init ===
