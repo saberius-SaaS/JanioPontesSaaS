@@ -723,24 +723,10 @@ async def finalizar_tarefa(
         baixa_automatica=deve_baixar
     )
     
-    # Criar ticket automático se a entrega for realizada com atraso
+    # Detecta se a entrega foi realizada com atraso (para exibir modal de justificativa no frontend)
     from datetime import date
-    if tarefa.vencimento and date.today() > tarefa.vencimento:
-        ticket_existente = db.query(models.TicketJustificativa).filter(
-            models.TicketJustificativa.tenant_id == current_user.tenant_id,
-            models.TicketJustificativa.id_controle_tarefa == tarefa.id_controle
-        ).first()
-        if not ticket_existente:
-            novo_ticket = models.TicketJustificativa(
-                tenant_id=current_user.tenant_id,
-                id_controle_tarefa=tarefa.id_controle,
-                solicitante_id=current_user.id,
-                justificativa_texto=justificativa or "Concluída com atraso",
-                arquivos_evidencia=" | ".join(links_gerados) if links_gerados else None,
-                status="PENDENTE"
-            )
-            db.add(novo_ticket)
-            logger.warning(f"[JUSTIFICATIVA] Ticket criado automaticamente para tarefa atrasada: {tarefa.id_controle}")
+    entrega_atrasada = bool(tarefa.vencimento and date.today() > tarefa.vencimento)
+    id_controle_tarefa = tarefa.id_controle
     
     # Só envia email e arquiva se NÃO for revisão
     if not precisa_revisao:
@@ -800,6 +786,8 @@ async def finalizar_tarefa(
         "status": status_final,
         "acao": acao,
         "email_destino": email_destino or "N/A",
+        "atraso": entrega_atrasada,
+        "id_controle": id_controle_tarefa,
         "message": "Tarefa movida para REVISÃO (aguardando aprovação)." if precisa_revisao 
                    else f"Tarefa concluída com protocolo {protocolo}."
     })

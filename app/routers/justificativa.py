@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Form
+from fastapi import APIRouter, Depends, HTTPException, Request, Form, UploadFile, File
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
@@ -10,6 +10,7 @@ from app.database import get_db
 from app.api.deps import require_login
 from app.core.timezone import agora_br
 from app.core.email_service import email_service
+from app.core.storage_service import storage_service
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -18,12 +19,12 @@ logger = logging.getLogger(__name__)
 async def criar_justificativa(
     id_controle_tarefa: str = Form(...),
     justificativa_texto: str = Form(...),
-    arquivos_evidencia: Optional[str] = Form(None),
+    arquivos: List[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
     """
-    Cria um novo ticket de justificativa para uma tarefa (atrasada).
+    Cria um novo ticket de justificativa para uma tarefa (atrasada), fazendo upload das evidências no GCS.
     """
     # Verifica se já existe um ticket pendente para este id_controle
     ticket_existente = db.query(models.TicketJustificativa).filter(
@@ -36,6 +37,35 @@ async def criar_justificativa(
             return JSONResponse(status_code=400, content={"success": False, "message": "Já existe uma justificativa pendente de avaliação para esta tarefa."})
         elif ticket_existente.status == "APROVADO":
             return JSONResponse(status_code=400, content={"success": False, "message": "A justificativa desta tarefa já foi aprovada anteriormente."})
+            
+    # Tenta obter a tarefa para pegar o nome do cliente correspondente para organizar pastas no GCS
+    tarefa = db.query(models.HistoricoTarefa).filter(
+        models.HistoricoTarefa.id_controle == id_controle_tarefa,
+        models.HistoricoTarefa.tenant_id == current_user.tenant_id
+    ).first()
+    if not tarefa:
+        tarefa = db.query(models.Tarefa).filter(
+            models.Tarefa.id_controle == id_controle_tarefa,
+            models.Tarefa.tenant_id == current_user.tenant_id
+        ).first()
+        
+    cliente_nome = tarefa.cliente if tarefa else "Geral"
+    
+    # Processar uploads de arquivos se fornecidos
+    links_gerados = []
+    if arquivos:
+        for arq in arquivos:
+            if arq.filename:
+                try:
+                    url = await storage_service.upload_file(arq, cliente_nome=cliente_nome)
+                    if url and not url.startswith("ERRO:"):
+                        links_gerados.append(url)
+                    else:
+                        logger.error(f"[GCS TICKET] Falha de upload: {url}")
+                except Exception as e:
+                    logger.error(f"[GCS TICKET] Erro no upload: {str(e)}")
+                    
+    arquivos_evidencia = " | ".join(links_gerados) if links_gerados else None
             
     novo_ticket = models.TicketJustificativa(
         tenant_id=current_user.tenant_id,

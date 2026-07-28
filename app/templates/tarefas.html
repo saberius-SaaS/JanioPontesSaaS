@@ -206,6 +206,53 @@
     </div>
 </div>
 
+
+<!-- ==================== MODAL DE JUSTIFICATIVA DE ATRASO ==================== -->
+<div id="modalJustificativaAtraso" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+    <div id="modalJustContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300">
+        <!-- Header -->
+        <div class="p-5 border-b border-red-100 bg-red-50/50">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h3 class="font-bold text-red-700 text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Tarefa Concluída com Atraso
+                    </h3>
+                    <p class="text-xs text-red-600 mt-1">O prazo de vencimento interno desta obrigação expirou. É obrigatório registrar uma justificativa para análise da gestão.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Body -->
+        <div class="p-6 space-y-4">
+            <input type="hidden" id="justIdControle">
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                    <i class="fa-solid fa-comment-dots mr-1 text-red-500"></i> Justificativa do Atraso
+                </label>
+                <textarea id="txtJustificativaAtraso" rows="4" placeholder="Explique os motivos do atraso (ex: atraso do cliente, falha no sistema do governo)..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500 outline-none transition-all resize-none"></textarea>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                    <i class="fa-solid fa-paperclip mr-1 text-slate-500"></i> Anexar Evidências (WhatsApp, E-mail, etc.)
+                </label>
+                <input type="file" id="fileEvidenciasAtraso" multiple class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 transition-all border border-slate-200 rounded-lg bg-slate-50 p-1 cursor-pointer">
+                <p class="text-[10px] text-slate-400 mt-1">Carregue prints ou PDFs de conversas justificando o ocorrido.</p>
+            </div>
+            <div id="feedbackJustificativa" class="hidden rounded-lg p-3 text-sm font-medium text-center"></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="p-5 border-t border-slate-100 bg-slate-50/30 flex justify-end gap-2">
+            <button onclick="pularJustificativa()" class="px-4 py-2 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors text-sm">
+                Justificar Depois
+            </button>
+            <button id="btnEnviarJustificativa" onclick="enviarJustificativaAtraso()" class="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md transition-all text-sm flex items-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i> Enviar Justificativa
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- ==================== MODAL DE RESOLUÇÃO ==================== -->
 <div id="modalTarefa" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
     <div id="modalContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden max-h-[90vh] m-auto transform scale-95 transition-transform duration-300">
@@ -351,6 +398,89 @@ async function salvarEditAvulsa(e) {
         alert('Erro de conexão.');
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-save mr-1"></i> Salvar';
+    }
+}
+
+
+function abrirModalJustificativa(idControle) {
+    document.getElementById('justIdControle').value = idControle;
+    document.getElementById('txtJustificativaAtraso').value = '';
+    document.getElementById('fileEvidenciasAtraso').value = '';
+    document.getElementById('feedbackJustificativa').className = 'hidden';
+    
+    const m = document.getElementById('modalJustificativaAtraso');
+    const c = document.getElementById('modalJustContent');
+    m.classList.remove('hidden');
+    setTimeout(() => {
+        m.classList.remove('opacity-0');
+        c.classList.remove('scale-95');
+    }, 10);
+}
+
+function fecharModalJustificativa() {
+    const m = document.getElementById('modalJustificativaAtraso');
+    const c = document.getElementById('modalJustContent');
+    m.classList.add('opacity-0');
+    c.classList.add('scale-95');
+    setTimeout(() => m.classList.add('hidden'), 300);
+}
+
+function pularJustificativa() {
+    if (confirm("Atenção: Se você não enviar a justificativa com as provas agora, a tarefa poderá ser penalizada financeiramente. Deseja fechar mesmo assim?")) {
+        fecharModalJustificativa();
+    }
+}
+
+async function enviarJustificativaAtraso() {
+    const idControle = document.getElementById('justIdControle').value;
+    const texto = document.getElementById('txtJustificativaAtraso').value.trim();
+    const files = document.getElementById('fileEvidenciasAtraso').files;
+    const feedback = document.getElementById('feedbackJustificativa');
+    const btn = document.getElementById('btnEnviarJustificativa');
+    
+    if (!texto) {
+        feedback.className = 'rounded-lg p-3 text-sm font-medium text-center bg-red-50 border border-red-200 text-red-600 block';
+        feedback.innerHTML = 'Por favor, descreva o motivo do atraso.';
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando...';
+    feedback.className = 'hidden';
+    
+    const formData = new FormData();
+    formData.append('id_controle_tarefa', idControle);
+    formData.append('justificativa_texto', texto);
+    
+    for (let i = 0; i < files.length; i++) {
+        formData.append('arquivos', files[i]);
+    }
+    
+    try {
+        const res = await fetch('/justificativas', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+            feedback.className = 'rounded-lg p-3 text-sm font-medium text-center bg-emerald-50 border border-emerald-200 text-emerald-700 block';
+            feedback.innerHTML = 'Justificativa enviada com sucesso!';
+            setTimeout(() => {
+                fecharModalJustificativa();
+            }, 1500);
+        } else {
+            feedback.className = 'rounded-lg p-3 text-sm font-medium text-center bg-red-50 border border-red-200 text-red-600 block';
+            feedback.innerHTML = data.message || 'Erro ao enviar.';
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Justificativa';
+        }
+    } catch (err) {
+        console.error(err);
+        feedback.className = 'rounded-lg p-3 text-sm font-medium text-center bg-red-50 border border-red-200 text-red-600 block';
+        feedback.innerHTML = 'Erro de conexão: ' + err.message;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Justificativa';
     }
 }
 
@@ -564,7 +694,12 @@ async function executarFinalizacao() {
             }
             
             // Fechar modal após 2s
-            setTimeout(() => fecharModal(), 2500);
+            setTimeout(() => {
+                fecharModal();
+                if (data.atraso) {
+                    abrirModalJustificativa(data.id_controle);
+                }
+            }, 2500);
         } else {
             feedback.className = 'rounded-lg p-3 text-sm font-medium text-center bg-red-50 border border-red-200 text-red-600';
             feedback.innerHTML = '<i class="fa-solid fa-exclamation-circle mr-2"></i>' + (data.message || 'Erro ao processar.');
