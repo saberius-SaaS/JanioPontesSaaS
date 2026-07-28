@@ -109,6 +109,66 @@ def ensure_schema_updates():
                 logger.info("[SCHEMA] Atualizações no Controle Societário aplicadas com sucesso.")
             except Exception as e:
                 logger.warning(f"[SCHEMA] Erro ao atualizar schema do societário: {e}")
+        
+        # Migração: Tabela tickets_justificativa e colunas isento_penalidade
+        try:
+            from app.models.justificativa import TicketJustificativa
+            TicketJustificativa.__table__.create(engine, checkfirst=True)
+            with engine.connect() as conn:
+                # Adicionar colunas isento_penalidade se não existirem
+                for tabela in ["tarefas", "historico_tarefas"]:
+                    conn.execute(text(f"ALTER TABLE {tabela} ADD COLUMN IF NOT EXISTS isento_penalidade BOOLEAN DEFAULT FALSE;"))
+                
+                # Restaurar foreign keys que podem ter sido removidas pela migração defeituosa
+                conn.execute(text("""
+                DO $$
+                BEGIN
+                    -- tarefas.cliente_id
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'fk_tarefas_cliente_id' AND table_name = 'tarefas') THEN
+                        ALTER TABLE tarefas ADD CONSTRAINT fk_tarefas_cliente_id FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE;
+                    END IF;
+                    -- historico_tarefas.cliente_id
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'fk_historico_tarefas_cliente_id' AND table_name = 'historico_tarefas') THEN
+                        ALTER TABLE historico_tarefas ADD CONSTRAINT fk_historico_tarefas_cliente_id FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL;
+                    END IF;
+                    -- protocolos.cliente_id
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'fk_protocolos_cliente_id' AND table_name = 'protocolos') THEN
+                        ALTER TABLE protocolos ADD CONSTRAINT fk_protocolos_cliente_id FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL;
+                    END IF;
+                    -- balancetes_analise.cliente_id
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'fk_balancetes_analise_cliente_id' AND table_name = 'balancetes_analise') THEN
+                        ALTER TABLE balancetes_analise ADD CONSTRAINT fk_balancetes_analise_cliente_id FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE;
+                    END IF;
+                    -- solicitacoes.cliente_id
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'fk_solicitacoes_cliente_id' AND table_name = 'solicitacoes') THEN
+                        ALTER TABLE solicitacoes ADD CONSTRAINT fk_solicitacoes_cliente_id FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE;
+                    END IF;
+                    -- sessoes_chat_cfo.cliente_id
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'fk_sessoes_chat_cfo_cliente_id' AND table_name = 'sessoes_chat_cfo') THEN
+                        ALTER TABLE sessoes_chat_cfo ADD CONSTRAINT fk_sessoes_chat_cfo_cliente_id FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE;
+                    END IF;
+                END
+                $$;
+                """))
+                
+                # RLS para tickets_justificativa
+                conn.execute(text("ALTER TABLE tickets_justificativa ENABLE ROW LEVEL SECURITY;"))
+                conn.execute(text("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_policies WHERE tablename = 'tickets_justificativa' AND policyname = 'tenant_isolation_policy'
+                    ) THEN
+                        CREATE POLICY tenant_isolation_policy ON tickets_justificativa
+                        USING (tenant_id::text = current_setting('app.current_tenant', true) OR current_setting('app.bypass_rls', true) = 'on');
+                    END IF;
+                END
+                $$;
+                """))
+                conn.commit()
+            logger.info("[SCHEMA] Tabela 'tickets_justificativa', colunas 'isento_penalidade' e RLS verificados/criados.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao criar tabela tickets_justificativa: {e}")
                 
     except Exception as e:
         logger.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")

@@ -32,6 +32,11 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 ## DEPLOY
 Fluxo: `deploy.ps1` -> testes locais -> git push -> `gcloud run deploy --source .`
 
+### ⚠️ SEGURANÇA E MIGRAÇÕES DE BANCO (OBRIGATÓRIO)
+1. **Revisão de Migração**: SEMPRE abra e revise manualmente o arquivo `.py` de migração gerado pelo Alembic (`alembic/versions/`) antes de qualquer commit ou deploy.
+2. **Alembic Autogenerate Pitfalls**: O autogenerate do Alembic frequentemente tenta dropar foreign keys (como `cliente_id`) ou alterar colunas não mapeadas explicitamente nos modelos SQLAlchemy. Remova manualmente qualquer `drop_constraint`, `drop_column` ou `alter_column` perigoso gerado de forma espúria pelo Alembic.
+3. **Migrações Seguras**: Prefira criar as tabelas ou colunas usando `IF NOT EXISTS` diretamente no `ensure_schema_updates` do `app/main.py` de forma redundante e segura para garantir a integridade dos ambientes sem depender exclusivamente do ciclo do Alembic.
+
 ## AMBIENTE
 
 - **Entry point**: `app/main.py` → `app.main:app`
