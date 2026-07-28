@@ -2,7 +2,7 @@
 Modelos: Tarefas, Protocolos, Histórico, Solicitações
 Mapeamento: DB_TAREFAS (12), DB_PROTOCOLOS (13), DB_HISTORICO (14), DB_SOLICITACOES (12)
 """
-from sqlalchemy import Column, Date, DateTime, Integer, String, Text
+from sqlalchemy import Column, Date, DateTime, Integer, String, Text, Boolean
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.models.base import Base, TenantMixin, gerar_uuid
@@ -28,6 +28,7 @@ class Tarefa(TenantMixin, Base):
     nivel = Column(Integer, nullable=True, default=1, comment="Prioridade (1-5)")
     vencimento_legal = Column(Date, nullable=True, comment="Data legal original do vencimento")
     notas_validacao = Column(Text, nullable=True, comment="Anotações do admin na aprovação/rejeição")
+    isento_penalidade = Column(Boolean, default=False, comment="Isento de penalidade por justificativa")
 
 
 class Protocolo(TenantMixin, Base):
@@ -78,6 +79,7 @@ class HistoricoTarefa(TenantMixin, Base):
     status_envio = Column(String(50), nullable=True, comment="Copiado de DB_PROTOCOLOS")
     conf_recto = Column(String(100), nullable=True, comment="Confirmação de recebimento")
     notas_validacao = Column(Text, nullable=True, comment="Anotações do admin na aprovação/rejeição")
+    isento_penalidade = Column(Boolean, default=False, comment="Isento de penalidade por justificativa")
 
 
 class Solicitacao(TenantMixin, Base):

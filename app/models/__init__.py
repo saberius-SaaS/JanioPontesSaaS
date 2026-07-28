@@ -18,6 +18,7 @@ from app.models.tentativa_login import TentativaLogin
 from app.models.documentos_societarios import LicencaLocalizacao, AlvaraSanitario, AVCB, InscricaoMunicipal, DocumentoRepositorioLegal
 from app.models.balancete import BalanceteAnalise
 from app.models.chat_cfo import SessaoChatCFO, MensagemChatCFO
+from app.models.justificativa import TicketJustificativa
 
 __all__ = [
     "Base",
@@ -49,5 +50,6 @@ __all__ = [
     "DocumentoRepositorioLegal",
     "BalanceteAnalise",
     "SessaoChatCFO",
-    "MensagemChatCFO"
+    "MensagemChatCFO",
+    "TicketJustificativa"
 ]

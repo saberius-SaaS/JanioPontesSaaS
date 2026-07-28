@@ -167,6 +167,9 @@ app.include_router(solicitacao_recorrente.router, tags=["Solicitações Recorren
 from app.routers import painel_gestao
 app.include_router(painel_gestao.router, tags=["Painel de Gestão"])
 
+from app.routers import justificativa
+app.include_router(justificativa.router, tags=["Justificativas"])
+
 @app.get("/", response_class=HTMLResponse)
 async def root(
     request: Request, 
