@@ -725,7 +725,13 @@ async def finalizar_tarefa(
     
     # Detecta se a entrega foi realizada com atraso (para exibir modal de justificativa no frontend)
     from datetime import date
-    entrega_atrasada = bool(tarefa.vencimento and date.today() > tarefa.vencimento)
+    hoje = date.today()
+    entrega_atrasada = bool(tarefa.vencimento and hoje > tarefa.vencimento)
+    
+    # Isenção temporária do departamento CONTÁBIL até 31/08/2026
+    if tarefa.departamento and tarefa.departamento.upper() == "CONTÁBIL" and hoje <= date(2026, 8, 31):
+        entrega_atrasada = False
+        
     id_controle_tarefa = tarefa.id_controle
     
     # Só envia email e arquiva se NÃO for revisão

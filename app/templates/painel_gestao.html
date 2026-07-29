@@ -142,6 +142,29 @@
             <div class="p-5 overflow-y-auto" id="modalTarefasContent"></div>
         </div>
     </div>
+    </div>
+
+    <!-- Modal Recusa Justificativa -->
+    <div id="modalRecusa" class="fixed inset-0 bg-slate-900/50 hidden z-[60] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 m-4 flex flex-col">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-red-50 rounded-t-2xl">
+                <h3 class="text-lg font-bold text-red-700"><i class="fa-solid fa-triangle-exclamation mr-2"></i> Recusar Justificativa</h3>
+                <button onclick="fecharModalRecusa()" class="text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Motivo da Recusa</label>
+                    <textarea id="txtMotivoRecusa" rows="3" placeholder="Explique por que a justificativa foi rejeitada..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-red-500 outline-none transition-all resize-none"></textarea>
+                </div>
+            </div>
+            <div class="p-5 border-t border-slate-100 bg-slate-50/30 flex justify-end gap-2 rounded-b-2xl">
+                <button onclick="fecharModalRecusa()" class="px-4 py-2 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors text-sm">Cancelar</button>
+                <button onclick="confirmarRecusa()" class="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md transition-all text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-check"></i> Confirmar Recusa
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -663,7 +686,7 @@ async function carregarJustificativas() {
         renderizarJustificativas(data.data);
     } catch (err) {
         console.error(err);
-        alert("Não foi possível carregar as justificativas.");
+        showToast('Erro', 'Não foi possível carregar as justificativas.', 'error');
     } finally {
         loader.classList.add('hidden');
     }
@@ -736,10 +759,28 @@ function renderizarJustificativas(tickets) {
     container.innerHTML = html;
 }
 
+let idTicketRecusa = null;
+
 function recusarTicketPrompt(id) {
-    const motivo = prompt("Informe o motivo da recusa desta justificativa:");
-    if (motivo === null) return;
-    avaliarTicket(id, 'REJEITADO', motivo);
+    idTicketRecusa = id;
+    document.getElementById('txtMotivoRecusa').value = '';
+    document.getElementById('modalRecusa').classList.remove('hidden');
+}
+
+function fecharModalRecusa() {
+    idTicketRecusa = null;
+    document.getElementById('modalRecusa').classList.add('hidden');
+}
+
+function confirmarRecusa() {
+    if (!idTicketRecusa) return;
+    const motivo = document.getElementById('txtMotivoRecusa').value.trim();
+    if (!motivo) {
+        showToast('Aviso', 'Por favor, informe o motivo da recusa.', 'warning');
+        return;
+    }
+    avaliarTicket(idTicketRecusa, 'REJEITADO', motivo);
+    fecharModalRecusa();
 }
 
 async function avaliarTicket(id, status, motivo = '') {
@@ -754,14 +795,14 @@ async function avaliarTicket(id, status, motivo = '') {
         });
         const data = await res.json();
         if (data.success) {
-            alert(`Justificativa ${status.toLowerCase()} com sucesso.`);
+            showToast('Sucesso', `Justificativa ${status.toLowerCase()} com sucesso.`, 'success');
             carregarJustificativas();
         } else {
-            alert(data.message || "Erro ao processar.");
+            showToast('Erro', data.message || "Erro ao processar.", 'error');
         }
     } catch (err) {
         console.error(err);
-        alert("Erro ao conectar ao servidor.");
+        showToast('Erro', 'Erro ao conectar ao servidor.', 'error');
     }
 }
 
