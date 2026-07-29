@@ -728,8 +728,9 @@ async def finalizar_tarefa(
     hoje = date.today()
     entrega_atrasada = bool(tarefa.vencimento and hoje > tarefa.vencimento)
     
-    # Isenção temporária do departamento CONTÁBIL até 31/08/2026
-    if tarefa.departamento and tarefa.departamento.upper() == "CONTÁBIL" and hoje <= date(2026, 8, 31):
+    # Isenção temporária do departamento CONTABIL até 31/08/2026
+    _depto = (tarefa.departamento or "").upper().replace("Á", "A").replace("É", "E").replace("Ó", "O").replace("Ú", "U")
+    if _depto == "CONTABIL" and hoje <= date(2026, 8, 31):
         entrega_atrasada = False
         
     id_controle_tarefa = tarefa.id_controle
