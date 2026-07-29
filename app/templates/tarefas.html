@@ -208,7 +208,7 @@
 
 
 <!-- ==================== MODAL DE JUSTIFICATIVA DE ATRASO ==================== -->
-<div id="modalJustificativaAtraso" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+<div id="modalJustificativaAtraso" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4 opacity-0 transition-opacity duration-300" onclick="if(event.target===this) pularJustificativa();">
     <div id="modalJustContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300">
         <!-- Header -->
         <div class="p-5 border-b border-red-100 bg-red-50/50">
@@ -693,11 +693,13 @@ async function executarFinalizacao() {
                 setTimeout(() => row.remove(), 500);
             }
             
-            // Fechar modal após 2s
+            // Fechar modal de resolução e, após animação concluir, abrir justificativa se atrasada
+            const idControleAtraso = data.atraso ? data.id_controle : null;
             setTimeout(() => {
                 fecharModal();
-                if (data.atraso) {
-                    abrirModalJustificativa(data.id_controle);
+                if (idControleAtraso) {
+                    // Aguarda os 300ms da animação de fechar antes de abrir o próximo modal
+                    setTimeout(() => abrirModalJustificativa(idControleAtraso), 350);
                 }
             }, 2500);
         } else {
@@ -746,7 +748,16 @@ function buscarTarefasBackEnd(termo) {
     }, 400);
 }
 
-// Fechar modal com ESC
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharModal(); });
+// Fechar modal ativo com ESC
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const mJust = document.getElementById('modalJustificativaAtraso');
+        if (mJust && !mJust.classList.contains('hidden')) {
+            pularJustificativa();
+        } else {
+            fecharModal();
+        }
+    }
+});
 </script>
 {% endblock %}
