@@ -36,6 +36,13 @@ async def criar_justificativa(
             return JSONResponse(status_code=400, content={"success": False, "message": "Já existe uma justificativa pendente de avaliação para esta tarefa."})
         elif ticket_existente.status == "APROVADO":
             return JSONResponse(status_code=400, content={"success": False, "message": "A justificativa desta tarefa já foi aprovada anteriormente."})
+        elif ticket_existente.status == "REJEITADO":
+            # Permite reenvio: atualiza o ticket existente com nova justificativa
+            ticket_existente.justificativa_texto = justificativa_texto
+            ticket_existente.status = "PENDENTE"
+            ticket_existente.motivo_decisao = None
+            ticket_existente.avaliado_por = None
+            ticket_existente.avaliado_em = None
             
     # Tenta obter a tarefa para pegar o nome do cliente correspondente para organizar pastas no GCS
     tarefa = db.query(models.HistoricoTarefa).filter(
@@ -65,6 +72,12 @@ async def criar_justificativa(
                     logger.error(f"[GCS TICKET] Erro no upload: {str(e)}")
                     
     arquivos_evidencia = " | ".join(links_gerados) if links_gerados else None
+    
+    # Reenvio após rejeição: atualiza o ticket existente
+    if ticket_existente and ticket_existente.status == "PENDENTE" and ticket_existente.motivo_decisao is None:
+        ticket_existente.arquivos_evidencia = arquivos_evidencia
+        db.commit()
+        return {"success": True, "message": "Justificativa reenviada com sucesso e aguarda nova avaliação.", "ticket_id": str(ticket_existente.id)}
             
     novo_ticket = models.TicketJustificativa(
         tenant_id=current_user.tenant_id,
