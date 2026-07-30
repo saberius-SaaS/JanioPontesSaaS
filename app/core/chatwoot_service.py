@@ -358,4 +358,17 @@ class ChatwootService:
                 logger.error(f"Erro na Platform API do Chatwoot ({url}): {str(e)}")
                 return None
 
+    async def get_conversation_messages(self, conversation_id: int) -> Optional[dict]:
+        """
+        Retorna o histórico de mensagens da conversa.
+        """
+        return await self._request("GET", f"conversations/{conversation_id}/messages")
+
+    async def toggle_conversation_status(self, conversation_id: int, status: str = "open") -> bool:
+        """
+        Altera o status da conversa (ex: para 'open' para desativar temporariamente o Agent Bot).
+        """
+        result = await self._request("POST", f"conversations/{conversation_id}/toggle_status", {"status": status})
+        return bool(result and "status" in result)
+
 chatwoot_service = ChatwootService()
