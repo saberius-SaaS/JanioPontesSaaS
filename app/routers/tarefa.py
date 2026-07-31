@@ -168,7 +168,7 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
 
 async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo: str, email_destino: str,
                                  responsavel_nome: str, justificativa: str = None,
-                                 links_documentos: list = None):
+                                 links_documentos: list = None, agent_email: str = None):
     """Envia notificação ao cliente conforme o canal de entrega escolhido (EMAIL, WHATSAPP, AMBOS)."""
     cliente_obj = db.query(models.Cliente).filter(
         models.Cliente.tenant_id == tenant_id,
@@ -234,7 +234,8 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
                     template_name="entrega_documento",
                     phone_number=telefone,
                     template_params=body_params,
-                    button_params=[button_param]
+                    button_params=[button_param],
+                    agent_email=agent_email
                 )
                 if sucesso:
                     logger.warning(f"[NOTIFICACAO] WhatsApp enviado com sucesso para {telefone}")
@@ -756,7 +757,8 @@ async def finalizar_tarefa(
                     db, current_user.tenant_id, tarefa, protocolo, email_destino,
                     current_user.nome,
                     justificativa=msg_texto if msg_texto else None,
-                    links_documentos=links_gerados if links_gerados else None
+                    links_documentos=links_gerados if links_gerados else None,
+                    agent_email=current_user.email
                 )
                 logger.warning(f"[ENTREGA] {tarefa.obrigacao} ({tarefa.cliente}) processado envio | Proto: {protocolo}")
             else:
@@ -857,7 +859,8 @@ async def aprovar_revisao(
             await notificar_cliente_canal(
                 db, current_user.tenant_id, tarefa, tarefa.protocolo or "N/A", email_destino,
                 current_user.nome,
-                links_documentos=links_documentos
+                links_documentos=links_documentos,
+                agent_email=current_user.email
             )
     except Exception as e:
         logger.error(f"[NOTIFICACAO ERRO APROVACAO] {str(e)}")

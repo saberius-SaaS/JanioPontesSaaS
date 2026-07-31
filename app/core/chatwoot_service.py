@@ -148,7 +148,7 @@ class ChatwootService:
             
         return None
 
-    async def send_message(self, conversation_id: int, content: str) -> bool:
+    async def send_message(self, conversation_id: int, content: str, agent_email: Optional[str] = None) -> bool:
         """
         Envia uma mensagem (outbound) em uma conversa existente.
         """
@@ -161,12 +161,12 @@ class ChatwootService:
         result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data)
         if result and result.get("id"):
             # Atribuir ao agente padrão e adicionar etiqueta de controle
-            await self.assign_to_default_agent(conversation_id)
+            await self.assign_to_default_agent(conversation_id, agent_email=agent_email)
             await self.add_conversation_labels(conversation_id, ["sistema", "proativo"])
             return True
         return False
         
-    async def send_notification(self, name: str, email: str, message: str, phone_number: Optional[str] = None) -> bool:
+    async def send_notification(self, name: str, email: str, message: str, phone_number: Optional[str] = None, agent_email: Optional[str] = None) -> bool:
         """
         Método de alto nível: Busca/cria contato, busca/cria conversa e envia a mensagem.
         """
@@ -180,7 +180,7 @@ class ChatwootService:
             logger.error(f"Falha ao obter/criar conversa no Chatwoot para contato ID: {contact_id}")
             return False
             
-        return await self.send_message(conversation_id, message)
+        return await self.send_message(conversation_id, message, agent_email=agent_email)
 
     async def _get_whatsapp_credentials(self) -> Optional[Dict[str, str]]:
         """Busca phone_number_id e api_key do inbox do WhatsApp no Chatwoot."""
@@ -261,7 +261,7 @@ class ChatwootService:
                 logger.warning(f"[META API] Erro ao enviar template: {e}")
                 return False
 
-    async def send_template_notification(self, name: str, email: str, template_name: str, phone_number: Optional[str] = None, template_params: list = None, button_params: list = None) -> bool:
+    async def send_template_notification(self, name: str, email: str, template_name: str, phone_number: Optional[str] = None, template_params: list = None, button_params: list = None, agent_email: Optional[str] = None) -> bool:
         """
         Busca/cria contato e conversa, depois envia um template aprovado do WhatsApp.
         Para templates COM botão dinâmico, usa a API da Meta diretamente.
@@ -289,7 +289,7 @@ class ChatwootService:
                             "private": True
                         })
                         # Atribuir ao agente padrão e adicionar etiqueta de controle
-                        await self.assign_to_default_agent(conversation_id)
+                        await self.assign_to_default_agent(conversation_id, agent_email=agent_email)
                         await self.add_conversation_labels(conversation_id, ["sistema", "proativo"])
                 return sucesso
 
@@ -327,7 +327,7 @@ class ChatwootService:
         result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data)
         if result and result.get("id"):
             # Atribuir ao agente padrão e adicionar etiqueta de controle
-            await self.assign_to_default_agent(conversation_id)
+            await self.assign_to_default_agent(conversation_id, agent_email=agent_email)
             await self.add_conversation_labels(conversation_id, ["sistema", "proativo"])
         logger.warning(f"[CHATWOOT TEMPLATE] Payload enviado: {msg_data}")
         logger.warning(f"[CHATWOOT TEMPLATE] Resposta da API: {result}")
@@ -383,9 +383,10 @@ class ChatwootService:
         result = await self._request("POST", f"conversations/{conversation_id}/toggle_status", {"status": status})
         return bool(result and "status" in result)
 
-    async def assign_to_default_agent(self, conversation_id: int) -> bool:
+    async def assign_to_default_agent(self, conversation_id: int, agent_email: Optional[str] = None) -> bool:
         """
-        Busca o agente principal (janiopontes@janiopontes.com.br) ou o primeiro agente disponível e atribui a conversa.
+        Busca o agente solicitado por e-mail, ou o principal (janiopontes@janiopontes.com.br),
+        ou o primeiro agente disponível e atribui a conversa.
         Isso move a conversa para 'open' e impede o Agent Bot de interceptá-la.
         """
         agents = await self._request("GET", "agents")
@@ -394,11 +395,19 @@ class ChatwootService:
             # Fallback apenas mudando o status
             return await self.toggle_conversation_status(conversation_id, "open")
             
-        target_email = "janiopontes@janiopontes.com.br"
+        # Determinar a ordem de preferência dos e-mails
+        emails_to_try = []
+        if agent_email:
+            emails_to_try.append(agent_email)
+        emails_to_try.append("janiopontes@janiopontes.com.br")
+        
         agent_id = None
-        for agent in agents:
-            if agent.get("email") == target_email:
-                agent_id = agent.get("id")
+        for email in emails_to_try:
+            for agent in agents:
+                if agent.get("email") == email:
+                    agent_id = agent.get("id")
+                    break
+            if agent_id:
                 break
                 
         if not agent_id and len(agents) > 0:

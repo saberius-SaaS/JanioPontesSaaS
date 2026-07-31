@@ -281,7 +281,8 @@ async def reenviar_protocolo(
                     template_name="entrega_documento",
                     phone_number=cliente.telefone,
                     template_params=body_params,
-                    button_params=[button_param]
+                    button_params=[button_param],
+                    agent_email=current_user.email
                 )
             except Exception as e:
                 logger.error(f"[REENVIO WPP ERRO] {e}")
