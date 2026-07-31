@@ -36,9 +36,10 @@ async def processar_evento_chatwoot(payload: dict):
                     is_proactive = first_msg_type in ("outgoing", "template")
             
             if is_proactive:
-                logger.info(f"[CHATWOOT BYPASS] Conversa {conversation_id} foi iniciada por um agente. Forçando status 'open' para desativar bot.")
-                # Mudar status para 'open' remove o controle do Agent Bot e notifica a equipe
-                await chatwoot_service.toggle_conversation_status(conversation_id, "open")
+                logger.info(f"[CHATWOOT BYPASS] Conversa {conversation_id} foi iniciada por um agente. Atribuindo agente e marcando etiquetas para desativar bot.")
+                # Atribuir agente e mudar status para 'open' remove o controle do Agent Bot e notifica a equipe
+                await chatwoot_service.assign_to_default_agent(conversation_id)
+                await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"])
 
 @router.post("/chatwoot")
 async def chatwoot_webhook(request: Request, db: Session = Depends(get_db)):

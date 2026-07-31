@@ -160,8 +160,9 @@ class ChatwootService:
         
         result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data)
         if result and result.get("id"):
-            # Forçar status 'open' para desativar o bot para esta conversa
-            await self.toggle_conversation_status(conversation_id, "open")
+            # Atribuir ao agente padrão e adicionar etiqueta de controle
+            await self.assign_to_default_agent(conversation_id)
+            await self.add_conversation_labels(conversation_id, ["sistema", "proativo"])
             return True
         return False
         
@@ -287,8 +288,9 @@ class ChatwootService:
                             "message_type": "outgoing",
                             "private": True
                         })
-                        # Forçar status 'open' para desativar o bot para esta conversa
-                        await self.toggle_conversation_status(conversation_id, "open")
+                        # Atribuir ao agente padrão e adicionar etiqueta de controle
+                        await self.assign_to_default_agent(conversation_id)
+                        await self.add_conversation_labels(conversation_id, ["sistema", "proativo"])
                 return sucesso
 
         # Templates sem botão: usar Chatwoot normalmente
@@ -324,8 +326,9 @@ class ChatwootService:
         
         result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data)
         if result and result.get("id"):
-            # Forçar status 'open' para desativar o bot para esta conversa
-            await self.toggle_conversation_status(conversation_id, "open")
+            # Atribuir ao agente padrão e adicionar etiqueta de controle
+            await self.assign_to_default_agent(conversation_id)
+            await self.add_conversation_labels(conversation_id, ["sistema", "proativo"])
         logger.warning(f"[CHATWOOT TEMPLATE] Payload enviado: {msg_data}")
         logger.warning(f"[CHATWOOT TEMPLATE] Resposta da API: {result}")
         return bool(result and result.get("id"))
@@ -379,5 +382,43 @@ class ChatwootService:
         """
         result = await self._request("POST", f"conversations/{conversation_id}/toggle_status", {"status": status})
         return bool(result and "status" in result)
+
+    async def assign_to_default_agent(self, conversation_id: int) -> bool:
+        """
+        Busca o agente principal (janiopontes@janiopontes.com.br) ou o primeiro agente disponível e atribui a conversa.
+        Isso move a conversa para 'open' e impede o Agent Bot de interceptá-la.
+        """
+        agents = await self._request("GET", "agents")
+        if not agents or not isinstance(agents, list):
+            logger.warning("Nenhum agente encontrado para atribuição.")
+            # Fallback apenas mudando o status
+            return await self.toggle_conversation_status(conversation_id, "open")
+            
+        target_email = "janiopontes@janiopontes.com.br"
+        agent_id = None
+        for agent in agents:
+            if agent.get("email") == target_email:
+                agent_id = agent.get("id")
+                break
+                
+        if not agent_id and len(agents) > 0:
+            agent_id = agents[0].get("id")
+            
+        if agent_id:
+            logger.info(f"Atribuindo conversa {conversation_id} ao agente ID {agent_id}")
+            result = await self._request("PUT", f"conversations/{conversation_id}", {
+                "assignee_id": agent_id,
+                "status": "open"
+            })
+            return bool(result and result.get("id"))
+            
+        return await self.toggle_conversation_status(conversation_id, "open")
+
+    async def add_conversation_labels(self, conversation_id: int, labels: list[str]) -> bool:
+        """
+        Adiciona etiquetas (labels) à conversa no Chatwoot para identificação visual.
+        """
+        result = await self._request("POST", f"conversations/{conversation_id}/labels", {"labels": labels})
+        return bool(result)
 
 chatwoot_service = ChatwootService()
