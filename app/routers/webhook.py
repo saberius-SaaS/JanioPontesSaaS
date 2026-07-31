@@ -41,13 +41,13 @@ async def processar_evento_chatwoot(payload: dict):
                 await chatwoot_service.toggle_conversation_status(conversation_id, "open")
 
 @router.post("/chatwoot")
-async def chatwoot_webhook(request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+async def chatwoot_webhook(request: Request, db: Session = Depends(get_db)):
     """
     Recebe eventos em tempo real do Chatwoot (ex: mensagem recebida, contato criado).
     """
     payload = await request.json()
     
-    # Adiciona a rotina na fila de execução em segundo plano
-    background_tasks.add_task(processar_evento_chatwoot, payload)
+    # Executa de forma síncrona para evitar que o Agent Bot responda antes da mudança de status
+    await processar_evento_chatwoot(payload)
             
     return {"status": "success"}

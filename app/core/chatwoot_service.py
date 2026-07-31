@@ -159,7 +159,11 @@ class ChatwootService:
         }
         
         result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data)
-        return bool(result and result.get("id"))
+        if result and result.get("id"):
+            # Forçar status 'open' para desativar o bot para esta conversa
+            await self.toggle_conversation_status(conversation_id, "open")
+            return True
+        return False
         
     async def send_notification(self, name: str, email: str, message: str, phone_number: Optional[str] = None) -> bool:
         """
@@ -283,6 +287,8 @@ class ChatwootService:
                             "message_type": "outgoing",
                             "private": True
                         })
+                        # Forçar status 'open' para desativar o bot para esta conversa
+                        await self.toggle_conversation_status(conversation_id, "open")
                 return sucesso
 
         # Templates sem botão: usar Chatwoot normalmente
@@ -317,6 +323,9 @@ class ChatwootService:
         }
         
         result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data)
+        if result and result.get("id"):
+            # Forçar status 'open' para desativar o bot para esta conversa
+            await self.toggle_conversation_status(conversation_id, "open")
         logger.warning(f"[CHATWOOT TEMPLATE] Payload enviado: {msg_data}")
         logger.warning(f"[CHATWOOT TEMPLATE] Resposta da API: {result}")
         return bool(result and result.get("id"))
