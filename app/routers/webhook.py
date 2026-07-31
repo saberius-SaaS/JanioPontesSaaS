@@ -29,9 +29,11 @@ async def processar_evento_chatwoot(payload: dict):
             if history:
                 # O Chatwoot pode retornar a lista diretamente ou encapsulada
                 messages_list = history if isinstance(history, list) else history.get("payload", [])
-                if isinstance(messages_list, list):
-                    # Se há qualquer mensagem 'outgoing' (enviada pelo atendente/sistema) antes no chat
-                    is_proactive = any(msg.get("message_type") == "outgoing" for msg in messages_list)
+                if isinstance(messages_list, list) and messages_list:
+                    # Ordenar por ID para pegar a primeira mensagem da história (mais antiga)
+                    sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))
+                    first_msg_type = sorted_msgs[0].get("message_type")
+                    is_proactive = first_msg_type in ("outgoing", "template")
             
             if is_proactive:
                 logger.info(f"[CHATWOOT BYPASS] Conversa {conversation_id} foi iniciada por um agente. Forçando status 'open' para desativar bot.")
