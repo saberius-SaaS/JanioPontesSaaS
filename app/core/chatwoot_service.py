@@ -430,4 +430,16 @@ class ChatwootService:
         result = await self._request("POST", f"conversations/{conversation_id}/labels", {"labels": labels})
         return bool(result)
 
+    async def assign_to_agent_id(self, conversation_id: int, agent_id: int) -> bool:
+        """
+        Atribui a conversa diretamente a um ID de agente específico (User).
+        Isso impede que o Typebot assuma a conversa.
+        """
+        logger.info(f"Atribuindo conversa {conversation_id} ao agente ID {agent_id}")
+        result = await self._request("PUT", f"conversations/{conversation_id}", {
+            "assignee_id": agent_id,
+            "status": "open"
+        })
+        return bool(result and result.get("id"))
+
 chatwoot_service = ChatwootService()
