@@ -170,6 +170,7 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                         cliente=cli.cliente,
                         cliente_id=cli.id,
                         obrigacao=reg.obrigacao,
+                        obrigacao_id=reg.obrigacao_id,
                         vencimento=dt_prazo,
                         vencimento_legal=dt_legal,
                         departamento=reg.departamento,
@@ -185,6 +186,8 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                 else:
                     if not tarefa_existente.cliente_id:
                         tarefa_existente.cliente_id = cli.id
+                    if not tarefa_existente.obrigacao_id:
+                        tarefa_existente.obrigacao_id = reg.obrigacao_id
                     if tarefa_existente.status in ["PENDENTE", "ATRASADO"]:
                         tarefa_existente.vencimento = dt_prazo
                         tarefa_existente.vencimento_legal = dt_legal

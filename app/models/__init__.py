@@ -19,6 +19,7 @@ from app.models.documentos_societarios import LicencaLocalizacao, AlvaraSanitari
 from app.models.balancete import BalanceteAnalise
 from app.models.chat_cfo import SessaoChatCFO, MensagemChatCFO
 from app.models.justificativa import TicketJustificativa
+from app.models.obrigacao import Obrigacao
 
 __all__ = [
     "Base",
@@ -51,5 +52,6 @@ __all__ = [
     "BalanceteAnalise",
     "SessaoChatCFO",
     "MensagemChatCFO",
-    "TicketJustificativa"
+    "TicketJustificativa",
+    "Obrigacao"
 ]

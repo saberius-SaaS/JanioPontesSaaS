@@ -56,6 +56,7 @@ async def criar_justificativa(
         ).first()
         
     cliente_nome = tarefa.cliente if tarefa else "Geral"
+    tarefa_id = tarefa.id if tarefa else None
     
     # Processar uploads de arquivos se fornecidos
     links_gerados = []
@@ -76,12 +77,14 @@ async def criar_justificativa(
     # Reenvio após rejeição: atualiza o ticket existente
     if ticket_existente and ticket_existente.status == "PENDENTE" and ticket_existente.motivo_decisao is None:
         ticket_existente.arquivos_evidencia = arquivos_evidencia
+        ticket_existente.tarefa_id = tarefa_id
         db.commit()
         return {"success": True, "message": "Justificativa reenviada com sucesso e aguarda nova avaliação.", "ticket_id": str(ticket_existente.id)}
             
     novo_ticket = models.TicketJustificativa(
         tenant_id=current_user.tenant_id,
         id_controle_tarefa=id_controle_tarefa,
+        tarefa_id=tarefa_id,
         solicitante_id=current_user.id,
         justificativa_texto=justificativa_texto,
         arquivos_evidencia=arquivos_evidencia

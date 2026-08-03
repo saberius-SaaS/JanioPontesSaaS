@@ -83,6 +83,7 @@ async def register_ping(
         if not freq:
             freq = models.FrequenciaAcesso(
                 tenant_id=current_user.tenant_id,
+                usuario_id=current_user.id,
                 data=hoje,
                 email=current_user.email,
                 nome=current_user.nome,

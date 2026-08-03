@@ -1,4 +1,5 @@
-from sqlalchemy import Column, DateTime, String, Numeric, Boolean, Text
+from sqlalchemy import Column, DateTime, String, Numeric, Boolean, Text, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.models.base import Base, TenantMixin, gerar_uuid
 
@@ -8,7 +9,8 @@ class BalanceteAnalise(TenantMixin, Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
     cliente = Column(String(255), nullable=False, index=True, comment="Nome do cliente (ou ID futuro)")
-    cliente_id = Column(UUID(as_uuid=True), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_obj = relationship("Cliente", foreign_keys=[cliente_id])
     mes_ano = Column(String(20), nullable=False, index=True, comment="Competência MM/YYYY")
     
     # --- DRE ---

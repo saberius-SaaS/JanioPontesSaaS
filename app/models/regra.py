@@ -2,7 +2,8 @@
 Modelo: Regras de Obrigações (regras que geram tarefas automaticamente)
 Mapeamento: DB_REGRAS (12+1 colunas)
 """
-from sqlalchemy import Column, Integer, String, Text
+from sqlalchemy import Column, Integer, String, Text, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.models.base import Base, TenantMixin, gerar_uuid
@@ -16,6 +17,8 @@ class RegraObrigacao(TenantMixin, Base):
 
     # --- Dados da Regra (Colunas A-L) ---
     obrigacao = Column(String(255), nullable=False, index=True, comment="Nome da obrigação (ex: DCTF, EFD)")
+    obrigacao_id = Column(UUID(as_uuid=True), ForeignKey("obrigacoes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para obrigacoes.id")
+    obrigacao_obj = relationship("Obrigacao", foreign_keys=[obrigacao_id])
     dia = Column(String(20), nullable=True, comment="Dia do vencimento (pode ser '5U' para 5º dia útil)")
     departamento = Column(String(100), nullable=True, comment="CONTABIL, FISCAL, PESSOAL, SOCIETARIO")
     regime = Column(String(255), nullable=True, comment="Filtro de regime tributário")

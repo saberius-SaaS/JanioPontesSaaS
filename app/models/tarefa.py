@@ -2,7 +2,8 @@
 Modelos: Tarefas, Protocolos, Histórico, Solicitações
 Mapeamento: DB_TAREFAS (12), DB_PROTOCOLOS (13), DB_HISTORICO (14), DB_SOLICITACOES (12)
 """
-from sqlalchemy import Column, Date, DateTime, Integer, String, Text, Boolean
+from sqlalchemy import Column, Date, DateTime, Integer, String, Text, Boolean, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.models.base import Base, TenantMixin, gerar_uuid
@@ -16,8 +17,11 @@ class Tarefa(TenantMixin, Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
     mes_ano = Column(String(20), nullable=False, comment="Referência: MM/YYYY")
     cliente = Column(String(255), nullable=False, index=True, comment="Nome do cliente")
-    cliente_id = Column(UUID(as_uuid=True), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_obj = relationship("Cliente", foreign_keys=[cliente_id])
     obrigacao = Column(String(255), nullable=False, comment="Nome da obrigação")
+    obrigacao_id = Column(UUID(as_uuid=True), ForeignKey("obrigacoes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para obrigacoes.id")
+    obrigacao_obj = relationship("Obrigacao", foreign_keys=[obrigacao_id])
     vencimento = Column(Date, nullable=True, comment="Data de vencimento operacional")
     departamento = Column(String(50), nullable=True, comment="Departamento responsável")
     status = Column(String(20), nullable=True, default="PENDENTE", index=True, comment="PENDENTE, ENTREGUE, REVISAO, REPROVADO")
@@ -39,10 +43,13 @@ class Protocolo(TenantMixin, Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
     data = Column(DateTime(timezone=True), nullable=False, comment="Data/hora do registro")
     cliente = Column(String(255), nullable=False, index=True, comment="Nome do cliente")
-    cliente_id = Column(UUID(as_uuid=True), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_obj = relationship("Cliente", foreign_keys=[cliente_id])
     protocolo = Column(String(50), nullable=False, unique=True, index=True, comment="Código único (PRT...)")
     id_tarefa = Column(String(50), nullable=True, index=True, comment="Referência ao id_controle da tarefa")
     obrigacao = Column(String(255), nullable=True, comment="Nome da obrigação entregue")
+    obrigacao_id = Column(UUID(as_uuid=True), ForeignKey("obrigacoes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para obrigacoes.id")
+    obrigacao_obj = relationship("Obrigacao", foreign_keys=[obrigacao_id])
     email = Column(String(255), nullable=True, comment="Email de destino")
     responsavel = Column(String(255), nullable=True, comment="Quem realizou a entrega")
     link_arquivo = Column(Text, nullable=True, comment="URL(s) dos arquivos ou justificativa")
@@ -63,8 +70,11 @@ class HistoricoTarefa(TenantMixin, Base):
     # --- Colunas 1-12 (idênticas a DB_TAREFAS) ---
     mes_ano = Column(String(20), nullable=False)
     cliente = Column(String(255), nullable=False, index=True)
-    cliente_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="SET NULL"), nullable=True, index=True)
+    cliente_obj = relationship("Cliente", foreign_keys=[cliente_id])
     obrigacao = Column(String(255), nullable=False)
+    obrigacao_id = Column(UUID(as_uuid=True), ForeignKey("obrigacoes.id", ondelete="SET NULL"), nullable=True, index=True)
+    obrigacao_obj = relationship("Obrigacao", foreign_keys=[obrigacao_id])
     vencimento = Column(Date, nullable=True)
     departamento = Column(String(50), nullable=True)
     status = Column(String(20), nullable=True)
@@ -91,7 +101,8 @@ class Solicitacao(TenantMixin, Base):
     id_legado = Column(String(50), nullable=True, unique=True, comment="ID original (SOL + timestamp)")
     data = Column(DateTime(timezone=True), nullable=False, comment="Data da solicitação")
     cliente = Column(String(255), nullable=False, index=True, comment="Nome do cliente")
-    cliente_id = Column(UUID(as_uuid=True), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_obj = relationship("Cliente", foreign_keys=[cliente_id])
     email = Column(String(255), nullable=True, comment="Email do cliente")
     pedido = Column(Text, nullable=True, comment="Descrição do documento solicitado")
     id_tarefa = Column(String(50), nullable=True, comment="Referência à tarefa (ou 'AVULSA')")

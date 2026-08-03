@@ -131,6 +131,12 @@ async def create_protocolo(
     ).first()
     cliente_id = db_cliente.id if db_cliente else None
 
+    db_obrigacao = db.query(models.Obrigacao).filter(
+        models.Obrigacao.nome == obrigacao,
+        models.Obrigacao.tenant_id == current_user.tenant_id
+    ).first()
+    obrigacao_id = db_obrigacao.id if db_obrigacao else None
+
     novo_protocolo = models.Protocolo(
         tenant_id=current_user.tenant_id,
         data=agora_br(),
@@ -138,6 +144,7 @@ async def create_protocolo(
         cliente=cliente,
         cliente_id=cliente_id,
         obrigacao=obrigacao,
+        obrigacao_id=obrigacao_id,
         email=email,
         link_arquivo=link,
         status_envio="ENVIADO",
@@ -151,6 +158,7 @@ async def create_protocolo(
         cliente=cliente,
         cliente_id=cliente_id,
         obrigacao=obrigacao,
+        obrigacao_id=obrigacao_id,
         status="ENTREGUE",
         protocolo=prt_code,
         acao="ENVIAR",

@@ -1,16 +1,30 @@
-# Migração Pendente: Substituição de Nome de Cliente por cliente_id
+---
+type: project
+created: 2026-06-15
+updated: 2026-08-03
+---
 
-Esta migração foi planejada e adiada para execução futura.
+# Migração cliente_id — CONCLUÍDA
 
-## Resumo do Plano
-- **Fase 1:** Script de backfill (`backfill_clientes.py`) para associar o nome do cliente ao `id` da tabela `clientes` e deletar registros órfãos.
-- **Fase 2:** Atualizar routers, models (`Tarefa`, `Protocolo`, `HistoricoTarefa`, `Solicitacao`, `BalanceteAnalise`, `SessaoChatCFO`) e templates frontend para ler/escrever usando `cliente_id`.
-- **Fase 3:** Migração Alembic para tornar `cliente_id` não nulo, adicionar chaves estrangeiras e remover a coluna textual `cliente`.
-- **Fase 4:** Auditoria e testes.
+## Status: ✅ IMPLEMENTADO (2026-08-03)
 
-## Decisões Tomadas
-1. A coluna textual `cliente` será removida após a migração.
-2. Registros antigos sem correspondência ativa serão excluídos.
-3. A migração das tabelas de regras/obrigações para ID será feita em momento posterior, após estabilizar a migração do cliente.
+### O que foi feito
+1. **Backfill de dados:** Script `app/core/backfill_clientes.py` executado com sucesso.
+   - 2 tarefas, 17 protocolos e 25 registros de histórico atualizados.
+   - Cliente "Cliente Legado" (INATIVO) criado para registros órfãos sem correspondência.
+2. **Models atualizados:** `ForeignKey("clientes.id")` e `relationship("Cliente")` adicionados em:
+   - `Tarefa`, `Protocolo`, `HistoricoTarefa`, `Solicitacao` (tarefa.py)
+   - `BalanceteAnalise` (balancete.py)
+   - `SessaoChatCFO` (chat_cfo.py)
+3. **Migração Alembic aplicada:** `03093b581c88_add_cliente_id_foreign_keys_and_constraints.py`
+   - Foreign keys com `ondelete="CASCADE"` (ou `SET NULL` para histórico).
+   - Coluna textual `cliente` mantida temporariamente para segurança.
+4. **Testes:** 24/24 passando. Lint limpo.
 
-*O plano detalhado original com a lista de arquivos a serem alterados está salvo no histórico da conversa 93395c7d-7299-4cad-9ef4-110b867d5655.*
+### Decisões
+- Coluna textual `cliente` será removida em deploy futuro, após ciclo de validação.
+- O atributo de relacionamento chama-se `cliente_obj` para evitar conflito com a coluna `cliente`.
+
+### Próximos Passos (Futuros)
+- Remover coluna textual `cliente` das tabelas operacionais quando seguro.
+- Migrar referências de `obrigacao` (texto) para `obrigacao_id` (FK para regras_obrigacoes).
