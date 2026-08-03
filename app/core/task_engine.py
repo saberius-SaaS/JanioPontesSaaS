@@ -2,6 +2,7 @@ import datetime
 import calendar
 import uuid
 import unicodedata
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app import models
 
@@ -131,16 +132,21 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                 tarefa_existente = db.query(models.Tarefa).filter(
                     models.Tarefa.tenant_id == tenant_id,
                     models.Tarefa.mes_ano == mes_ano_ref,
-                    models.Tarefa.cliente_id == cli.id,
-                    models.Tarefa.obrigacao == reg.obrigacao
+                    models.Tarefa.obrigacao == reg.obrigacao,
+                    or_(
+                        models.Tarefa.cliente_id == cli.id,
+                        models.Tarefa.cliente == cli.cliente
+                    )
                 ).first()
                 
                 if not tarefa_existente:
-                    from sqlalchemy import or_
                     historico_existente = db.query(models.HistoricoTarefa).filter(
                         models.HistoricoTarefa.tenant_id == tenant_id,
-                        models.HistoricoTarefa.cliente_id == cli.id,
                         models.HistoricoTarefa.obrigacao == reg.obrigacao,
+                        or_(
+                            models.HistoricoTarefa.cliente_id == cli.id,
+                            models.HistoricoTarefa.cliente == cli.cliente
+                        ),
                         or_(
                             models.HistoricoTarefa.mes_ano == mes_ano_ref,
                             models.HistoricoTarefa.mes_ano == f"01/{mes_ano_ref}",
@@ -177,6 +183,8 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                     cache_inseridas.add(chave_cache)
                     novas += 1
                 else:
+                    if not tarefa_existente.cliente_id:
+                        tarefa_existente.cliente_id = cli.id
                     if tarefa_existente.status in ["PENDENTE", "ATRASADO"]:
                         tarefa_existente.vencimento = dt_prazo
                         tarefa_existente.vencimento_legal = dt_legal
