@@ -119,6 +119,7 @@ async def trigger_cron_solicitacoes(
     """
     Roda a rotina diária de criação automática de solicitações recorrentes.
     """
+    db.info["bypass_rls"] = True
     try:
         db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
     except Exception:

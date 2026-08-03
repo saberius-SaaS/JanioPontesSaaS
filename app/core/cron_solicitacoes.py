@@ -44,6 +44,7 @@ async def run_cron_solicitacoes_recorrentes(db: Session, tenant_id: str, force_d
         logger.info(f"Cron Solicitações: {hoje} não é dia útil. Ignorando.")
         return {"status": "skipped", "reason": "not_business_day"}
         
+    db.info["bypass_rls"] = True
     regras = db.query(SolicitacaoRecorrente).filter(
         SolicitacaoRecorrente.tenant_id == tenant_id,
         SolicitacaoRecorrente.ativo == True
