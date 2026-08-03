@@ -57,6 +57,7 @@ async def processar_evento_chatwoot(payload: dict):
                     await chatwoot_service.assign_to_default_agent(conversation_id)
                     await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"])
 
+
 @router.post("/chatwoot")
 async def chatwoot_webhook(request: Request, db: Session = Depends(get_db)):
     """

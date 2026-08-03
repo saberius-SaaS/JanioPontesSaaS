@@ -151,97 +151,121 @@ async def send_whatsapp_reminders(
     except Exception:
         pass
         
-    agora = agora_br()
-    limite_notificacao = agora - timedelta(hours=24)
+    # Evitar concorrência usando advisory lock no PostgreSQL
+    dialect_name = db.bind.dialect.name if db.bind else "postgresql"
+    lock_id = 991029384756
+    lock_adquirido = True
+    
+    if dialect_name == "postgresql":
+        try:
+            lock_adquirido = db.execute(text(f"SELECT pg_try_advisory_lock({lock_id});")).scalar()
+        except Exception as e:
+            logger.warning(f"[WPP] Erro ao tentar obter lock consultivo: {e}")
+            lock_adquirido = True
+            
+        if not lock_adquirido:
+            logger.warning("[WPP] Outra execução da rotina de WhatsApp já está ativa. Abortando.")
+            return {"status": "success", "message": "Execução concorrente evitada pelo lock."}
 
-    # Buscar protocolos não lidos que não foram notificados nas últimas 24h
-    protocolos = db.query(models.Protocolo).filter(
-        models.Protocolo.conf_recto == None,
-        models.Protocolo.status_envio == 'ENVIADO',
-        models.Protocolo.acao.ilike('%ENVIAR%'),
-        or_(
-            models.Protocolo.link_arquivo == None,
-            not_(models.Protocolo.link_arquivo.startswith('SEM_ENVIO:'))
-        ),
-        or_(
-            models.Protocolo.wpp_notif == None,
-            models.Protocolo.wpp_notif < limite_notificacao
-        )
-    ).all()
-    
-    # 1. Agrupar protocolos pelo número de WhatsApp (garante 1 msg por número)
-    protocolos_por_wpp = defaultdict(list)
-    nome_por_wpp = {}
-    email_por_wpp = {}
-    wpp_original_por_wpp = {}
-    
-    for p in protocolos:
-        cliente_db = db.query(models.Cliente).filter(
-            models.Cliente.tenant_id == p.tenant_id,
-            models.Cliente.cliente == p.cliente
-        ).first()
+    try:
+        agora = agora_br()
+        limite_notificacao = agora - timedelta(hours=24)
+
+        # Buscar protocolos não lidos que não foram notificados nas últimas 24h
+        protocolos = db.query(models.Protocolo).filter(
+            models.Protocolo.conf_recto == None,
+            models.Protocolo.status_envio == 'ENVIADO',
+            models.Protocolo.acao.ilike('%ENVIAR%'),
+            or_(
+                models.Protocolo.link_arquivo == None,
+                not_(models.Protocolo.link_arquivo.startswith('SEM_ENVIO:'))
+            ),
+            or_(
+                models.Protocolo.wpp_notif == None,
+                models.Protocolo.wpp_notif < limite_notificacao
+            )
+        ).all()
         
-        if not cliente_db:
-            continue
+        # 1. Agrupar protocolos pelo número de WhatsApp (garante 1 msg por número)
+        protocolos_por_wpp = defaultdict(list)
+        nome_por_wpp = {}
+        email_por_wpp = {}
+        wpp_original_por_wpp = {}
+        
+        for p in protocolos:
+            cliente_db = db.query(models.Cliente).filter(
+                models.Cliente.tenant_id == p.tenant_id,
+                models.Cliente.cliente == p.cliente
+            ).first()
             
-        telefone_raw = getattr(cliente_db, 'telefone', None)
-        if not telefone_raw:
-            continue
+            if not cliente_db:
+                continue
+                
+            telefone_raw = getattr(cliente_db, 'telefone', None)
+            if not telefone_raw:
+                continue
+                
+            telefones = re.split(r'[,;/]', telefone_raw)
+            wpp = telefones[0].strip() if telefones else None
+            if not wpp:
+                continue
+                
+            # Extrair apenas números para garantir o agrupamento correto
+            wpp_clean = re.sub(r'[^0-9]', '', wpp)
+            if not wpp_clean:
+                continue
+                
+            chave = (p.tenant_id, wpp_clean)
+            protocolos_por_wpp[chave].append(p)
             
-        telefones = re.split(r'[,;/]', telefone_raw)
-        wpp = telefones[0].strip() if telefones else None
-        if not wpp:
-            continue
+            # Salva os dados do primeiro cliente encontrado para este número
+            if chave not in nome_por_wpp:
+                nome_por_wpp[chave] = cliente_db.cliente
+                email_por_wpp[chave] = f"wpp_{wpp_clean}@cliente.local"
+                wpp_original_por_wpp[chave] = wpp
+                
+        contador_mensagens = 0
+        
+        # 2. Enviar 1 mensagem por número de WhatsApp com o total de protocolos
+        for chave, lista_p in protocolos_por_wpp.items():
+            tenant_id, wpp_clean = chave
+            nome_cliente = nome_por_wpp[chave]
+            email = email_por_wpp[chave]
+            wpp = wpp_original_por_wpp[chave]
             
-        # Extrair apenas números para garantir o agrupamento correto
-        wpp_clean = re.sub(r'[^0-9]', '', wpp)
-        if not wpp_clean:
-            continue
+            total = len(lista_p)
             
-        chave = (p.tenant_id, wpp_clean)
-        protocolos_por_wpp[chave].append(p)
-        
-        # Salva os dados do primeiro cliente encontrado para este número
-        if chave not in nome_por_wpp:
-            nome_por_wpp[chave] = cliente_db.cliente
-            email_por_wpp[chave] = f"wpp_{wpp_clean}@cliente.local"
-            wpp_original_por_wpp[chave] = wpp
+            logger.info(f"[WPP] Enviando para '{nome_cliente}' → tel: {wpp} | {total} protocolo(s)")
             
-    contador_mensagens = 0
-    
-    # 2. Enviar 1 mensagem por número de WhatsApp com o total de protocolos
-    for chave, lista_p in protocolos_por_wpp.items():
-        tenant_id, wpp_clean = chave
-        nome_cliente = nome_por_wpp[chave]
-        email = email_por_wpp[chave]
-        wpp = wpp_original_por_wpp[chave]
-        
-        total = len(lista_p)
-        
-        logger.info(f"[WPP] Enviando para '{nome_cliente}' → tel: {wpp} | {total} protocolo(s)")
-        
-        sucesso = await chatwoot_service.send_template_notification(
-            name=nome_cliente,
-            email=email,
-            template_name="automatico_protocolos",
-            phone_number=wpp,
-            template_params=[nome_cliente, str(total)]
-        )
-        
-        if sucesso:
-            for p in lista_p:
-                p.wpp_notif = agora
-            db.commit()  # Commitar a cada sucesso evita reenvios por timeout do Cloud Scheduler
+            sucesso = await chatwoot_service.send_template_notification(
+                name=nome_cliente,
+                email=email,
+                template_name="automatico_protocolos",
+                phone_number=wpp,
+                template_params=[nome_cliente, str(total)]
+            )
+            
+            if sucesso:
+                for p in lista_p:
+                    p.wpp_notif = agora
+                db.commit()  # Commitar a cada sucesso evita reenvios por timeout do Cloud Scheduler
+                try:
+                    db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+                except Exception:
+                    pass
+                contador_mensagens += 1
+                logger.info(f"[WPP] ✅ Enviado com sucesso para '{nome_cliente}' ({wpp})")
+            else:
+                logger.warning(f"[WPP] ❌ Falha ao enviar para '{nome_cliente}' ({wpp})")
+                
+        return {"status": "success", "clientes_notificados": contador_mensagens}
+    finally:
+        if dialect_name == "postgresql" and lock_adquirido:
             try:
-                db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-            except Exception:
-                pass
-            contador_mensagens += 1
-            logger.info(f"[WPP] ✅ Enviado com sucesso para '{nome_cliente}' ({wpp})")
-        else:
-            logger.warning(f"[WPP] ❌ Falha ao enviar para '{nome_cliente}' ({wpp})")
-            
-    return {"status": "success", "clientes_notificados": contador_mensagens}
+                db.execute(text(f"SELECT pg_advisory_unlock({lock_id});"))
+                db.commit()
+            except Exception as e:
+                logger.error(f"[WPP] Erro ao liberar lock consultivo: {e}")
 
 
 @router.post("/backup-database")
