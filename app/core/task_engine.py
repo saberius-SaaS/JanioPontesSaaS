@@ -183,6 +183,39 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
                         tarefa_existente.responsavel = resp
                         tarefa_existente.status = "ATRASADO" if dt_prazo < hoje else "PENDENTE"
                         atualizadas += 1
+
+    # --- Fase de limpeza: remover tarefas órfãs ---
+    # Tarefas PENDENTE/ATRASADO que não correspondem mais ao perfil atual do cliente
+    tarefas_ativas = db.query(models.Tarefa).filter(
+        models.Tarefa.tenant_id == tenant_id,
+        models.Tarefa.mes_ano == mes_ano_ref,
+        models.Tarefa.status.in_(["PENDENTE", "ATRASADO"])
+    ).all()
+
+    regras_map = {r.obrigacao: r for r in regras}
+    clientes_map = {str(c.id): c for c in clientes}
+    removidas = 0
+
+    for tarefa in tarefas_ativas:
+        cli = clientes_map.get(str(tarefa.cliente_id))
+        reg = regras_map.get(tarefa.obrigacao)
+
+        if not cli or not reg:
+            continue
+
+        exc_str = normalize(cli.excecoes)
+        lista_exc = [x.strip() for x in exc_str.split(',') if x.strip()]
+        obrig_norm = normalize(reg.obrigacao)
+
+        possui_tag = verify_tag_match(cli.perfis_ativos, reg.grupo_regra)
+        eh_excecao = obrig_norm in lista_exc
+        regime_regra = normalize(reg.regime)
+        regime_bate = (regime_regra == "TODOS" or regime_regra == normalize(cli.regime))
+
+        if not possui_tag or eh_excecao or not regime_bate:
+            db.delete(tarefa)
+            removidas += 1
                         
     db.commit()
-    return {"mes_referencia": mes_ano_ref, "novas": novas, "atualizadas": atualizadas}
+    return {"mes_referencia": mes_ano_ref, "novas": novas, "atualizadas": atualizadas, "removidas": removidas}
+
