@@ -1,4 +1,4 @@
-from app.core.timezone import agora_br
+from app.core.timezone import agora_br, hoje_br
 import datetime
 import calendar
 import logging
@@ -37,7 +37,7 @@ async def run_cron_solicitacoes_recorrentes(db: Session, tenant_id: str, force_d
     Roda diariamente. Verifica regras ativas e gera solicitações.
     Se o dia da geração cair em final de semana/feriado, empurra para o próximo dia útil.
     """
-    hoje = force_date or datetime.date.today()
+    hoje = force_date or hoje_br()
     
     # Se hoje não é dia útil, a rotina não precisa fazer nada
     if not is_dia_util(hoje):
