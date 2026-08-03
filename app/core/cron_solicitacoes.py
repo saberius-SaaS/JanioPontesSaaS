@@ -104,8 +104,9 @@ async def run_cron_solicitacoes_recorrentes(db: Session, tenant_id: str, force_d
                 
             pedido_completo = f"Assunto: {titulo_resolvido}\n\n{descricao_resolvida}"
             
+            import uuid
             nova_solicitacao = Solicitacao(
-                id_legado=f"SOL-REC-{hoje.strftime('%Y%m%d%H%M%S')}-{geradas}",
+                id_legado=f"SOL-REC-{hoje.strftime('%Y%m%d')}-{uuid.uuid4().hex[:8]}",
                 tenant_id=tenant_id,
                 data=agora_br(),
                 cliente=cliente.cliente,
