@@ -24,8 +24,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div class="md:col-span-2">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Cliente</label>
-                <select id="select-cliente" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500" 
-                        hx-get="" hx-target="#resultado-cliente" hx-trigger="change" hx-include="#select-mes-ref">
+                <select id="select-cliente" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
                     <option value="">-- Escolha um Cliente --</option>
                     {% for c in clientes %}
                     <option value="{{ c.id }}">{{ c.cliente }} ({% if c.regime %}{{ c.regime }}{% else %}Sem Regime{% endif %})</option>
@@ -58,8 +57,7 @@
         </h3>
         <div>
             <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Perfil de Obrigação</label>
-            <select id="select-perfil" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500" 
-                    hx-get="" hx-target="#resultado-perfil" hx-trigger="change">
+            <select id="select-perfil" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
                 <option value="">-- Escolha um Perfil --</option>
                 {% for p in perfis %}
                 <option value="{{ p.nome }}">{{ p.nome }}</option>
@@ -107,17 +105,19 @@ function triggerClientChange() {
 // Configurar as URLs dinamicamente ao carregar a página
 document.addEventListener("DOMContentLoaded", function() {
     const selectCliente = document.getElementById('select-cliente');
-    selectCliente.setAttribute('hx-get', `/ferramentas/diagnostico/cliente/` + selectCliente.value);
+    const mesRefInput = document.getElementById('select-mes-ref');
     
     selectCliente.addEventListener('change', function() {
-        this.setAttribute('hx-get', `/ferramentas/diagnostico/cliente/` + this.value);
-        htmx.process(this);
+        if (!this.value) return;
+        const url = `/ferramentas/diagnostico/cliente/${this.value}?mes_ref=${encodeURIComponent(mesRefInput.value || '')}`;
+        htmx.ajax('GET', url, {target: '#resultado-cliente'});
     });
 
     const selectPerfil = document.getElementById('select-perfil');
     selectPerfil.addEventListener('change', function() {
-        this.setAttribute('hx-get', `/ferramentas/diagnostico/perfil/` + encodeURIComponent(this.value));
-        selectPerfil.dispatchEvent(new Event('change'));
+        if (!this.value) return;
+        const url = `/ferramentas/diagnostico/perfil/${encodeURIComponent(this.value)}`;
+        htmx.ajax('GET', url, {target: '#resultado-perfil'});
     });
     
     // Suportar abertura direta via query params se houver
@@ -127,7 +127,7 @@ document.addEventListener("DOMContentLoaded", function() {
     
     if (clienteId) {
         if (mesRef) {
-            document.getElementById('select-mes-ref').value = mesRef;
+            mesRefInput.value = mesRef;
         }
         selectCliente.value = clienteId;
         selectCliente.dispatchEvent(new Event('change'));
