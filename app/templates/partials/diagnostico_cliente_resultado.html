@@ -45,7 +45,7 @@
                         {% for op in opcoes_excecoes %}
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" name="excecoes" value="{{ op }}" 
-                                   {% if op.upper() in cli.excecoes.upper() if cli.excecoes else False %}checked{% endif %}
+                                   {% if cli.excecoes and op.upper() in cli.excecoes.upper() %}checked{% endif %}
                                    class="form-checkbox h-4 w-4 text-red-500 rounded border-slate-300 focus:ring-red-500">
                             <span class="text-sm text-slate-700 font-medium">{{ op }}</span>
                         </label>
