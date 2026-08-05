@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Form, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Form, UploadFile, File, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from typing import Optional, List
@@ -16,9 +16,10 @@ logger = logging.getLogger(__name__)
 
 @router.post("/justificativas", response_class=JSONResponse)
 async def criar_justificativa(
+    request: Request,
     id_controle_tarefa: str = Form(...),
     justificativa_texto: str = Form(...),
-    arquivos: List[UploadFile] = File(None),
+    arquivos: Optional[List[UploadFile]] = File(default=None),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -41,8 +42,8 @@ async def criar_justificativa(
             ticket_existente.justificativa_texto = justificativa_texto
             ticket_existente.status = "PENDENTE"
             ticket_existente.motivo_decisao = None
-            ticket_existente.avaliado_por = None
-            ticket_existente.avaliado_em = None
+            ticket_existente.avaliador_id = None
+            ticket_existente.data_avaliacao = None
             
     # Tenta obter a tarefa para pegar o nome do cliente correspondente para organizar pastas no GCS
     tarefa = db.query(models.HistoricoTarefa).filter(
@@ -59,18 +60,20 @@ async def criar_justificativa(
     tarefa_id = tarefa.id if tarefa else None
     
     # Processar uploads de arquivos se fornecidos
+    form = await request.form()
+    lista_arquivos = form.getlist("arquivos") if "arquivos" in form else (arquivos or [])
+    
     links_gerados = []
-    if arquivos:
-        for arq in arquivos:
-            if arq.filename:
-                try:
-                    url = await storage_service.upload_file(arq, cliente_nome=cliente_nome)
-                    if url and not url.startswith("ERRO:"):
-                        links_gerados.append(url)
-                    else:
-                        logger.error(f"[GCS TICKET] Falha de upload: {url}")
-                except Exception as e:
-                    logger.error(f"[GCS TICKET] Erro no upload: {str(e)}")
+    for arq in lista_arquivos:
+        if hasattr(arq, "filename") and arq.filename:
+            try:
+                url = await storage_service.upload_file(arq, cliente_nome=cliente_nome)
+                if url and not url.startswith("ERRO:"):
+                    links_gerados.append(url)
+                else:
+                    logger.error(f"[GCS TICKET] Falha de upload: {url}")
+            except Exception as e:
+                logger.error(f"[GCS TICKET] Erro no upload: {str(e)}")
                     
     arquivos_evidencia = " | ".join(links_gerados) if links_gerados else None
     

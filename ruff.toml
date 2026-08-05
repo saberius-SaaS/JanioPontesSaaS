@@ -11,6 +11,8 @@ exclude = [
     "chatwoot",
     "typebot",
     "scripts",
+    "scratch",
+    "scratch_*.py",
     # One-off utility scripts in root
     "check_*.py",
     "fix_*.py",
