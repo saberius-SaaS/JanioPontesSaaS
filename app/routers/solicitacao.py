@@ -261,9 +261,13 @@ async def responder_solicitacao_publica(
     db.refresh(solic)
     
     if s_responsavel:
+        from sqlalchemy import or_
         user_responsavel = db.query(models.Usuario).filter(
-            models.Usuario.nome == s_responsavel,
-            models.Usuario.tenant_id == s_tenant_id
+            models.Usuario.tenant_id == s_tenant_id,
+            or_(
+                models.Usuario.nome == s_responsavel,
+                models.Usuario.email == s_responsavel
+            )
         ).first()
         if user_responsavel and user_responsavel.email:
             assunto = f"Solicitação Respondida: {s_cliente}"

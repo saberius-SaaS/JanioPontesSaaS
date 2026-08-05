@@ -22,6 +22,7 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 - `job-daily-report` (`0 18 * * 1-5`) -> `/scheduler/daily-report`
 - `job-whatsapp-reminders` (`0 9 * * *`) -> `/scheduler/whatsapp-reminders`
 - `job-run-engine` (`0 1 1 * *`) -> `/scheduler/run-engine`
+- `job-cron-solicitacoes` (`0 8 * * 1-5`) -> `/scheduler/run-cron-solicitacoes`
 
 ## TECH STACK & ESTRUTURA
 - Stack: Python 3.12, FastAPI, SQLAlchemy, Alembic, Jinja2, Tailwind v4, Uvicorn
