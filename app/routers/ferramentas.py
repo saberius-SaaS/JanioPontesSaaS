@@ -202,7 +202,8 @@ async def diagnostico_page(
         "clientes": clientes,
         "perfis": perfis,
         "regras": regras,
-        "regimes": regimes
+        "regimes": regimes,
+        "datetime": datetime
     })
 
 
