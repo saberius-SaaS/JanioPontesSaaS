@@ -45,19 +45,22 @@ async def criar_justificativa(
             ticket_existente.avaliador_id = None
             ticket_existente.data_avaliacao = None
             
-    # Tenta obter a tarefa para pegar o nome do cliente correspondente para organizar pastas no GCS
-    tarefa = db.query(models.HistoricoTarefa).filter(
-        models.HistoricoTarefa.id_controle == id_controle_tarefa,
-        models.HistoricoTarefa.tenant_id == current_user.tenant_id
+    # Tenta obter a tarefa ativa para associar o tarefa_id (chave estrangeira de tarefas.id)
+    tarefa_ativa = db.query(models.Tarefa).filter(
+        models.Tarefa.id_controle == id_controle_tarefa,
+        models.Tarefa.tenant_id == current_user.tenant_id
     ).first()
+    
+    tarefa = tarefa_ativa
     if not tarefa:
-        tarefa = db.query(models.Tarefa).filter(
-            models.Tarefa.id_controle == id_controle_tarefa,
-            models.Tarefa.tenant_id == current_user.tenant_id
+        # Se não estiver nas ativas, busca no histórico para fins de obter metadados (como cliente)
+        tarefa = db.query(models.HistoricoTarefa).filter(
+            models.HistoricoTarefa.id_controle == id_controle_tarefa,
+            models.HistoricoTarefa.tenant_id == current_user.tenant_id
         ).first()
         
     cliente_nome = tarefa.cliente if tarefa else "Geral"
-    tarefa_id = tarefa.id if tarefa else None
+    tarefa_id = tarefa_ativa.id if tarefa_ativa else None
     
     # Processar uploads de arquivos se fornecidos
     form = await request.form()

@@ -1,0 +1,91 @@
+<div class="card-premium p-6">
+    <h4 class="font-bold text-jp-navy text-sm mb-4 border-b border-slate-100 pb-2">
+        <i class="fa-solid fa-tag mr-2 text-indigo-400"></i> Gerenciar Vínculos do Perfil: <span class="text-indigo-600 font-extrabold">{{ perfil_nome }}</span>
+    </h4>
+    
+    <form hx-post="/ferramentas/diagnostico/perfil/salvar" hx-target="#resultado-perfil">
+        <input type="hidden" name="perfil_nome" value="{{ perfil_nome }}">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- Coluna 1: Regras (Obrigações) -->
+            <div class="space-y-4">
+                <div>
+                    <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"><i class="fa-solid fa-code-fork mr-1 text-slate-400"></i> Regras de Obrigações Associadas</h5>
+                    <p class="text-[10px] text-slate-400">Selecione quais regras devem ser disparadas para clientes com este perfil.</p>
+                </div>
+                
+                <div class="space-y-2 max-h-96 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <span class="block text-[9px] uppercase font-bold text-slate-400 mb-2">Regras Vinculadas</span>
+                    {% for r in regras_vinculadas %}
+                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
+                        <input type="checkbox" name="regras_ids" value="{{ r.id }}" checked
+                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        <div>
+                            <span class="text-xs text-slate-800 font-bold block">{{ r.obrigacao }}</span>
+                            <span class="text-[9px] text-slate-500 block">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
+                        </div>
+                    </label>
+                    {% endfor %}
+                    
+                    {% if regras_outras %}
+                    <span class="block text-[9px] uppercase font-bold text-slate-400 mt-4 mb-2">Outras Regras Disponíveis</span>
+                    {% for r in regras_outras %}
+                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
+                        <input type="checkbox" name="regras_ids" value="{{ r.id }}"
+                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        <div>
+                            <span class="text-xs text-slate-600 font-medium block">{{ r.obrigacao }}</span>
+                            <span class="text-[9px] text-slate-500 block">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
+                        </div>
+                    </label>
+                    {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Coluna 2: Clientes -->
+            <div class="space-y-4">
+                <div>
+                    <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"><i class="fa-solid fa-users mr-1 text-slate-400"></i> Clientes Associados</h5>
+                    <p class="text-[10px] text-slate-400">Selecione quais clientes devem herdar as regras deste perfil.</p>
+                </div>
+                
+                <div class="space-y-2 max-h-96 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-slate-100">
+                    <span class="block text-[9px] uppercase font-bold text-slate-400 mb-2">Clientes Vinculados</span>
+                    {% for c in clientes_vinculados %}
+                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
+                        <input type="checkbox" name="clientes_ids" value="{{ c.id }}" checked
+                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        <div>
+                            <span class="text-xs text-slate-800 font-bold block">{{ c.cliente }}</span>
+                            <span class="text-[9px] text-slate-500 block">Regime: {{ c.regime or 'Não informado' }}</span>
+                        </div>
+                    </label>
+                    {% endfor %}
+                    
+                    {% if clientes_outros %}
+                    <span class="block text-[9px] uppercase font-bold text-slate-400 mt-4 mb-2">Outros Clientes</span>
+                    {% for c in clientes_outros %}
+                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
+                        <input type="checkbox" name="clientes_ids" value="{{ c.id }}"
+                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        <div>
+                            <span class="text-xs text-slate-600 font-medium block">{{ c.cliente }}</span>
+                            <span class="text-[9px] text-slate-500 block">Regime: {{ c.regime or 'Não informado' }}</span>
+                        </div>
+                    </label>
+                    {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+
+        <div class="flex justify-end gap-3 pt-6 mt-6 border-t border-slate-100">
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-md transition-all text-xs flex items-center gap-2">
+                <i class="fa-solid fa-floppy-disk"></i> Salvar Vínculos de Perfil
+            </button>
+        </div>
+    </form>
+</div>

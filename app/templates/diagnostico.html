@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Diagnóstico de Perfis e Tarefas - Janio Pontes SaaS{% endblock %}
+{% block page_title %}Diagnóstico de Perfis e Tarefas{% endblock %}
+{% block hero_title %}Diagnóstico do Motor de Tarefas{% endblock %}
+{% block hero_subtitle %}Analise facilmente o perfil dos clientes, as regras associadas e as obrigações geradas.{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex gap-4 border-b border-slate-100 pb-2">
+    <button onclick="switchTab('cliente')" id="tab-btn-cliente" class="text-sm font-bold pb-2 border-b-2 border-indigo-600 text-indigo-600 transition-all">
+        <i class="fa-solid fa-user-gear mr-1"></i> Diagnóstico por Cliente
+    </button>
+    <button onclick="switchTab('perfil')" id="tab-btn-perfil" class="text-sm font-bold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition-all">
+        <i class="fa-solid fa-tags mr-1"></i> Diagnóstico por Perfil
+    </button>
+</div>
+
+<!-- ABA: DIAGNÓSTICO POR CLIENTE -->
+<div id="tab-cliente" class="space-y-6">
+    <div class="card-premium p-6">
+        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px] mb-4">
+            <i class="fa-solid fa-magnifying-glass mr-2 text-indigo-400"></i> Selecione um Cliente para Analisar
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Cliente</label>
+                <select id="select-cliente" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500" 
+                        hx-get="" hx-target="#resultado-cliente" hx-trigger="change" hx-include="#select-mes-ref">
+                    <option value="">-- Escolha um Cliente --</option>
+                    {% for c in clientes %}
+                    <option value="{{ c.id }}">{{ c.cliente }} ({% if c.regime %}{{ c.regime }}{% else %}Sem Regime{% endif %})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Mês de Referência</label>
+                <input type="text" id="select-mes-ref" name="mes_ref" value="{{ datetime.now().strftime('%m/%Y') }}" placeholder="MM/AAAA" 
+                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500"
+                       onchange="triggerClientChange()">
+            </div>
+        </div>
+    </div>
+
+    <!-- Div de Resultados (parcial carregado via HTMX) -->
+    <div id="resultado-cliente" class="space-y-6">
+        <div class="card-premium p-8 text-center text-slate-400 text-sm">
+            <i class="fa-solid fa-circle-info text-2xl mb-2 text-slate-300"></i>
+            <p>Selecione um cliente acima para visualizar o perfil e regras aplicadas.</p>
+        </div>
+    </div>
+</div>
+
+<!-- ABA: DIAGNÓSTICO POR PERFIL -->
+<div id="tab-perfil" class="hidden space-y-6">
+    <div class="card-premium p-6">
+        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px] mb-4">
+            <i class="fa-solid fa-tag mr-2 text-indigo-400"></i> Selecione um Perfil
+        </h3>
+        <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Perfil de Obrigação</label>
+            <select id="select-perfil" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500" 
+                    hx-get="" hx-target="#resultado-perfil" hx-trigger="change">
+                <option value="">-- Escolha um Perfil --</option>
+                {% for p in perfis %}
+                <option value="{{ p.nome }}">{{ p.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <!-- Div de Resultados Perfil (parcial carregado via HTMX) -->
+    <div id="resultado-perfil" class="space-y-6">
+        <div class="card-premium p-8 text-center text-slate-400 text-sm">
+            <i class="fa-solid fa-circle-info text-2xl mb-2 text-slate-300"></i>
+            <p>Selecione um perfil acima para visualizar e gerenciar suas regras e clientes vinculados.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+function switchTab(tab) {
+    const tabCliente = document.getElementById('tab-cliente');
+    const tabPerfil = document.getElementById('tab-perfil');
+    const btnCliente = document.getElementById('tab-btn-cliente');
+    const btnPerfil = document.getElementById('tab-btn-perfil');
+    
+    if (tab === 'cliente') {
+        tabCliente.classList.remove('hidden');
+        tabPerfil.classList.add('hidden');
+        btnCliente.className = "text-sm font-bold pb-2 border-b-2 border-indigo-600 text-indigo-600 transition-all";
+        btnPerfil.className = "text-sm font-bold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition-all";
+    } else {
+        tabCliente.classList.add('hidden');
+        tabPerfil.classList.remove('hidden');
+        btnCliente.className = "text-sm font-bold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition-all";
+        btnPerfil.className = "text-sm font-bold pb-2 border-b-2 border-indigo-600 text-indigo-600 transition-all";
+    }
+}
+
+function triggerClientChange() {
+    const select = document.getElementById('select-cliente');
+    if (select.value) {
+        select.dispatchEvent(new Event('change'));
+    }
+}
+
+// Configurar as URLs dinamicamente ao carregar a página
+document.addEventListener("DOMContentLoaded", function() {
+    const selectCliente = document.getElementById('select-cliente');
+    selectCliente.setAttribute('hx-get', `/ferramentas/diagnostico/cliente/` + selectCliente.value);
+    
+    selectCliente.addEventListener('change', function() {
+        this.setAttribute('hx-get', `/ferramentas/diagnostico/cliente/` + this.value);
+        htmx.process(this);
+    });
+
+    const selectPerfil = document.getElementById('select-perfil');
+    selectPerfil.addEventListener('change', function() {
+        this.setAttribute('hx-get', `/ferramentas/diagnostico/perfil/` + encodeURIComponent(this.value));
+        selectPerfil.dispatchEvent(new Event('change'));
+    });
+    
+    // Suportar abertura direta via query params se houver
+    const urlParams = new URLSearchParams(window.location.search);
+    const clienteId = urlParams.get('cliente_id');
+    const mesRef = urlParams.get('mes_ref');
+    
+    if (clienteId) {
+        if (mesRef) {
+            document.getElementById('select-mes-ref').value = mesRef;
+        }
+        selectCliente.value = clienteId;
+        selectCliente.dispatchEvent(new Event('change'));
+    }
+});
+</script>
+{% endblock %}

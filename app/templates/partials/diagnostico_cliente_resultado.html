@@ -1,0 +1,161 @@
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Card Lateral: Configurações Atuais e Formulário de Alteração -->
+    <div class="lg:col-span-1 space-y-6">
+        <div class="card-premium p-6">
+            <h4 class="font-bold text-jp-navy text-sm mb-4 border-b border-slate-100 pb-2">
+                <i class="fa-solid fa-sliders mr-2 text-indigo-400"></i> Ajustar Configurações
+            </h4>
+            <form hx-post="/ferramentas/diagnostico/cliente/{{ cli.id }}/salvar" hx-target="#resultado-cliente">
+                <input type="hidden" name="mes_ref" value="{{ mes_ref }}">
+                
+                <!-- Regime Tributário -->
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Regime Tributário</label>
+                    <select name="regime" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
+                        <option value="SIMPLES NACIONAL" {% if cli.regime == 'SIMPLES NACIONAL' %}selected{% endif %}>Simples Nacional</option>
+                        <option value="MEI" {% if cli.regime == 'MEI' %}selected{% endif %}>MEI</option>
+                        <option value="LUCRO PRESUMIDO" {% if cli.regime == 'LUCRO PRESUMIDO' %}selected{% endif %}>Lucro Presumido</option>
+                        <option value="LUCRO REAL" {% if cli.regime == 'LUCRO REAL' %}selected{% endif %}>Lucro Real</option>
+                        <option value="ISENTO/IMUNE" {% if cli.regime == 'ISENTO/IMUNE' %}selected{% endif %}>Isento/Imune</option>
+                        <option value="PESSOA FISICA" {% if cli.regime == 'PESSOA FISICA' %}selected{% endif %}>Pessoa Física</option>
+                        <option value="OUTROS" {% if cli.regime == 'OUTROS' %}selected{% endif %}>Outros</option>
+                    </select>
+                </div>
+
+                <!-- Perfis Ativos (Checkboxes) -->
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Perfis Ativos</label>
+                    <div class="space-y-2 max-h-48 overflow-y-auto p-2 bg-slate-50 rounded-lg border border-slate-100">
+                        {% for perfil in todos_perfis %}
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="perfis_ativos" value="{{ perfil.nome }}" 
+                                   {% if perfil.nome.upper() in perfis_cli %}checked{% endif %}
+                                   class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                            <span class="text-sm text-slate-700 font-medium">{{ perfil.nome }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Exceções de Obrigações (Multiselect ou Textarea) -->
+                <div class="mb-6">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Obrigações Excluídas (Exceções)</label>
+                    <div class="space-y-2 max-h-48 overflow-y-auto p-2 bg-slate-50 rounded-lg border border-slate-100">
+                        {% for op in opcoes_excecoes %}
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="excecoes" value="{{ op }}" 
+                                   {% if op.upper() in cli.excecoes.upper() if cli.excecoes else False %}checked{% endif %}
+                                   class="form-checkbox h-4 w-4 text-red-500 rounded border-slate-300 focus:ring-red-500">
+                            <span class="text-sm text-slate-700 font-medium">{{ op }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-1">Marque as obrigações que este cliente NÃO deve ter geradas de forma alguma.</p>
+                </div>
+
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-md transition-all text-xs flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-floppy-disk"></i> Salvar e Atualizar Diagnóstico
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Resultados: Diagnóstico de Regras e Tarefas Existentes -->
+    <div class="lg:col-span-2 space-y-6">
+
+        <!-- Bloco 1: Regras do Motor vs Cliente -->
+        <div class="card-premium p-6">
+            <h4 class="font-bold text-jp-navy text-sm mb-4 border-b border-slate-100 pb-2">
+                <i class="fa-solid fa-code-fork mr-2 text-indigo-400"></i> Diagnóstico das Regras de Obrigação
+            </h4>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm text-slate-600">
+                    <thead class="bg-slate-50 text-[10px] uppercase font-semibold text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2">Obrigação</th>
+                            <th class="px-3 py-2">Regime / Perfis Requeridos</th>
+                            <th class="px-3 py-2 text-center">Aplica-se?</th>
+                            <th class="px-3 py-2">Diagnóstico / Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for item in regras_analise %}
+                        <tr class="hover:bg-slate-50/50 transition-colors">
+                            <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">
+                                {{ item.regra.obrigacao }}
+                            </td>
+                            <td class="px-3 py-2.5 text-xs text-slate-500">
+                                <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px]">{{ item.regra.regime }}</span>
+                                <span class="bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded text-[10px]">{{ item.regra.grupo_regra }}</span>
+                            </td>
+                            <td class="px-3 py-2.5 text-center">
+                                {% if item.se_aplica %}
+                                <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Sim</span>
+                                {% else %}
+                                <span class="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Não</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-3 py-2.5 text-xs {% if item.se_aplica %}text-emerald-600{% else %}text-slate-400{% endif %}">
+                                {{ item.motivos }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Bloco 2: Tarefas Geradas no Mês Corrente -->
+        <div class="card-premium p-6">
+            <h4 class="font-bold text-jp-navy text-sm mb-4 border-b border-slate-100 pb-2">
+                <i class="fa-solid fa-list-check mr-2 text-indigo-400"></i> Tarefas Geradas no Banco (Ref: {{ mes_ref }})
+            </h4>
+            {% if tarefas %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm text-slate-600">
+                    <thead class="bg-slate-50 text-[10px] uppercase font-semibold text-slate-500">
+                        <tr>
+                            <th class="px-3 py-2">Obrigação</th>
+                            <th class="px-3 py-2">Departamento</th>
+                            <th class="px-3 py-2">Vencimento</th>
+                            <th class="px-3 py-2">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for t in tarefas %}
+                        <tr class="hover:bg-slate-50/50 transition-colors">
+                            <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">
+                                {{ t.obrigacao }}
+                            </td>
+                            <td class="px-3 py-2.5 text-xs text-slate-500">
+                                {{ t.departamento }}
+                            </td>
+                            <td class="px-3 py-2.5 text-xs text-slate-500">
+                                {{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}
+                            </td>
+                            <td class="px-3 py-2.5 text-xs">
+                                {% if t.status == 'CONCLUIDO' %}
+                                <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Concluída</span>
+                                {% elif t.status == 'ATRASADO' %}
+                                <span class="bg-red-50 text-red-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Atrasada</span>
+                                {% else %}
+                                <span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Pendente</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-6 text-slate-400 text-xs">
+                <i class="fa-solid fa-triangle-exclamation mb-1 text-amber-400 text-lg"></i>
+                <p>Nenhuma tarefa gerada no banco para a competência {{ mes_ref }}.</p>
+                <p class="mt-1 text-[10px]">Utilize o "Gerador de Tarefas" no menu ferramentas para gerá-las com base nas novas regras.</p>
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+</div>
