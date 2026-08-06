@@ -31,11 +31,18 @@ async def list_ferramentas(
 
     regimes = sorted({c.regime for c in clientes if c.regime})
 
+    obrigacoes = db.query(models.RegraObrigacao.obrigacao).filter(
+        models.RegraObrigacao.tenant_id == current_user.tenant_id,
+        models.RegraObrigacao.status == 'ATIVO'
+    ).distinct().order_by(models.RegraObrigacao.obrigacao).all()
+    lista_obrigacoes = [o[0] for o in obrigacoes]
+
     return templates.TemplateResponse(request=request, name="ferramentas.html", context={
         "request": request,
         "user": current_user,
         "clientes": clientes,
         "regimes": regimes,
+        "obrigacoes": lista_obrigacoes,
         "chatwoot_token": getattr(request.state, "chatwoot_token", ""),
         "chatwoot_base_url": getattr(request.state, "chatwoot_base_url", "")
     })
@@ -44,6 +51,7 @@ async def list_ferramentas(
 async def trigger_gerador(
     request: Request,
     competencia: str = Form(""),
+    obrigacao_filtro: str = Form(""),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -64,9 +72,11 @@ async def trigger_gerador(
             force_comp = datetime.date(int(parts[0]), int(parts[1]), 1)
         except Exception:
             pass
+
+    filtro_obrig = obrigacao_filtro.strip() if obrigacao_filtro else None
         
-    logger.info(f"Gerador de tarefas acionado manualmente por {current_user.nome} | competencia={competencia or 'atual'}")
-    resultado = run_task_engine(db, current_user.tenant_id, force_competencia=force_comp)
+    logger.info(f"Gerador de tarefas acionado manualmente por {current_user.nome} | competencia={competencia or 'atual'} | obrigacao={filtro_obrig or 'TODAS'}")
+    resultado = run_task_engine(db, current_user.tenant_id, force_competencia=force_comp, filter_obrigacao=filtro_obrig)
     
     msg = f"Gerador concluído! Mês referência: {resultado.get('mes_referencia')}. Tarefas Novas: {resultado.get('novas')}, Atualizadas: {resultado.get('atualizadas')}."
     logger.info(msg)

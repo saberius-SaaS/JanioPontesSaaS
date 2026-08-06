@@ -36,10 +36,26 @@
         </p>
 
         <form action="/ferramentas/gerador" method="POST" onsubmit="event.preventDefault(); showConfirm('Deseja rodar o motor gerador de tarefas agora? Isso fará o sistema recalcular e gerar as tarefas faltantes para todos os clientes ativos.', 'Atenção').then(res => { if(res) this.submit(); });">
-            <div class="mb-4">
-                <label for="competencia" class="block text-xs font-semibold text-slate-500 mb-1.5">Mês de competência (referência para geração)</label>
-                <input type="month" id="competencia" name="competencia" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none transition-all" />
-                <p class="text-[11px] text-slate-400 mt-1">Deixe em branco para usar o mês atual.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <div>
+                    <label for="competencia" class="block text-xs font-semibold text-slate-500 mb-1.5">
+                        <i class="fa-regular fa-calendar-days mr-1"></i>Competência
+                    </label>
+                    <input type="month" id="competencia" name="competencia" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none transition-all" />
+                    <p class="text-[10px] text-slate-400 mt-1">Vazio = mês atual</p>
+                </div>
+                <div>
+                    <label for="obrigacao_filtro" class="block text-xs font-semibold text-slate-500 mb-1.5">
+                        <i class="fa-regular fa-file-lines mr-1"></i>Obrigação
+                    </label>
+                    <select id="obrigacao_filtro" name="obrigacao_filtro" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none transition-all bg-white">
+                        <option value="">Todas as obrigações</option>
+                        {% for obrig in obrigacoes %}
+                        <option value="{{ obrig }}">{{ obrig }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-[10px] text-slate-400 mt-1">Filtre por uma obrigação específica</p>
+                </div>
             </div>
             <button type="submit" class="w-full bg-jp-navy hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition-all text-sm flex items-center justify-center gap-2">
                 <i class="fa-solid fa-play"></i> Rodar Gerador de Tarefas Agora

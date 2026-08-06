@@ -65,7 +65,7 @@ def verify_tag_match(tags_cliente, grupos_regra):
     t_cli = [normalize(t).strip() for t in str(tags_cliente).split(',') if t.strip()]
     return any(g in t_cli for g in g_regra)
 
-def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
+def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_obrigacao=None):
     """
     Gera tarefas baseado nos clientes e regras (Híbrido Whitelist/Blacklist).
     SEM NENHUM ENVIO DE E-MAIL (Apenas manipulação do Banco de Dados).
@@ -79,10 +79,13 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None):
     mes_ano_ref = inicio_mes.strftime("%m/%Y")
     
     clientes = db.query(models.Cliente).filter(models.Cliente.tenant_id == tenant_id, models.Cliente.status == "ATIVO").all()
-    regras = db.query(models.RegraObrigacao).filter(
+    query_regras = db.query(models.RegraObrigacao).filter(
         models.RegraObrigacao.tenant_id == tenant_id,
         models.RegraObrigacao.status == "ATIVO"
-    ).all()
+    )
+    if filter_obrigacao:
+        query_regras = query_regras.filter(models.RegraObrigacao.obrigacao == filter_obrigacao)
+    regras = query_regras.all()
     
     novas = 0
     atualizadas = 0
