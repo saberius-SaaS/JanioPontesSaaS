@@ -43,6 +43,7 @@ async def list_ferramentas(
 @router.post("/ferramentas/gerador", response_class=HTMLResponse)
 async def trigger_gerador(
     request: Request,
+    competencia: str = Form(""),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -54,9 +55,18 @@ async def trigger_gerador(
         db.execute(text(f"SET LOCAL app.current_tenant = '{str(current_user.tenant_id)}';"))
     except Exception:
         pass
+
+    force_comp = None
+    if competencia and competencia.strip():
+        import datetime
+        try:
+            parts = competencia.strip().split("-")
+            force_comp = datetime.date(int(parts[0]), int(parts[1]), 1)
+        except Exception:
+            pass
         
-    logger.info(f"Gerador de tarefas acionado manualmente por {current_user.nome}")
-    resultado = run_task_engine(db, current_user.tenant_id)
+    logger.info(f"Gerador de tarefas acionado manualmente por {current_user.nome} | competencia={competencia or 'atual'}")
+    resultado = run_task_engine(db, current_user.tenant_id, force_competencia=force_comp)
     
     msg = f"Gerador concluído! Mês referência: {resultado.get('mes_referencia')}. Tarefas Novas: {resultado.get('novas')}, Atualizadas: {resultado.get('atualizadas')}."
     logger.info(msg)
