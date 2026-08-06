@@ -33,7 +33,7 @@
             <tbody id="balancetesTableBody" class="bg-white divide-y divide-gray-200">
                 {% for b in balancetes %}
                 <tr>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ b.cliente }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ b.cliente_obj.cliente if b.cliente_obj else b.cliente }}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ b.mes_ano }}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">R$ {{ b.receita_bruta }}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">R$ {{ b.ebitda }}</td>

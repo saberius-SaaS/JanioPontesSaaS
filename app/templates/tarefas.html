@@ -104,7 +104,7 @@
             <div class="flex-1 min-w-0 flex items-center justify-between gap-4">
                 <!-- Info Principal: Cliente -->
                 <div class="min-w-0 flex items-center shrink">
-                    <span class="text-[11px] font-bold text-jp-navy uppercase tracking-wider truncate" title="{{ t.cliente }}">{{ t.cliente }}</span>
+                    <span class="text-[11px] font-bold text-jp-navy uppercase tracking-wider truncate" title="{{ t.cliente_obj.cliente if t.cliente_obj else t.cliente }}">{{ t.cliente_obj.cliente if t.cliente_obj else t.cliente }}</span>
                 </div>
                 
                 <!-- Info Secundária: Tags e Metadados -->

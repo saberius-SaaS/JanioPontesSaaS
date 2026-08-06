@@ -13,7 +13,7 @@
             </div>
         </td>
         <td class="py-3 px-4 text-sm font-semibold text-slate-700">
-            {{ p.cliente }}
+            {{ p.cliente_obj.cliente if p.cliente_obj else p.cliente }}
         </td>
         <td class="py-3 px-4 text-sm text-slate-600">
             {{ p.obrigacao or '-' }}

@@ -27,12 +27,21 @@ def gerar_protocolo() -> str:
 
 import json
 
-def obter_email_cliente(db: Session, tenant_id: str, nome_cliente: str, departamento: str = None, obrigacao: str = None) -> str:
+def obter_email_cliente(db: Session, tenant_id: str, nome_cliente: str, departamento: str = None, obrigacao: str = None, cliente_id = None) -> str:
     """Busca o email do cliente com roteamento por departamento e regras de exceção."""
-    cliente = db.query(models.Cliente).filter(
-        models.Cliente.tenant_id == tenant_id,
-        models.Cliente.cliente == nome_cliente
-    ).first()
+    cliente = None
+    if cliente_id:
+        cliente = db.query(models.Cliente).filter(
+            models.Cliente.tenant_id == tenant_id,
+            models.Cliente.id == cliente_id
+        ).first()
+        
+    if not cliente:
+        cliente = db.query(models.Cliente).filter(
+            models.Cliente.tenant_id == tenant_id,
+            models.Cliente.cliente == nome_cliente
+        ).first()
+        
     if not cliente:
         return ""
     
@@ -623,7 +632,7 @@ async def finalizar_tarefa(
     
     acao = (tarefa.acao or "ENVIAR").upper().strip()
     protocolo = gerar_protocolo()
-    email_destino = obter_email_cliente(db, current_user.tenant_id, tarefa.cliente, tarefa.departamento, tarefa.obrigacao)
+    email_destino = obter_email_cliente(db, current_user.tenant_id, tarefa.cliente, tarefa.departamento, tarefa.obrigacao, cliente_id=tarefa.cliente_id)
     
     # Verificar se a regra de obrigação exige revisão (Coluna M = 'S')
     regra = db.query(models.RegraObrigacao).filter(
@@ -830,7 +839,7 @@ async def aprovar_revisao(
         tarefa.notas_validacao = notas_validacao
 
     # Ao aprovar, dispara o e-mail que ficou pendente
-    email_destino = obter_email_cliente(db, current_user.tenant_id, tarefa.cliente, tarefa.departamento, tarefa.obrigacao)
+    email_destino = obter_email_cliente(db, current_user.tenant_id, tarefa.cliente, tarefa.departamento, tarefa.obrigacao, cliente_id=tarefa.cliente_id)
     acao = (tarefa.acao or "").upper()
     
     # Busca o protocolo associado

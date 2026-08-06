@@ -194,10 +194,17 @@ async def send_whatsapp_reminders(
         wpp_original_por_wpp = {}
         
         for p in protocolos:
-            cliente_db = db.query(models.Cliente).filter(
-                models.Cliente.tenant_id == p.tenant_id,
-                models.Cliente.cliente == p.cliente
-            ).first()
+            cliente_db = None
+            if getattr(p, "cliente_id", None):
+                cliente_db = db.query(models.Cliente).filter(
+                    models.Cliente.tenant_id == p.tenant_id,
+                    models.Cliente.id == p.cliente_id
+                ).first()
+            if not cliente_db:
+                cliente_db = db.query(models.Cliente).filter(
+                    models.Cliente.tenant_id == p.tenant_id,
+                    models.Cliente.cliente == p.cliente
+                ).first()
             
             if not cliente_db:
                 continue
