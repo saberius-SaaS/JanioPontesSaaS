@@ -69,34 +69,34 @@
             <h4 class="font-bold text-jp-navy text-sm mb-4 border-b border-slate-100 pb-2">
                 <i class="fa-solid fa-code-fork mr-2 text-indigo-400"></i> Diagnóstico das Regras de Obrigação
             </h4>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm text-slate-600">
-                    <thead class="bg-slate-50 text-[10px] uppercase font-semibold text-slate-500">
+            <div class="overflow-auto max-h-[480px] border border-slate-100 rounded-xl">
+                <table class="w-full text-left text-sm text-slate-600 border-collapse">
+                    <thead class="sticky top-0 bg-slate-50 text-[10px] uppercase font-semibold text-slate-500 shadow-[inset_0_-1px_0_rgba(0,0,0,0.05)] z-10">
                         <tr>
-                            <th class="px-3 py-2">Obrigação</th>
-                            <th class="px-3 py-2">Regime / Perfis Requeridos</th>
-                            <th class="px-3 py-2 text-center">Aplica-se?</th>
-                            <th class="px-3 py-2">Diagnóstico / Motivo</th>
+                            <th class="px-3 py-2 bg-slate-50">Obrigação</th>
+                            <th class="px-3 py-2 bg-slate-50">Regime / Perfis Requeridos</th>
+                            <th class="px-3 py-2 bg-slate-50 text-center">Aplica-se?</th>
+                            <th class="px-3 py-2 bg-slate-50">Diagnóstico / Motivo</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         {% for item in regras_analise %}
                         <tr class="hover:bg-slate-50/50 transition-colors">
-                            <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">
+                            <td class="px-3 py-1.5 font-semibold text-slate-800 text-xs">
                                 {{ item.regra.obrigacao }}
                             </td>
-                            <td class="px-3 py-2.5 text-xs text-slate-500">
-                                <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px]">{{ item.regra.regime }}</span>
-                                <span class="bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded text-[10px]">{{ item.regra.grupo_regra }}</span>
+                            <td class="px-3 py-1.5 text-xs text-slate-500">
+                                <span class="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap">{{ item.regra.regime }}</span>
+                                <span class="bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap">{{ item.regra.grupo_regra }}</span>
                             </td>
-                            <td class="px-3 py-2.5 text-center">
+                            <td class="px-3 py-1.5 text-center">
                                 {% if item.se_aplica %}
                                 <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Sim</span>
                                 {% else %}
                                 <span class="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Não</span>
                                 {% endif %}
                             </td>
-                            <td class="px-3 py-2.5 text-xs {% if item.se_aplica %}text-emerald-600{% else %}text-slate-400{% endif %}">
+                            <td class="px-3 py-1.5 text-xs {% if item.se_aplica %}text-emerald-600{% else %}text-slate-400{% endif %}">
                                 {{ item.motivos }}
                             </td>
                         </tr>
@@ -112,29 +112,29 @@
                 <i class="fa-solid fa-list-check mr-2 text-indigo-400"></i> Tarefas Geradas no Banco (Ref: {{ mes_ref }})
             </h4>
             {% if tarefas %}
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm text-slate-600">
-                    <thead class="bg-slate-50 text-[10px] uppercase font-semibold text-slate-500">
+            <div class="overflow-auto max-h-[320px] border border-slate-100 rounded-xl">
+                <table class="w-full text-left text-sm text-slate-600 border-collapse">
+                    <thead class="sticky top-0 bg-slate-50 text-[10px] uppercase font-semibold text-slate-500 shadow-[inset_0_-1px_0_rgba(0,0,0,0.05)] z-10">
                         <tr>
-                            <th class="px-3 py-2">Obrigação</th>
-                            <th class="px-3 py-2">Departamento</th>
-                            <th class="px-3 py-2">Vencimento</th>
-                            <th class="px-3 py-2">Status</th>
+                            <th class="px-3 py-2 bg-slate-50">Obrigação</th>
+                            <th class="px-3 py-2 bg-slate-50">Departamento</th>
+                            <th class="px-3 py-2 bg-slate-50">Vencimento</th>
+                            <th class="px-3 py-2 bg-slate-50">Status</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         {% for t in tarefas %}
                         <tr class="hover:bg-slate-50/50 transition-colors">
-                            <td class="px-3 py-2.5 font-semibold text-slate-800 text-xs">
+                            <td class="px-3 py-1.5 font-semibold text-slate-800 text-xs">
                                 {{ t.obrigacao }}
                             </td>
-                            <td class="px-3 py-2.5 text-xs text-slate-500">
+                            <td class="px-3 py-1.5 text-xs text-slate-500">
                                 {{ t.departamento }}
                             </td>
-                            <td class="px-3 py-2.5 text-xs text-slate-500">
+                            <td class="px-3 py-1.5 text-xs text-slate-500">
                                 {{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}
                             </td>
-                            <td class="px-3 py-2.5 text-xs">
+                            <td class="px-3 py-1.5 text-xs">
                                 {% if t.status == 'CONCLUIDO' %}
                                 <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">Concluída</span>
                                 {% elif t.status == 'ATRASADO' %}
