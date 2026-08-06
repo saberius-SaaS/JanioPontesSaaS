@@ -108,8 +108,8 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_
             # Whitelist e Blacklist
             possui_tag = verify_tag_match(cli.perfis_ativos, reg.grupo_regra)
             eh_excecao = obrig_norm in lista_excecoes
-            regime_regra = normalize(reg.regime)
-            regime_bate = (regime_regra == "TODOS" or regime_regra == cli_regime)
+            regimes_regra = [r.strip() for r in normalize(reg.regime).split(',') if r.strip()]
+            regime_bate = (not regimes_regra or "TODOS" in regimes_regra or cli_regime in regimes_regra)
             
             meses_str = str(reg.meses or "")
             mes_bate = False
@@ -223,8 +223,8 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_
 
         possui_tag = verify_tag_match(cli.perfis_ativos, reg.grupo_regra)
         eh_excecao = obrig_norm in lista_exc
-        regime_regra = normalize(reg.regime)
-        regime_bate = (regime_regra == "TODOS" or regime_regra == normalize(cli.regime))
+        regimes_regra = [r.strip() for r in normalize(reg.regime).split(',') if r.strip()]
+        regime_bate = (not regimes_regra or "TODOS" in regimes_regra or normalize(cli.regime) in regimes_regra)
 
         if not possui_tag or eh_excecao or not regime_bate:
             db.delete(tarefa)
