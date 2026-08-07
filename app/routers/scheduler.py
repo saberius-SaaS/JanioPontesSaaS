@@ -283,15 +283,15 @@ async def backup_database(
 ):
     """
     Exporta o banco PostgreSQL como CSVs compactados em ZIP
-    e faz upload na pasta BACKUPS_SISTEMA do Google Drive.
-    Remove backups com mais de 30 dias automaticamente.
+    e faz upload no bucket jp-saas-backups-producao do Google Cloud Storage.
+    Remove backups com mais de 30 dias via políticas do GCS.
     Protegida por X-Scheduler-Key. Chamada pelo Cloud Scheduler (semanal).
     """
-    from app.core.backup_service import gerar_backup_zip, upload_backup_drive, limpar_backups_antigos
+    from app.core.backup_service import gerar_backup_zip, upload_backup_gcs, limpar_backups_antigos
 
     try:
         zip_bytes, nome_arquivo = gerar_backup_zip(db)
-        link = upload_backup_drive(zip_bytes, nome_arquivo)
+        link = upload_backup_gcs(zip_bytes, nome_arquivo)
         removidos = limpar_backups_antigos(dias_retencao=30)
 
         return {

@@ -72,63 +72,35 @@ def gerar_backup_zip(db: Session) -> tuple[bytes, str]:
     return zip_buffer.getvalue(), nome_arquivo
 
 
-def upload_backup_drive(zip_bytes: bytes, nome_arquivo: str) -> str:
+def upload_backup_gcs(zip_bytes: bytes, nome_arquivo: str) -> str:
     """
-    Faz upload do ZIP de backup para a pasta BACKUPS_SISTEMA no Google Drive.
-    Retorna o link do arquivo.
+    Faz upload do ZIP de backup para o bucket jp-saas-backups-producao no GCS.
     """
-    from googleapiclient.http import MediaIoBaseUpload
-    from app.core.drive_service import drive_service
-
-    service = drive_service._get_service()
-
-    file_metadata = {
-        'name': nome_arquivo,
-        'parents': [BACKUP_FOLDER_ID],
-        'mimeType': 'application/zip'
-    }
-
-    media = MediaIoBaseUpload(
-        io.BytesIO(zip_bytes),
-        mimetype='application/zip',
-        resumable=True
-    )
-
-    result = service.files().create(
-        body=file_metadata,
-        media_body=media,
-        fields='id, webViewLink'
-    ).execute()
-
-    link = result.get('webViewLink', f"https://drive.google.com/file/d/{result.get('id')}/view")
-    logger.info(f"[BACKUP] Upload concluido: {nome_arquivo} -> {link}")
-    return link
+    from app.core.storage_service import storage_service
+    
+    try:
+        client = storage_service._get_client()
+        bucket = client.bucket("jp-saas-backups-producao")
+        
+        # Salva o backup na pasta core-saas
+        file_path = f"core-saas/{nome_arquivo}"
+        blob = bucket.blob(file_path)
+        
+        blob.upload_from_string(zip_bytes, content_type="application/zip")
+        
+        # Link interno/referência do GCS (não assinado, pois não necessita de acesso público)
+        gcs_link = f"gs://jp-saas-backups-producao/{file_path}"
+        logger.info(f"[BACKUP] Upload GCS concluído: {nome_arquivo} -> {gcs_link}")
+        return gcs_link
+    except Exception as e:
+        logger.error(f"[BACKUP] Falha no upload para o GCS: {e}")
+        raise e
 
 
 def limpar_backups_antigos(dias_retencao: int = 30):
     """
-    Remove backups com mais de N dias da pasta do Drive
-    para evitar acumulo infinito.
+    Delegação de limpeza para políticas de ciclo de vida do GCS.
+    Mantido apenas como stub para retrocompatibilidade de rotas.
     """
-    from app.core.drive_service import drive_service
-    from datetime import timedelta
-
-    service = drive_service._get_service()
-    limite = (agora_br() - timedelta(days=dias_retencao)).isoformat() + "Z"
-
-    try:
-        resultados = service.files().list(
-            q=f"'{BACKUP_FOLDER_ID}' in parents and name contains 'backup_jpsaas_' and createdTime < '{limite}'",
-            fields='files(id, name, createdTime)',
-            orderBy='createdTime'
-        ).execute()
-
-        arquivos = resultados.get('files', [])
-        for arq in arquivos:
-            service.files().delete(fileId=arq['id']).execute()
-            logger.info(f"[BACKUP] Removido backup antigo: {arq['name']}")
-
-        return len(arquivos)
-    except Exception as e:
-        logger.error(f"[BACKUP] Erro ao limpar backups antigos: {e}")
-        return 0
+    logger.info("[BACKUP] Limpeza de backups antigos delegada às regras de ciclo de vida do GCS.")
+    return 0

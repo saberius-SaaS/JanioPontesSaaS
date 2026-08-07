@@ -97,6 +97,55 @@
             <p class="text-xs text-indigo-800">Comando padrão de publicação (via PowerShell local na pasta do projeto):<br><code class="bg-white px-2 py-1 rounded text-indigo-900 font-bold mt-1 inline-block">.\deploy.ps1</code></p>
         </div>
     </div>
+
+    <!-- Plano de Backup e Restauração -->
+    <div class="card-premium p-6">
+        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-indigo-500"></i> 5. Plano de Backup e Restauração (Disaster Recovery)
+        </h3>
+        <p class="text-sm text-slate-600 mb-4">
+            Todos os backups do sistema estão centralizados no bucket seguro <code>jp-saas-backups-producao</code> no GCS, com políticas de retenção automática (transição para Nearline em 30 dias e exclusão permanente em 90 dias).
+        </p>
+
+        <div class="space-y-4">
+            <!-- Core SaaS -->
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-cloud mr-1"></i> Core SaaS & Banco de Dados (Cloud SQL)</h4>
+                <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
+                    <li><strong>Backup do Sistema:</strong> Rota <code>/backup-database</code> (via Cloud Scheduler) que exporta tabelas compactadas para <code>gs://jp-saas-backups-producao/core-saas/</code>.</li>
+                    <li><strong>Ponto de Recuperação (RPO):</strong> Quase nulo, devido ao <strong>Point-in-Time Recovery (PITR)</strong> habilitado no Cloud SQL.</li>
+                </ul>
+                <p class="text-xs text-slate-700 font-semibold mb-1">Passos para Restauração:</p>
+                <ol class="space-y-1 text-xs text-slate-600 ml-4 list-decimal">
+                    <li>Para restaurar a qualquer segundo específico do banco de dados (ex: antes de uma corrupção), utilize a função <strong>Restaurar (Point-in-Time Recovery)</strong> diretamente no console do Cloud SQL no GCP.</li>
+                    <li>Caso precise restaurar a partir de um backup manual, extraia o arquivo ZIP mais recente de <code>gs://jp-saas-backups-producao/core-saas/</code> e reimporte as tabelas exportadas em formato CSV.</li>
+                </ol>
+            </div>
+
+            <!-- Chatwoot & Typebot -->
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-server mr-1"></i> Instância Chatwoot / Typebot (VM)</h4>
+                <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
+                    <li><strong>Backup da VM:</strong> Script agendado <code>/opt/jpsaas/backup.sh</code> (executado via cron diariamente às 02:00h) que realiza o dump do Postgres do Chatwoot e compacta a pasta de armazenamento <code>/data/storage</code>, enviando para <code>gs://jp-saas-backups-producao/chatwoot-typebot/</code>.</li>
+                    <li><strong>Ponto de Recuperação (RPO):</strong> Máximo de 12 a 24 horas de perda (entre o último backup às 02:00h e o horário do incidente).</li>
+                </ul>
+                <p class="text-xs text-slate-700 font-semibold mb-1">Passos para Restauração (VM Corrompida ou Nova VM):</p>
+                <ol class="space-y-1 text-xs text-slate-600 ml-4 list-decimal">
+                    <li>Acesse a VM via SSH ou crie uma nova VM <code>chatwoot-server-us</code>.</li>
+                    <li>Certifique-se de que a VM possui acesso de leitura ao bucket GCS e faça o download dos arquivos mais recentes:
+                        <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">gcloud storage cp gs://jp-saas-backups-producao/chatwoot-typebot/*_DATA.dump /tmp/</code>
+                        <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">gcloud storage cp gs://jp-saas-backups-producao/chatwoot-typebot/storage_*.tar.gz /tmp/</code>
+                    </li>
+                    <li>Extraia a mídia compactada no diretório apropriado:
+                        <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">tar -xzf /tmp/storage_*.tar.gz -C /</code>
+                    </li>
+                    <li>Inicie os containers do Docker Compose e restaure o banco utilizando o arquivo de dump:
+                        <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">docker exec -i janiopontes-postgres pg_restore -U postgres -d janiopontes < /tmp/chatwoot_db_*.dump</code>
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </div>
     
     <div class="text-center mt-4 mb-8">
         <p class="text-xs text-slate-400 italic">Documento criado para garantir a perenidade, estabilidade e segurança das operações da Janio Pontes Contabilidade, Soluções e Negócios Ltda.</p>
