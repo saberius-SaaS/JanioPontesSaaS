@@ -641,6 +641,66 @@ async def create_tarefa_avulsa(
     return RedirectResponse(url="/tarefas", status_code=303)
 
 
+@router.post("/tarefas/{tarefa_id}/baixa-admin", response_class=JSONResponse)
+async def baixa_admin(
+    tarefa_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_login)
+):
+    """Baixa administrativa — ADMIN/MASTER finaliza tarefa sem qualquer ação adicional."""
+    if current_user.nivel not in ('ADMIN', 'MASTER'):
+        raise HTTPException(status_code=403, detail="Ação restrita a administradores.")
+
+    tarefa = db.query(models.Tarefa).filter(
+        models.Tarefa.id == tarefa_id,
+        models.Tarefa.tenant_id == current_user.tenant_id
+    ).first()
+
+    if not tarefa:
+        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+
+    protocolo = gerar_protocolo()
+    tarefa.status = 'ENTREGUE'
+    tarefa.protocolo = protocolo
+
+    registrar_protocolo(
+        db, current_user.tenant_id, tarefa, protocolo,
+        email_destino="",
+        link_arquivo="[BAIXA_ADMIN]",
+        responsavel=current_user.nome,
+        status_envio="ENVIADO",
+        baixa_automatica=True
+    )
+
+    historico = models.HistoricoTarefa(
+        tenant_id=current_user.tenant_id,
+        mes_ano=tarefa.mes_ano,
+        cliente=tarefa.cliente,
+        cliente_id=tarefa.cliente_id,
+        obrigacao=tarefa.obrigacao,
+        obrigacao_id=tarefa.obrigacao_id,
+        vencimento=tarefa.vencimento,
+        departamento=tarefa.departamento,
+        status="ENTREGUE",
+        protocolo=protocolo,
+        acao="BAIXA_ADMIN",
+        responsavel=current_user.nome,
+        id_controle=tarefa.id_controle,
+        vencimento_legal=tarefa.vencimento_legal
+    )
+    db.add(historico)
+
+    processar_workflow(db, tarefa)
+    db.commit()
+
+    logger.warning(f"[BAIXA_ADMIN] {tarefa.obrigacao} ({tarefa.cliente}) por {current_user.nome} | Proto: {protocolo}")
+
+    return JSONResponse(content={
+        "success": True,
+        "message": "Baixa administrativa registrada.",
+        "protocolo": protocolo
+    })
+
 @router.post("/tarefas/{tarefa_id}/finalizar", response_class=JSONResponse)
 async def finalizar_tarefa(
     request: Request,
