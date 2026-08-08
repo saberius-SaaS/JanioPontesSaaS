@@ -261,18 +261,36 @@ def processar_workflow(db: Session, tarefa: models.Tarefa):
     """Verifica se a tarefa concluída é gatilho de um workflow e cria a próxima fase."""
     regras_wf = db.query(models.Workflow).filter(
         models.Workflow.tenant_id == tarefa.tenant_id,
-        models.Workflow.fase_atual == tarefa.obrigacao
+        models.Workflow.fase_atual_id == tarefa.obrigacao_id
     ).all()
     
     for wf in regras_wf:
         novo_vcto = datetime.date.today() + datetime.timedelta(days=wf.dias or 0)
         
+        obrigacao_id = wf.proxima_fase_id
+        if not obrigacao_id:
+            ob_db = db.query(models.Obrigacao).filter(
+                models.Obrigacao.tenant_id == tarefa.tenant_id,
+                models.Obrigacao.nome == wf.proxima_fase
+            ).first()
+            if ob_db:
+                obrigacao_id = ob_db.id
+            else:
+                ob_db = models.Obrigacao(
+                    tenant_id=tarefa.tenant_id,
+                    nome=wf.proxima_fase,
+                    departamento=wf.departamento or tarefa.departamento,
+                    status="ATIVO"
+                )
+                db.add(ob_db)
+                db.flush()
+                obrigacao_id = ob_db.id
+
         nova_tarefa = models.Tarefa(
             tenant_id=tarefa.tenant_id,
             mes_ano=tarefa.mes_ano,
-            cliente=tarefa.cliente,
             cliente_id=tarefa.cliente_id,
-            obrigacao=wf.proxima_fase,
+            obrigacao_id=obrigacao_id,
             vencimento=novo_vcto,
             departamento=wf.departamento or tarefa.departamento,
             status="PENDENTE",
@@ -430,7 +448,7 @@ async def list_tarefas(request: Request, db: Session = Depends(get_db), current_
     query = db.query(models.Tarefa, models.RegraObrigacao.revisao).outerjoin(
         models.RegraObrigacao,
         (models.RegraObrigacao.tenant_id == models.Tarefa.tenant_id) &
-        (models.RegraObrigacao.obrigacao == models.Tarefa.obrigacao)
+        (models.RegraObrigacao.obrigacao_id == models.Tarefa.obrigacao_id)
     ).filter(
         models.Tarefa.tenant_id == current_user.tenant_id,
         models.Tarefa.status.in_(['PENDENTE', 'ATRASADO'])
@@ -506,7 +524,15 @@ async def pesquisa_tarefas(request: Request, q: str = "", db: Session = Depends(
     query = db.query(models.Tarefa, models.RegraObrigacao.revisao).outerjoin(
         models.RegraObrigacao,
         (models.RegraObrigacao.tenant_id == models.Tarefa.tenant_id) &
-        (models.RegraObrigacao.obrigacao == models.Tarefa.obrigacao)
+        (models.RegraObrigacao.obrigacao_id == models.Tarefa.obrigacao_id)
+    ).outerjoin(
+        models.Cliente,
+        (models.Cliente.tenant_id == models.Tarefa.tenant_id) &
+        (models.Cliente.id == models.Tarefa.cliente_id)
+    ).outerjoin(
+        models.Obrigacao,
+        (models.Obrigacao.tenant_id == models.Tarefa.tenant_id) &
+        (models.Obrigacao.id == models.Tarefa.obrigacao_id)
     ).filter(
         models.Tarefa.tenant_id == current_user.tenant_id,
         models.Tarefa.status.in_(['PENDENTE', 'ATRASADO'])
@@ -517,8 +543,8 @@ async def pesquisa_tarefas(request: Request, q: str = "", db: Session = Depends(
         for termo in termos:
             search_term = f"%{termo}%"
             query = query.filter(or_(
-                models.Tarefa.cliente.ilike(search_term),
-                models.Tarefa.obrigacao.ilike(search_term),
+                models.Cliente.cliente.ilike(search_term),
+                models.Obrigacao.nome.ilike(search_term),
                 models.Tarefa.responsavel.ilike(search_term),
                 models.Tarefa.departamento.ilike(search_term),
                 models.Tarefa.mes_ano.ilike(search_term)
@@ -572,14 +598,36 @@ async def create_tarefa_avulsa(
         models.Cliente.tenant_id == current_user.tenant_id,
         models.Cliente.cliente == cliente
     ).first()
-    cliente_id = cliente_db.id if cliente_db else None
+    if not cliente_db:
+        raise HTTPException(status_code=400, detail="Cliente não encontrado")
+    cliente_id = cliente_db.id
+
+    obrigacao_db = db.query(models.Obrigacao).filter(
+        models.Obrigacao.tenant_id == current_user.tenant_id,
+        models.Obrigacao.nome == obrigacao_final
+    ).first()
+    if not obrigacao_db:
+        obrigacao_db = db.query(models.Obrigacao).filter(
+            models.Obrigacao.tenant_id == current_user.tenant_id,
+            models.Obrigacao.nome.like(f"{obrigacao_final}%")
+        ).first()
+    if not obrigacao_db:
+        obrigacao_db = models.Obrigacao(
+            tenant_id=current_user.tenant_id,
+            nome=obrigacao_final,
+            departamento=departamento,
+            status="ATIVO"
+        )
+        db.add(obrigacao_db)
+        db.flush()
+
+    obrigacao_id = obrigacao_db.id
 
     nova_tarefa = models.Tarefa(
         tenant_id=current_user.tenant_id,
         mes_ano=datetime.datetime.strptime(vencimento, '%Y-%m-%d').strftime('%m/%Y'),
-        cliente=cliente,
         cliente_id=cliente_id,
-        obrigacao=obrigacao_final,
+        obrigacao_id=obrigacao_id,
         vencimento=datetime.datetime.strptime(vencimento, '%Y-%m-%d').date(),
         departamento=departamento,
         status="PENDENTE",
@@ -988,8 +1036,38 @@ async def editar_tarefa_avulsa(
         
     import datetime
     try:
-        tarefa.cliente = cliente
-        tarefa.obrigacao = obrigacao
+        if isinstance(tarefa, models.Tarefa):
+            cliente_db = db.query(models.Cliente).filter(
+                models.Cliente.tenant_id == current_user.tenant_id,
+                models.Cliente.cliente == cliente
+            ).first()
+            if not cliente_db:
+                return JSONResponse(content={"success": False, "message": "Cliente não encontrado."}, status_code=400)
+            tarefa.cliente_id = cliente_db.id
+
+            obrigacao_db = db.query(models.Obrigacao).filter(
+                models.Obrigacao.tenant_id == current_user.tenant_id,
+                models.Obrigacao.nome == obrigacao
+            ).first()
+            if not obrigacao_db:
+                obrigacao_db = db.query(models.Obrigacao).filter(
+                    models.Obrigacao.tenant_id == current_user.tenant_id,
+                    models.Obrigacao.nome.like(f"{obrigacao}%")
+                ).first()
+            if not obrigacao_db:
+                obrigacao_db = models.Obrigacao(
+                    tenant_id=current_user.tenant_id,
+                    nome=obrigacao,
+                    departamento=departamento,
+                    status="ATIVO"
+                )
+                db.add(obrigacao_db)
+                db.flush()
+            tarefa.obrigacao_id = obrigacao_db.id
+        else:
+            tarefa.cliente = cliente
+            tarefa.obrigacao = obrigacao
+            
         tarefa.mes_ano = mes_ano
         tarefa.departamento = departamento
         if vencimento:

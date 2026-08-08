@@ -135,11 +135,8 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_
                 tarefa_existente = db.query(models.Tarefa).filter(
                     models.Tarefa.tenant_id == tenant_id,
                     models.Tarefa.mes_ano == mes_ano_ref,
-                    models.Tarefa.obrigacao == reg.obrigacao,
-                    or_(
-                        models.Tarefa.cliente_id == cli.id,
-                        models.Tarefa.cliente == cli.cliente
-                    )
+                    models.Tarefa.obrigacao_id == reg.obrigacao_id,
+                    models.Tarefa.cliente_id == cli.id
                 ).first()
                 
                 if not tarefa_existente:

@@ -8,9 +8,12 @@ class BalanceteAnalise(TenantMixin, Base):
     __table_args__ = {"comment": "Análises de balancete (CFO Virtual) - RLS Ativo"}
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
-    cliente = Column(String(255), nullable=False, index=True, comment="Nome do cliente (ou ID futuro)")
-    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=False, index=True, comment="FK para clientes.id")
     cliente_obj = relationship("Cliente", foreign_keys=[cliente_id])
+
+    @property
+    def cliente(self):
+        return self.cliente_obj.cliente if self.cliente_obj else None
     mes_ano = Column(String(20), nullable=False, index=True, comment="Competência MM/YYYY")
     
     # --- DRE ---

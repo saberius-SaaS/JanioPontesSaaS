@@ -8,9 +8,12 @@ class SessaoChatCFO(TenantMixin, Base):
     __table_args__ = {"comment": "Sessões de chat do CFO Virtual (Isolado por Tenant)"}
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
-    cliente = Column(String(255), nullable=False, index=True, comment="Cliente que está interagindo")
-    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=True, index=True, comment="FK para clientes.id")
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=False, index=True, comment="FK para clientes.id")
     cliente_obj = relationship("Cliente", foreign_keys=[cliente_id])
+
+    @property
+    def cliente(self):
+        return self.cliente_obj.cliente if self.cliente_obj else None
     email_usuario = Column(String(255), nullable=False, index=True, comment="Email do usuário no portal logado")
 
 class MensagemChatCFO(TenantMixin, Base):
