@@ -799,10 +799,12 @@ async def finalizar_tarefa(
         logger.warning(f"[DEBUG NOTIFICACAO] acao={acao}, email_destino='{email_destino}', links_gerados={len(links_gerados)}")
         try:
             # Para ação ENVIAR: só envia se houver documentos anexados
-            # Para ação COMUNICAR: sempre envia (é uma mensagem, não um documento)
+            # Para ação COMUNICAR: só envia se houver mensagem (justificativa apenas = sem envio)
             deve_enviar = True
             if "ENVIAR" in acao and not links_gerados:
                 deve_enviar = False  # Sem arquivo = sem envio ao cliente
+            if "COMUNICAR" in acao and not mensagem_comunicar:
+                deve_enviar = False  # Só justificativa = finaliza sem envio
             if "ARQUIVAR" in acao:
                 deve_enviar = False
             

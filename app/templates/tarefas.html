@@ -666,6 +666,15 @@ async function executarFinalizacao() {
         return;
     }
     
+    const ehComunicar = tarefaAtual.acao.indexOf('COMUNICAR') > -1;
+    if (ehComunicar && !formData.get('mensagem_comunicar') && !formData.get('justificativa')) {
+        feedback.className = 'rounded-lg p-3 text-sm font-medium text-center bg-red-50 border border-red-200 text-red-600 block';
+        feedback.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-2"></i> Preencha a mensagem ao cliente OU uma justificativa para finalizar sem envio.';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Comunicado';
+        return;
+    }
+    
     try {
         const resp = await fetch('/tarefas/' + tarefaAtual.id + '/finalizar', {
             method: 'POST',
