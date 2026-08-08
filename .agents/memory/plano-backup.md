@@ -1,4 +1,11 @@
-# Plano de Backups (Pendente de Implementação)
+---
+type: project
+created: 2026-08-07
+updated: 2026-08-08
+status: ✅ CONCLUÍDO (Migração para GCS e automação VM finalizada)
+---
+
+# Plano de Backups
 
 Este plano detalha a futura arquitetura de backup unificado para o Core SaaS e os serviços na VM (Chatwoot/Typebot).
 
