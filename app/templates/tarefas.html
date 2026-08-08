@@ -143,7 +143,7 @@
                 {% endif %}
 
                 {% if user.nivel == 'ADMIN' or user.nivel == 'MASTER' %}
-                <button onclick="executarBaixaAdmin('{{ t.id }}', this); event.stopPropagation();" class="bg-rose-50 hover:bg-rose-600 text-rose-500 hover:text-white px-2.5 py-1 rounded-md text-[10px] font-bold transition-all uppercase mr-2 opacity-0 group-hover:opacity-100 border border-rose-200 hover:border-rose-600" title="Baixa Administrativa (sem envio ao cliente)">
+                <button onclick="executarBaixaAdmin('{{ t.id }}', this); event.stopPropagation();" class="bg-rose-50 hover:bg-rose-600 text-rose-400 hover:text-white px-2.5 py-1 rounded-md text-[10px] font-bold transition-all uppercase mr-2 border border-rose-100 hover:border-rose-600" title="Baixa Administrativa (sem envio ao cliente)">
                     <i class="fa-solid fa-stamp"></i> Baixa
                 </button>
                 {% endif %}
