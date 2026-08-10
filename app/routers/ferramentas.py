@@ -299,7 +299,8 @@ async def diagnostico_cliente(
         models.Tarefa.cliente_id == cli.id,
         models.Tarefa.mes_ano == mes_ref,
         models.Tarefa.tenant_id == current_user.tenant_id
-    ).order_by(models.Tarefa.obrigacao).all()
+    ).all()
+    tarefas.sort(key=lambda t: t.obrigacao or "")
 
     todos_perfis = db.query(models.Perfil).filter(
         models.Perfil.tenant_id == current_user.tenant_id,
