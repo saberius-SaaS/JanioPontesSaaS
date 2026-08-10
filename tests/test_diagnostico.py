@@ -1,6 +1,5 @@
 import uuid
 from app.models.cliente import Cliente
-from app.models.tarefa import Tarefa
 
 def test_diagnostico_page_loads(client):
     response = client.get("/ferramentas/diagnostico")

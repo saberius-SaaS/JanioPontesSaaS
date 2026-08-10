@@ -74,7 +74,6 @@ async def create_solicitacao(
         tenant_id=current_user.tenant_id,
         id_legado=id_legado_gerado,
         data=agora_br(),
-        cliente=cliente,
         cliente_id=cliente_id,
         email=email,
         pedido=pedido,

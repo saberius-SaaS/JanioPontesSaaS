@@ -39,16 +39,16 @@
         transition: all 0.2s ease;
     }
     .diag-item-row:hover {
-        background: #f3e8ff/30;
+        background: #ccfbf1/30;
     }
     .diag-item-checkbox {
-        color: #a855f7;
+        color: #14b8a6;
         border-color: #cbd5e1;
         transition: all 0.2s ease;
     }
     .diag-item-checkbox:checked {
-        background-color: #a855f7;
-        border-color: #a855f7;
+        background-color: #14b8a6;
+        border-color: #14b8a6;
     }
 </style>
 
@@ -60,12 +60,12 @@
         <!-- Header -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-100 pb-4">
             <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center text-purple-600">
+                <div class="w-9 h-9 rounded-xl bg-teal-50 flex items-center justify-center text-teal-600">
                     <i class="fa-solid fa-tags text-sm"></i>
                 </div>
                 <div>
                     <h4 class="font-bold text-jp-navy text-sm leading-tight">
-                        Vínculos do Perfil: <span class="text-purple-600 font-extrabold">{{ perfil_nome }}</span>
+                        Vínculos do Perfil: <span class="text-teal-600 font-extrabold">{{ perfil_nome }}</span>
                     </h4>
                     <p class="text-[10px] text-slate-400 mt-0.5">Gerencie quais regras de obrigações e clientes estão associados a este perfil.</p>
                 </div>
@@ -99,11 +99,11 @@
                     
                     <div id="regras-perfil-list" class="diag-list-container max-h-[380px] overflow-y-auto p-2 space-y-1">
                         {% if regras_vinculadas %}
-                        <div class="text-[9px] uppercase font-bold text-purple-600 px-2 py-1 tracking-wider">Vinculadas</div>
+                        <div class="text-[9px] uppercase font-bold text-teal-600 px-2 py-1 tracking-wider">Vinculadas</div>
                         {% for r in regras_vinculadas %}
-                        <label class="diag-item-row hover:bg-purple-50/20">
+                        <label class="diag-item-row hover:bg-teal-50/20">
                             <input type="checkbox" name="regras_ids" value="{{ r.id }}" checked
-                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-teal-400">
                             <div class="leading-tight">
                                 <span class="text-xs text-slate-800 font-bold block">{{ r.obrigacao }}</span>
                                 <span class="text-[9px] text-slate-500">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
@@ -117,7 +117,7 @@
                         {% for r in regras_outras %}
                         <label class="diag-item-row hover:bg-slate-50">
                             <input type="checkbox" name="regras_ids" value="{{ r.id }}"
-                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-teal-400">
                             <div class="leading-tight">
                                 <span class="text-xs text-slate-700 font-semibold block">{{ r.obrigacao }}</span>
                                 <span class="text-[9px] text-slate-500">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
@@ -146,11 +146,11 @@
                     
                     <div id="clientes-perfil-list" class="diag-list-container max-h-[380px] overflow-y-auto p-2 space-y-1">
                         {% if clientes_vinculados %}
-                        <div class="text-[9px] uppercase font-bold text-purple-600 px-2 py-1 tracking-wider">Vinculados</div>
+                        <div class="text-[9px] uppercase font-bold text-teal-600 px-2 py-1 tracking-wider">Vinculados</div>
                         {% for c in clientes_vinculados %}
-                        <label class="diag-item-row hover:bg-purple-50/20">
+                        <label class="diag-item-row hover:bg-teal-50/20">
                             <input type="checkbox" name="clientes_ids" value="{{ c.id }}" checked
-                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-teal-400">
                             <div class="leading-tight">
                                 <span class="text-xs text-slate-800 font-bold block">{{ c.cliente }}</span>
                                 <span class="text-[9px] text-slate-500">Regime: {{ c.regime or 'Não informado' }}</span>
@@ -164,7 +164,7 @@
                         {% for c in clientes_outros %}
                         <label class="diag-item-row hover:bg-slate-50">
                             <input type="checkbox" name="clientes_ids" value="{{ c.id }}"
-                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-teal-400">
                             <div class="leading-tight">
                                 <span class="text-xs text-slate-700 font-semibold block">{{ c.cliente }}</span>
                                 <span class="text-[9px] text-slate-500">Regime: {{ c.regime or 'Não informado' }}</span>
@@ -178,7 +178,7 @@
             </div>
 
             <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-sm hover:shadow-md transition-all text-xs flex items-center gap-2">
+                <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-sm hover:shadow-md transition-all text-xs flex items-center gap-2">
                     <i class="fa-solid fa-floppy-disk"></i> Salvar Vínculos de Perfil
                 </button>
             </div>
