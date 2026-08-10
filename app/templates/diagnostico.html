@@ -6,71 +6,234 @@
 {% block hero_subtitle %}Analise facilmente o perfil dos clientes, as regras associadas e as obrigações geradas.{% endblock %}
 
 {% block content %}
-<div class="mb-6 flex gap-4 border-b border-slate-100 pb-2">
-    <button onclick="switchTab('cliente')" id="tab-btn-cliente" class="text-sm font-bold pb-2 border-b-2 border-indigo-600 text-indigo-600 transition-all">
-        <i class="fa-solid fa-user-gear mr-1"></i> Diagnóstico por Cliente
+<style>
+    /* ═══════════ DIAGNÓSTICO — DESIGN PREMIUM ═══════════ */
+    .diag-tab {
+        position: relative;
+        padding: 0.75rem 1.5rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        color: #94a3b8;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        background: transparent;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .diag-tab:hover {
+        color: #1C3051;
+        background: rgba(99, 102, 241, 0.04);
+    }
+    .diag-tab.active {
+        color: #1C3051;
+        background: white;
+        border-color: #e2e8f0;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .diag-tab .tab-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .diag-tab.active .tab-icon {
+        transform: scale(1.1);
+    }
+    .diag-tab-cliente .tab-icon { background: rgba(14, 165, 233, 0.1); color: #0ea5e9; }
+    .diag-tab-cliente.active .tab-icon { background: #0ea5e9; color: white; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3); }
+    .diag-tab-perfil .tab-icon { background: rgba(168, 85, 247, 0.1); color: #a855f7; }
+    .diag-tab-perfil.active .tab-icon { background: #a855f7; color: white; box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3); }
+
+    .diag-select-enhanced {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+        background-position: right 0.75rem center;
+        background-repeat: no-repeat;
+        background-size: 1.25em 1.25em;
+        padding-right: 2.5rem;
+    }
+    .diag-select-enhanced:focus {
+        border-color: #0ea5e9;
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
+    }
+
+    .diag-panel { animation: diagSlideIn 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+    @keyframes diagSlideIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .diag-search-input {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.6rem 0.75rem 0.6rem 2.25rem;
+        font-size: 0.8rem;
+        width: 100%;
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .diag-search-input:focus {
+        outline: none;
+        border-color: #0ea5e9;
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.12);
+    }
+
+    .diag-empty-state {
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        border: 2px dashed #cbd5e1;
+        border-radius: 16px;
+        padding: 3rem 2rem;
+        text-align: center;
+    }
+    .diag-empty-state i {
+        font-size: 2rem;
+        background: linear-gradient(135deg, #94a3b8, #64748b);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.75rem;
+    }
+
+    /* ═══ Shared: Filter Input (usado nos dois partials) ═══ */
+    .diag-filter-input {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.4rem 0.5rem 0.4rem 1.75rem;
+        font-size: 0.7rem;
+        width: 100%;
+        transition: all 0.2s ease;
+    }
+    .diag-filter-input:focus {
+        outline: none;
+        border-color: #0ea5e9;
+        box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.1);
+    }
+
+    /* ═══ Shared: Staggered entrance animation ═══ */
+    .diag-result-anim > * {
+        animation: diagFadeUp 0.35s cubic-bezier(0.4, 0, 0.2, 1) both;
+    }
+    .diag-result-anim > *:nth-child(1) { animation-delay: 0ms; }
+    .diag-result-anim > *:nth-child(2) { animation-delay: 60ms; }
+    .diag-result-anim > *:nth-child(3) { animation-delay: 120ms; }
+    .diag-result-anim > *:nth-child(4) { animation-delay: 180ms; }
+    @keyframes diagFadeUp {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+
+<!-- ══════════ TABS PREMIUM ══════════ -->
+<div class="flex gap-3 mb-6 p-1.5 bg-slate-50 rounded-2xl border border-slate-100">
+    <button onclick="switchTab('cliente')" id="tab-btn-cliente" class="diag-tab diag-tab-cliente active">
+        <span class="tab-icon"><i class="fa-solid fa-user-gear"></i></span>
+        <div class="text-left">
+            <span class="block text-[11px] leading-tight">Por Cliente</span>
+            <span class="block text-[9px] font-normal opacity-60 mt-0.5">Perfis e Regras</span>
+        </div>
     </button>
-    <button onclick="switchTab('perfil')" id="tab-btn-perfil" class="text-sm font-bold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition-all">
-        <i class="fa-solid fa-tags mr-1"></i> Diagnóstico por Perfil
+    <button onclick="switchTab('perfil')" id="tab-btn-perfil" class="diag-tab diag-tab-perfil">
+        <span class="tab-icon"><i class="fa-solid fa-tags"></i></span>
+        <div class="text-left">
+            <span class="block text-[11px] leading-tight">Por Perfil</span>
+            <span class="block text-[9px] font-normal opacity-60 mt-0.5">Vínculos e Clientes</span>
+        </div>
     </button>
 </div>
 
-<!-- ABA: DIAGNÓSTICO POR CLIENTE -->
-<div id="tab-cliente" class="space-y-6">
-    <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px] mb-4">
-            <i class="fa-solid fa-magnifying-glass mr-2 text-indigo-400"></i> Selecione um Cliente para Analisar
-        </h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+<!-- ══════════ ABA: DIAGNÓSTICO POR CLIENTE ══════════ -->
+<div id="tab-cliente" class="diag-panel space-y-5">
+    <div class="card-premium p-5">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-sky-50 flex items-center justify-center">
+                <i class="fa-solid fa-magnifying-glass-chart text-sky-500 text-sm"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-jp-navy text-sm leading-tight">Selecione o Cliente</h3>
+                <p class="text-[10px] text-slate-400 mt-0.5">Escolha o cliente e o mês para analisar regras e obrigações geradas.</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-7 relative">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Cliente</label>
+                <div class="relative">
+                    <i class="fa-solid fa-building absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                    <select id="select-cliente" class="diag-select-enhanced w-full bg-white border border-slate-200 rounded-xl pl-9 py-2.5 text-sm focus:outline-none transition-all">
+                        <option value="">— Escolha um Cliente —</option>
+                        {% for c in clientes %}
+                        <option value="{{ c.id }}">{{ c.cliente }} ({% if c.regime %}{{ c.regime }}{% else %}Sem Regime{% endif %})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="md:col-span-3">
+                <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Mês / Ano</label>
+                <div class="relative">
+                    <i class="fa-solid fa-calendar-days absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                    <input type="text" id="select-mes-ref" name="mes_ref" value="{{ datetime.now().strftime('%m/%Y') }}" placeholder="MM/AAAA"
+                           class="diag-select-enhanced w-full bg-white border border-slate-200 rounded-xl pl-9 py-2.5 text-sm focus:outline-none transition-all"
+                           onchange="triggerClientChange()">
+                </div>
+            </div>
             <div class="md:col-span-2">
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Cliente</label>
-                <select id="select-cliente" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
-                    <option value="">-- Escolha um Cliente --</option>
-                    {% for c in clientes %}
-                    <option value="{{ c.id }}">{{ c.cliente }} ({% if c.regime %}{{ c.regime }}{% else %}Sem Regime{% endif %})</option>
+                <button onclick="triggerClientChange()" class="w-full bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm hover:shadow-md transition-all text-xs flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play text-[10px]"></i> Analisar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resultados (parcial carregado via HTMX) -->
+    <div id="resultado-cliente" class="space-y-5">
+        <div class="diag-empty-state">
+            <i class="fa-solid fa-stethoscope block"></i>
+            <p class="text-slate-500 text-sm font-semibold">Nenhum diagnóstico carregado</p>
+            <p class="text-slate-400 text-xs mt-1">Selecione um cliente acima para analisar perfis e regras aplicadas.</p>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════ ABA: DIAGNÓSTICO POR PERFIL ══════════ -->
+<div id="tab-perfil" class="hidden diag-panel space-y-5">
+    <div class="card-premium p-5">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-purple-50 flex items-center justify-center">
+                <i class="fa-solid fa-layer-group text-purple-500 text-sm"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-jp-navy text-sm leading-tight">Selecione o Perfil</h3>
+                <p class="text-[10px] text-slate-400 mt-0.5">Escolha um perfil para ver regras vinculadas e clientes associados.</p>
+            </div>
+        </div>
+        <div class="relative">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Perfil de Obrigação</label>
+            <div class="relative">
+                <i class="fa-solid fa-tag absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                <select id="select-perfil" class="diag-select-enhanced w-full bg-white border border-slate-200 rounded-xl pl-9 py-2.5 text-sm focus:outline-none transition-all">
+                    <option value="">— Escolha um Perfil —</option>
+                    {% for p in perfis %}
+                    <option value="{{ p.nome }}">{{ p.nome }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Mês de Referência</label>
-                <input type="text" id="select-mes-ref" name="mes_ref" value="{{ datetime.now().strftime('%m/%Y') }}" placeholder="MM/AAAA" 
-                       class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500"
-                       onchange="triggerClientChange()">
-            </div>
         </div>
     </div>
 
-    <!-- Div de Resultados (parcial carregado via HTMX) -->
-    <div id="resultado-cliente" class="space-y-6">
-        <div class="card-premium p-8 text-center text-slate-400 text-sm">
-            <i class="fa-solid fa-circle-info text-2xl mb-2 text-slate-300"></i>
-            <p>Selecione um cliente acima para visualizar o perfil e regras aplicadas.</p>
-        </div>
-    </div>
-</div>
-
-<!-- ABA: DIAGNÓSTICO POR PERFIL -->
-<div id="tab-perfil" class="hidden space-y-6">
-    <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px] mb-4">
-            <i class="fa-solid fa-tag mr-2 text-indigo-400"></i> Selecione um Perfil
-        </h3>
-        <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Perfil de Obrigação</label>
-            <select id="select-perfil" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
-                <option value="">-- Escolha um Perfil --</option>
-                {% for p in perfis %}
-                <option value="{{ p.nome }}">{{ p.nome }}</option>
-                {% endfor %}
-            </select>
-        </div>
-    </div>
-
-    <!-- Div de Resultados Perfil (parcial carregado via HTMX) -->
-    <div id="resultado-perfil" class="space-y-6">
-        <div class="card-premium p-8 text-center text-slate-400 text-sm">
-            <i class="fa-solid fa-circle-info text-2xl mb-2 text-slate-300"></i>
-            <p>Selecione um perfil acima para visualizar e gerenciar suas regras e clientes vinculados.</p>
+    <!-- Resultados Perfil (parcial carregado via HTMX) -->
+    <div id="resultado-perfil" class="space-y-5">
+        <div class="diag-empty-state">
+            <i class="fa-solid fa-puzzle-piece block"></i>
+            <p class="text-slate-500 text-sm font-semibold">Nenhum perfil selecionado</p>
+            <p class="text-slate-400 text-xs mt-1">Escolha um perfil acima para visualizar e gerenciar regras e clientes vinculados.</p>
         </div>
     </div>
 </div>
@@ -81,18 +244,23 @@ function switchTab(tab) {
     const tabPerfil = document.getElementById('tab-perfil');
     const btnCliente = document.getElementById('tab-btn-cliente');
     const btnPerfil = document.getElementById('tab-btn-perfil');
-    
+
     if (tab === 'cliente') {
         tabCliente.classList.remove('hidden');
         tabPerfil.classList.add('hidden');
-        btnCliente.className = "text-sm font-bold pb-2 border-b-2 border-indigo-600 text-indigo-600 transition-all";
-        btnPerfil.className = "text-sm font-bold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition-all";
+        btnCliente.classList.add('active');
+        btnPerfil.classList.remove('active');
     } else {
         tabCliente.classList.add('hidden');
         tabPerfil.classList.remove('hidden');
-        btnCliente.className = "text-sm font-bold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 transition-all";
-        btnPerfil.className = "text-sm font-bold pb-2 border-b-2 border-indigo-600 text-indigo-600 transition-all";
+        btnCliente.classList.remove('active');
+        btnPerfil.classList.add('active');
     }
+    // Re-trigger animation
+    const activePanel = tab === 'cliente' ? tabCliente : tabPerfil;
+    activePanel.style.animation = 'none';
+    activePanel.offsetHeight; // reflow
+    activePanel.style.animation = '';
 }
 
 function triggerClientChange() {
@@ -102,11 +270,10 @@ function triggerClientChange() {
     }
 }
 
-// Configurar as URLs dinamicamente ao carregar a página
 document.addEventListener("DOMContentLoaded", function() {
     const selectCliente = document.getElementById('select-cliente');
     const mesRefInput = document.getElementById('select-mes-ref');
-    
+
     selectCliente.addEventListener('change', function() {
         if (!this.value) return;
         const url = `/ferramentas/diagnostico/cliente/${this.value}?mes_ref=${encodeURIComponent(mesRefInput.value || '')}`;
@@ -119,12 +286,12 @@ document.addEventListener("DOMContentLoaded", function() {
         const url = `/ferramentas/diagnostico/perfil/${encodeURIComponent(this.value)}`;
         htmx.ajax('GET', url, {target: '#resultado-perfil'});
     });
-    
-    // Suportar abertura direta via query params se houver
+
+    // Suportar abertura direta via query params
     const urlParams = new URLSearchParams(window.location.search);
     const clienteId = urlParams.get('cliente_id');
     const mesRef = urlParams.get('mes_ref');
-    
+
     if (clienteId) {
         if (mesRef) {
             mesRefInput.value = mesRef;
@@ -133,5 +300,17 @@ document.addEventListener("DOMContentLoaded", function() {
         selectCliente.dispatchEvent(new Event('change'));
     }
 });
+
+/* ═══ Shared: Filtro de tabelas e listas (usado nos dois partials) ═══ */
+function filterTable(input, containerId) {
+    const filter = input.value.toLowerCase();
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const items = container.querySelectorAll('tr, label.diag-item-row');
+    items.forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.style.display = text.includes(filter) ? '' : 'none';
+    });
+}
 </script>
 {% endblock %}

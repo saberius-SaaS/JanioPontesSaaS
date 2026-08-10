@@ -1,91 +1,187 @@
-<div class="card-premium p-6">
-    <h4 class="font-bold text-jp-navy text-sm mb-4 border-b border-slate-100 pb-2">
-        <i class="fa-solid fa-tag mr-2 text-indigo-400"></i> Gerenciar Vínculos do Perfil: <span class="text-indigo-600 font-extrabold">{{ perfil_nome }}</span>
-    </h4>
-    
-    <form hx-post="/ferramentas/diagnostico/perfil/salvar" hx-target="#resultado-perfil">
-        <input type="hidden" name="perfil_nome" value="{{ perfil_nome }}">
-        
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+<!-- ═══════════ DIAGNÓSTICO PERFIL — RESULTADO PREMIUM ═══════════ -->
+<style>
+    .diag-perfil-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        overflow: hidden;
+    }
+    .diag-perfil-card:hover {
+        box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05);
+        border-color: #e9d5ff;
+    }
+    .diag-badge-count {
+        background: linear-gradient(135deg, #f3e8ff, #faf5ff);
+        color: #6b21a8;
+        border: 1px solid #e9d5ff;
+        font-size: 0.65rem;
+        font-weight: 700;
+        padding: 0.15rem 0.5rem;
+        border-radius: 12px;
+    }
+    .diag-list-container {
+        background: #fdfdfd;
+        border: 1px solid #f1f5f9;
+        border-radius: 12px;
+        transition: border-color 0.2s ease;
+    }
+    .diag-list-container:focus-within {
+        border-color: #c084fc;
+    }
+    .diag-item-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.6rem 0.75rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .diag-item-row:hover {
+        background: #f3e8ff/30;
+    }
+    .diag-item-checkbox {
+        color: #a855f7;
+        border-color: #cbd5e1;
+        transition: all 0.2s ease;
+    }
+    .diag-item-checkbox:checked {
+        background-color: #a855f7;
+        border-color: #a855f7;
+    }
+</style>
+
+{% set count_regras = regras_vinculadas|length %}
+{% set count_clientes = clientes_vinculados|length %}
+
+<div class="diag-result-anim">
+    <div class="diag-perfil-card p-5 lg:p-6">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-100 pb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center text-purple-600">
+                    <i class="fa-solid fa-tags text-sm"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-jp-navy text-sm leading-tight">
+                        Vínculos do Perfil: <span class="text-purple-600 font-extrabold">{{ perfil_nome }}</span>
+                    </h4>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Gerencie quais regras de obrigações e clientes estão associados a este perfil.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="diag-badge-count"><i class="fa-solid fa-code-fork mr-1"></i> {{ count_regras }} Regras</span>
+                <span class="diag-badge-count"><i class="fa-solid fa-users mr-1"></i> {{ count_clientes }} Clientes</span>
+            </div>
+        </div>
+
+        <form hx-post="/ferramentas/diagnostico/perfil/salvar" hx-target="#resultado-perfil" class="space-y-6">
+            <input type="hidden" name="perfil_nome" value="{{ perfil_nome }}">
             
-            <!-- Coluna 1: Regras (Obrigações) -->
-            <div class="space-y-4">
-                <div>
-                    <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"><i class="fa-solid fa-code-fork mr-1 text-slate-400"></i> Regras de Obrigações Associadas</h5>
-                    <p class="text-[10px] text-slate-400">Selecione quais regras devem ser disparadas para clientes com este perfil.</p>
-                </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 
-                <div class="space-y-2 max-h-96 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-slate-100">
-                    <span class="block text-[9px] uppercase font-bold text-slate-400 mb-2">Regras Vinculadas</span>
-                    {% for r in regras_vinculadas %}
-                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
-                        <input type="checkbox" name="regras_ids" value="{{ r.id }}" checked
-                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                <!-- Coluna 1: Regras (Obrigações) -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
                         <div>
-                            <span class="text-xs text-slate-800 font-bold block">{{ r.obrigacao }}</span>
-                            <span class="text-[9px] text-slate-500 block">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
+                            <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                                <i class="fa-solid fa-code-fork text-slate-400"></i> Regras de Obrigações
+                            </h5>
                         </div>
-                    </label>
-                    {% endfor %}
+                        <div class="relative w-40">
+                            <i class="fa-solid fa-search absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none"></i>
+                            <input type="text" placeholder="Filtrar regras..."
+                                   class="diag-filter-input"
+                                   oninput="filterTable(this, 'regras-perfil-list')">
+                        </div>
+                    </div>
                     
-                    {% if regras_outras %}
-                    <span class="block text-[9px] uppercase font-bold text-slate-400 mt-4 mb-2">Outras Regras Disponíveis</span>
-                    {% for r in regras_outras %}
-                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
-                        <input type="checkbox" name="regras_ids" value="{{ r.id }}"
-                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                        <div>
-                            <span class="text-xs text-slate-600 font-medium block">{{ r.obrigacao }}</span>
-                            <span class="text-[9px] text-slate-500 block">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
-                        </div>
-                    </label>
-                    {% endfor %}
-                    {% endif %}
+                    <div id="regras-perfil-list" class="diag-list-container max-h-[380px] overflow-y-auto p-2 space-y-1">
+                        {% if regras_vinculadas %}
+                        <div class="text-[9px] uppercase font-bold text-purple-600 px-2 py-1 tracking-wider">Vinculadas</div>
+                        {% for r in regras_vinculadas %}
+                        <label class="diag-item-row hover:bg-purple-50/20">
+                            <input type="checkbox" name="regras_ids" value="{{ r.id }}" checked
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                            <div class="leading-tight">
+                                <span class="text-xs text-slate-800 font-bold block">{{ r.obrigacao }}</span>
+                                <span class="text-[9px] text-slate-500">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
+                            </div>
+                        </label>
+                        {% endfor %}
+                        {% endif %}
+                        
+                        {% if regras_outras %}
+                        <div class="text-[9px] uppercase font-bold text-slate-400 px-2 py-2 border-t border-slate-100 tracking-wider">Outras Disponíveis</div>
+                        {% for r in regras_outras %}
+                        <label class="diag-item-row hover:bg-slate-50">
+                            <input type="checkbox" name="regras_ids" value="{{ r.id }}"
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                            <div class="leading-tight">
+                                <span class="text-xs text-slate-700 font-semibold block">{{ r.obrigacao }}</span>
+                                <span class="text-[9px] text-slate-500">Regime: {{ r.regime }} | Depto: {{ r.departamento }}</span>
+                            </div>
+                        </label>
+                        {% endfor %}
+                        {% endif %}
+                    </div>
                 </div>
+
+                <!-- Coluna 2: Clientes -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                                <i class="fa-solid fa-users text-slate-400"></i> Clientes
+                            </h5>
+                        </div>
+                        <div class="relative w-40">
+                            <i class="fa-solid fa-search absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none"></i>
+                            <input type="text" placeholder="Filtrar clientes..."
+                                   class="diag-filter-input"
+                                   oninput="filterTable(this, 'clientes-perfil-list')">
+                        </div>
+                    </div>
+                    
+                    <div id="clientes-perfil-list" class="diag-list-container max-h-[380px] overflow-y-auto p-2 space-y-1">
+                        {% if clientes_vinculados %}
+                        <div class="text-[9px] uppercase font-bold text-purple-600 px-2 py-1 tracking-wider">Vinculados</div>
+                        {% for c in clientes_vinculados %}
+                        <label class="diag-item-row hover:bg-purple-50/20">
+                            <input type="checkbox" name="clientes_ids" value="{{ c.id }}" checked
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                            <div class="leading-tight">
+                                <span class="text-xs text-slate-800 font-bold block">{{ c.cliente }}</span>
+                                <span class="text-[9px] text-slate-500">Regime: {{ c.regime or 'Não informado' }}</span>
+                            </div>
+                        </label>
+                        {% endfor %}
+                        {% endif %}
+                        
+                        {% if clientes_outros %}
+                        <div class="text-[9px] uppercase font-bold text-slate-400 px-2 py-2 border-t border-slate-100 tracking-wider">Outros Clientes</div>
+                        {% for c in clientes_outros %}
+                        <label class="diag-item-row hover:bg-slate-50">
+                            <input type="checkbox" name="clientes_ids" value="{{ c.id }}"
+                                   class="diag-item-checkbox form-checkbox h-4 w-4 rounded border-slate-300 focus:ring-purple-400">
+                            <div class="leading-tight">
+                                <span class="text-xs text-slate-700 font-semibold block">{{ c.cliente }}</span>
+                                <span class="text-[9px] text-slate-500">Regime: {{ c.regime or 'Não informado' }}</span>
+                            </div>
+                        </label>
+                        {% endfor %}
+                        {% endif %}
+                    </div>
+                </div>
+
             </div>
 
-            <!-- Coluna 2: Clientes -->
-            <div class="space-y-4">
-                <div>
-                    <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"><i class="fa-solid fa-users mr-1 text-slate-400"></i> Clientes Associados</h5>
-                    <p class="text-[10px] text-slate-400">Selecione quais clientes devem herdar as regras deste perfil.</p>
-                </div>
-                
-                <div class="space-y-2 max-h-96 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-slate-100">
-                    <span class="block text-[9px] uppercase font-bold text-slate-400 mb-2">Clientes Vinculados</span>
-                    {% for c in clientes_vinculados %}
-                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
-                        <input type="checkbox" name="clientes_ids" value="{{ c.id }}" checked
-                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                        <div>
-                            <span class="text-xs text-slate-800 font-bold block">{{ c.cliente }}</span>
-                            <span class="text-[9px] text-slate-500 block">Regime: {{ c.regime or 'Não informado' }}</span>
-                        </div>
-                    </label>
-                    {% endfor %}
-                    
-                    {% if clientes_outros %}
-                    <span class="block text-[9px] uppercase font-bold text-slate-400 mt-4 mb-2">Outros Clientes</span>
-                    {% for c in clientes_outros %}
-                    <label class="flex items-center gap-2 cursor-pointer p-1.5 hover:bg-slate-100 rounded transition-colors">
-                        <input type="checkbox" name="clientes_ids" value="{{ c.id }}"
-                               class="form-checkbox h-4 w-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-                        <div>
-                            <span class="text-xs text-slate-600 font-medium block">{{ c.cliente }}</span>
-                            <span class="text-[9px] text-slate-500 block">Regime: {{ c.regime or 'Não informado' }}</span>
-                        </div>
-                    </label>
-                    {% endfor %}
-                    {% endif %}
-                </div>
+            <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-sm hover:shadow-md transition-all text-xs flex items-center gap-2">
+                    <i class="fa-solid fa-floppy-disk"></i> Salvar Vínculos de Perfil
+                </button>
             </div>
-
-        </div>
-
-        <div class="flex justify-end gap-3 pt-6 mt-6 border-t border-slate-100">
-            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-6 rounded-xl shadow-md transition-all text-xs flex items-center gap-2">
-                <i class="fa-solid fa-floppy-disk"></i> Salvar Vínculos de Perfil
-            </button>
-        </div>
-    </form>
+        </form>
+    </div>
 </div>
