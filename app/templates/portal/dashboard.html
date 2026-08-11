@@ -71,7 +71,7 @@
         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <i class="fa-solid fa-search text-slate-400"></i>
         </div>
-        <input type="text" id="searchInput" placeholder="Buscar por documento ou protocolo..." 
+        <input type="text" id="searchInput" placeholder="Buscar por documento, protocolo ou competência..." 
                class="w-full bg-slate-50/50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow outline-none"
                onkeyup="filtrarDocumentos()">
     </div>
@@ -102,7 +102,7 @@
                          onclick="abrirVisualizador(this)"
                          data-id="{{ p.id }}" data-url="{{ p.first_url or '' }}" data-titulo="{{ p.obrigacao }}"
                          data-acao="{{ p.acao }}" data-mensagem="{{ p.mensagem | e }}" data-data="{{ p.data_obj.strftime('%d/%m/%Y') if p.data_obj else '' }}"
-                         data-nome="{{ p.obrigacao | lower }}" data-prot="{{ p.protocolo | lower }}"
+                         data-nome="{{ p.obrigacao | lower }}" data-prot="{{ p.protocolo | lower }}" data-competencia="{{ p.mes_ano | lower if p.mes_ano else '' }}"
                          data-links='{{ p.links | tojson }}' data-count="{{ p.links | length }}">
                         
                         <div class="flex justify-between items-start gap-2">
@@ -351,10 +351,11 @@ function filtrarDocumentos() {
         let grupoVisivel = false;
 
         itens.forEach(item => {
-            const nome = item.getAttribute('data-nome');
-            const prot = item.getAttribute('data-prot');
+            const nome = item.getAttribute('data-nome') || '';
+            const prot = item.getAttribute('data-prot') || '';
+            const comp = item.getAttribute('data-competencia') || '';
             
-            if (nome.includes(termo) || prot.includes(termo)) {
+            if (nome.includes(termo) || prot.includes(termo) || comp.includes(termo)) {
                 item.style.display = 'block';
                 grupoVisivel = true;
                 encontrouAlgum = true;
