@@ -169,7 +169,7 @@ form.addEventListener('submit', function(e) {
     if (tipo === 'texto' && isEmpty) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        alert('Por favor, escreva a mensagem do comunicado.');
+        showToast('Aviso', 'Por favor, escreva a mensagem do comunicado.', 'warning');
         return false;
     }
     document.getElementById('mensagem-hidden').value = html;

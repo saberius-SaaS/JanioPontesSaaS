@@ -128,15 +128,15 @@ async function salvarEditAvulsa(e) {
         });
         const data = await resp.json();
         if(data.success) {
-            alert('Tarefa atualizada com sucesso!');
+            showToast('Sucesso', 'Tarefa atualizada com sucesso!', 'success');
             window.location.reload();
         } else {
-            alert(data.message || 'Erro ao atualizar.');
+            showToast('Erro', data.message || 'Erro ao atualizar.', 'error');
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-save mr-1"></i> Salvar';
         }
     } catch(err) {
-        alert('Erro de conexão.');
+        showToast('Erro', 'Erro de conexão.', 'error');
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-save mr-1"></i> Salvar';
     }

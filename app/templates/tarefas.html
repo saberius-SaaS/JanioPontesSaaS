@@ -374,12 +374,12 @@ async function executarBaixaAdmin(tarefaId, btnEl) {
                 setTimeout(() => row.remove(), 500);
             }
         } else {
-            alert(data.message || data.detail || 'Erro ao processar baixa.');
+            showToast('Erro', data.message || data.detail || 'Erro ao processar baixa.', 'error');
             btnEl.disabled = false;
             btnEl.innerHTML = '<i class="fa-solid fa-stamp"></i> Baixa';
         }
     } catch (err) {
-        alert('Erro de conexão: ' + err.message);
+        showToast('Erro', 'Erro de conexão: ' + err.message, 'error');
         btnEl.disabled = false;
         btnEl.innerHTML = '<i class="fa-solid fa-stamp"></i> Baixa';
     }
@@ -423,15 +423,15 @@ async function salvarEditAvulsa(e) {
         });
         const data = await resp.json();
         if(data.success) {
-            alert('Tarefa atualizada com sucesso! A página será recarregada.');
+            showToast('Sucesso', 'Tarefa atualizada com sucesso! A página será recarregada.', 'success');
             window.location.reload();
         } else {
-            alert(data.message || 'Erro ao atualizar.');
+            showToast('Erro', data.message || 'Erro ao atualizar.', 'error');
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-save mr-1"></i> Salvar';
         }
     } catch(err) {
-        alert('Erro de conexão.');
+        showToast('Erro', 'Erro de conexão.', 'error');
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-save mr-1"></i> Salvar';
     }
