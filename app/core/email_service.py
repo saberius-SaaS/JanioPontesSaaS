@@ -42,12 +42,14 @@ class EmailService:
         # Cria uma nova instância a cada chamada para garantir thread-safety em chamadas async
         return build('gmail', 'v1', credentials=delegated_credentials)
 
-    def _build_message(self, para: str, assunto: str, corpo_html: str, anexos: list = None, imagens_inline: list = None) -> dict:
+    def _build_message(self, para: str, assunto: str, corpo_html: str, anexos: list = None, imagens_inline: list = None, reply_to: str = None) -> dict:
         """Monta o objeto EmailMessage codificado em base64 para a Gmail API."""
         message = EmailMessage()
         message['To'] = para
         message['From'] = f"Janio Pontes <{GMAIL_SENDER_ADDRESS}>"
         message['Subject'] = assunto
+        if reply_to:
+            message['Reply-To'] = reply_to
 
         message.set_content("Por favor, ative a visualização em HTML para ler esta mensagem.")
         message.add_alternative(corpo_html, subtype='html')
@@ -71,7 +73,7 @@ class EmailService:
         encoded = base64.urlsafe_b64encode(message.as_bytes()).decode()
         return {'raw': encoded}
 
-    async def enviar_email(self, para: str, assunto: str, corpo_html: str, anexos: list = None, imagens_inline: list = None) -> bool:
+    async def enviar_email(self, para: str, assunto: str, corpo_html: str, anexos: list = None, imagens_inline: list = None, reply_to: str = None) -> bool:
         """
         Envia um e-mail.
         Em modo 'mock', apenas loga no console.
@@ -79,21 +81,21 @@ class EmailService:
         Em modo 'production', usa a Gmail API de verdade enviando para o cliente real.
         """
         if EMAIL_MODE == "mock":
-            logger.info(f"[MOCK EMAIL] Para: {para} | Assunto: {assunto}")
-            print(f"[MOCK EMAIL] Para: {para} | Assunto: {assunto}")
+            logger.info(f"[MOCK EMAIL] Para: {para} | Assunto: {assunto} | Reply-To: {reply_to}")
+            print(f"[MOCK EMAIL] Para: {para} | Assunto: {assunto} | Reply-To: {reply_to}")
             return True
             
         destino_final = para
         if EMAIL_MODE == "intercept":
             assunto = f"[INTERCEPTADO de {para}] {assunto}"
             destino_final = EMAIL_INTERCEPT_ADDRESS
-            corpo_html = f"<div style='background-color:#fff3cd; padding:10px; border:1px solid #ffe69c; color:#664d03; margin-bottom:20px; border-radius:5px;'><strong>Modo de Interceptação de Teste (Homologação)</strong><br>Este e-mail seria enviado originalmente para: <b>{para}</b></div>" + corpo_html
+            corpo_html = f"<div style='background-color:#fff3cd; padding:10px; border:1px solid #ffe69c; color:#664d03; margin-bottom:20px; border-radius:5px;'><strong>Modo de Interceptação de Teste (Homologação)</strong><br>Este e-mail seria enviado originalmente para: <b>{para}</b><br>Reply-To configurado: <b>{reply_to}</b></div>" + corpo_html
 
         try:
             service = self._get_service()
-            body = self._build_message(destino_final, assunto, corpo_html, anexos, imagens_inline)
+            body = self._build_message(destino_final, assunto, corpo_html, anexos, imagens_inline, reply_to)
             service.users().messages().send(userId='me', body=body).execute()
-            logger.info(f"[EMAIL ENVIADO] Para: {destino_final} | Assunto: {assunto} | Anexos: {len(anexos) if anexos else 0}")
+            logger.info(f"[EMAIL ENVIADO] Para: {destino_final} | Assunto: {assunto} | Reply-To: {reply_to} | Anexos: {len(anexos) if anexos else 0}")
             return True
         except Exception as e:
             logger.error(f"[EMAIL ERRO] Para: {para} | Erro: {str(e)}")

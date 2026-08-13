@@ -97,7 +97,8 @@ def registrar_protocolo(db: Session, tenant_id: str, tarefa, protocolo: str,
 async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str, 
                                       responsavel_nome: str, justificativa: str = None,
                                       links_documentos: list = None,
-                                      cliente_tem_portal: bool = False):
+                                      cliente_tem_portal: bool = False,
+                                      reply_to: str = None):
     """Envia email de notificação ao cliente sobre entrega concluída."""
     assunto = f"[Protocolo {protocolo}] {tarefa.obrigacao} - {tarefa.cliente}"
     
@@ -172,7 +173,7 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
     </div>
     """
     
-    await email_service.enviar_email(email_destino, assunto, corpo)
+    await email_service.enviar_email(email_destino, assunto, corpo, reply_to=reply_to)
 
 
 async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo: str, email_destino: str,
@@ -214,7 +215,8 @@ async def notificar_cliente_canal(db: Session, tenant_id: str, tarefa, protocolo
                     responsavel_nome,
                     justificativa=justificativa,
                     links_documentos=links_documentos,
-                    cliente_tem_portal=tem_portal
+                    cliente_tem_portal=tem_portal,
+                    reply_to=agent_email
                 )
                 logger.warning(f"[NOTIFICACAO] E-mail enviado com sucesso para {email_destino}")
         except Exception as e:
