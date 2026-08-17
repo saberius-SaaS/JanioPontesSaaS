@@ -63,8 +63,7 @@ async def criar_justificativa(
     tarefa_id = tarefa_ativa.id if tarefa_ativa else None
     
     # Processar uploads de arquivos se fornecidos
-    form = await request.form()
-    lista_arquivos = form.getlist("arquivos") if "arquivos" in form else (arquivos or [])
+    lista_arquivos = arquivos or []
     
     links_gerados = []
     for arq in lista_arquivos:
