@@ -90,7 +90,6 @@ async def create_balancete(
 
     novo_balancete = BalanceteAnalise(
         tenant_id=current_user.tenant_id,
-        cliente=cliente,
         cliente_id=cliente_id,
         mes_ano=mes_ano,
         receita_bruta=receita_bruta,
