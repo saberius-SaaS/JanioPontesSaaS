@@ -386,7 +386,8 @@ async def list_revisoes(request: Request, db: Session = Depends(get_db), current
         
         # Extrair URLs
         base_link = re.sub(r'\[.*?\]', '', link).strip()
-        t.arquivos_anexos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
+        import urllib.parse
+        t.arquivos_anexos = [f"/solicitacoes/download?url={urllib.parse.quote(l.strip())}" for l in base_link.split(' | ') if l.strip().startswith('http')]
         
         revisoes.append(t)
         
@@ -420,7 +421,8 @@ async def list_revisoes(request: Request, db: Session = Depends(get_db), current
         obs_match = re.search(r'\[(.*?)\]', link)
         p.justificativa = obs_match.group(1) if obs_match else ""
         base_link = re.sub(r'\[.*?\]', '', link).strip()
-        p.arquivos_anexos = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
+        import urllib.parse
+        p.arquivos_anexos = [f"/solicitacoes/download?url={urllib.parse.quote(l.strip())}" for l in base_link.split(' | ') if l.strip().startswith('http')]
         p.mes_ano_ref = t_mes or h_mes or "N/A"
         p.notas_html = h_notas or t_notas or ""
         

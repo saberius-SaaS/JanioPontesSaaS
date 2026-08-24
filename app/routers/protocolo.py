@@ -364,9 +364,12 @@ async def abrir_arquivo_protocolo(
         info = protocolo.link_arquivo or "Nenhum arquivo anexado"
         return JSONResponse(content={"tipo": "info", "conteudo": info})
     
-    if len(links) == 1:
+    from app.core.storage_service import storage_service
+    refreshed_links = [storage_service.refresh_signed_url(l) for l in links]
+    
+    if len(refreshed_links) == 1:
         # Retorna o link para o front abrir, evitando erro de CORS no fetch se fosse RedirectResponse
-        return JSONResponse(content={"tipo": "unico", "link": links[0]})
+        return JSONResponse(content={"tipo": "unico", "link": refreshed_links[0]})
     
     # Múltiplos arquivos - retorna JSON para o front tratar
-    return JSONResponse(content={"tipo": "multiplos", "links": links})
+    return JSONResponse(content={"tipo": "multiplos", "links": refreshed_links})

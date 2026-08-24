@@ -61,7 +61,8 @@ async def list_historico(
         urls = []
         base_link = re.sub(r'\[(.*?)\]', '', link).strip()
         if base_link:
-            urls = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
+            import urllib.parse
+            urls = [f"/solicitacoes/download?url={urllib.parse.quote(l.strip())}" for l in base_link.split(' | ') if l.strip().startswith('http')]
             
         # Extrai mensagens ou justificativas (ex: [COMUNICADO: texto], [ARQUIVADO: justificativa])
         obs_match = re.search(r'\[(.*?)\]', link)
