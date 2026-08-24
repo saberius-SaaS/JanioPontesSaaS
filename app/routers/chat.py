@@ -59,7 +59,6 @@ async def chat_cfo(
     if not sessao:
         sessao = SessaoChatCFO(
             tenant_id=tenant_id,
-            cliente=cliente_nome,
             cliente_id=cliente_id,
             email_usuario=email_usuario
         )
