@@ -43,3 +43,7 @@ Fluxo: `deploy.ps1` -> testes locais -> git push -> `gcloud run deploy --source 
 - **Entry point**: `app/main.py` → `app.main:app`
 - **Este projeto é PRODUÇÃO**. DB via unix socket (`/cloudsql/...`), `EMAIL_MODE=production`, `ENVIRONMENT=production`.
 - **Regra Absoluta de Banco (ATENÇÃO IA)**: O ambiente local (seu workspace) ESTÁ conectado ao banco do Google Cloud (Produção). **NÃO EXISTE banco de dados local com dados**. Devido à política de segurança (Row-Level Security - RLS), qualquer script Python ou query direta que você executar retornará 0 resultados se não injetar a permissão. Você DEVE obrigatoriamente incluir `db.execute(text("SET LOCAL app.bypass_rls = 'on';"))` antes de qualquer `db.query()` em scripts utilitários.
+
+## 🛑 EVITAR POLLING E ESPERA ATIVA (TOKEN SAVER)
+- **Não agende timers para esperar**: É proibido realizar loops de espera com `schedule` ou chamadas repetidas de `status` para aguardar tarefas em background (como `pytest` ou `pip install`).
+- **Retorno Imediato**: Assim que lançar um comando demorado, se não houver outras tarefas pendentes, encerre o turno e deixe o sistema notificar de forma passiva quando o processo for finalizado. Isso economiza context window e tokens.

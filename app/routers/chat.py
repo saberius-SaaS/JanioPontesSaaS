@@ -20,7 +20,6 @@ async def chat_cfo(
     if not mensagem:
         raise HTTPException(status_code=400, detail="Mensagem vazia")
 
-    cliente_nome = cliente_data["cliente"]
     tenant_id = cliente_data["tenant_id"]
     email_usuario = cliente_data.get("email_usuario", "")
 

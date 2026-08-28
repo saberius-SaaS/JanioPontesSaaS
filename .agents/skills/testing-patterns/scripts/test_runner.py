@@ -70,8 +70,20 @@ def detect_test_framework(project_path: Path) -> dict:
     if (project_path / "pyproject.toml").exists() or (project_path / "requirements.txt").exists():
         result["type"] = "python"
         result["framework"] = "pytest"
-        result["cmd"] = ["python", "-m", "pytest", "-v"]
-        result["coverage_cmd"] = ["python", "-m", "pytest", "--cov", "--cov-report=term-missing"]
+        
+        # Use venv python if present in Windows/Unix
+        venv_python_win = project_path / "venv" / "Scripts" / "python.exe"
+        venv_python_unix = project_path / "venv" / "bin" / "python"
+        
+        if venv_python_win.exists():
+            python_cmd = str(venv_python_win)
+        elif venv_python_unix.exists():
+            python_cmd = str(venv_python_unix)
+        else:
+            python_cmd = "python"
+            
+        result["cmd"] = [python_cmd, "-m", "pytest", "-v"]
+        result["coverage_cmd"] = [python_cmd, "-m", "pytest", "--cov", "--cov-report=term-missing"]
     
     return result
 
