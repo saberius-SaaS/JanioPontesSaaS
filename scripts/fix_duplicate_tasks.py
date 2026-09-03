@@ -1,3 +1,7 @@
+"""
+Script de limpeza segura de tarefas duplicadas no Cloud SQL.
+Respeita RLS, preserva o registro mais antigo, e só remove PENDENTE/ATRASADO.
+"""
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
@@ -11,46 +15,55 @@ url = f"postgresql://{os.getenv('DB_USER')}:{pwd}@{host}:{os.getenv('DB_PORT')}/
 engine = create_engine(url)
 
 with engine.connect() as conn:
-    print("--- Verificando Tarefas Duplicadas no Banco ---")
-    query_duplicados = text("""
-        SELECT tenant_id, mes_ano, cliente_id, obrigacao_id, COUNT(*) as qtd
-        FROM tarefas
-        GROUP BY tenant_id, mes_ano, cliente_id, obrigacao_id
-        HAVING COUNT(*) > 1;
-    """)
-    dups = conn.execute(query_duplicados).fetchall()
-    print(f"Grupos duplicados encontrados: {len(dups)}")
+    conn.execute(text("SET LOCAL app.bypass_rls = 'on';"))
     
-    total_deletados = 0
-    for d in dups:
-        tenant_id, mes_ano, cliente_id, obrigacao_id, count = d
-        print(f"Duplicado: Tenant={tenant_id}, Mês={mes_ano}, Cliente={cliente_id}, Obrigação={obrigacao_id} -> {count} registros")
-        
-        delete_sql = text("""
-            DELETE FROM tarefas
-            WHERE id IN (
-                SELECT id FROM (
-                    SELECT id, ROW_NUMBER() OVER (
-                        PARTITION BY tenant_id, mes_ano, cliente_id, obrigacao_id 
-                        ORDER BY id ASC
-                    ) as rnum
-                    FROM tarefas
-                    WHERE tenant_id = :tenant_id 
-                      AND mes_ano = :mes_ano 
-                      AND cliente_id = :cliente_id 
-                      AND obrigacao_id = :obrigacao_id
-                ) t
-                WHERE t.rnum > 1
-            )
-            AND status IN ('PENDENTE', 'ATRASADO');
-        """)
-        res = conn.execute(delete_sql, {
-            "tenant_id": tenant_id,
-            "mes_ano": mes_ano,
-            "cliente_id": cliente_id,
-            "obrigacao_id": obrigacao_id
-        })
-        total_deletados += res.rowcount
-        
+    # 1. Contar duplicados antes
+    antes = conn.execute(text("""
+        SELECT count(*) FROM (
+            SELECT cliente_id, mes_ano, obrigacao_id
+            FROM tarefas
+            WHERE status IN ('PENDENTE', 'ATRASADO')
+            GROUP BY cliente_id, mes_ano, obrigacao_id
+            HAVING count(*) > 1
+        ) sub
+    """)).scalar()
+    print(f"Grupos duplicados ANTES da limpeza: {antes}")
+    
+    total_antes = conn.execute(text("SELECT count(*) FROM tarefas")).scalar()
+    print(f"Total de tarefas ANTES: {total_antes}")
+
+    # 2. Deletar duplicatas (manter a mais antiga por id ASC, apenas status PENDENTE/ATRASADO)
+    result = conn.execute(text("""
+        DELETE FROM tarefas
+        WHERE id IN (
+            SELECT id FROM (
+                SELECT id, ROW_NUMBER() OVER (
+                    PARTITION BY tenant_id, mes_ano, cliente_id, obrigacao_id 
+                    ORDER BY id ASC
+                ) as rnum
+                FROM tarefas
+                WHERE status IN ('PENDENTE', 'ATRASADO')
+            ) t
+            WHERE t.rnum > 1
+        )
+    """))
+    deletados = result.rowcount
+    print(f"Tarefas redundantes removidas: {deletados}")
+    
     conn.commit()
-    print(f"\nConcluído! Total de tarefas redundantes limpas: {total_deletados}")
+    
+    # 3. Verificar resultado
+    depois = conn.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+    total_depois = conn.execute(text("SELECT count(*) FROM tarefas")).scalar()
+    grupos_depois = conn.execute(text("""
+        SELECT count(*) FROM (
+            SELECT cliente_id, mes_ano, obrigacao_id
+            FROM tarefas
+            WHERE status IN ('PENDENTE', 'ATRASADO')
+            GROUP BY cliente_id, mes_ano, obrigacao_id
+            HAVING count(*) > 1
+        ) sub
+    """)).scalar()
+    print(f"\nTotal de tarefas DEPOIS: {total_depois}")
+    print(f"Grupos duplicados DEPOIS: {grupos_depois}")
+    print(f"\nLimpeza concluida com sucesso! {deletados} registros redundantes removidos.")

@@ -128,7 +128,7 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_
                 
                 dt_legal = calcular_data_complexa(inicio_mes, reg.vencimento_legal, reg.desloca, reg.antecipa_fds) if reg.vencimento_legal else dt_prazo
                 
-                chave_cache = (tenant_id, mes_ano_ref, str(cli.id), reg.obrigacao)
+                chave_cache = (tenant_id, mes_ano_ref, str(cli.id), str(reg.obrigacao_id))
                 if chave_cache in cache_inseridas:
                     continue
 
