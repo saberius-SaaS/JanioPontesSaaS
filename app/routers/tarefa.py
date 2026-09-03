@@ -449,11 +449,7 @@ async def list_revisoes(request: Request, db: Session = Depends(get_db), current
 async def list_tarefas(request: Request, db: Session = Depends(get_db), current_user: models.Usuario = Depends(require_login)):
     from sqlalchemy import or_
 
-    query = db.query(models.Tarefa, models.RegraObrigacao.revisao).outerjoin(
-        models.RegraObrigacao,
-        (models.RegraObrigacao.tenant_id == models.Tarefa.tenant_id) &
-        (models.RegraObrigacao.obrigacao_id == models.Tarefa.obrigacao_id)
-    ).filter(
+    query = db.query(models.Tarefa).filter(
         models.Tarefa.tenant_id == current_user.tenant_id,
         models.Tarefa.status.in_(['PENDENTE', 'ATRASADO'])
     )
@@ -482,11 +478,17 @@ async def list_tarefas(request: Request, db: Session = Depends(get_db), current_
 
     tarefas_raw = query.order_by(models.Tarefa.vencimento.asc()).limit(400).all()
     
+    # Mapear obrigações que exigem revisão para evitar duplicação por JOIN 1:N
+    regras_revisao = db.query(models.RegraObrigacao.obrigacao_id, models.RegraObrigacao.revisao).filter(
+        models.RegraObrigacao.tenant_id == current_user.tenant_id,
+        models.RegraObrigacao.status == 'ATIVO'
+    ).all()
+    revisao_map = {r[0]: str(r[1]).strip().upper() for r in regras_revisao if r[0] and r[1]}
+    
     tarefas = []
-    for t, rev in tarefas_raw:
-        # Mesmo flag do backend
-        is_revisao = (rev and str(rev).strip().upper() == 'S')
-        t.precisa_revisao_flag = 'S' if is_revisao else 'N'
+    for t in tarefas_raw:
+        rev = revisao_map.get(t.obrigacao_id)
+        t.precisa_revisao_flag = 'S' if rev == 'S' else 'N'
         tarefas.append(t)
     
     clientes = db.query(models.Cliente).filter(models.Cliente.tenant_id == current_user.tenant_id, models.Cliente.status == 'ATIVO').order_by(models.Cliente.cliente).all()
@@ -525,11 +527,7 @@ async def list_tarefas(request: Request, db: Session = Depends(get_db), current_
 async def pesquisa_tarefas(request: Request, q: str = "", db: Session = Depends(get_db), current_user: models.Usuario = Depends(require_login)):
     from sqlalchemy import or_
     
-    query = db.query(models.Tarefa, models.RegraObrigacao.revisao).outerjoin(
-        models.RegraObrigacao,
-        (models.RegraObrigacao.tenant_id == models.Tarefa.tenant_id) &
-        (models.RegraObrigacao.obrigacao_id == models.Tarefa.obrigacao_id)
-    ).outerjoin(
+    query = db.query(models.Tarefa).outerjoin(
         models.Cliente,
         (models.Cliente.tenant_id == models.Tarefa.tenant_id) &
         (models.Cliente.id == models.Tarefa.cliente_id)
@@ -567,10 +565,16 @@ async def pesquisa_tarefas(request: Request, q: str = "", db: Session = Depends(
 
     tarefas_raw = query.order_by(models.Tarefa.vencimento.asc()).limit(100).all()
     
+    regras_revisao = db.query(models.RegraObrigacao.obrigacao_id, models.RegraObrigacao.revisao).filter(
+        models.RegraObrigacao.tenant_id == current_user.tenant_id,
+        models.RegraObrigacao.status == 'ATIVO'
+    ).all()
+    revisao_map = {r[0]: str(r[1]).strip().upper() for r in regras_revisao if r[0] and r[1]}
+
     tarefas = []
-    for t, rev in tarefas_raw:
-        is_revisao = (rev and str(rev).strip().upper() == 'S')
-        t.precisa_revisao_flag = 'S' if is_revisao else 'N'
+    for t in tarefas_raw:
+        rev = revisao_map.get(t.obrigacao_id)
+        t.precisa_revisao_flag = 'S' if rev == 'S' else 'N'
         tarefas.append(t)
         
     return templates.TemplateResponse(request=request, name="partials/tarefas_list.html", context={
