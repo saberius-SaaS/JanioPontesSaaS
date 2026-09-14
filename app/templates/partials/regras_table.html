@@ -26,10 +26,17 @@
             {{ o.dia or '-' }}
         </td>
         <td class="py-3 px-4 text-sm text-slate-600">
-            {{ o.acao or '-' }}
+            <div class="flex items-center gap-1.5">
+                <span>{{ o.acao or '-' }}</span>
+                {% if o.exige_comprovante %}
+                <span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[9px] font-bold rounded" title="Exige Comprovante Interno">
+                    <i class="fa-solid fa-paperclip"></i> Recibo
+                </span>
+                {% endif %}
+            </div>
         </td>
         <td class="py-3 px-4 text-right">
-            <button onclick='abrirEdicaoObrigacao(JSON.parse(`{{ {"id": o.id|string, "obrigacao": o.obrigacao, "dia": o.dia, "departamento": o.departamento, "regime": o.regime, "acao": o.acao, "meses": o.meses, "tipos": o.tipos, "desloca": o.desloca, "vencimento_legal": o.vencimento_legal, "antecipa_fds": o.antecipa_fds, "grupo_regra": o.grupo_regra, "revisao": o.revisao, "status": o.status} | tojson | safe }}`))' class="text-slate-400 hover:text-indigo-600 transition-colors p-1" title="Editar">
+            <button onclick='abrirEdicaoObrigacao(JSON.parse(`{{ {"id": o.id|string, "obrigacao": o.obrigacao, "dia": o.dia, "departamento": o.departamento, "regime": o.regime, "acao": o.acao, "meses": o.meses, "tipos": o.tipos, "desloca": o.desloca, "vencimento_legal": o.vencimento_legal, "antecipa_fds": o.antecipa_fds, "grupo_regra": o.grupo_regra, "revisao": o.revisao, "status": o.status, "exige_comprovante": o.exige_comprovante} | tojson | safe }}`))' class="text-slate-400 hover:text-indigo-600 transition-colors p-1" title="Editar">
                 <i class="fa-solid fa-pen-to-square"></i>
             </button>
         </td>

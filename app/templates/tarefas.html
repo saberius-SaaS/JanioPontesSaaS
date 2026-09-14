@@ -520,8 +520,8 @@ async function enviarJustificativaAtraso() {
     }
 }
 
-function abrirModal(id, cliente, obrigacao, vencimento, acao, depto, mesAno, revisaoFlag, notasValidacao) {
-    tarefaAtual = { id, cliente, obrigacao, vencimento, acao: acao.toUpperCase(), depto, mesAno, revisaoFlag, notasValidacao };
+function abrirModal(id, cliente, obrigacao, vencimento, acao, depto, mesAno, revisaoFlag, notasValidacao, exigeComprovanteFlag) {
+    tarefaAtual = { id, cliente, obrigacao, vencimento, acao: acao.toUpperCase(), depto, mesAno, revisaoFlag, notasValidacao, exigeComprovanteFlag };
     
     document.getElementById('modalCliente').textContent = cliente;
     document.getElementById('modalObrigacao').textContent = obrigacao;
@@ -558,7 +558,7 @@ function abrirModal(id, cliente, obrigacao, vencimento, acao, depto, mesAno, rev
     // ENVIAR → arquivo opcional (exige justificativa se não enviar)
     // AUDITAR → arquivo obrigatório
     // COMUNICAR → campo de mensagem
-    // ARQUIVAR → justificativa simples (nota)
+    // ARQUIVAR → justificativa simples (nota) e comprovante se exigido
     areaJust.classList.add('hidden');
     areaCom.classList.add('hidden');
     areaUp.classList.add('hidden');
@@ -566,22 +566,26 @@ function abrirModal(id, cliente, obrigacao, vencimento, acao, depto, mesAno, rev
     if (acaoLabel.indexOf('ENVIAR') > -1) {
         areaUp.classList.remove('hidden');
         areaJust.classList.remove('hidden');
+        document.querySelector('#areaUpload label').innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-indigo-500"></i> Anexar Documento(s)';
     } else if (acaoLabel.indexOf('AUDITAR') > -1) {
         areaUp.classList.remove('hidden');
+        document.querySelector('#areaUpload label').innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-indigo-500"></i> Anexar Documento(s)';
     } else if (acaoLabel.indexOf('COMUNICAR') > -1) {
         areaCom.classList.remove('hidden');
         areaJust.classList.remove('hidden');
     } else if (acaoLabel.indexOf('ARQUIVAR') > -1) {
         areaJust.classList.remove('hidden');
         document.querySelector('#areaJustificativa label').innerHTML = '<i class="fa-solid fa-sticky-note mr-1 text-slate-500"></i> Anotação de Registro (opcional)';
+        if (exigeComprovanteFlag === 'S') {
+            areaUp.classList.remove('hidden');
+            document.querySelector('#areaUpload label').innerHTML = '<i class="fa-solid fa-paperclip mr-1 text-amber-600"></i> Anexar Comprovante/Recibo Interno (Obrigatório)';
+        }
     }
     
     // Regra de Revisão: Se estiver sujeita à revisão e usuário não for ADMIN
     if (tarefaAtual.revisaoFlag === 'S' && nivelUsuario !== 'ADMIN' && nivelUsuario !== 'MASTER') {
         areaUp.classList.remove('hidden');
         document.querySelector('#areaUpload label').innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-indigo-500"></i> Anexar Documento (Obrigatório p/ Revisão)';
-    } else {
-        document.querySelector('#areaUpload label').innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-indigo-500"></i> Anexar Documento(s)';
     }
 
     // Regra de Validação Dupla para competência futura

@@ -478,17 +478,23 @@ async def list_tarefas(request: Request, db: Session = Depends(get_db), current_
 
     tarefas_raw = query.order_by(models.Tarefa.vencimento.asc()).limit(400).all()
     
-    # Mapear obrigações que exigem revisão para evitar duplicação por JOIN 1:N
-    regras_revisao = db.query(models.RegraObrigacao.obrigacao_id, models.RegraObrigacao.revisao).filter(
+    # Mapear obrigações que exigem revisão e comprovante para evitar duplicação por JOIN 1:N
+    regras_db = db.query(
+        models.RegraObrigacao.obrigacao_id, 
+        models.RegraObrigacao.revisao, 
+        models.RegraObrigacao.exige_comprovante
+    ).filter(
         models.RegraObrigacao.tenant_id == current_user.tenant_id,
         models.RegraObrigacao.status == 'ATIVO'
     ).all()
-    revisao_map = {r[0]: str(r[1]).strip().upper() for r in regras_revisao if r[0] and r[1]}
+    revisao_map = {r[0]: str(r[1]).strip().upper() for r in regras_db if r[0] and r[1]}
+    comprovante_map = {r[0]: bool(r[2]) for r in regras_db if r[0]}
     
     tarefas = []
     for t in tarefas_raw:
         rev = revisao_map.get(t.obrigacao_id)
         t.precisa_revisao_flag = 'S' if rev == 'S' else 'N'
+        t.exige_comprovante_flag = 'S' if comprovante_map.get(t.obrigacao_id) else 'N'
         tarefas.append(t)
     
     clientes = db.query(models.Cliente).filter(models.Cliente.tenant_id == current_user.tenant_id, models.Cliente.status == 'ATIVO').order_by(models.Cliente.cliente).all()
@@ -565,16 +571,22 @@ async def pesquisa_tarefas(request: Request, q: str = "", db: Session = Depends(
 
     tarefas_raw = query.order_by(models.Tarefa.vencimento.asc()).limit(100).all()
     
-    regras_revisao = db.query(models.RegraObrigacao.obrigacao_id, models.RegraObrigacao.revisao).filter(
+    regras_db = db.query(
+        models.RegraObrigacao.obrigacao_id, 
+        models.RegraObrigacao.revisao,
+        models.RegraObrigacao.exige_comprovante
+    ).filter(
         models.RegraObrigacao.tenant_id == current_user.tenant_id,
         models.RegraObrigacao.status == 'ATIVO'
     ).all()
-    revisao_map = {r[0]: str(r[1]).strip().upper() for r in regras_revisao if r[0] and r[1]}
+    revisao_map = {r[0]: str(r[1]).strip().upper() for r in regras_db if r[0] and r[1]}
+    comprovante_map = {r[0]: bool(r[2]) for r in regras_db if r[0]}
 
     tarefas = []
     for t in tarefas_raw:
         rev = revisao_map.get(t.obrigacao_id)
         t.precisa_revisao_flag = 'S' if rev == 'S' else 'N'
+        t.exige_comprovante_flag = 'S' if comprovante_map.get(t.obrigacao_id) else 'N'
         tarefas.append(t)
         
     return templates.TemplateResponse(request=request, name="partials/tarefas_list.html", context={
@@ -808,6 +820,12 @@ async def finalizar_tarefa(
             "success": False, 
             "message": "Esta tarefa exige revisão. É obrigatório anexar o arquivo/documento para o revisor."
         })
+
+    if "ARQUIVAR" in acao and regra and getattr(regra, "exige_comprovante", False) and not links_gerados:
+        return JSONResponse(content={
+            "success": False,
+            "message": "Esta obrigação exige o anexo do comprovante/recibo interno para ser concluída."
+        })
         
     # Descrição do protocolo para registro
     link_arquivo = " | ".join(links_gerados) if links_gerados else ""
@@ -841,11 +859,13 @@ async def finalizar_tarefa(
     elif "ENVIAR" in acao and not links_gerados:
         deve_baixar = True
 
+    status_proto = "REVISAO" if precisa_revisao else ("INTERNO" if "ARQUIVAR" in acao else "ENVIADO")
+
     # Registra protocolo
     registrar_protocolo(
         db, current_user.tenant_id, tarefa, protocolo,
-        email_destino, link_arquivo, current_user.nome,
-        status_envio="REVISAO" if precisa_revisao else "ENVIADO",
+        email_destino if "ARQUIVAR" not in acao else "", link_arquivo, current_user.nome,
+        status_envio=status_proto,
         baixa_automatica=deve_baixar
     )
     

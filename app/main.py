@@ -132,9 +132,11 @@ def ensure_schema_updates():
                 conn.commit()
                 logger.info("[SCHEMA] Coluna 'regras_roteamento' adicionada à tabela 'clientes'.")
                 
-        # Migrações manuais para Controle Societário (Anotação e Vencimento nulo)
+        # Migrações manuais para Controle Societário e Obrigações
         with engine.connect() as conn:
             try:
+                conn.execute(text("ALTER TABLE obrigacoes ADD COLUMN IF NOT EXISTS exige_comprovante BOOLEAN DEFAULT FALSE;"))
+                conn.execute(text("ALTER TABLE regras_obrigacoes ADD COLUMN IF NOT EXISTS exige_comprovante BOOLEAN DEFAULT FALSE;"))
                 conn.execute(text("ALTER TABLE certificados_digitais ADD COLUMN IF NOT EXISTS anotacao TEXT;"))
                 
                 # Para cada tabela nova do societario

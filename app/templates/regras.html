@@ -135,6 +135,14 @@
                             <option value="N">Não (N)</option>
                         </select>
                     </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Exige Comprovante Interno?</label>
+                        <select name="exige_comprovante" class="glass-input w-full font-bold">
+                            <option value="false">Não (Opcional)</option>
+                            <option value="true" class="text-indigo-600">Sim (Obrigatório em ARQUIVAR)</option>
+                        </select>
+                    </div>
                     
                     <div class="col-span-1 md:col-span-2">
                         <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Grupo de Regra (Tag)</label>
@@ -186,6 +194,10 @@ function abrirEdicaoObrigacao(dados) {
             form.elements[campo].value = dados[campo] || '';
         }
     });
+
+    if(form.elements['exige_comprovante']) {
+        form.elements['exige_comprovante'].value = dados.exige_comprovante ? "true" : "false";
+    }
     
     document.getElementById('titulo-modal-obrigacao').innerHTML = '<i class="fa-solid fa-pen mr-2 text-indigo-400"></i> Editar Obrigação';
     document.getElementById('modal-nova-obrigacao').classList.remove('hidden');

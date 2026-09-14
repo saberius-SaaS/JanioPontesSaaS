@@ -68,6 +68,7 @@ async def create_obrigacao(
     grupo_regra: str = Form(None),
     revisao: str = Form(None),
     status: str = Form("ATIVO"),
+    exige_comprovante: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
 ):
@@ -93,7 +94,8 @@ async def create_obrigacao(
         antecipa_fds=antecipa_fds,
         grupo_regra=grupo_regra,
         revisao=revisao,
-        status=status
+        status=status,
+        exige_comprovante=exige_comprovante
     )
     db.add(nova_obrigacao)
     db.commit()
@@ -119,6 +121,7 @@ async def update_obrigacao(
     grupo_regra: str = Form(None),
     revisao: str = Form(None),
     status: str = Form("ATIVO"),
+    exige_comprovante: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
 ):
@@ -139,6 +142,7 @@ async def update_obrigacao(
     obj.grupo_regra = grupo_regra
     obj.revisao = revisao
     obj.status = status
+    obj.exige_comprovante = exige_comprovante
     db.commit()
 
     obrigacoes = db.query(models.RegraObrigacao).order_by(models.RegraObrigacao.obrigacao).limit(PAGE_SIZE).all()

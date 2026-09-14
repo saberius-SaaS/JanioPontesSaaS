@@ -2,7 +2,7 @@
 Modelo: Regras de Obrigações (regras que geram tarefas automaticamente)
 Mapeamento: DB_REGRAS (12+1 colunas)
 """
-from sqlalchemy import Column, Integer, String, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -33,3 +33,5 @@ class RegraObrigacao(TenantMixin, Base):
     # --- Coluna M (adicionada posteriormente) ---
     revisao = Column(String(10), nullable=True, comment="S/N — exige revisão do admin antes de finalizar")
     status = Column(String(20), nullable=False, default="ATIVO", comment="ATIVO ou INATIVO")
+    exige_comprovante = Column(Boolean, nullable=False, default=False, comment="Exige anexo de comprovante/recibo interno para tarefas ARQUIVAR")
+
