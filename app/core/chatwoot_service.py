@@ -50,12 +50,13 @@ class ChatwootService:
             "Accept": "application/json"
         }
 
-    async def _request(self, method: str, endpoint: str, data: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    async def _request(self, method: str, endpoint: str, data: Optional[Dict[str, Any]] = None, account_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
         if not self.api_token:
             logger.warning("Chatwoot API Token não configurado. Ignorando chamada.")
             return None
             
-        url = f"{self.base_url}/api/v1/accounts/{self.account_id}/{endpoint}"
+        acc_id = account_id or self.account_id
+        url = f"{self.base_url}/api/v1/accounts/{acc_id}/{endpoint}"
         
         async with httpx.AsyncClient() as client:
             try:
@@ -69,60 +70,65 @@ class ChatwootService:
                 logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
                 return None
 
-    async def get_or_create_contact(self, name: str, email: str, phone_number: Optional[str] = None) -> Optional[int]:
+    async def get_or_create_contact(self, name: str, email: str, phone_number: Optional[str] = None, account_id: Optional[int] = None, inbox_id: Optional[int] = None) -> Optional[int]:
         """
-        Busca um contato por telefone no Chatwoot e retorna seu ID.
+        Busca um contato por telefone no Chatwoot (em uma conta específica) e retorna seu ID.
         Valida que o telefone do contato encontrado corresponde ao esperado.
         Se não existir ou o telefone não bater, cria/atualiza o contato.
         """
         normalized_phone = _normalize_phone(phone_number) if phone_number else None
+        target_account = account_id or self.account_id
+        target_inbox = inbox_id or settings.CHATWOOT_INBOX_ID
         
         # 1. Buscar por telefone (prioridade) ou email
         search_query = normalized_phone or phone_number or email
         if search_query:
             safe_query = search_query.replace('+', '%2B') if search_query.startswith('+') else search_query
-            search_result = await self._request("GET", f"contacts/search?q={safe_query}")
+            search_result = await self._request("GET", f"contacts/search?q={safe_query}", account_id=target_account)
             if search_result and "payload" in search_result and search_result["payload"]:
                 # Validação estrita: o contato encontrado DEVE ter o telefone correto
                 for contact in search_result["payload"]:
                     contact_phone = contact.get("phone_number", "")
                     if normalized_phone and _phones_match(contact_phone, normalized_phone):
-                        logger.info(f"Contato encontrado com telefone correto: {contact.get('name')} (ID: {contact.get('id')})")
+                        logger.info(f"Contato encontrado com telefone correto na conta {target_account}: {contact.get('name')} (ID: {contact.get('id')})")
                         return contact.get("id")
                 
-                # Se encontrou por nome/email mas telefone não bate, atualizar o primeiro com o telefone correto
+                # Se encontrou por nome/email mas telefone não bate, avisar
                 if normalized_phone:
                     first_contact = search_result["payload"][0]
                     first_phone = first_contact.get("phone_number", "")
                     logger.warning(
-                        f"Contato '{first_contact.get('name')}' encontrado mas telefone diverge: "
+                        f"Contato '{first_contact.get('name')}' encontrado mas telefone diverge na conta {target_account}: "
                         f"esperado={normalized_phone}, encontrado={first_phone}. Criando novo contato."
                     )
 
         # 2. Criar novo contato com telefone normalizado
         contact_data = {
             "name": name,
-            "email": email,
+            "email": email or f"cliente_{normalized_phone or 'sem_email'}@janiopontes.com.br",
         }
         if normalized_phone:
             contact_data["phone_number"] = normalized_phone
         elif phone_number:
             contact_data["phone_number"] = phone_number
 
-        create_result = await self._request("POST", "contacts", {"inbox_id": settings.CHATWOOT_INBOX_ID, **contact_data})
+        create_result = await self._request("POST", "contacts", {"inbox_id": target_inbox, **contact_data}, account_id=target_account)
         if create_result and "payload" in create_result and create_result["payload"].get("contact"):
             new_id = create_result["payload"]["contact"].get("id")
-            logger.info(f"Novo contato criado: {name} / {normalized_phone or phone_number} (ID: {new_id})")
+            logger.info(f"Novo contato criado na conta {target_account}: {name} / {normalized_phone or phone_number} (ID: {new_id})")
             return new_id
             
         return None
 
-    async def get_or_create_conversation(self, contact_id: int) -> Optional[int]:
+    async def get_or_create_conversation(self, contact_id: int, account_id: Optional[int] = None, inbox_id: Optional[int] = None) -> Optional[int]:
         """
-        Obtém ou cria uma conversa para o contato no inbox padrão.
+        Obtém ou cria uma conversa para o contato no inbox da conta solicitada.
         """
+        target_account = account_id or self.account_id
+        target_inbox = inbox_id or settings.CHATWOOT_INBOX_ID
+
         # Listar conversas do contato
-        conversations = await self._request("GET", f"contacts/{contact_id}/conversations")
+        conversations = await self._request("GET", f"contacts/{contact_id}/conversations", account_id=target_account)
         if conversations:
             payload_convs = []
             if "payload" in conversations:
@@ -131,22 +137,23 @@ class ChatwootService:
                 payload_convs = conversations["data"]["payload"]
                 
             if payload_convs:
-                # Retorna a conversa que pertence ao inbox correto (WhatsApp)
+                # Retorna a conversa que pertence ao inbox correto daquela conta
                 for conv in payload_convs:
-                    if conv.get("inbox_id") == settings.CHATWOOT_INBOX_ID:
+                    if conv.get("inbox_id") == target_inbox and conv.get("status") != "resolved":
                         return conv.get("id")
 
-        # Criar nova conversa no inbox correto
+        # Criar nova conversa no inbox correto da conta
         conv_data = {
-            "inbox_id": settings.CHATWOOT_INBOX_ID,
+            "inbox_id": target_inbox,
             "contact_id": contact_id,
             "status": "open"
         }
-        new_conv = await self._request("POST", "conversations", conv_data)
+        new_conv = await self._request("POST", "conversations", conv_data, account_id=target_account)
         if new_conv and new_conv.get("id"):
             return new_conv.get("id")
             
         return None
+
 
     async def send_message(self, conversation_id: int, content: str, agent_email: Optional[str] = None) -> bool:
         """

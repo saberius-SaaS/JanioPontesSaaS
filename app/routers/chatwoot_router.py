@@ -1,0 +1,94 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from typing import Optional
+import logging
+
+from app.core.config import settings
+from app.core.chatwoot_service import chatwoot_service
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/chatwoot", tags=["Chatwoot Routing"])
+
+
+class RouteAreaRequest(BaseModel):
+    telefone: str
+    nome: Optional[str] = "Cliente WhatsApp"
+    email: Optional[str] = None
+    area: str  # DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL
+    mensagem_inicial: Optional[str] = None
+
+
+@router.post("/rotear-area")
+async def rotear_area(payload: RouteAreaRequest):
+    """
+    Endpoint chamado pelo Typebot quando o cliente escolhe a área de atendimento.
+    Direciona a conversa para a Conta e Inbox do Chatwoot correspondentes.
+    """
+    area_key = payload.area.upper().strip()
+    
+    account_id = settings.CHATWOOT_AREA_ACCOUNTS.get(area_key)
+    inbox_id = settings.CHATWOOT_AREA_INBOXES.get(area_key)
+    
+    if not account_id:
+        logger.error(f"[ROTEAMENTO ERRO] Área inválida ou não configurada: '{payload.area}'")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Área '{payload.area}' é inválida. Áreas aceitas: {list(settings.CHATWOOT_AREA_ACCOUNTS.keys())}"
+        )
+
+    logger.info(f"[ROTEAMENTO] Iniciando direcionamento para a área {area_key} (Conta ID: {account_id}, Inbox ID: {inbox_id}) | Cliente: {payload.nome} ({payload.telefone})")
+
+    # 1. Obter ou criar contato na Conta da Área
+    contact_id = await chatwoot_service.get_or_create_contact(
+        name=payload.nome,
+        email=payload.email,
+        phone_number=payload.telefone,
+        account_id=account_id,
+        inbox_id=inbox_id
+    )
+
+    if not contact_id:
+        logger.error(f"[ROTEAMENTO ERRO] Falha ao criar/obter contato na conta {account_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao sincronizar contato na conta de destino do Chatwoot"
+        )
+
+    # 2. Criar/obter conversa na Conta da Área
+    conversation_id = await chatwoot_service.get_or_create_conversation(
+        contact_id=contact_id,
+        account_id=account_id,
+        inbox_id=inbox_id
+    )
+
+    if not conversation_id:
+        logger.error(f"[ROTEAMENTO ERRO] Falha ao criar conversa na conta {account_id} para contato {contact_id}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao abrir conversa na conta de destino do Chatwoot"
+        )
+
+    # 3. Enviar a mensagem inicial do cliente na conversa criada (se informada)
+    if payload.mensagem_inicial:
+        msg_payload = {
+            "content": payload.mensagem_inicial,
+            "message_type": "incoming",
+            "private": False
+        }
+        await chatwoot_service._request(
+            method="POST",
+            endpoint=f"conversations/{conversation_id}/messages",
+            data=msg_payload,
+            account_id=account_id
+        )
+
+    logger.info(f"[ROTEAMENTO SUCESSO] Conversa {conversation_id} aberta na Conta {account_id} ({area_key})")
+    
+    return {
+        "status": "success",
+        "area": area_key,
+        "account_id": account_id,
+        "inbox_id": inbox_id,
+        "contact_id": contact_id,
+        "conversation_id": conversation_id
+    }
