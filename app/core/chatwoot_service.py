@@ -112,7 +112,10 @@ class ChatwootService:
         elif phone_number:
             contact_data["phone_number"] = phone_number
 
-        create_result = await self._request("POST", "contacts", {"inbox_id": target_inbox, **contact_data}, account_id=target_account)
+        if inbox_id:
+            contact_data["inbox_id"] = inbox_id
+
+        create_result = await self._request("POST", "contacts", contact_data, account_id=target_account)
         if create_result and "payload" in create_result and create_result["payload"].get("contact"):
             new_id = create_result["payload"]["contact"].get("id")
             logger.info(f"Novo contato criado na conta {target_account}: {name} / {normalized_phone or phone_number} (ID: {new_id})")

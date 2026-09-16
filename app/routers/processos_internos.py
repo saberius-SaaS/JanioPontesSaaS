@@ -72,9 +72,9 @@ async def listar_processos_page(
     usuarios = db.query(models.Usuario).filter(models.Usuario.tenant_id == current_user.tenant_id, models.Usuario.ativo == True).order_by(models.Usuario.nome).all()
 
     return templates.TemplateResponse(
-        "processos_internos/index.html",
-        {
-            "request": request,
+        request=request,
+        name="processos_internos/index.html",
+        context={
             "user": current_user,
             "processos": processos,
             "clientes": clientes,
@@ -166,9 +166,9 @@ async def detalhe_processo_page(
     pode_finalizar = (processo.criado_por_id == current_user.id) or (current_user.nivel in ["ADMIN", "MASTER"])
 
     return templates.TemplateResponse(
-        "processos_internos/detalhe.html",
-        {
-            "request": request,
+        request=request,
+        name="processos_internos/detalhe.html",
+        context={
             "user": current_user,
             "processo": processo,
             "usuarios": usuarios,
