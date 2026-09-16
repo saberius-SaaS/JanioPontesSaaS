@@ -15,36 +15,17 @@ async def processar_transferencia_entre_contas(payload: dict):
     Detecta quando uma conversa recebe uma etiqueta 'transferir_[area]' e realiza
     a migração para a Conta do Chatwoot da área de destino.
     """
-    event_type = payload.get("event")
-    conversation = payload.get("conversation") or {}
+    conversation = payload.get("conversation", {})
+    labels = conversation.get("labels", []) or payload.get("labels", [])
     
-    # Extrair etiquetas (podem vir no payload raiz ou dentro de conversation, e podem ser strings ou dicts)
-    raw_labels = conversation.get("labels") or payload.get("labels") or payload.get("changed_attributes", [{}])[0].get("labels", {})
-    
-    # Se vier como dicionário {"previous_value": [...], "current_value": [...]}
-    if isinstance(raw_labels, dict):
-        raw_labels = raw_labels.get("current_value") or raw_labels.get("value") or []
-        
-    labels_list = []
-    if isinstance(raw_labels, list):
-        for item in raw_labels:
-            if isinstance(item, str):
-                labels_list.append(item)
-            elif isinstance(item, dict) and "title" in item:
-                labels_list.append(item.get("title"))
-            elif isinstance(item, dict) and "name" in item:
-                labels_list.append(item.get("name"))
-
     target_area = None
-    for label in labels_list:
-        if isinstance(label, str) and label.lower().startswith("transferir_"):
-            target_area = label.lower().replace("transferir_", "").upper().strip()
+    for label in labels:
+        if isinstance(label, str) and label.startswith("transferir_"):
+            target_area = label.replace("transferir_", "").upper().strip()
             break
             
     if not target_area or target_area not in settings.CHATWOOT_AREA_ACCOUNTS:
         return
-
-    logger.info(f"[TRANSFERÊNCIA WEBHOOK] Etiqueta de transferência detectada: 'transferir_{target_area.lower()}' (Evento: {event_type})")
 
     meta_account_id = settings.CHATWOOT_AREA_ACCOUNTS[target_area]
     meta_inbox_id = settings.CHATWOOT_AREA_INBOXES[target_area]
@@ -54,11 +35,10 @@ async def processar_transferencia_entre_contas(payload: dict):
     if current_account_id == meta_account_id:
         return
 
-    # Tenta obter telefone da conversa ou do remetente
-    sender = payload.get("sender") or conversation.get("meta", {}).get("sender") or {}
-    phone_number = sender.get("phone_number") or conversation.get("meta", {}).get("sender", {}).get("phone_number")
-    contact_name = sender.get("name") or "Cliente WhatsApp"
-    contact_email = sender.get("email")
+    meta_contact = conversation.get("meta", {}).get("sender", {})
+    phone_number = meta_contact.get("phone_number")
+    contact_name = meta_contact.get("name", "Cliente WhatsApp")
+    contact_email = meta_contact.get("email")
 
     if not phone_number:
         logger.warning(f"[TRANSFERÊNCIA AVISO] Impossível transferir conversa {conversation.get('id')}: telefone ausente.")
