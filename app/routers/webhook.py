@@ -156,10 +156,47 @@ async def processar_transferencia_entre_contas(payload: dict):
 from app.services.router_bot import classificar_mensagem_cliente, MENU_TEXT
 
 
+async def sincronizar_contato_entre_contas(payload: dict):
+    """Sincroniza contatos novos ou atualizados da conta principal para as demais contas"""
+    event_type = payload.get("event")
+    if event_type not in ("contact_created", "contact_updated"):
+        return
+
+    account_id = payload.get("account", {}).get("id") or payload.get("account_id")
+    main_account = settings.CHATWOOT_ACCOUNT_ID
+    
+    if account_id and account_id == main_account:
+        name = payload.get("name")
+        email = payload.get("email")
+        phone = payload.get("phone_number")
+        
+        if not name and not phone and not email:
+            return
+
+        all_accounts = list(set(settings.CHATWOOT_AREA_ACCOUNTS.values()))
+        target_accounts = [acc for acc in all_accounts if acc != main_account]
+        
+        logger.info(f"[SYNC CONTATO WEBHOOK] Replicando contato '{name}' ({phone or email}) para contas: {target_accounts}")
+        for target_acc in target_accounts:
+            try:
+                await chatwoot_service.get_or_create_contact(
+                    name=name or "Contato Sem Nome",
+                    email=email or "",
+                    phone_number=phone,
+                    account_id=target_acc
+                )
+            except Exception as e:
+                logger.error(f"[SYNC CONTATO ERRO] Falha ao replicar para conta #{target_acc}: {e}")
+
+
 async def processar_evento_chatwoot(payload: dict):
     """Processa o evento em background para liberar o webhook imediatamente"""
     event_type = payload.get("event")
     
+    # Sincronização em tempo real de contatos
+    if event_type in ("contact_created", "contact_updated"):
+        await sincronizar_contato_entre_contas(payload)
+
     # Verificação de transferência por etiquetas
     if event_type in ("conversation_updated", "message_created"):
         await processar_transferencia_entre_contas(payload)
