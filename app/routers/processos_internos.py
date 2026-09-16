@@ -68,7 +68,7 @@ async def listar_processos_page(
     # Filtra processos visíveis para o usuário atual (ABERTO ou RESTRITO permitido)
     processos = [p for p in todos_processos if usuario_tem_acesso_processo(p, current_user)]
 
-    clientes = db.query(models.Cliente).filter(models.Cliente.tenant_id == current_user.tenant_id).order_by(models.Cliente.nome_razao_social).all()
+    clientes = db.query(models.Cliente).filter(models.Cliente.tenant_id == current_user.tenant_id).order_by(models.Cliente.cliente).all()
     usuarios = db.query(models.Usuario).filter(models.Usuario.tenant_id == current_user.tenant_id, models.Usuario.ativo == True).order_by(models.Usuario.nome).all()
 
     return templates.TemplateResponse(

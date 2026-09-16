@@ -112,7 +112,7 @@
                     </td>
                     <td class="p-4">
                         {% if p.cliente %}
-                            <span class="font-medium text-slate-700 text-xs">{{ p.cliente.nome_razao_social }}</span>
+                            <span class="font-medium text-slate-700 text-xs">{{ p.cliente.cliente }}</span>
                         {% else %}
                             <span class="text-xs text-slate-400 italic">Geral (Interno)</span>
                         {% endif %}
@@ -184,7 +184,7 @@
                     <select name="cliente_id" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm">
                         <option value="">Nenhum (Processo 100% Interno)</option>
                         {% for c in clientes %}
-                        <option value="{{ c.id }}">{{ c.nome_razao_social }}</option>
+                        <option value="{{ c.id }}">{{ c.cliente }}</option>
                         {% endfor %}
                     </select>
                 </div>

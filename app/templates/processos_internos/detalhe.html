@@ -67,7 +67,7 @@
                 <div>
                     <span class="block text-xs font-semibold text-slate-500 uppercase">Cliente Vinculado</span>
                     <span class="font-medium text-slate-800">
-                        {{ processo.cliente.nome_razao_social if processo.cliente else 'Nenhum (100% Interno)' }}
+                        {{ processo.cliente.cliente if processo.cliente else 'Nenhum (100% Interno)' }}
                     </span>
                 </div>
 

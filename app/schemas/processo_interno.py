@@ -73,8 +73,8 @@ class ProcessoInternoUpdate(BaseModel):
 
 class ClienteSimpleOut(BaseModel):
     id: UUID
-    nome_razao_social: str
-    cnpj_cpf: Optional[str] = None
+    cliente: str
+    cnpj: Optional[str] = None
 
     class Config:
         from_attributes = True
