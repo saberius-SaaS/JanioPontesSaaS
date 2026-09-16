@@ -20,6 +20,7 @@ from app.models.balancete import BalanceteAnalise
 from app.models.chat_cfo import SessaoChatCFO, MensagemChatCFO
 from app.models.justificativa import TicketJustificativa
 from app.models.obrigacao import Obrigacao
+from app.models.processo_interno import ProcessoInterno, ProcessoAtuacao, PrioridadeProcesso, StatusProcesso, VisibilidadeProcesso
 
 __all__ = [
     "Base",
@@ -53,5 +54,12 @@ __all__ = [
     "SessaoChatCFO",
     "MensagemChatCFO",
     "TicketJustificativa",
-    "Obrigacao"
+    "Obrigacao",
+    "ProcessoInterno",
+    "ProcessoAtuacao",
+    "PrioridadeProcesso",
+    "StatusProcesso",
+    "VisibilidadeProcesso"
 ]
+
+

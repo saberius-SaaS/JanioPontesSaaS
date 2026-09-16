@@ -208,6 +208,33 @@ def ensure_schema_updates():
             logger.info("[SCHEMA] Tabela 'tickets_justificativa', colunas 'isento_penalidade' e RLS verificados/criados.")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao criar tabela tickets_justificativa: {e}")
+            
+        # Migração: Tabelas de Processos Internos
+        try:
+            from app.models.processo_interno import ProcessoInterno, ProcessoAtuacao
+            ProcessoInterno.__table__.create(engine, checkfirst=True)
+            ProcessoAtuacao.__table__.create(engine, checkfirst=True)
+            with engine.connect() as conn:
+                # Adicionar coluna visibilidade se a tabela já existia sem ela
+                conn.execute(text("ALTER TABLE processos_internos ADD COLUMN IF NOT EXISTS visibilidade VARCHAR(20) DEFAULT 'ABERTO';"))
+                for tbl in ["processos_internos", "processo_atuacoes"]:
+                    conn.execute(text(f"ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY;"))
+                    conn.execute(text(f"""
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_policies WHERE tablename = '{tbl}' AND policyname = 'tenant_isolation_policy'
+                        ) THEN
+                            CREATE POLICY tenant_isolation_policy ON {tbl}
+                            USING (tenant_id::text = current_setting('app.current_tenant', true) OR current_setting('app.bypass_rls', true) = 'on');
+                        END IF;
+                    END
+                    $$;
+                    """))
+                conn.commit()
+            logger.info("[SCHEMA] Tabelas 'processos_internos' e 'processo_atuacoes' com RLS verificados/criados.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas de processos internos: {e}")
                 
     except Exception as e:
         logger.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")
@@ -231,7 +258,8 @@ async def add_global_template_context_and_security(request: Request, call_next):
     return response
 
 # Inclusão de Rotas
-from app.routers import auth, cliente, regra, protocolo, webhook, scheduler, usuario, equipe, perfil, tarefa, historico, solicitacao, tipo_tarefa, workflow, compliance, portal, ferramentas, certificados, sobre, institucional, relatorio
+from app.routers import auth, cliente, regra, protocolo, webhook, scheduler, usuario, equipe, perfil, tarefa, historico, solicitacao, tipo_tarefa, workflow, compliance, portal, ferramentas, certificados, sobre, institucional, relatorio, processos_internos
+app.include_router(processos_internos.router, tags=["Processos Internos"])
 app.include_router(auth.router, tags=["Autenticação"])
 app.include_router(institucional.router, tags=["Institucional"])
 app.include_router(ferramentas.router, tags=["Ferramentas"])

@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block page_title %}Processo {{ processo.codigo }}{% endblock %}
+{% block hero_title %}{{ processo.codigo }} - {{ processo.titulo }}{% endblock %}
+{% block hero_subtitle %}Linha do Tempo de Atuações, Trâmites e Encaminhamentos{% endblock %}
+
+{% block content %}
+
+<!-- Botão Voltar -->
+<div class="mb-4">
+    <a href="/processos-internos" class="inline-flex items-center text-sm font-semibold text-slate-600 hover:text-indigo-600 transition">
+        <i class="fa-solid fa-arrow-left mr-2"></i> Voltar para a lista de processos
+    </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Coluna Esquerda: Informações Gerais do Processo -->
+    <div class="lg:col-span-1 space-y-6">
+        <div class="card-premium p-6">
+            <h3 class="text-xs uppercase font-bold text-slate-400 tracking-wider mb-4 border-b pb-2">Detalhes do Processo</h3>
+
+            <div class="space-y-4 text-sm">
+                <div>
+                    <span class="block text-xs font-semibold text-slate-500 uppercase">Código</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-lg font-extrabold text-indigo-600">{{ processo.codigo }}</span>
+                        {% if processo.visibilidade == 'RESTRITO' %}
+                            <span class="bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
+                                <i class="fa-solid fa-lock text-[9px]"></i> RESTRITO
+                            </span>
+                        {% else %}
+                            <span class="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
+                                <i class="fa-solid fa-globe text-[9px]"></i> ABERTO
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-500 uppercase">Status Atual</span>
+                    {% if processo.status == 'CONCLUIDO' %}
+                        <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded-md inline-block mt-1">Concluído</span>
+                    {% elif processo.status == 'CANCELADO' %}
+                        <span class="bg-rose-100 text-rose-800 text-xs font-bold px-2.5 py-1 rounded-md inline-block mt-1">Cancelado</span>
+                    {% elif processo.status == 'EM_ANDAMENTO' %}
+                        <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-md inline-block mt-1">Em Andamento</span>
+                    {% else %}
+                        <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-md inline-block mt-1">{{ processo.status }}</span>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-500 uppercase">Área Atual</span>
+                    <span class="bg-indigo-50 text-indigo-700 font-bold px-2.5 py-1 rounded-md text-xs inline-block mt-1 border border-indigo-100">
+                        {{ processo.area_atual }}
+                    </span>
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-500 uppercase">Responsável Atual</span>
+                    <span class="font-medium text-slate-800">
+                        {{ processo.responsavel_atual.nome if processo.responsavel_atual else 'Qualquer colaborador da área' }}
+                    </span>
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-500 uppercase">Cliente Vinculado</span>
+                    <span class="font-medium text-slate-800">
+                        {{ processo.cliente.nome_razao_social if processo.cliente else 'Nenhum (100% Interno)' }}
+                    </span>
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-500 uppercase">Criado por</span>
+                    <span class="font-medium text-slate-800">{{ processo.criado_por.nome }}</span>
+                    <span class="block text-[11px] text-slate-400">{{ processo.criado_em.strftime('%d/%m/%Y às %H:%M') }}</span>
+                </div>
+
+                <div>
+                    <span class="block text-xs font-semibold text-slate-500 uppercase">Prioridade</span>
+                    <span class="font-bold text-xs uppercase">{{ processo.prioridade }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-premium p-6">
+            <h3 class="text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">Descrição Inicial</h3>
+            <p class="text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                {{ processo.descricao }}
+            </p>
+        </div>
+    </div>
+
+    <!-- Coluna Direita: Registrar Atuação + Timeline -->
+    <div class="lg:col-span-2 space-y-6">
+
+        <!-- Formulário de Nova Atuação -->
+        {% if processo.status not in ['CONCLUIDO', 'CANCELADO'] %}
+        <div class="card-premium p-6 border-l-4 border-l-indigo-600">
+            <h3 class="font-bold text-slate-800 text-base mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-pen-to-square text-indigo-600"></i> Registrar Nova Atuação / Despacho
+            </h3>
+            <p class="text-xs text-slate-500 mb-4">Adicione um parecer, dê andamento ou encaminhe o processo para outra área/colaborador.</p>
+
+            <form id="formAtuacao" onsubmit="enviarAtuacao(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Parecer / O que foi feito *</label>
+                    <textarea name="descricao" rows="3" required placeholder="Escreva o parecer da sua atuação ou orientação..."
+                              class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Encaminhar para Área</label>
+                        <select name="area_destino" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="">Manter na área atual ({{ processo.area_atual }})</option>
+                            <option value="Fiscal">Fiscal</option>
+                            <option value="Contábil">Contábil</option>
+                            <option value="DP">DP / Pessoal</option>
+                            <option value="Financeiro">Financeiro</option>
+                            <option value="Societário">Societário</option>
+                            <option value="Atendimento">Atendimento</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Atribuir a Colaborador</label>
+                        <select name="responsavel_destino_id" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm">
+                            <option value="">Manter responsável atual</option>
+                            {% for u in usuarios %}
+                            <option value="{{ u.id }}" {% if processo.responsavel_atual_id == u.id %}selected{% endif %}>{{ u.nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Novo Status</label>
+                    <select name="status_novo" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm font-semibold">
+                        <option value="EM_ANDAMENTO">Em Andamento</option>
+                        <option value="AGUARDANDO_CLIENTE">Aguardando Cliente</option>
+                        <option value="AGUARDANDO_OUTRA_AREA">Aguardando Outra Área</option>
+                        
+                        {% if pode_finalizar %}
+                        <option value="CONCLUIDO" class="font-bold text-emerald-700 bg-emerald-50">CONCLUÍDO (Finalizar Processo)</option>
+                        <option value="CANCELADO" class="font-bold text-rose-700 bg-rose-50">CANCELADO</option>
+                        {% endif %}
+                    </select>
+                    {% if not pode_finalizar %}
+                    <p class="text-[11px] text-amber-600 mt-1"><i class="fa-solid fa-lock text-xs"></i> Apenas o criador ou administradores podem marcar como Concluído.</p>
+                    {% endif %}
+                </div>
+
+                <div class="flex justify-end pt-2">
+                    <button type="submit" class="bg-indigo-600 text-white font-medium px-5 py-2 rounded-lg text-sm hover:bg-indigo-700 shadow">
+                        Salvar Atuação & Encaminhar
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% else %}
+        <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex items-center gap-3 text-emerald-800">
+            <i class="fa-solid fa-circle-check text-2xl text-emerald-600"></i>
+            <div>
+                <h4 class="font-bold text-sm">Processo Finalizado</h4>
+                <p class="text-xs">Este processo encontra-se encerrado. Novas atuações não podem ser inseridas.</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Timeline de Atuações -->
+        <div class="card-premium p-6">
+            <h3 class="font-bold text-slate-800 text-base mb-6 flex items-center gap-2">
+                <i class="fa-solid fa-timeline text-indigo-600"></i> Linha do Tempo (Trâmites e Histórico)
+            </h3>
+
+            <div class="relative border-l-2 border-slate-200 ml-4 space-y-6">
+                {% for a in processo.atuacoes %}
+                <div class="relative pl-6 group">
+                    <!-- Marcador da Timeline -->
+                    <div class="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-indigo-600 border-4 border-white shadow"></div>
+
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b pb-2 mb-2 gap-1">
+                            <span class="font-bold text-xs text-slate-800">
+                                <i class="fa-solid fa-user text-slate-400 mr-1"></i> {{ a.usuario.nome }}
+                            </span>
+                            <span class="text-[11px] font-medium text-slate-400">
+                                {{ a.criado_em.strftime('%d/%m/%Y às %H:%M') }}
+                            </span>
+                        </div>
+
+                        <p class="text-sm text-slate-700 whitespace-pre-line mb-3">{{ a.descricao }}</p>
+
+                        <!-- Transições de Área e Responsável -->
+                        <div class="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500 bg-white p-2.5 rounded-lg border border-slate-100">
+                            {% if a.area_destino and a.area_destino != a.area_origem %}
+                            <span class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100">
+                                Transferido para a área: <b>{{ a.area_destino }}</b>
+                            </span>
+                            {% endif %}
+
+                            {% if a.responsavel_destino %}
+                            <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-100">
+                                Atribuído para: <b>{{ a.responsavel_destino.nome }}</b>
+                            </span>
+                            {% endif %}
+
+                            <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                Status: <b>{{ a.status_novo }}</b>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+async function enviarAtuacao(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+
+    try {
+        const response = await fetch('/processos-internos/{{ processo.id }}/atuar', {
+            method: 'POST',
+            body: formData
+        });
+        const res = await response.json();
+        if (res.success) {
+            window.location.reload();
+        } else {
+            alert('Erro ao registrar atuação: ' + (res.detail || res.message));
+        }
+    } catch (e) {
+        alert('Erro de conexão ao enviar a atuação.');
+    }
+}
+</script>
+
+{% endblock %}

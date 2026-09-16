@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block page_title %}Processos Internos{% endblock %}
+{% block hero_title %}Processos Internos{% endblock %}
+{% block hero_subtitle %}Gestão de pendências, trâmites e atuações entre áreas da empresa{% endblock %}
+
+{% block content %}
+
+<!-- Header de Ações e Filtros -->
+<div class="card-premium p-5 mb-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        
+        <!-- Formulário de Filtros -->
+        <form method="GET" action="/processos-internos" class="flex flex-wrap items-center gap-3 flex-1">
+            
+            <!-- Busca por texto -->
+            <div class="relative flex-1 min-w-[200px]">
+                <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-400 text-sm"></i>
+                <input type="text" name="busca" value="{{ busca }}" placeholder="Buscar código, título..." 
+                       class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 text-slate-800">
+            </div>
+
+            <!-- Filtro Status -->
+            <select name="status_filter" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700">
+                <option value="">Todos os Status</option>
+                <option value="ABERTO" {% if status_filter == 'ABERTO' %}selected{% endif %}>Aberto</option>
+                <option value="EM_ANDAMENTO" {% if status_filter == 'EM_ANDAMENTO' %}selected{% endif %}>Em Andamento</option>
+                <option value="AGUARDANDO_CLIENTE" {% if status_filter == 'AGUARDANDO_CLIENTE' %}selected{% endif %}>Aguardando Cliente</option>
+                <option value="AGUARDANDO_OUTRA_AREA" {% if status_filter == 'AGUARDANDO_OUTRA_AREA' %}selected{% endif %}>Aguardando Outra Área</option>
+                <option value="CONCLUIDO" {% if status_filter == 'CONCLUIDO' %}selected{% endif %}>Concluído</option>
+                <option value="CANCELADO" {% if status_filter == 'CANCELADO' %}selected{% endif %}>Cancelado</option>
+            </select>
+
+            <!-- Filtro Área -->
+            <select name="area_filter" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700">
+                <option value="">Todas as Áreas</option>
+                <option value="Fiscal" {% if area_filter == 'Fiscal' %}selected{% endif %}>Fiscal</option>
+                <option value="Contábil" {% if area_filter == 'Contábil' %}selected{% endif %}>Contábil</option>
+                <option value="DP" {% if area_filter == 'DP' %}selected{% endif %}>DP / Pessoal</option>
+                <option value="Financeiro" {% if area_filter == 'Financeiro' %}selected{% endif %}>Financeiro</option>
+                <option value="Societário" {% if area_filter == 'Societário' %}selected{% endif %}>Societário</option>
+                <option value="Atendimento" {% if area_filter == 'Atendimento' %}selected{% endif %}>Atendimento</option>
+            </select>
+
+            <!-- Filtro Prioridade -->
+            <select name="prioridade_filter" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700">
+                <option value="">Todas Prioridades</option>
+                <option value="BAIXA" {% if prioridade_filter == 'BAIXA' %}selected{% endif %}>Baixa</option>
+                <option value="MEDIA" {% if prioridade_filter == 'MEDIA' %}selected{% endif %}>Média</option>
+                <option value="ALTA" {% if prioridade_filter == 'ALTA' %}selected{% endif %}>Alta</option>
+                <option value="CRITICA" {% if prioridade_filter == 'CRITICA' %}selected{% endif %}>Crítica</option>
+            </select>
+
+            <button type="submit" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-700">
+                Filtrar
+            </button>
+            {% if status_filter or area_filter or prioridade_filter or busca %}
+            <a href="/processos-internos" class="text-slate-500 hover:text-slate-700 text-xs underline">Limpar</a>
+            {% endif %}
+        </form>
+
+        <!-- Botão Novo Processo -->
+        <button onclick="abrirModalNovoProcesso()" class="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-medium px-4 py-2 rounded-lg text-sm shadow-md hover:from-indigo-700 hover:to-indigo-800 flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> Novo Processo
+        </button>
+    </div>
+</div>
+
+<!-- Tabela / Lista de Processos -->
+<div class="card-premium overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-700">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold tracking-wider">
+                <tr>
+                    <th class="p-4">Código</th>
+                    <th class="p-4">Título / Assunto</th>
+                    <th class="p-4">Cliente</th>
+                    <th class="p-4">Área Atual</th>
+                    <th class="p-4">Responsável</th>
+                    <th class="p-4">Prioridade</th>
+                    <th class="p-4">Status</th>
+                    <th class="p-4 text-right">Ações</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% if not processos %}
+                <tr>
+                    <td colspan="8" class="p-8 text-center text-slate-400">
+                        <i class="fa-solid fa-folder-open text-4xl mb-2 text-slate-300"></i>
+                        <p class="font-semibold">Nenhum processo interno encontrado.</p>
+                    </td>
+                </tr>
+                {% endif %}
+
+                {% for p in processos %}
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="p-4 font-bold text-indigo-600">
+                        <a href="/processos-internos/{{ p.id }}" class="hover:underline flex items-center gap-1.5">
+                            <i class="fa-solid fa-diagram-project text-xs"></i> {{ p.codigo }}
+                        </a>
+                        {% if p.visibilidade == 'RESTRITO' %}
+                            <span class="bg-purple-100 text-purple-800 text-[10px] font-bold px-1.5 py-0.5 rounded mt-1 inline-flex items-center gap-1">
+                                <i class="fa-solid fa-lock text-[9px]"></i> RESTRITO
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="p-4 font-semibold text-slate-800">
+                        <a href="/processos-internos/{{ p.id }}" class="hover:text-indigo-600">
+                            {{ p.titulo }}
+                        </a>
+                        <p class="text-xs text-slate-400 font-normal line-clamp-1 mt-0.5">{{ p.descricao }}</p>
+                    </td>
+                    <td class="p-4">
+                        {% if p.cliente %}
+                            <span class="font-medium text-slate-700 text-xs">{{ p.cliente.nome_razao_social }}</span>
+                        {% else %}
+                            <span class="text-xs text-slate-400 italic">Geral (Interno)</span>
+                        {% endif %}
+                    </td>
+                    <td class="p-4">
+                        <span class="bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-md text-xs font-bold border border-indigo-100">
+                            {{ p.area_atual }}
+                        </span>
+                    </td>
+                    <td class="p-4 text-xs font-medium text-slate-600">
+                        {{ p.responsavel_atual.nome if p.responsavel_atual else 'Sem responsável' }}
+                    </td>
+                    <td class="p-4">
+                        {% if p.prioridade == 'CRITICA' %}
+                            <span class="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded-full">CRÍTICA</span>
+                        {% elif p.prioridade == 'ALTA' %}
+                            <span class="bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-0.5 rounded-full">ALTA</span>
+                        {% elif p.prioridade == 'MEDIA' %}
+                            <span class="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">MÉDIA</span>
+                        {% else %}
+                            <span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">BAIXA</span>
+                        {% endif %}
+                    </td>
+                    <td class="p-4">
+                        {% if p.status == 'CONCLUIDO' %}
+                            <span class="bg-emerald-100 text-emerald-700 text-[11px] font-bold px-2.5 py-1 rounded-md inline-flex items-center gap-1">
+                                <i class="fa-solid fa-check text-xs"></i> Concluído
+                            </span>
+                        {% elif p.status == 'CANCELADO' %}
+                            <span class="bg-rose-100 text-rose-700 text-[11px] font-bold px-2.5 py-1 rounded-md">Cancelado</span>
+                        {% elif p.status == 'EM_ANDAMENTO' %}
+                            <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-md">Em Andamento</span>
+                        {% else %}
+                            <span class="bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-md">{{ p.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="p-4 text-right">
+                        <a href="/processos-internos/{{ p.id }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold">
+                            Ver Trâmite <i class="fa-solid fa-chevron-right ml-1"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Novo Processo -->
+<div id="modalNovoProcesso" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="card-premium w-full max-w-2xl bg-white p-6 rounded-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center border-b pb-4 mb-4">
+            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-diagram-project text-indigo-600"></i> Abrir Novo Processo Interno
+            </h3>
+            <button onclick="fecharModalNovoProcesso()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        </div>
+
+        <form id="formNovoProcesso" onsubmit="enviarNovoProcesso(event)" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Título / Assunto *</label>
+                <input type="text" name="titulo" required placeholder="Ex: Conferência de tributo DAS pago em duplicidade"
+                       class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Cliente Vinculado (Opcional)</label>
+                    <select name="cliente_id" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm">
+                        <option value="">Nenhum (Processo 100% Interno)</option>
+                        {% for c in clientes %}
+                        <option value="{{ c.id }}">{{ c.nome_razao_social }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Área Inicial Responsável *</label>
+                    <select name="area_atual" required class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm">
+                        <option value="Fiscal">Fiscal</option>
+                        <option value="Contábil">Contábil</option>
+                        <option value="DP">DP / Pessoal</option>
+                        <option value="Financeiro">Financeiro</option>
+                        <option value="Societário">Societário</option>
+                        <option value="Atendimento">Atendimento</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Responsável Inicial</label>
+                    <select name="responsavel_atual_id" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm">
+                        <option value="">Qualquer Colaborador da Área</option>
+                        {% for u in usuarios %}
+                        <option value="{{ u.id }}">{{ u.nome }} ({{ u.nivel }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Prioridade</label>
+                    <select name="prioridade" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm">
+                        <option value="BAIXA">Baixa</option>
+                        <option value="MEDIA" selected>Média</option>
+                        <option value="ALTA">Alta</option>
+                        <option value="CRITICA">Crítica</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nível de Visibilidade *</label>
+                    <select name="visibilidade" class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm font-semibold">
+                        <option value="ABERTO" selected>🌐 ABERTO (Todos veem)</option>
+                        <option value="RESTRITO">🔒 RESTRITO (Apenas envolvidos/Admin)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Descrição Detalhada do Problema *</label>
+                <textarea name="descricao" rows="4" required placeholder="Descreva os detalhes da pendência para que a área possa atuar..."
+                          class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-4 border-t">
+                <button type="button" onclick="fecharModalNovoProcesso()" class="bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium">Cancelar</button>
+                <button type="submit" class="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700">Abrir Processo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function abrirModalNovoProcesso() {
+    document.getElementById('modalNovoProcesso').classList.remove('hidden');
+    document.getElementById('modalNovoProcesso').classList.add('flex');
+}
+
+function fecharModalNovoProcesso() {
+    document.getElementById('modalNovoProcesso').classList.add('hidden');
+    document.getElementById('modalNovoProcesso').classList.remove('flex');
+}
+
+async function enviarNovoProcesso(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+
+    try {
+        const response = await fetch('/processos-internos', {
+            method: 'POST',
+            body: formData
+        });
+        const res = await response.json();
+        if (res.success) {
+            alert('Processo criado com sucesso! Código: ' + res.codigo);
+            window.location.href = '/processos-internos/' + res.id;
+        } else {
+            alert('Erro ao criar processo: ' + (res.detail || res.message));
+        }
+    } catch (e) {
+        alert('Erro de conexão ao enviar o formulário.');
+    }
+}
+</script>
+
+{% endblock %}
