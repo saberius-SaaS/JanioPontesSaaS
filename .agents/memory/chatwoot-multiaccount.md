@@ -19,15 +19,11 @@ O código de integração para o roteamento por área (5 contas isoladas: Direto
 - **Fiscal**: Account ID `5` | Inbox ID `11`
 - **Contábil**: Account ID `6` | Inbox ID `12`
 
-## Próximos Passos Pendentes:
-1. Obter o **Inbox ID** de cada caixa de entrada criada dentro de cada uma dessas 5 contas.
-2. Criar/obter o **User API Access Token** ou **Bot Token** correspondente a cada conta.
-3. Configurar as variáveis de ambiente no serviço Cloud Run (ou `.env` de produção):
-   - `CHATWOOT_ACCOUNT_ID_DIRETORIA=2`
-   - `CHATWOOT_ACCOUNT_ID_SOCIETARIO=3`
-   - `CHATWOOT_ACCOUNT_ID_PESSOAL=4`
-   - `CHATWOOT_ACCOUNT_ID_FISCAL=5`
-   - `CHATWOOT_ACCOUNT_ID_CONTABIL=6`
-   - (e seus respectivos `INBOX_ID` e Tokens).
-4. Configurar as webhooks nas contas do Chatwoot direcionadas ao backend do JanioPontesSaas.
-5. Alterar a requisição no Typebot para apontar para `https://app.janiopontes.com.br/api/chatwoot/rotear-area`.
+## Status da Integração:
+- [x] Contas e Inboxes vinculadas no Cloud Run e testadas com sucesso (`/api/chatwoot/rotear-area`).
+- [x] Typebot configurado com os blocos HTTP de roteamento direto.
+
+## Status das Pendências:
+- [x] Etiquetas de transferência criadas nas 5 contas (`transferir_[area]`).
+- [x] Cadastro do Webhook `https://app.janiopontes.com.br/webhook/chatwoot` (com `Message Created` e `Conversation Updated`) configurado.
+

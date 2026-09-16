@@ -77,7 +77,7 @@ async def processar_transferencia_entre_contas(payload: dict):
             )
             # 4. Resolver conversa antiga na conta de origem
             if current_account_id and conversation.get("id"):
-                await chatwoot_service.toggle_conversation_status(conversation.get("id"), status="resolved")
+                await chatwoot_service.toggle_conversation_status(conversation.get("id"), status="resolved", account_id=current_account_id)
                 
             logger.info(f"[TRANSFERÊNCIA SUCESSO] Conversa {new_conv_id} aberta na Conta {meta_account_id} ({target_area})")
 
