@@ -107,6 +107,9 @@ async def processar_transferencia_entre_contas(payload: dict):
         logger.error(f"[TRANSFERÊNCIA ERRO] Falha ao criar/obter contato na conta {meta_account_id}")
 
 
+from app.services.router_bot import classificar_mensagem_cliente, MENU_TEXT
+
+
 async def processar_evento_chatwoot(payload: dict):
     """Processa o evento em background para liberar o webhook imediatamente"""
     event_type = payload.get("event")
@@ -121,6 +124,7 @@ async def processar_evento_chatwoot(payload: dict):
         sender = payload.get("sender", {})
         conversation = payload.get("conversation", {})
         conversation_id = conversation.get("id")
+        account_id = payload.get("account", {}).get("id") or conversation.get("account_id")
         
         # 1. Tratar mensagens enviadas pelo próprio agente (proativas ou comandos de transferência)
         if message_type in ("outgoing", "template") and conversation_id:
@@ -149,7 +153,7 @@ async def processar_evento_chatwoot(payload: dict):
             content_clean = (content or "").strip().lower()
             if is_user and content_clean in ATALHOS_TRANSFERENCIA:
                 tag, nome_area = ATALHOS_TRANSFERENCIA[content_clean]
-                acc_id = payload.get("account", {}).get("id") or conversation.get("account_id")
+                acc_id = account_id
                 logger.info(f"[ATALHO TRANSFERÊNCIA] Comando '{content_clean}' detectado na conversa {conversation_id} (Conta {acc_id}). Aplicando tag '{tag}'...")
                 
                 # Enviar mensagem pública ao cliente substituindo o comando curto por uma mensagem amigável
@@ -167,13 +171,27 @@ async def processar_evento_chatwoot(payload: dict):
                 # Adicionar etiqueta de transferência
                 await chatwoot_service.add_conversation_labels(conversation_id, [tag], account_id=acc_id)
                 
-                # Atualizar payload mockado e disparar a transferência
+                # Montar o payload preservando todos os dados de sender, meta e contato
                 payload_mock = dict(payload)
-                if "conversation" not in payload_mock or not payload_mock["conversation"]:
-                    payload_mock["conversation"] = {"id": conversation_id, "account_id": acc_id, "labels": [tag]}
-                else:
-                    payload_mock["conversation"]["labels"] = [tag]
+                conv_data = dict(conversation) if conversation else {}
+                conv_data["id"] = conversation_id
+                conv_data["account_id"] = acc_id
+                conv_data["labels"] = [tag]
+
+                # Garantir que o meta/sender do payload original seja preservado
+                if "meta" not in conv_data or not conv_data["meta"]:
+                    conv_data["meta"] = {"sender": payload.get("sender", {})}
                 
+                payload_mock["conversation"] = conv_data
+                
+                # Se ainda assim faltar informações do contato, busca a conversa na API
+                if not conv_data.get("meta", {}).get("sender", {}).get("phone_number"):
+                    full_conv = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=acc_id)
+                    if full_conv:
+                        fetched_conv = full_conv.get("payload", full_conv)
+                        fetched_conv["labels"] = [tag]
+                        payload_mock["conversation"] = fetched_conv
+
                 await processar_transferencia_entre_contas(payload_mock)
                 return
 
@@ -182,25 +200,79 @@ async def processar_evento_chatwoot(payload: dict):
                 await chatwoot_service.assign_to_agent_id(conversation_id, sender_id)
                 await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"])
 
-        # 2. Lógica de fallback para quando o cliente responde
+        # 2. Lógica para mensagens enviadas pelo cliente (incoming)
         if message_type == "incoming" and conversation_id:
-            logger.info(f"[BACKGROUND] Processando mensagem de {sender.get('name')}: {content} na conversa {conversation_id}")
+            logger.info(f"[BACKGROUND] Processando mensagem de {sender.get('name')}: {content} na conversa {conversation_id} (Conta {account_id})")
             
-            # Buscar histórico para ver se foi ativa
+            # Se for a conta principal (Diretoria / Account ID 2 ou 1), aplicar Roteamento Automático
+            diretoria_account_id = settings.CHATWOOT_AREA_ACCOUNTS.get("diretoria", 2)
+            if account_id == diretoria_account_id:
+                # Verificar se a conversa já tem etiquetas de desativação do bot (sistema, proativo)
+                labels = conversation.get("labels") or []
+                if "proativo" not in labels and "sistema" not in labels:
+                    tag, nome_area = classificar_mensagem_cliente(content)
+                    if tag and nome_area:
+                        logger.info(f"[ROUTER BOT AUTOMÁTICO] Intenção identificada ('{content}') -> Setor {nome_area}. Transferindo conversa {conversation_id}...")
+                        await chatwoot_service._request(
+                            method="POST",
+                            endpoint=f"conversations/{conversation_id}/messages",
+                            data={
+                                "content": f"Entendido! Estou direcionando seu atendimento para o setor {nome_area}. Um instante por favor.",
+                                "message_type": "outgoing",
+                                "private": False
+                            },
+                            account_id=account_id
+                        )
+                        await chatwoot_service.add_conversation_labels(conversation_id, [tag], account_id=account_id)
+                        
+                        payload_mock = dict(payload)
+                        conv_data = dict(conversation) if conversation else {}
+                        conv_data["id"] = conversation_id
+                        conv_data["account_id"] = account_id
+                        conv_data["labels"] = [tag]
+
+                        if "meta" not in conv_data or not conv_data["meta"]:
+                            conv_data["meta"] = {"sender": payload.get("sender", {})}
+                        
+                        payload_mock["conversation"] = conv_data
+                        
+                        if not conv_data.get("meta", {}).get("sender", {}).get("phone_number"):
+                            full_conv = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                            if full_conv:
+                                fetched_conv = full_conv.get("payload", full_conv)
+                                fetched_conv["labels"] = [tag]
+                                payload_mock["conversation"] = fetched_conv
+
+                        await processar_transferencia_entre_contas(payload_mock)
+                        return
+                    else:
+                        # Se não identificou a intenção e a conversa não está atribuída, exibe o menu interativo
+                        if not conversation.get("assignee_id"):
+                            logger.info(f"[ROUTER BOT MENU] Exibindo menu numérico para mensagem ambígua na conversa {conversation_id}...")
+                            await chatwoot_service._request(
+                                method="POST",
+                                endpoint=f"conversations/{conversation_id}/messages",
+                                data={
+                                    "content": MENU_TEXT,
+                                    "message_type": "outgoing",
+                                    "private": False
+                                },
+                                account_id=account_id
+                            )
+                            return
+
+            # Fallback histórico para mensagens ativas
             history = await chatwoot_service.get_conversation_messages(conversation_id)
             is_proactive = False
             
             if history:
-                # O Chatwoot pode retornar a lista diretamente ou encapsulada
                 messages_list = history if isinstance(history, list) else history.get("payload", [])
                 if isinstance(messages_list, list) and messages_list:
-                    # Ordenar por ID para pegar a primeira mensagem da história (mais antiga)
                     sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))
                     first_msg_type = sorted_msgs[0].get("message_type")
                     is_proactive = first_msg_type in ("outgoing", "template")
             
             if is_proactive:
-                # Se ainda não estiver atribuída, atribui ao agente padrão
                 if not conversation.get("assignee_id"):
                     logger.info(f"[CHATWOOT BYPASS] Conversa {conversation_id} foi iniciada por um agente. Atribuindo agente e marcando etiquetas para desativar bot.")
                     await chatwoot_service.assign_to_default_agent(conversation_id)
