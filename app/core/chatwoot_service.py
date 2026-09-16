@@ -383,6 +383,51 @@ class ChatwootService:
         """
         return await self._request("GET", f"conversations/{conversation_id}/messages", account_id=account_id)
 
+    async def toggle_conversation_status(self, conversation_id: int, status: str = "open", account_id: Optional[int] = None) -> bool:
+        """
+        Altera o status da conversa (ex: para 'open' ou 'resolved').
+        """
+        result = await self._request("POST", f"conversations/{conversation_id}/toggle_status", {"status": status}, account_id=account_id)
+        return bool(result and "status" in result)
+
+    async def assign_to_default_agent(self, conversation_id: int, agent_email: Optional[str] = None, account_id: Optional[int] = None) -> bool:
+        """
+        Busca o agente solicitado por e-mail, ou o principal (janiopontes@janiopontes.com.br),
+        ou o primeiro agente disponível e atribui a conversa.
+        Isso move a conversa para 'open' e impede o Agent Bot de interceptá-la.
+        """
+        agents = await self._request("GET", "agents", account_id=account_id)
+        if not agents or not isinstance(agents, list):
+            logger.warning("Nenhum agente encontrado para atribuição.")
+            return await self.toggle_conversation_status(conversation_id, "open", account_id=account_id)
+            
+        emails_to_try = []
+        if agent_email:
+            emails_to_try.append(agent_email)
+        emails_to_try.append("janiopontes@janiopontes.com.br")
+        
+        agent_id = None
+        for email in emails_to_try:
+            for agent in agents:
+                if agent.get("email") == email:
+                    agent_id = agent.get("id")
+                    break
+            if agent_id:
+                break
+                
+        if not agent_id and len(agents) > 0:
+            agent_id = agents[0].get("id")
+            
+        if agent_id:
+            logger.info(f"Atribuindo conversa {conversation_id} ao agente ID {agent_id}")
+            result = await self._request("PUT", f"conversations/{conversation_id}", {
+                "assignee_id": agent_id,
+                "status": "open"
+            }, account_id=account_id)
+            return bool(result and result.get("id"))
+            
+        return await self.toggle_conversation_status(conversation_id, "open", account_id=account_id)
+
     async def add_conversation_labels(self, conversation_id: int, labels: list[str], account_id: Optional[int] = None) -> bool:
         """
         Adiciona etiquetas (labels) à conversa no Chatwoot para identificação visual.

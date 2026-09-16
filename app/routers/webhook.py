@@ -85,22 +85,68 @@ async def processar_transferencia_entre_contas(payload: dict):
         )
 
         if new_conv_id:
-            # 3. Adicionar mensagem de contexto interno informando a origem
+            # 3. Buscar histórico recente da conversa de origem para anexar como Nota Privada
+            old_conv_id = conversation.get("id")
+            historico_texto = ""
+            if old_conv_id and current_account_id:
+                history_resp = await chatwoot_service.get_conversation_messages(old_conv_id, account_id=current_account_id)
+                if history_resp:
+                    messages_list = history_resp if isinstance(history_resp, list) else history_resp.get("payload", [])
+                    if isinstance(messages_list, list) and messages_list:
+                        # Pegar as últimas 6 mensagens ordenadas cronologicamente
+                        sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))[-6:]
+                        linhas_historico = []
+                        for msg in sorted_msgs:
+                            m_content = msg.get("content") or ""
+                            # Ignorar mensagens privadas ou de comandos internos
+                            if msg.get("private") or m_content.startswith("#"):
+                                continue
+                            sender_info = msg.get("sender", {})
+                            nome_remetente = sender_info.get("name") or ("Cliente" if msg.get("message_type") == "incoming" else "Atendente")
+                            linhas_historico.append(f"• {nome_remetente}: {m_content}")
+                        if linhas_historico:
+                            historico_texto = "\n" + "\n".join(linhas_historico)
+
+            # Mapeamento do nome amigável da conta de origem e destino
+            MAPA_ID_AREAS = {
+                v: k.capitalize() for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items()
+            }
+            # Ajustar acentos amigáveis nos nomes das áreas
+            NOMES_EXIBICAO = {
+                "Diretoria": "Diretoria",
+                "Societario": "Societário",
+                "Pessoal": "Pessoal",
+                "Fiscal": "Fiscal",
+                "Contabil": "Contábil"
+            }
+
+            nome_area_origem = MAPA_ID_AREAS.get(current_account_id, "Diretoria")
+            nome_area_origem = NOMES_EXIBICAO.get(nome_area_origem, nome_area_origem)
+
+            nome_area_destino = target_area.capitalize()
+            nome_area_destino = NOMES_EXIBICAO.get(nome_area_destino, nome_area_destino)
+
+            conteudo_nota = f"🔄 [Atendimento Transferido] - Conversa vinda de {nome_area_origem} e transferida para {nome_area_destino}."
+            if historico_texto:
+                conteudo_nota += f"\n\n📋 **Histórico Recente:**{historico_texto}"
+
+            # Adicionar Nota Privada com o histórico no novo atendimento
             await chatwoot_service._request(
                 method="POST",
                 endpoint=f"conversations/{new_conv_id}/messages",
                 data={
-                    "content": f"🔄 [Atendimento Transferido] Conversa vinda da área anterior. Tag aplicada: transferir_{target_area.lower()}",
+                    "content": conteudo_nota,
                     "message_type": "outgoing",
                     "private": True
                 },
                 account_id=meta_account_id
             )
+
             # 4. Resolver conversa antiga na conta de origem
-            if current_account_id and conversation.get("id"):
-                await chatwoot_service.toggle_conversation_status(conversation.get("id"), status="resolved", account_id=current_account_id)
+            if current_account_id and old_conv_id:
+                await chatwoot_service.toggle_conversation_status(old_conv_id, status="resolved", account_id=current_account_id)
                 
-            logger.info(f"[TRANSFERÊNCIA SUCESSO] Conversa {new_conv_id} aberta na Conta {meta_account_id} ({target_area})")
+            logger.info(f"[TRANSFERÊNCIA SUCESSO] Conversa {new_conv_id} aberta na Conta {meta_account_id} ({target_area}) com histórico anexado.")
         else:
             logger.error(f"[TRANSFERÊNCIA ERRO] Falha ao criar conversa na conta {meta_account_id}")
     else:
