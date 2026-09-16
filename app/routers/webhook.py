@@ -35,13 +35,22 @@ async def processar_transferencia_entre_contas(payload: dict):
     if current_account_id == meta_account_id:
         return
 
-    meta_contact = conversation.get("meta", {}).get("sender", {})
+    meta_contact = conversation.get("meta", {}).get("sender", {}) or payload.get("sender", {})
     phone_number = meta_contact.get("phone_number")
     contact_name = meta_contact.get("name", "Cliente WhatsApp")
     contact_email = meta_contact.get("email")
 
+    # Fallback 1: Buscar telefone direto da API do Chatwoot via contact_id se ausente no payload
+    if not phone_number and (meta_contact.get("id") or conversation.get("contact_inbox", {}).get("contact_id")):
+        c_id = meta_contact.get("id") or conversation.get("contact_inbox", {}).get("contact_id")
+        contact_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=current_account_id)
+        if contact_info and "payload" in contact_info:
+            phone_number = contact_info["payload"].get("phone_number")
+            contact_name = contact_info["payload"].get("name") or contact_name
+            contact_email = contact_info["payload"].get("email") or contact_email
+
     if not phone_number:
-        logger.warning(f"[TRANSFERÊNCIA AVISO] Impossível transferir conversa {conversation.get('id')}: telefone ausente.")
+        logger.warning(f"[TRANSFERÊNCIA AVISO] Impossível transferir conversa {conversation.get('id')}: telefone ausente no evento (contact_id: {meta_contact.get('id')}).")
         return
 
     logger.info(f"[TRANSFERÊNCIA] Transferindo atendimento do telefone {phone_number} para a área {target_area} (Conta {meta_account_id})")
