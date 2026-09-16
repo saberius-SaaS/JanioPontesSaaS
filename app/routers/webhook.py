@@ -122,7 +122,7 @@ async def processar_evento_chatwoot(payload: dict):
         conversation = payload.get("conversation", {})
         conversation_id = conversation.get("id")
         
-        # 1. Tratar mensagens enviadas pelo próprio agente (proativas) antes do cliente responder
+        # 1. Tratar mensagens enviadas pelo próprio agente (proativas ou comandos de transferência)
         if message_type in ("outgoing", "template") and conversation_id:
             assignee_id = conversation.get("assignee_id")
             sender_id = sender.get("id")
@@ -131,7 +131,52 @@ async def processar_evento_chatwoot(payload: dict):
             is_user = sender.get("type") in ("user", "User")
             if not is_user and "email" in sender and "role" in sender:
                 is_user = True
+
+            # Dicionário de atalhos rápidos (#f, #fiscal, etc.) -> (tag, nome_amigavel)
+            ATALHOS_TRANSFERENCIA = {
+                "#f": ("transferir_fiscal", "Fiscal"),
+                "#fiscal": ("transferir_fiscal", "Fiscal"),
+                "#s": ("transferir_societario", "Societário"),
+                "#societario": ("transferir_societario", "Societário"),
+                "#p": ("transferir_pessoal", "Pessoal"),
+                "#pessoal": ("transferir_pessoal", "Pessoal"),
+                "#c": ("transferir_contabil", "Contábil"),
+                "#contabil": ("transferir_contabil", "Contábil"),
+                "#d": ("transferir_diretoria", "Diretoria"),
+                "#diretoria": ("transferir_diretoria", "Diretoria"),
+            }
+
+            content_clean = (content or "").strip().lower()
+            if is_user and content_clean in ATALHOS_TRANSFERENCIA:
+                tag, nome_area = ATALHOS_TRANSFERENCIA[content_clean]
+                acc_id = payload.get("account", {}).get("id") or conversation.get("account_id")
+                logger.info(f"[ATALHO TRANSFERÊNCIA] Comando '{content_clean}' detectado na conversa {conversation_id} (Conta {acc_id}). Aplicando tag '{tag}'...")
                 
+                # Enviar mensagem pública ao cliente substituindo o comando curto por uma mensagem amigável
+                await chatwoot_service._request(
+                    method="POST",
+                    endpoint=f"conversations/{conversation_id}/messages",
+                    data={
+                        "content": f"Aguarde um instante, estou transferindo o seu atendimento para o setor {nome_area}.",
+                        "message_type": "outgoing",
+                        "private": False
+                    },
+                    account_id=acc_id
+                )
+                
+                # Adicionar etiqueta de transferência
+                await chatwoot_service.add_conversation_labels(conversation_id, [tag], account_id=acc_id)
+                
+                # Atualizar payload mockado e disparar a transferência
+                payload_mock = dict(payload)
+                if "conversation" not in payload_mock or not payload_mock["conversation"]:
+                    payload_mock["conversation"] = {"id": conversation_id, "account_id": acc_id, "labels": [tag]}
+                else:
+                    payload_mock["conversation"]["labels"] = [tag]
+                
+                await processar_transferencia_entre_contas(payload_mock)
+                return
+
             if not assignee_id and is_user and sender_id:
                 logger.info(f"[CHATWOOT PROATIVO] Agente {sender.get('name')} iniciou a conversa {conversation_id}. Atribuindo a ele preventivamente.")
                 await chatwoot_service.assign_to_agent_id(conversation_id, sender_id)
