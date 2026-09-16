@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 import logging
+import json
 
 from app.database import get_db
 from app.core.chatwoot_service import chatwoot_service
@@ -18,6 +19,8 @@ async def processar_transferencia_entre_contas(payload: dict):
     conversation = payload.get("conversation", {})
     labels = conversation.get("labels", []) or payload.get("labels", [])
     
+    logger.info(f"[TRANSFER DEBUG] Labels extraídas: {labels} (tipo: {type(labels).__name__})")
+    
     target_area = None
     for label in labels:
         if isinstance(label, str) and label.startswith("transferir_"):
@@ -25,14 +28,18 @@ async def processar_transferencia_entre_contas(payload: dict):
             break
             
     if not target_area or target_area not in settings.CHATWOOT_AREA_ACCOUNTS:
+        logger.info(f"[TRANSFER DEBUG] Sem etiqueta de transferência válida. target_area={target_area}, areas_config={list(settings.CHATWOOT_AREA_ACCOUNTS.keys())}")
         return
 
     meta_account_id = settings.CHATWOOT_AREA_ACCOUNTS[target_area]
     meta_inbox_id = settings.CHATWOOT_AREA_INBOXES[target_area]
     current_account_id = payload.get("account", {}).get("id") or conversation.get("account_id")
 
+    logger.info(f"[TRANSFER DEBUG] target_area={target_area}, current_account={current_account_id}, dest_account={meta_account_id}")
+
     # Evita re-transferir se já estiver na conta de destino
     if current_account_id == meta_account_id:
+        logger.info(f"[TRANSFER DEBUG] Já está na conta de destino. Ignorando.")
         return
 
     meta_contact = conversation.get("meta", {}).get("sender", {}) or payload.get("sender", {})
@@ -40,17 +47,22 @@ async def processar_transferencia_entre_contas(payload: dict):
     contact_name = meta_contact.get("name", "Cliente WhatsApp")
     contact_email = meta_contact.get("email")
 
-    # Fallback 1: Buscar telefone direto da API do Chatwoot via contact_id se ausente no payload
+    logger.info(f"[TRANSFER DEBUG] meta_contact={meta_contact}, phone={phone_number}")
+
+    # Fallback: Buscar telefone direto da API do Chatwoot via contact_id se ausente no payload
     if not phone_number and (meta_contact.get("id") or conversation.get("contact_inbox", {}).get("contact_id")):
         c_id = meta_contact.get("id") or conversation.get("contact_inbox", {}).get("contact_id")
+        logger.info(f"[TRANSFER DEBUG] Buscando telefone via API para contact_id={c_id}")
         contact_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=current_account_id)
-        if contact_info and "payload" in contact_info:
-            phone_number = contact_info["payload"].get("phone_number")
-            contact_name = contact_info["payload"].get("name") or contact_name
-            contact_email = contact_info["payload"].get("email") or contact_email
+        if contact_info:
+            contact_data = contact_info.get("payload", contact_info)
+            phone_number = contact_data.get("phone_number")
+            contact_name = contact_data.get("name") or contact_name
+            contact_email = contact_data.get("email") or contact_email
+            logger.info(f"[TRANSFER DEBUG] Telefone obtido via API: {phone_number}")
 
     if not phone_number:
-        logger.warning(f"[TRANSFERÊNCIA AVISO] Impossível transferir conversa {conversation.get('id')}: telefone ausente no evento (contact_id: {meta_contact.get('id')}).")
+        logger.warning(f"[TRANSFERÊNCIA AVISO] Impossível transferir conversa {conversation.get('id')}: telefone ausente (contact_id: {meta_contact.get('id')}).")
         return
 
     logger.info(f"[TRANSFERÊNCIA] Transferindo atendimento do telefone {phone_number} para a área {target_area} (Conta {meta_account_id})")
@@ -89,6 +101,10 @@ async def processar_transferencia_entre_contas(payload: dict):
                 await chatwoot_service.toggle_conversation_status(conversation.get("id"), status="resolved", account_id=current_account_id)
                 
             logger.info(f"[TRANSFERÊNCIA SUCESSO] Conversa {new_conv_id} aberta na Conta {meta_account_id} ({target_area})")
+        else:
+            logger.error(f"[TRANSFERÊNCIA ERRO] Falha ao criar conversa na conta {meta_account_id}")
+    else:
+        logger.error(f"[TRANSFERÊNCIA ERRO] Falha ao criar/obter contato na conta {meta_account_id}")
 
 
 async def processar_evento_chatwoot(payload: dict):
@@ -152,6 +168,11 @@ async def chatwoot_webhook(request: Request, db: Session = Depends(get_db)):
     Recebe eventos em tempo real do Chatwoot (ex: mensagem recebida, contato criado, etiquetas).
     """
     payload = await request.json()
+    
+    # DEBUG: Log do payload completo para diagnosticar problemas de transferência
+    event_type = payload.get("event")
+    conv = payload.get("conversation", {})
+    logger.warning(f"[WEBHOOK DEBUG] event={event_type} | conv_id={conv.get('id')} | account_id={payload.get('account', {}).get('id')} | labels={conv.get('labels')} | changed_attrs={payload.get('changed_attributes')}")
     
     # Executa de forma síncrona para evitar que o Agent Bot responda antes da mudança de status
     await processar_evento_chatwoot(payload)
