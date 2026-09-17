@@ -49,19 +49,39 @@ async def rotear_area(payload: RouteAreaRequest):
     logger.info(f"[ROTEAMENTO] Iniciando direcionamento para a área {area_key} (Conta ID: {account_id}, Inbox ID: {inbox_id}) | Cliente: {payload.nome} ({payload.telefone})")
 
     phone = (payload.telefone or "").strip()
+    old_conv_id_to_resolve = None
     if not phone or phone.lower() in ("undefined", "null", "none", ""):
         logger.warning(f"[ROTEAMENTO FALLBACK] Telefone ausente ou inválido no payload ('{payload.telefone}'). Buscando conversa recente na Conta 1...")
         try:
             main_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=settings.CHATWOOT_ACCOUNT_ID)
             if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
                 first_conv = main_convs["data"]["payload"][0]
+                old_conv_id_to_resolve = first_conv.get("id")
                 meta_sender = first_conv.get("meta", {}).get("sender", {})
                 recovered_phone = meta_sender.get("phone_number")
                 if recovered_phone:
                     phone = recovered_phone
-                    logger.info(f"[ROTEAMENTO FALLBACK SUCESSO] Telefone recuperado da conversa #{first_conv.get('id')}: {phone}")
+                    logger.info(f"[ROTEAMENTO FALLBACK SUCESSO] Telefone recuperado da conversa #{old_conv_id_to_resolve}: {phone}")
         except Exception as e:
             logger.error(f"[ROTEAMENTO FALLBACK ERRO] Falha ao recuperar telefone: {e}")
+    else:
+        # Se veio telefone no payload, também buscar conversa ativa na Conta 1 para resolver
+        try:
+            main_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=settings.CHATWOOT_ACCOUNT_ID)
+            if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
+                for conv in main_convs["data"]["payload"]:
+                    sender_phone = conv.get("meta", {}).get("sender", {}).get("phone_number")
+                    if sender_phone and (sender_phone == phone or sender_phone.endswith(phone[-8:])):
+                        if conv.get("status") in ("open", "pending", "bot"):
+                            old_conv_id_to_resolve = conv.get("id")
+                            break
+        except Exception:
+            pass
+
+    # Se a conversa veio da Conta 1 e estamos indo para outra conta, resolve a conversa antiga na Conta 1
+    if old_conv_id_to_resolve and settings.CHATWOOT_ACCOUNT_ID != account_id:
+        logger.info(f"[ROTEAMENTO] Resolvendo conversa antiga #{old_conv_id_to_resolve} na Conta 1...")
+        await chatwoot_service.toggle_conversation_status(old_conv_id_to_resolve, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
 
     # 1. Obter ou criar contato na Conta da Área
     contact_id = await chatwoot_service.get_or_create_contact(
