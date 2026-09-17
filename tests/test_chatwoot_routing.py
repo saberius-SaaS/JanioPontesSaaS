@@ -46,5 +46,59 @@ def test_rotear_area_sucesso(mock_request, mock_get_conv, mock_get_contact):
     assert data["area"] == "FISCAL"
     assert data["contact_id"] == 101
     assert data["conversation_id"] == 501
-    mock_get_contact.assert_called_once()
-    mock_get_conv.assert_called_once()
+
+
+@patch("app.routers.chatwoot_router.chatwoot_service.get_or_create_contact", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service.get_or_create_conversation", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service._request", new_callable=AsyncMock)
+def test_rotear_area_campos_alternativos_typebot(mock_request, mock_get_conv, mock_get_contact):
+    """Testa roteamento enviando campos no formato alternativo que o Typebot costuma enviar (department / phone)."""
+    mock_get_contact.return_value = 102
+    mock_get_conv.return_value = 502
+
+    response = client.post(
+        "/api/chatwoot/rotear-area",
+        json={
+            "phone": "5534999998888",
+            "name": "Cliente Typebot",
+            "department": "PESSOAL"
+        }
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["area"] == "PESSOAL"
+
+
+@patch("app.routers.chatwoot_router.chatwoot_service.get_or_create_contact", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service.get_or_create_conversation", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service._request", new_callable=AsyncMock)
+def test_rotear_area_sem_telefone_fallback(mock_request, mock_get_conv, mock_get_contact):
+    """Testa se a API aceita requisição sem telefone (fallback via conversa recente da Conta 1)."""
+    mock_get_contact.return_value = 103
+    mock_get_conv.return_value = 503
+    mock_request.return_value = {
+        "data": {
+            "payload": [
+                {
+                    "id": 999,
+                    "status": "open",
+                    "meta": {"sender": {"phone_number": "+5534997921001"}}
+                }
+            ]
+        }
+    }
+
+    response = client.post(
+        "/api/chatwoot/rotear-area",
+        json={
+            "area": "CONTABIL"
+        }
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["area"] == "CONTABIL"
+

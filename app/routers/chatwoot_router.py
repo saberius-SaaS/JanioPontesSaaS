@@ -14,7 +14,7 @@ class RouteAreaRequest(BaseModel):
     telefone: Optional[str] = None
     nome: Optional[str] = "Cliente WhatsApp"
     email: Optional[str] = None
-    area: str  # DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL
+    area: Optional[str] = None  # DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL
     mensagem_inicial: Optional[str] = None
 
     @model_validator(mode='before')
@@ -48,6 +48,14 @@ async def rotear_area(payload: RouteAreaRequest):
     Endpoint chamado pelo Typebot quando o cliente escolhe a área de atendimento.
     Direciona a conversa para a Conta e Inbox do Chatwoot correspondentes.
     """
+    logger.info(f"[ROTEAMENTO RECEBIDO] Payload processado: {payload.model_dump()}")
+    if not payload.area:
+        logger.error(f"[ROTEAMENTO ERRO] Nenhuma área informada no payload.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"O campo 'area' é obrigatório. Áreas aceitas: {list(settings.CHATWOOT_AREA_ACCOUNTS.keys())}"
+        )
+
     area_key = payload.area.upper().strip()
     
     account_id = settings.CHATWOOT_AREA_ACCOUNTS.get(area_key)
