@@ -305,13 +305,15 @@ async def processar_evento_chatwoot(payload: dict):
                 # Procurar conversa aberta em todas as outras contas (incluindo Conta 1 e contas de área)
                 all_accounts = list(set([settings.CHATWOOT_ACCOUNT_ID] + list(settings.CHATWOOT_AREA_ACCOUNTS.values())))
                 other_accounts = [acc for acc in all_accounts if acc != account_id]
+                logger.warning(f"[ROTEAMENTO CHECK] Procurando conversa ativa para phone={phone_number} (veio na Conta {account_id}) em outras contas: {other_accounts}")
                 
                 for dept_acc in other_accounts:
                     try:
                         dept_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
                         if dept_convs and "data" in dept_convs and dept_convs["data"].get("payload"):
                             for d_conv in dept_convs["data"]["payload"]:
-                                if d_conv.get("status") not in ("open", "pending", "bot"):
+                                d_status = d_conv.get("status")
+                                if d_status not in ("open", "pending", "bot"):
                                     continue
 
                                 d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
@@ -325,9 +327,11 @@ async def processar_evento_chatwoot(payload: dict):
                                         except Exception:
                                             pass
 
+                                logger.warning(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
+
                                 if d_sender_phone and (d_sender_phone == phone_number or d_sender_phone.endswith(phone_number[-8:]) or phone_number.endswith(d_sender_phone[-8:])):
                                     d_conv_id = d_conv.get("id")
-                                    logger.info(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta {account_id} -> Conta {dept_acc} (Conversa #{d_conv_id})")
+                                    logger.warning(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta {account_id} -> Conta {dept_acc} (Conversa #{d_conv_id})")
                                     await chatwoot_service._request(
                                         method="POST",
                                         endpoint=f"conversations/{d_conv_id}/messages",
