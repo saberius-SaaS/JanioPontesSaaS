@@ -286,7 +286,36 @@ async def processar_evento_chatwoot(payload: dict):
         # 2. Lógica para mensagens enviadas pelo cliente (incoming)
         if message_type == "incoming" and conversation_id:
             logger.info(f"[BACKGROUND] Processando mensagem de {sender.get('name')}: {content} na conversa {conversation_id} (Conta {account_id})")
-            
+
+            # Encaminhar mensagens recebidas na Conta 1 para conversas abertas em contas de departamentos
+            phone_number = sender.get("phone_number") or conversation.get("meta", {}).get("sender", {}).get("phone_number")
+            if account_id == settings.CHATWOOT_ACCOUNT_ID and phone_number:
+                department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
+                for dept_acc in department_accounts:
+                    try:
+                        dept_convs = await chatwoot_service._request("GET", "conversations?status=open", account_id=dept_acc)
+                        if dept_convs and "data" in dept_convs and dept_convs["data"].get("payload"):
+                            for d_conv in dept_convs["data"]["payload"]:
+                                d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
+                                if d_sender_phone and (d_sender_phone == phone_number or d_sender_phone.endswith(phone_number[-8:])):
+                                    d_conv_id = d_conv.get("id")
+                                    logger.info(f"[ROTEAMENTO MENSAGEM] Encaminhando mensagem '{content}' da Conta 1 para a Conta {dept_acc} (Conversa #{d_conv_id})...")
+                                    await chatwoot_service._request(
+                                        method="POST",
+                                        endpoint=f"conversations/{d_conv_id}/messages",
+                                        data={
+                                            "content": content,
+                                            "message_type": "incoming",
+                                            "private": False
+                                        },
+                                        account_id=dept_acc
+                                    )
+                                    # Resolver a conversa temporária na Conta 1
+                                    await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                    return
+                    except Exception as e:
+                        logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")
+
             # Se for a conta principal (Diretoria / Account ID 2 ou 1), aplicar Roteamento Automático
             diretoria_account_id = settings.CHATWOOT_AREA_ACCOUNTS.get("diretoria", 2)
             if account_id == diretoria_account_id:
