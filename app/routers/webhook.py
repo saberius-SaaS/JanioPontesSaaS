@@ -290,7 +290,7 @@ async def processar_evento_chatwoot(payload: dict):
             # Encaminhar mensagens recebidas para a conversa aberta do cliente no departamento correto
             phone_number = sender.get("phone_number") or conversation.get("meta", {}).get("sender", {}).get("phone_number")
             
-            # Fallback se phone_number ainda vier ausente no payload do webhook
+            # Fallback 1: Buscar telefone do contato via contact_id se ausente
             if not phone_number and (sender.get("id") or conversation.get("contact_inbox", {}).get("contact_id")):
                 c_id = sender.get("id") or conversation.get("contact_inbox", {}).get("contact_id")
                 try:
@@ -300,6 +300,23 @@ async def processar_evento_chatwoot(payload: dict):
                         phone_number = c_data.get("phone_number")
                 except Exception as e:
                     logger.error(f"[ROTEAMENTO MENSAGEM] Erro ao buscar telefone do contato #{c_id}: {e}")
+
+            # Fallback 2: Buscar detalhes da própria conversa via API se telefone continuar ausente
+            if not phone_number and conversation_id:
+                try:
+                    conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                    if conv_info:
+                        c_meta = (conv_info.get("payload") or conv_info).get("meta", {})
+                        phone_number = c_meta.get("sender", {}).get("phone_number")
+                        if not phone_number and c_meta.get("sender", {}).get("id"):
+                            c_id2 = c_meta.get("sender", {}).get("id")
+                            c_info2 = await chatwoot_service._request("GET", f"contacts/{c_id2}", account_id=account_id)
+                            if c_info2:
+                                phone_number = (c_info2.get("payload") or c_info2).get("phone_number")
+                except Exception as e:
+                    logger.error(f"[ROTEAMENTO MENSAGEM] Erro ao buscar detalhes da conversa #{conversation_id}: {e}")
+
+            logger.warning(f"[ROTEAMENTO DEBUG] Mensagem '{content}' recebida na Conta {account_id} | Phone extraído: {phone_number}")
 
             if phone_number:
                 # Procurar conversa aberta em todas as outras contas (incluindo Conta 1 e contas de área)
