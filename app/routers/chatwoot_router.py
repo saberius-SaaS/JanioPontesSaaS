@@ -48,11 +48,26 @@ async def rotear_area(payload: RouteAreaRequest):
 
     logger.info(f"[ROTEAMENTO] Iniciando direcionamento para a área {area_key} (Conta ID: {account_id}, Inbox ID: {inbox_id}) | Cliente: {payload.nome} ({payload.telefone})")
 
+    phone = (payload.telefone or "").strip()
+    if not phone or phone.lower() in ("undefined", "null", "none", ""):
+        logger.warning(f"[ROTEAMENTO FALLBACK] Telefone ausente ou inválido no payload ('{payload.telefone}'). Buscando conversa recente na Conta 1...")
+        try:
+            main_convs = await chatwoot_service._request("GET", "conversations?status=open", account_id=settings.CHATWOOT_ACCOUNT_ID)
+            if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
+                first_conv = main_convs["data"]["payload"][0]
+                meta_sender = first_conv.get("meta", {}).get("sender", {})
+                recovered_phone = meta_sender.get("phone_number")
+                if recovered_phone:
+                    phone = recovered_phone
+                    logger.info(f"[ROTEAMENTO FALLBACK SUCESSO] Telefone recuperado da conversa #{first_conv.get('id')}: {phone}")
+        except Exception as e:
+            logger.error(f"[ROTEAMENTO FALLBACK ERRO] Falha ao recuperar telefone: {e}")
+
     # 1. Obter ou criar contato na Conta da Área
     contact_id = await chatwoot_service.get_or_create_contact(
-        name=payload.nome,
+        name=payload.nome or "Cliente WhatsApp",
         email=payload.email,
-        phone_number=payload.telefone,
+        phone_number=phone,
         account_id=account_id,
         inbox_id=inbox_id
     )
