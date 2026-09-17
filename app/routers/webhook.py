@@ -289,13 +289,30 @@ async def processar_evento_chatwoot(payload: dict):
 
             # Encaminhar mensagens recebidas na Conta 1 para conversas abertas em contas de departamentos
             phone_number = sender.get("phone_number") or conversation.get("meta", {}).get("sender", {}).get("phone_number")
+            
+            # Fallback se phone_number ainda vier ausente no payload do webhook
+            if not phone_number and (sender.get("id") or conversation.get("contact_inbox", {}).get("contact_id")):
+                c_id = sender.get("id") or conversation.get("contact_inbox", {}).get("contact_id")
+                try:
+                    c_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=account_id)
+                    if c_info:
+                        c_data = c_info.get("payload", c_info)
+                        phone_number = c_data.get("phone_number")
+                except Exception as e:
+                    logger.error(f"[ROTEAMENTO MENSAGEM] Erro ao buscar telefone do contato #{c_id}: {e}")
+
             if account_id == settings.CHATWOOT_ACCOUNT_ID and phone_number:
                 department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
                 for dept_acc in department_accounts:
                     try:
-                        dept_convs = await chatwoot_service._request("GET", "conversations?status=open", account_id=dept_acc)
+                        # Buscar conversas ativas (abertas ou pendentes) na conta do departamento
+                        dept_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
                         if dept_convs and "data" in dept_convs and dept_convs["data"].get("payload"):
                             for d_conv in dept_convs["data"]["payload"]:
+                                # Verificar apenas conversas ativas (não resolvidas)
+                                if d_conv.get("status") not in ("open", "pending", "bot"):
+                                    continue
+
                                 d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
                                 if d_sender_phone and (d_sender_phone == phone_number or d_sender_phone.endswith(phone_number[-8:])):
                                     d_conv_id = d_conv.get("id")
