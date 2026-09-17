@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from typing import Optional
 import logging
 
@@ -16,6 +16,16 @@ class RouteAreaRequest(BaseModel):
     email: Optional[str] = None
     area: str  # DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL
     mensagem_inicial: Optional[str] = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def normalize_fields(cls, values):
+        if isinstance(values, dict):
+            if "telefone" not in values and "phone" in values:
+                values["telefone"] = values["phone"]
+            if "nome" not in values and "name" in values:
+                values["nome"] = values["name"]
+        return values
 
 
 @router.post("/rotear-area")
