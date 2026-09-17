@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/chatwoot", tags=["Chatwoot Routing"])
 
 
 class RouteAreaRequest(BaseModel):
-    telefone: str
+    telefone: Optional[str] = None
     nome: Optional[str] = "Cliente WhatsApp"
     email: Optional[str] = None
     area: str  # DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL
@@ -21,10 +21,24 @@ class RouteAreaRequest(BaseModel):
     @classmethod
     def normalize_fields(cls, values):
         if isinstance(values, dict):
-            if "telefone" not in values and "phone" in values:
-                values["telefone"] = values["phone"]
-            if "nome" not in values and "name" in values:
-                values["nome"] = values["name"]
+            # Normalizar telefone
+            if not values.get("telefone"):
+                for alt in ("phone", "number", "phone_number", "celular", "whatsapp"):
+                    if values.get(alt):
+                        values["telefone"] = str(values[alt])
+                        break
+            # Normalizar nome
+            if not values.get("nome"):
+                for alt in ("name", "client_name", "nome_cliente"):
+                    if values.get(alt):
+                        values["nome"] = str(values[alt])
+                        break
+            # Normalizar área
+            if not values.get("area"):
+                for alt in ("department", "departamento", "setor", "destino"):
+                    if values.get(alt):
+                        values["area"] = str(values[alt])
+                        break
         return values
 
 
