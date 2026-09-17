@@ -287,7 +287,7 @@ async def processar_evento_chatwoot(payload: dict):
         if message_type == "incoming" and conversation_id:
             logger.info(f"[BACKGROUND] Processando mensagem de {sender.get('name')}: {content} na conversa {conversation_id} (Conta {account_id})")
 
-            # Encaminhar mensagens recebidas na Conta 1 para conversas abertas em contas de departamentos
+            # Encaminhar mensagens recebidas para a conversa aberta do cliente no departamento correto
             phone_number = sender.get("phone_number") or conversation.get("meta", {}).get("sender", {}).get("phone_number")
             
             # Fallback se phone_number ainda vier ausente no payload do webhook
@@ -301,22 +301,23 @@ async def processar_evento_chatwoot(payload: dict):
                 except Exception as e:
                     logger.error(f"[ROTEAMENTO MENSAGEM] Erro ao buscar telefone do contato #{c_id}: {e}")
 
-            if account_id == settings.CHATWOOT_ACCOUNT_ID and phone_number:
-                department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
-                for dept_acc in department_accounts:
+            if phone_number:
+                # Procurar conversa aberta em todas as outras contas (exceto a conta atual onde a mensagem bateu primeiro)
+                all_accounts = list(set(settings.CHATWOOT_AREA_ACCOUNTS.values()))
+                other_accounts = [acc for acc in all_accounts if acc != account_id]
+                
+                for dept_acc in other_accounts:
                     try:
-                        # Buscar conversas ativas (abertas ou pendentes) na conta do departamento
                         dept_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
                         if dept_convs and "data" in dept_convs and dept_convs["data"].get("payload"):
                             for d_conv in dept_convs["data"]["payload"]:
-                                # Verificar apenas conversas ativas (não resolvidas)
                                 if d_conv.get("status") not in ("open", "pending", "bot"):
                                     continue
 
                                 d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
                                 if d_sender_phone and (d_sender_phone == phone_number or d_sender_phone.endswith(phone_number[-8:])):
                                     d_conv_id = d_conv.get("id")
-                                    logger.info(f"[ROTEAMENTO MENSAGEM] Encaminhando mensagem '{content}' da Conta 1 para a Conta {dept_acc} (Conversa #{d_conv_id})...")
+                                    logger.info(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta {account_id} -> Conta {dept_acc} (Conversa #{d_conv_id})")
                                     await chatwoot_service._request(
                                         method="POST",
                                         endpoint=f"conversations/{d_conv_id}/messages",
@@ -327,8 +328,9 @@ async def processar_evento_chatwoot(payload: dict):
                                         },
                                         account_id=dept_acc
                                     )
-                                    # Resolver a conversa temporária na Conta 1
-                                    await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                    # Resolver a conversa duplicada criada na conta de origem
+                                    if conversation_id:
+                                        await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=account_id)
                                     return
                     except Exception as e:
                         logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")
