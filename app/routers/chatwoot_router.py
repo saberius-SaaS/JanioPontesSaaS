@@ -52,7 +52,7 @@ async def rotear_area(payload: RouteAreaRequest):
     if not phone or phone.lower() in ("undefined", "null", "none", ""):
         logger.warning(f"[ROTEAMENTO FALLBACK] Telefone ausente ou inválido no payload ('{payload.telefone}'). Buscando conversa recente na Conta 1...")
         try:
-            main_convs = await chatwoot_service._request("GET", "conversations?status=open", account_id=settings.CHATWOOT_ACCOUNT_ID)
+            main_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=settings.CHATWOOT_ACCOUNT_ID)
             if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
                 first_conv = main_convs["data"]["payload"][0]
                 meta_sender = first_conv.get("meta", {}).get("sender", {})
