@@ -320,6 +320,11 @@ async def processar_evento_chatwoot(payload: dict):
             logger.warning(f"[ROTEAMENTO DEBUG] Mensagem '{content}' recebida na Conta {account_id} | Phone extraído: {phone_number}")
 
             if phone_number:
+                content_clean_test = (content or "").strip().lower()
+                if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria / outros"):
+                    logger.info(f"[ROUTER BOT] Ignorando mensagem de eco de botão de modelo: '{content}'")
+                    return
+
                 # Procurar conversa aberta em todas as outras contas (incluindo Conta 1 e contas de área)
                 all_accounts = list(set([settings.CHATWOOT_ACCOUNT_ID] + list(settings.CHATWOOT_AREA_ACCOUNTS.values())))
                 other_accounts = [acc for acc in all_accounts if acc != account_id]

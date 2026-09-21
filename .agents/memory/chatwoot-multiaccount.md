@@ -1,16 +1,95 @@
-# Roteamento Multi-Conta Chatwoot & Typebot
+# Arquitetura e Roteamento Multi-Conta Chatwoot & Typebot
 
-## Status do Roteamento
-- **Deploy:** Realizado no Cloud Run (revisão `jp-saas-app-00314-8c7`).
-- **Endpoint:** `/api/chatwoot/rotear-area` (app/routers/chatwoot_router.py).
+Este documento especifica o funcionamento completo, as regras de negócio, as restrições técnicas da Meta/Chatwoot e o histórico de soluções implementadas para o roteamento de mensagens WhatsApp entre contas no Chatwoot.
 
-## Correções Aplicadas
-1. **Model Flexível (`RouteAreaRequest`):** `telefone` e `area` tornados opcionais com fallback para impedir erros `HTTP 422`.
-2. **Aliases do Typebot:** Normalização automática de `phone`, `number`, `department`, `setor`, etc.
-3. **Fallback por Conversa Ativa:** Se o Typebot não enviar telefone, o sistema busca a conversa ativa na Conta 1, obtém o número e transfere para a conta da área resolvendo a anterior.
+---
 
-## Mapeamento de Contas
-- Conta 1: Principal / Triagem / Diretoria
-- Conta 2: Societário
-- Conta 4: Pessoal (Inbox 15) & Fiscal (Inbox 1)
-- Conta 5: Contábil
+## 1. Visão Geral da Arquitetura
+
+O sistema opera com **1 único número oficial do WhatsApp Cloud API** conectado à **Conta 1 (Principal)** no Chatwoot. O atendimento é distribuído para contas isoladas do Chatwoot representando departamentos da empresa.
+
+### Mapeamento de Contas e Departamentos
+
+| Departamento | Conta Chatwoot | Observação |
+| :--- | :--- | :--- |
+| **Triagem / Principal** | **Conta 1** | Linha Física WhatsApp Cloud API + Typebot |
+| **Diretoria** | **Conta 2** | Conta de área / diretoria |
+| **Societário** | **Conta 3** | Conta do setor Societário |
+| **Pessoal** | **Conta 4** | Conta do setor Pessoal / RH |
+| **Fiscal** | **Conta 5** | Conta do setor Fiscal |
+| **Contábil** | **Conta 6** | Conta do setor Contábil |
+
+---
+
+## 2. Fluxo da Jornada do Atendimento
+
+```
+[Cliente envia mensagem no WhatsApp]
+                 │
+                 ▼
+     [Conta 1 (Principal) - Chatwoot] ◄──── (Linha física oficial Meta API)
+                 │
+                 ▼
+       [Typebot: Menu de Opções]
+                 │
+     (Cliente clica: ex. "Fiscal")
+                 │
+                 ▼
+    [Typebot chama API /api/chatwoot/rotear-area]
+                 │
+                 ▼
+   ┌────────────────────────────────────────────────────────┐
+   │                  Backend FastAPI                       │
+   ├────────────────────────────────────────────────────────┤
+   │ 1. Localiza/cria o contato na Conta de Destino.         │
+   │ 2. Cria conversa no Departamento (ex: Conta 5 Fiscal). │
+   │ 3. Adiciona histórico como Nota Privada (private=True).│
+   │ 4. MANTÉM a conversa ABERTA na Conta 1 (Linha Meta).   │
+   └────────────────────────────────────────────────────────┘
+                 │
+                 ▼
+[Mensagens subsequentes do Cliente no WhatsApp]
+                 │
+                 ▼
+  [Webhook /webhook/chatwoot intercepta]
+                 │
+                 ├──> Identifica conversa ativa no Departamento.
+                 ├──> Envia Nota Privada para a conta do Departamento.
+                 └──> Bloqueia re-execução do Typebot (evita loop do menu).
+```
+
+---
+
+## 3. Principais Soluções Técnicas Aplicadas
+
+### A. Restrição de API Meta ("Incoming Messages Not Allowed")
+- **Problema**: O Chatwoot não permite criar mensagens com `message_type: "incoming"` via API em Inboxes que não são Api Inboxes primários.
+- **Solução**: Mensagens encaminhadas de clientes para contas de departamento utilizam `message_type: "outgoing"` com `private: True` (Nota Privada).
+
+### B. Notificação de "Falha ao Enviar" (Bolha Vermelha)
+- **Problema**: Ao tentar injetar mensagens com `private: False` em inboxes secundários, o Chatwoot tentava retransmitir a mensagem para a API Meta, gerando erro visual de falha.
+- **Solução**: Todas as mensagens de sincronização entre contas e registros do Typebot utilizam `private: True`.
+
+### C. Prevenção de Loop de Reabertura do Menu Typebot
+- **Problema**: Ao encerrar a conversa na Conta 1 durante a transferência, qualquer nova resposta do cliente ("OK") abria um novo atendimento na Conta 1, ativando o Typebot novamente.
+- **Solução**: A conversa na Conta 1 **permanece aberta e vinculada**, permitindo que o webhook encaminhe as respostas diretamente para o departamento ativo sem disparar a triagem inicial.
+
+### D. Validação Tolerante a Falhas do Webhook do Typebot (`/api/chatwoot/rotear-area`)
+- **Problema**: Incompatibilidades de JSON (`HTTP 422 Unprocessable Entity`) ao receber payloads dinâmicos do Typebot.
+- **Solução**: Implementado `@model_validator` com fallbacks automáticos para chaves alternativas (`phone`, `number`, `department`, `setor`, `name`).
+
+---
+
+## 4. Endpoints Principais
+
+* `POST /api/chatwoot/rotear-area`: Chamado pelo Typebot para realizar a transferência de departamento.
+* `POST /webhook/chatwoot`: Recebe eventos do Chatwoot (mensagens criadas, atualizações de conversas) e realiza a sincronização transparente de mensagens e estados entre contas.
+
+---
+
+## 5. Arquivos de Código Envolvidos
+
+* [app/routers/webhook.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/webhook.py): Webhook do Chatwoot e roteamento em background.
+* [app/routers/chatwoot_router.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/chatwoot_router.py): Endpoint de roteamento chamado pelo Typebot.
+* [app/core/config.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/config.py): Mapeamento de IDs de contas e inboxes do Chatwoot.
+* [app/core/chatwoot_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/chatwoot_service.py): Métodos de comunicação HTTP com a API REST do Chatwoot.
