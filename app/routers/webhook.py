@@ -367,9 +367,9 @@ async def processar_evento_chatwoot(payload: dict):
                     except Exception as e:
                         logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")
 
-            # Se for a conta principal (Diretoria / Account ID 2 ou 1), aplicar Roteamento Automático
-            diretoria_account_id = settings.CHATWOOT_AREA_ACCOUNTS.get("diretoria", 2)
-            if account_id == diretoria_account_id:
+            # Se for a conta principal (Account ID 1 ou Diretoria Account ID 2), aplicar Roteamento Automático
+            diretoria_account_id = settings.CHATWOOT_AREA_ACCOUNTS.get("DIRETORIA", 2)
+            if account_id in (settings.CHATWOOT_ACCOUNT_ID, diretoria_account_id):
                 # Verificar se a conversa já tem etiquetas de desativação do bot (sistema, proativo)
                 labels = conversation.get("labels") or []
                 if "proativo" not in labels and "sistema" not in labels:
