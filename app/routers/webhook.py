@@ -356,7 +356,7 @@ async def processar_evento_chatwoot(payload: dict):
                                         data={
                                             "content": f"💬 [{payload.get('sender', {}).get('name', 'Cliente')}]: {content}",
                                             "message_type": "outgoing",
-                                            "private": False
+                                            "private": True
                                         },
                                         account_id=dept_acc
                                     )
