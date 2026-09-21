@@ -204,19 +204,20 @@ async def processar_evento_chatwoot(payload: dict):
     if event_type == "message_created":
         message_type = payload.get("message_type")
         content = payload.get("content")
-        sender = payload.get("sender", {})
-        conversation = payload.get("conversation", {})
+        sender = payload.get("sender") or {}
+        conversation = payload.get("conversation") or {}
         conversation_id = conversation.get("id")
         account_id = payload.get("account", {}).get("id") or conversation.get("account_id")
         
         # 1. Tratar mensagens enviadas pelo próprio agente (proativas ou comandos de transferência)
         if message_type in ("outgoing", "template") and conversation_id:
             assignee_id = conversation.get("assignee_id")
+            sender = sender or {}
             sender_id = sender.get("id")
             
             # Verifica se quem enviou foi um User (agente do Chatwoot)
-            is_user = sender.get("type") in ("user", "User")
-            if not is_user and "email" in sender and "role" in sender:
+            is_user = sender.get("type") in ("user", "User") if isinstance(sender, dict) else False
+            if isinstance(sender, dict) and not is_user and "email" in sender and "role" in sender:
                 is_user = True
 
             # Dicionário de atalhos rápidos (#f, #fiscal, etc.) -> (tag, nome_amigavel)
