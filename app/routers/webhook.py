@@ -321,7 +321,7 @@ async def processar_evento_chatwoot(payload: dict):
 
             if phone_number:
                 content_clean_test = (content or "").strip().lower()
-                if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria / outros"):
+                if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria", "diretoria / outros", "diretoria / outros assuntos"):
                     logger.info(f"[ROUTER BOT] Ignorando mensagem de eco de botão de modelo: '{content}'")
                     return
 
