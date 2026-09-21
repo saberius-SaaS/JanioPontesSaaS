@@ -415,20 +415,9 @@ async def processar_evento_chatwoot(payload: dict):
                         await processar_transferencia_entre_contas(payload_mock)
                         return
                     else:
-                        # Se não identificou a intenção e a conversa não está atribuída, exibe o menu interativo
-                        if not conversation.get("assignee_id"):
-                            logger.info(f"[ROUTER BOT MENU] Exibindo menu numérico para mensagem ambígua na conversa {conversation_id}...")
-                            await chatwoot_service._request(
-                                method="POST",
-                                endpoint=f"conversations/{conversation_id}/messages",
-                                data={
-                                    "content": MENU_TEXT,
-                                    "message_type": "outgoing",
-                                    "private": False
-                                },
-                                account_id=account_id
-                            )
-                            return
+                        # Se o Typebot já gerencia o menu, o backend não deve injetar texto extra de menu
+                        logger.info(f"[ROUTER BOT] Mensagem sem palavra-chave direta. Typebot gerencia o menu para conversa {conversation_id}.")
+                        return
 
             # Fallback histórico para mensagens ativas
             history = await chatwoot_service.get_conversation_messages(conversation_id)
