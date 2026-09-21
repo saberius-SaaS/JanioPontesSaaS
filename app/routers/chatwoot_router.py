@@ -135,12 +135,12 @@ async def rotear_area(payload: RouteAreaRequest):
             detail="Falha ao abrir conversa na conta de destino do Chatwoot"
         )
 
-    # 3. Enviar a mensagem inicial do cliente na conversa criada (se informada)
+    # 3. Enviar a mensagem inicial do cliente na conversa criada (se informada) como Nota Privada
     if payload.mensagem_inicial:
         msg_payload = {
             "content": f"💬 [{payload.nome or 'Cliente'}]: {payload.mensagem_inicial}",
             "message_type": "outgoing",
-            "private": False
+            "private": True
         }
         await chatwoot_service._request(
             method="POST",
