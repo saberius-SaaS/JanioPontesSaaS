@@ -119,6 +119,15 @@
                                 </div>
                                 <h5 class="text-xs font-bold text-jp-navy truncate pr-2 group-hover:text-indigo-600 transition-colors" title="{{ p.obrigacao }}">{{ p.obrigacao }}</h5>
                                 <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider">Ref: {{ p.protocolo }}</p>
+
+                                {% if p.first_url and p.acao != 'COMUNICAR' %}
+                                <div class="mt-2.5 flex items-center gap-2 sm:hidden">
+                                    <a href="{{ p.first_url }}" target="_blank" onclick="event.stopPropagation();" 
+                                       class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-white bg-indigo-600 active:bg-indigo-700 rounded-lg shadow-sm">
+                                        <i class="fa-solid fa-cloud-arrow-down text-xs"></i> Abrir / Baixar
+                                    </a>
+                                </div>
+                                {% endif %}
                             </div>
                             
                             <!-- Icone de tipo -->
