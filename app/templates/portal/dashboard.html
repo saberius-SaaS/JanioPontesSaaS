@@ -371,7 +371,7 @@ function filtrarDocumentos() {
 }
 
 // ==========================================
-// VISUALIZADOR SPLIT-VIEW (iFrame + COMUNICAR)
+// VISUALIZADOR SPLIT-VIEW E MODAL MOBILE
 // ==========================================
 function abrirVisualizador(el) {
     const id_protocolo = el.dataset.id;
@@ -386,6 +386,7 @@ function abrirVisualizador(el) {
     const viewerMessage = document.getElementById('viewerMessage');
     const iframe = document.getElementById('docFrame');
     const loader = document.getElementById('viewerLoader');
+    const isMobile = window.innerWidth < 1024 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
     // === COMUNICAR: exibir mensagem no painel ===
     if (acao === 'COMUNICAR') {
@@ -402,6 +403,10 @@ function abrirVisualizador(el) {
         }
 
         marcarComoLido(el, id_protocolo);
+
+        if (isMobile) {
+            viewerMessage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
         return;
     }
 
@@ -415,10 +420,27 @@ function abrirVisualizador(el) {
     let links = [];
     try { links = JSON.parse(el.dataset.links || '[]'); } catch(e) { links = url ? [url] : []; }
 
+    // === NO CELULAR: ABRIR DIRETAMENTE NO MODAL FULLSCREEN ===
+    if (isMobile) {
+        if (count > 1 && links.length > 0) {
+            // Abrir primeiro arquivo ou listar
+            const firstLink = links[0];
+            const isPdf = firstLink.toLowerCase().includes('.pdf');
+            const isImg = /\.(png|jpe?g|webp|gif)/i.test(firstLink);
+            openDashPreview(firstLink, isPdf, isImg, titulo || '1');
+        } else {
+            const isPdf = url.toLowerCase().includes('.pdf');
+            const isImg = /\.(png|jpe?g|webp|gif)/i.test(url);
+            openDashPreview(url, isPdf, isImg, titulo || 'Documento');
+        }
+        marcarComoLido(el, id_protocolo);
+        return;
+    }
+
     viewerEmpty.classList.add('opacity-0', 'pointer-events-none');
     viewerMessage.classList.add('hidden');
 
-    // === MÚLTIPLOS ARQUIVOS: painel de seleção ===
+    // === MÚLTIPLOS ARQUIVOS (DESKTOP): painel de seleção ===
     if (count > 1) {
         viewerToolbar.classList.add('opacity-0');
         iframe.src = 'about:blank';
@@ -469,7 +491,7 @@ function abrirVisualizador(el) {
         return;
     }
 
-    // === ARQUIVO ÚNICO: exibir no iframe ===
+    // === ARQUIVO ÚNICO (DESKTOP): exibir no iframe ===
     document.getElementById('viewerMulti').classList.add('hidden');
     viewerToolbar.classList.remove('opacity-0');
     document.getElementById('viewerTitle').textContent = titulo;
@@ -513,7 +535,7 @@ function openDashPreview(url, isPdf, isImg, idx) {
     fallback.classList.add('hidden'); fallback.classList.remove('flex');
 
     dl.href = url; fbDl.href = url;
-    title.textContent = 'Arquivo ' + idx;
+    title.textContent = typeof idx === 'string' ? idx : ('Arquivo ' + idx);
 
     if (isPdf) {
         icon.innerHTML = '<i class="fa-solid fa-file-pdf text-red-400"></i>';
