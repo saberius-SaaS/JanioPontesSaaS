@@ -142,10 +142,10 @@ async def processar_transferencia_entre_contas(payload: dict):
                 account_id=meta_account_id
             )
 
-            # 4. Resolver conversa antiga na conta de origem
-            if current_account_id and old_conv_id:
-                await chatwoot_service.toggle_conversation_status(old_conv_id, status="resolved", account_id=current_account_id)
-                
+            # 4. Manter a conversa antiga na conta de origem para preservar a janela de 24h aberta na Meta API
+            # if current_account_id and old_conv_id:
+            #     await chatwoot_service.toggle_conversation_status(old_conv_id, status="resolved", account_id=current_account_id)
+            
             logger.info(f"[TRANSFERÊNCIA SUCESSO] Conversa {new_conv_id} aberta na Conta {meta_account_id} ({target_area}) com histórico anexado.")
         else:
             logger.error(f"[TRANSFERÊNCIA ERRO] Falha ao criar conversa na conta {meta_account_id}")

@@ -100,10 +100,10 @@ async def rotear_area(payload: RouteAreaRequest):
         except Exception:
             pass
 
-    # Se a conversa veio da Conta 1 e estamos indo para outra conta, resolve a conversa antiga na Conta 1
-    if old_conv_id_to_resolve and settings.CHATWOOT_ACCOUNT_ID != account_id:
-        logger.info(f"[ROTEAMENTO] Resolvendo conversa antiga #{old_conv_id_to_resolve} na Conta 1...")
-        await chatwoot_service.toggle_conversation_status(old_conv_id_to_resolve, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
+    # Se a conversa veio da Conta 1 e estamos indo para outra conta, mantemos aberta na Conta 1 para manter a janela de 24h ativa
+    # if old_conv_id_to_resolve and settings.CHATWOOT_ACCOUNT_ID != account_id:
+    #     logger.info(f"[ROTEAMENTO] Resolvendo conversa antiga #{old_conv_id_to_resolve} na Conta 1...")
+    #     await chatwoot_service.toggle_conversation_status(old_conv_id_to_resolve, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
 
     # 1. Obter ou criar contato na Conta da Área
     contact_id = await chatwoot_service.get_or_create_contact(
