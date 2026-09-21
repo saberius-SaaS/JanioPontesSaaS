@@ -4,7 +4,7 @@ import logging
 import json
 
 from app.database import get_db
-from app.core.chatwoot_service import chatwoot_service
+from app.core.chatwoot_service import chatwoot_service, _phones_match
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -346,7 +346,7 @@ async def processar_evento_chatwoot(payload: dict):
 
                                 logger.warning(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
 
-                                if d_sender_phone and (d_sender_phone == phone_number or d_sender_phone.endswith(phone_number[-8:]) or phone_number.endswith(d_sender_phone[-8:])):
+                                if d_sender_phone and _phones_match(d_sender_phone, phone_number):
                                     d_conv_id = d_conv.get("id")
                                     logger.warning(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta {account_id} -> Conta {dept_acc} (Conversa #{d_conv_id})")
                                     await chatwoot_service._request(
@@ -359,7 +359,7 @@ async def processar_evento_chatwoot(payload: dict):
                                         },
                                         account_id=dept_acc
                                     )
-                                    # Resolver a conversa duplicada criada na conta de origem
+                                    # Resolver a conversa duplicada criada na conta de origem/principal
                                     if conversation_id:
                                         await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=account_id)
                                     return
