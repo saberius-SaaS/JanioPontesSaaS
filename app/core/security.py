@@ -1,3 +1,4 @@
+import os
 import bcrypt
 from app.core.timezone import agora_br
 from datetime import timedelta
@@ -32,5 +33,6 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 def get_password_hash(password: str) -> str:
     # bcrypt.hashpw returns bytes, we decode it to string for DB storage
-    salt = bcrypt.gensalt()
+    rounds = 4 if os.getenv("TESTING") == "true" else 12
+    salt = bcrypt.gensalt(rounds=rounds)
     return bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')

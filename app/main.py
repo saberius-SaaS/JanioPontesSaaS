@@ -215,8 +215,10 @@ def ensure_schema_updates():
             ProcessoInterno.__table__.create(engine, checkfirst=True)
             ProcessoAtuacao.__table__.create(engine, checkfirst=True)
             with engine.connect() as conn:
-                # Adicionar coluna visibilidade se a tabela já existia sem ela
+                # Adicionar colunas se a tabela já existia sem elas
                 conn.execute(text("ALTER TABLE processos_internos ADD COLUMN IF NOT EXISTS visibilidade VARCHAR(20) DEFAULT 'ABERTO';"))
+                conn.execute(text("ALTER TABLE processos_internos ADD COLUMN IF NOT EXISTS data_limite TIMESTAMP WITH TIME ZONE;"))
+                conn.execute(text("ALTER TABLE processos_internos ADD COLUMN IF NOT EXISTS prazo_etapa TIMESTAMP WITH TIME ZONE;"))
                 for tbl in ["processos_internos", "processo_atuacoes"]:
                     conn.execute(text(f"ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY;"))
                     conn.execute(text(f"""
