@@ -379,45 +379,9 @@ async def processar_evento_chatwoot(payload: dict):
                         logger.info(f"[ROUTER BOT] Ignorando mensagem de eco de botão de modelo: '{content}'")
                         return
 
-                    tag, nome_area = classificar_mensagem_cliente(content)
-                    if tag and nome_area:
-                        logger.info(f"[ROUTER BOT AUTOMÁTICO] Intenção identificada ('{content}') -> Setor {nome_area}. Transferindo conversa {conversation_id}...")
-                        await chatwoot_service._request(
-                            method="POST",
-                            endpoint=f"conversations/{conversation_id}/messages",
-                            data={
-                                "content": f"Entendido! Estou direcionando seu atendimento para o setor {nome_area}. Um instante por favor.",
-                                "message_type": "outgoing",
-                                "private": False
-                            },
-                            account_id=account_id
-                        )
-                        await chatwoot_service.add_conversation_labels(conversation_id, [tag], account_id=account_id)
-                        
-                        payload_mock = dict(payload)
-                        conv_data = dict(conversation) if conversation else {}
-                        conv_data["id"] = conversation_id
-                        conv_data["account_id"] = account_id
-                        conv_data["labels"] = [tag]
-
-                        if "meta" not in conv_data or not conv_data["meta"]:
-                            conv_data["meta"] = {"sender": payload.get("sender", {})}
-                        
-                        payload_mock["conversation"] = conv_data
-                        
-                        if not conv_data.get("meta", {}).get("sender", {}).get("phone_number"):
-                            full_conv = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
-                            if full_conv:
-                                fetched_conv = full_conv.get("payload", full_conv)
-                                fetched_conv["labels"] = [tag]
-                                payload_mock["conversation"] = fetched_conv
-
-                        await processar_transferencia_entre_contas(payload_mock)
-                        return
-                    else:
-                        # Se o Typebot já gerencia o menu, o backend não deve injetar texto extra de menu
-                        logger.info(f"[ROUTER BOT] Mensagem sem palavra-chave direta. Typebot gerencia o menu para conversa {conversation_id}.")
-                        return
+                    # Se o Typebot já gerencia o menu e o direcionamento, o backend não deve interceptar palavras-chave nem reinjetar respostas automáticas.
+                    logger.info(f"[ROUTER BOT] Mensagem recebida na conta principal. Typebot gerencia o fluxo inicial para a conversa {conversation_id}.")
+                    return
 
             # Fallback histórico para mensagens ativas
             history = await chatwoot_service.get_conversation_messages(conversation_id)
