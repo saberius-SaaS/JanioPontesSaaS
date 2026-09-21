@@ -138,8 +138,8 @@ async def rotear_area(payload: RouteAreaRequest):
     # 3. Enviar a mensagem inicial do cliente na conversa criada (se informada)
     if payload.mensagem_inicial:
         msg_payload = {
-            "content": payload.mensagem_inicial,
-            "message_type": "incoming",
+            "content": f"💬 [{payload.nome or 'Cliente'}]: {payload.mensagem_inicial}",
+            "message_type": "outgoing",
             "private": False
         }
         await chatwoot_service._request(
