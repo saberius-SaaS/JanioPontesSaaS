@@ -80,7 +80,7 @@ class EmailService:
         Em modo 'intercept', envia o e-mail real via API, mas substitui o destinatário para avaliação segura.
         Em modo 'production', usa a Gmail API de verdade enviando para o cliente real.
         """
-        if EMAIL_MODE == "mock":
+        if EMAIL_MODE == "mock" or os.getenv("TESTING") == "true":
             logger.info(f"[MOCK EMAIL] Para: {para} | Assunto: {assunto} | Reply-To: {reply_to}")
             print(f"[MOCK EMAIL] Para: {para} | Assunto: {assunto} | Reply-To: {reply_to}")
             return True

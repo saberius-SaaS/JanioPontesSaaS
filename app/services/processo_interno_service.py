@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
-from app.models.processo_interno import ProcessoInterno, ProcessoAtuacao, StatusProcesso, PrioridadeProcesso
+from app.models.processo_interno import ProcessoInterno, ProcessoAtuacao, StatusProcesso, PrioridadeProcesso, VisibilidadeProcesso
 from app.models.usuario import Usuario
 from app.schemas.processo_interno import ProcessoInternoCreate, ProcessoAtuacaoCreate
 

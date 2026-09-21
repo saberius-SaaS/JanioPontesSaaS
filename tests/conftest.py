@@ -1,3 +1,7 @@
+import os
+os.environ["TESTING"] = "true"
+os.environ["EMAIL_MODE"] = "mock"
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
