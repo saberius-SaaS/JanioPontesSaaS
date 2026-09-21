@@ -373,6 +373,12 @@ async def processar_evento_chatwoot(payload: dict):
                 # Verificar se a conversa já tem etiquetas de desativação do bot (sistema, proativo)
                 labels = conversation.get("labels") or []
                 if "proativo" not in labels and "sistema" not in labels:
+                    # Se o texto for apenas 'Depto Fiscal', 'Depto Pessoal' etc., ignorar pois é eco/confirmação do fluxo inicial do Typebot
+                    content_clean_test = (content or "").strip().lower()
+                    if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria / outros"):
+                        logger.info(f"[ROUTER BOT] Ignorando mensagem de eco de botão de modelo: '{content}'")
+                        return
+
                     tag, nome_area = classificar_mensagem_cliente(content)
                     if tag and nome_area:
                         logger.info(f"[ROUTER BOT AUTOMÁTICO] Intenção identificada ('{content}') -> Setor {nome_area}. Transferindo conversa {conversation_id}...")
