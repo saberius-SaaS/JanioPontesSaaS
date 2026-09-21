@@ -64,19 +64,83 @@ async def daily_report(
     except Exception:
         pass
 
+    now = agora_br()
     today = hoje_br()
     entregas_hoje = db.query(models.Protocolo).filter(
         models.Protocolo.data >= datetime.combine(today, datetime.min.time())
     ).count()
 
+    from sqlalchemy import or_
+    from sqlalchemy.orm import joinedload
+    processos_atrasados = (
+        db.query(models.ProcessoInterno)
+        .options(joinedload(models.ProcessoInterno.responsavel_atual))
+        .filter(
+            models.ProcessoInterno.status.notin_([models.StatusProcesso.CONCLUIDO, models.StatusProcesso.CANCELADO]),
+            or_(
+                models.ProcessoInterno.prazo_etapa < now,
+                models.ProcessoInterno.data_limite < now
+            )
+        )
+        .order_by(models.ProcessoInterno.prazo_etapa.asc())
+        .all()
+    )
+
+    bloco_processos_atrasados_html = ""
+    if processos_atrasados:
+        linhas_processos = ""
+        for p in processos_atrasados:
+            resp_nome = p.responsavel_atual.nome if p.responsavel_atual else "Não atribuído"
+            prazo_fmt = p.prazo_etapa.strftime("%d/%m/%Y %H:%M") if p.prazo_etapa else (p.data_limite.strftime("%d/%m/%Y %H:%M") if p.data_limite else "-")
+            linhas_processos += f"""
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+                <td style="padding: 10px 8px; font-weight: bold; color: #1e293b; font-size: 13px;">{p.codigo}</td>
+                <td style="padding: 10px 8px; color: #334155; font-size: 13px;">{p.titulo}</td>
+                <td style="padding: 10px 8px; color: #475569; font-size: 12px;"><span style="background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">{p.area_atual}</span></td>
+                <td style="padding: 10px 8px; color: #334155; font-size: 12px;">{resp_nome}</td>
+                <td style="padding: 10px 8px; color: #dc2626; font-weight: bold; font-size: 12px;">{prazo_fmt}</td>
+            </tr>
+            """
+
+        bloco_processos_atrasados_html = f"""
+        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+            <h3 style="color: #dc2626; font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; text-transform: uppercase;">
+                ⚠️ Cobrança de Processos Internos Atrasados ({len(processos_atrasados)})
+            </h3>
+            <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                <thead>
+                    <tr style="background: #f1f5f9; color: #475569; font-size: 11px; text-transform: uppercase;">
+                        <th style="padding: 8px;">Código</th>
+                        <th style="padding: 8px;">Processo</th>
+                        <th style="padding: 8px;">Área</th>
+                        <th style="padding: 8px;">Responsável</th>
+                        <th style="padding: 8px;">Prazo Fase</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {linhas_processos}
+                </tbody>
+            </table>
+        </div>
+        """
+    else:
+        bloco_processos_atrasados_html = """
+        <div style="margin-top: 24px; padding: 12px; background: #f0fdf4; border-left: 4px solid #16a34a; border-radius: 4px;">
+            <p style="margin: 0; color: #15803d; font-size: 13px; font-weight: 500;">
+                ✅ Nenhum Processo Interno com prazo de fase estourado no momento!
+            </p>
+        </div>
+        """
+
     corpo_html = f"""
-    <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
+    <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 650px; margin: 0 auto; background: #f8fafc; padding: 20px;">
         <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
             <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
             <p style="margin: 8px 0 0; opacity: 0.8; font-size: 12px; font-weight: bold; text-transform: uppercase;">RELATÓRIO DIÁRIO DE OPERAÇÃO</p>
         </div>
         <div style="background: white; padding: 30px; border-radius: 0 0 16px 16px; border: 1px solid #e2e8f0; border-top: none;">
-            <p style="color: #334155; font-size: 14px; margin: 0 0 20px;">Foram realizados <strong>{entregas_hoje}</strong> protocolos na plataforma hoje.</p>
+            <p style="color: #334155; font-size: 14px; margin: 0 0 15px;">Foram realizados <strong>{entregas_hoje}</strong> protocolos na plataforma hoje.</p>
+            {bloco_processos_atrasados_html}
             <div style="margin-top: 30px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px;">
                 <p style="color: #64748b; font-size: 12px; margin: 0; font-weight: bold;">Sistema Gestor de Tarefas - NCE (Núcleo de Consultoria Estratégica)</p>
                 <p style="color: #94a3b8; font-size: 10px; margin: 5px 0 0;">Monitoramento legal de abertura de mensagem.</p>
@@ -88,7 +152,7 @@ async def daily_report(
     admin_email = "gerencia@janiopontes.com.br"
     await email_service.enviar_email(admin_email, f"Relatório Diário — {today.strftime('%d/%m/%Y')}", corpo_html)
 
-    return {"status": "success", "report_sent_to": admin_email, "entregas_hoje": entregas_hoje}
+    return {"status": "success", "report_sent_to": admin_email, "entregas_hoje": entregas_hoje, "processos_atrasados_count": len(processos_atrasados)}
 
 
 @router.post("/run-engine")

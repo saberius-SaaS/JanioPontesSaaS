@@ -16,6 +16,9 @@ class PrioridadeProcesso(str, PyEnum):
     ALTA = "ALTA"
     CRITICA = "CRITICA"
 
+    def __str__(self):
+        return self.value
+
 
 class StatusProcesso(str, PyEnum):
     ABERTO = "ABERTO"
@@ -25,10 +28,16 @@ class StatusProcesso(str, PyEnum):
     CONCLUIDO = "CONCLUIDO"
     CANCELADO = "CANCELADO"
 
+    def __str__(self):
+        return self.value
+
 
 class VisibilidadeProcesso(str, PyEnum):
     ABERTO = "ABERTO"
     RESTRITO = "RESTRITO"
+
+    def __str__(self):
+        return self.value
 
 
 class ProcessoInterno(TenantMixin, Base):

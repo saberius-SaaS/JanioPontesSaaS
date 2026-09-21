@@ -77,6 +77,7 @@
                     <th class="p-4">Cliente</th>
                     <th class="p-4">Área Atual</th>
                     <th class="p-4">Responsável</th>
+                    <th class="p-4">Prazo Fase (SLA)</th>
                     <th class="p-4">Prioridade</th>
                     <th class="p-4">Status</th>
                     <th class="p-4 text-right">Ações</th>
@@ -85,7 +86,7 @@
             <tbody class="divide-y divide-slate-100">
                 {% if not processos %}
                 <tr>
-                    <td colspan="8" class="p-8 text-center text-slate-400">
+                    <td colspan="9" class="p-8 text-center text-slate-400">
                         <i class="fa-solid fa-folder-open text-4xl mb-2 text-slate-300"></i>
                         <p class="font-semibold">Nenhum processo interno encontrado.</p>
                     </td>
@@ -93,7 +94,7 @@
                 {% endif %}
 
                 {% for p in processos %}
-                <tr class="hover:bg-slate-50/80 transition">
+                <tr class="hover:bg-slate-50/80 transition {% if p.prazo_etapa and p.status not in ['CONCLUIDO', 'CANCELADO'] and p.prazo_etapa < agora_br() %}bg-rose-50/40{% endif %}">
                     <td class="p-4 font-bold text-indigo-600">
                         <a href="/processos-internos/{{ p.id }}" class="hover:underline flex items-center gap-1.5">
                             <i class="fa-solid fa-diagram-project text-xs"></i> {{ p.codigo }}
@@ -124,6 +125,27 @@
                     </td>
                     <td class="p-4 text-xs font-medium text-slate-600">
                         {{ p.responsavel_atual.nome if p.responsavel_atual else 'Sem responsável' }}
+                    </td>
+                    <td class="p-4">
+                        {% if p.prazo_etapa %}
+                            {% if p.status in ['CONCLUIDO', 'CANCELADO'] %}
+                                <span class="text-xs font-medium text-slate-500"><i class="fa-regular fa-clock mr-1"></i>{{ p.prazo_etapa.strftime('%d/%m/%Y %H:%M') }}</span>
+                            {% elif p.prazo_etapa < agora_br() %}
+                                <span class="bg-red-100 text-red-700 text-[11px] font-bold px-2 py-1 rounded-md inline-flex items-center gap-1 border border-red-200">
+                                    <i class="fa-solid fa-triangle-exclamation text-xs"></i> Atrasado ({{ p.prazo_etapa.strftime('%d/%m %H:%M') }})
+                                </span>
+                            {% elif p.prazo_etapa.date() == agora_br().date() %}
+                                <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2 py-1 rounded-md inline-flex items-center gap-1 border border-amber-200">
+                                    <i class="fa-solid fa-clock text-xs"></i> Vence Hoje ({{ p.prazo_etapa.strftime('%H:%M') }})
+                                </span>
+                            {% else %}
+                                <span class="bg-emerald-50 text-emerald-700 text-[11px] font-semibold px-2 py-1 rounded-md inline-flex items-center gap-1 border border-emerald-200">
+                                    <i class="fa-regular fa-calendar-check text-xs"></i> {{ p.prazo_etapa.strftime('%d/%m %H:%M') }}
+                                </span>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-xs text-slate-400 italic">Sem prazo</span>
+                        {% endif %}
                     </td>
                     <td class="p-4">
                         {% if p.prioridade == 'CRITICA' %}
@@ -229,6 +251,20 @@
                         <option value="ABERTO" selected>🌐 ABERTO (Todos veem)</option>
                         <option value="RESTRITO">🔒 RESTRITO (Apenas envolvidos/Admin)</option>
                     </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Prazo da 1ª Etapa (SLA Fase)</label>
+                    <input type="datetime-local" name="prazo_etapa"
+                           class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Prazo Final / Global (SLA Resolução)</label>
+                    <input type="datetime-local" name="data_limite"
+                           class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
                 </div>
             </div>
 

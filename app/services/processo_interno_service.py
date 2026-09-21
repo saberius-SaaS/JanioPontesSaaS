@@ -179,3 +179,66 @@ def usuario_tem_acesso_processo(processo: ProcessoInterno, usuario: Usuario) -> 
         return True
 
     return False
+
+
+def editar_processo_interno(
+    db: Session,
+    tenant_id: UUID,
+    usuario_atual: Usuario,
+    processo_id: UUID,
+    titulo: Optional[str] = None,
+    descricao: Optional[str] = None,
+    cliente_id: Optional[UUID] = None,
+    area_atual: Optional[str] = None,
+    responsavel_atual_id: Optional[UUID] = None,
+    prioridade: Optional[PrioridadeProcesso] = None,
+    visibilidade: Optional[VisibilidadeProcesso] = None,
+    data_limite: Optional[datetime] = None,
+    prazo_etapa: Optional[datetime] = None
+) -> ProcessoInterno:
+    """
+    Permite ao criador ou administrador/gestor editar as informações do processo interno.
+    """
+    processo = (
+        db.query(ProcessoInterno)
+        .filter(ProcessoInterno.id == processo_id, ProcessoInterno.tenant_id == tenant_id)
+        .first()
+    )
+
+    if not processo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Processo Interno não encontrado."
+        )
+
+    is_criador = (processo.criado_por_id == usuario_atual.id)
+    is_admin_or_master = usuario_atual.nivel in ["ADMIN", "MASTER"]
+
+    if not (is_criador or is_admin_or_master):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Apenas o criador do processo ou Administradores/Gestores podem editar as informações."
+        )
+
+    if titulo:
+        processo.titulo = titulo
+    if descricao:
+        processo.descricao = descricao
+    if cliente_id is not None:
+        processo.cliente_id = cliente_id
+    if area_atual:
+        processo.area_atual = area_atual
+    if responsavel_atual_id is not None:
+        processo.responsavel_atual_id = responsavel_atual_id
+    if prioridade:
+        processo.prioridade = prioridade
+    if visibilidade:
+        processo.visibilidade = visibilidade
+    if data_limite is not None:
+        processo.data_limite = data_limite
+    if prazo_etapa is not None:
+        processo.prazo_etapa = prazo_etapa
+
+    db.commit()
+    db.refresh(processo)
+    return processo

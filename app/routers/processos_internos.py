@@ -1,7 +1,7 @@
 """
 Router API / HTML para a funcionalidade de Processos Internos.
 """
-from typing import Optional, List
+from typing import Optional
 from uuid import UUID
 from datetime import datetime
 
@@ -11,11 +11,12 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, desc
 
+from app.core.timezone import agora_br
 from app import models
 from app.database import get_db
 from app.api.deps import require_login
 from app.schemas.processo_interno import ProcessoInternoCreate, ProcessoAtuacaoCreate
-from app.services.processo_interno_service import criar_processo_interno, registrar_atuacao, usuario_tem_acesso_processo
+from app.services.processo_interno_service import criar_processo_interno, registrar_atuacao, editar_processo_interno, usuario_tem_acesso_processo
 from app.models.processo_interno import StatusProcesso, PrioridadeProcesso, VisibilidadeProcesso
 
 router = APIRouter()
@@ -83,7 +84,8 @@ async def listar_processos_page(
             "area_filter": area_filter or "",
             "prioridade_filter": prioridade_filter or "",
             "visibilidade_filter": visibilidade_filter or "",
-            "busca": busca or ""
+            "busca": busca or "",
+            "agora_br": agora_br
         }
     )
 
@@ -172,7 +174,8 @@ async def detalhe_processo_page(
             "user": current_user,
             "processo": processo,
             "usuarios": usuarios,
-            "pode_finalizar": pode_finalizar
+            "pode_finalizar": pode_finalizar,
+            "agora_br": agora_br
         }
     )
 
@@ -201,7 +204,50 @@ async def atuar_processo_endpoint(
         prazo_etapa=dt_etapa
     )
 
-    atuacao = registrar_atuacao(db, current_user.tenant_id, current_user, processo_id, dados)
+    registrar_atuacao(db, current_user.tenant_id, current_user, processo_id, dados)
     return JSONResponse(
         content={"success": True, "message": "Atuação registrada com sucesso!"}
+    )
+
+
+@router.post("/processos-internos/{processo_id}/editar", response_class=JSONResponse)
+async def editar_processo_endpoint(
+    request: Request,
+    processo_id: UUID,
+    titulo: str = Form(...),
+    descricao: str = Form(...),
+    area_atual: str = Form(...),
+    prioridade: str = Form("MEDIA"),
+    visibilidade: str = Form("ABERTO"),
+    cliente_id: Optional[str] = Form(None),
+    responsavel_atual_id: Optional[str] = Form(None),
+    data_limite: Optional[str] = Form(None),
+    prazo_etapa: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_login)
+):
+    """Endpoint para editar os dados gerais de um processo interno existente."""
+    cliente_uuid = UUID(cliente_id) if cliente_id else None
+    responsavel_uuid = UUID(responsavel_atual_id) if responsavel_atual_id else None
+    dt_limite = datetime.fromisoformat(data_limite) if data_limite else None
+    dt_etapa = datetime.fromisoformat(prazo_etapa) if prazo_etapa else None
+
+    editar_processo_interno(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        usuario_atual=current_user,
+        processo_id=processo_id,
+        titulo=titulo,
+        descricao=descricao,
+        cliente_id=cliente_uuid,
+        area_atual=area_atual,
+        responsavel_atual_id=responsavel_uuid,
+        prioridade=PrioridadeProcesso(prioridade),
+        visibilidade=VisibilidadeProcesso(visibilidade),
+        data_limite=dt_limite,
+        prazo_etapa=dt_etapa
+    )
+
+    return JSONResponse(
+        content={"success": True, "message": "Processo atualizado com sucesso!"}
     )
