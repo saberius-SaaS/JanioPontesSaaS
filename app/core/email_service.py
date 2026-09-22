@@ -101,5 +101,106 @@ class EmailService:
             logger.error(f"[EMAIL ERRO] Para: {para} | Erro: {str(e)}")
             return False
 
+    async def enviar_notificacao_processo_interno(
+        self,
+        para_email: str,
+        para_nome: str,
+        remetente_nome: str,
+        codigo_processo: str,
+        titulo_processo: str,
+        area: str,
+        descricao: str,
+        tipo_evento: str = "novo",  # "novo" ou "tramite"
+        prazo_etapa: str = None,
+        data_limite: str = None,
+        link_acesso: str = None
+    ) -> bool:
+        """
+        Envia e-mail padronizado de notificação para o usuário responsável/recebedor de um Processo Interno.
+        """
+        if not para_email:
+            return False
+
+        if tipo_evento == "novo":
+            assunto = f"Novo Processo Interno Atribuído: {codigo_processo} - {titulo_processo}"
+            titulo_header = "NOVO PROCESSO ATRIBUÍDO"
+            subtitulo = f"Você foi definido como o responsável pelo novo processo <strong>{codigo_processo}</strong>."
+        else:
+            assunto = f"Processo Interno Tramitado/Transferido: {codigo_processo} - {titulo_processo}"
+            titulo_header = "PROCESSO TRAMITADO / TRANSFERIDO"
+            subtitulo = f"O processo <strong>{codigo_processo}</strong> foi tramitado para sua responsabilidade."
+
+        prazos_html = ""
+        if prazo_etapa or data_limite:
+            prazos_html = "<div style='margin-top: 15px; padding: 12px; background: #f8fafc; border-left: 4px solid #1C3051; border-radius: 4px; font-size: 13px; color: #334155;'>"
+            if prazo_etapa:
+                prazos_html += f"<p style='margin: 2px 0;'><strong>Prazo da Etapa:</strong> {prazo_etapa}</p>"
+            if data_limite:
+                prazos_html += f"<p style='margin: 2px 0;'><strong>Data Limite Final:</strong> {data_limite}</p>"
+            prazos_html += "</div>"
+
+        btn_html = ""
+        if link_acesso:
+            btn_html = f"""
+            <div style="margin-top: 25px; text-align: center;">
+                <a href="{link_acesso}" style="background-color: #1C3051; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
+                    Ver Processo no Sistema
+                </a>
+            </div>
+            """
+
+        corpo_html = f"""
+        <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 650px; margin: 0 auto; background: #f8fafc; padding: 20px;">
+            <div style="background: #1C3051; color: white; padding: 25px 30px; border-radius: 16px 16px 0 0; text-align: center;">
+                <h1 style="margin: 0; font-size: 16px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
+                <p style="margin: 6px 0 0; opacity: 0.85; font-size: 12px; font-weight: bold; text-transform: uppercase;">{titulo_header}</p>
+            </div>
+            <div style="background: white; padding: 30px; border-radius: 0 0 16px 16px; border: 1px solid #e2e8f0; border-top: none;">
+                <p style="color: #334155; font-size: 14px; margin-top: 0;">Olá, <strong>{para_nome}</strong>,</p>
+                <p style="color: #475569; font-size: 14px; line-height: 1.5;">
+                    {subtitulo}
+                </p>
+                
+                <div style="margin: 20px 0; padding: 16px; background: #f1f5f9; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <tr>
+                            <td style="padding: 4px 0; color: #64748b; font-weight: 500; width: 120px;">Código:</td>
+                            <td style="padding: 4px 0; color: #0f172a; font-weight: bold;">{codigo_processo}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 4px 0; color: #64748b; font-weight: 500;">Assunto:</td>
+                            <td style="padding: 4px 0; color: #0f172a; font-weight: bold;">{titulo_processo}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 4px 0; color: #64748b; font-weight: 500;">Área Atual:</td>
+                            <td style="padding: 4px 0; color: #0f172a;"><span style="background: #e2e8f0; padding: 2px 8px; border-radius: 4px; font-weight: 600;">{area}</span></td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 4px 0; color: #64748b; font-weight: 500;">Remetente:</td>
+                            <td style="padding: 4px 0; color: #0f172a;">{remetente_nome}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                {prazos_html}
+
+                <div style="margin-top: 20px;">
+                    <p style="color: #64748b; font-size: 12px; margin-bottom: 4px; font-weight: 600;">Descrição / Observações:</p>
+                    <div style="background: #ffffff; border: 1px solid #cbd5e1; padding: 12px; border-radius: 6px; color: #334155; font-size: 13px; line-height: 1.4; white-space: pre-wrap;">{descricao}</div>
+                </div>
+
+                {btn_html}
+
+                <div style="margin-top: 30px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+                    <p style="color: #64748b; font-size: 12px; margin: 0; font-weight: bold;">Sistema Gestor de Tarefas - Processos Internos</p>
+                    <p style="color: #94a3b8; font-size: 10px; margin: 5px 0 0;">Esta é uma mensagem automática enviada pelo sistema.</p>
+                </div>
+            </div>
+        </div>
+        """
+
+        return await self.enviar_email(para=para_email, assunto=assunto, corpo_html=corpo_html)
+
 
 email_service = EmailService()
+

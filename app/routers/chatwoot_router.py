@@ -135,17 +135,33 @@ async def rotear_area(payload: RouteAreaRequest):
             detail="Falha ao abrir conversa na conta de destino do Chatwoot"
         )
 
-    # 3. Enviar a mensagem inicial do cliente na conversa criada (se informada) como Nota Privada
-    if payload.mensagem_inicial:
-        msg_payload = {
-            "content": f"💬 [{payload.nome or 'Cliente'}]: {payload.mensagem_inicial}",
-            "message_type": "outgoing",
-            "private": True
+    # 3. Enviar a mensagem inicial do cliente na conversa criada como mensagem INCOMING do cliente
+    # Isso abre a janela de 24 horas na caixa de entrada do departamento!
+    conteudo_msg = payload.mensagem_inicial or "Menu de atendimento acessado / Escolha efetuada"
+    msg_payload = {
+        "content": conteudo_msg,
+        "message_type": "incoming",
+        "private": False,
+        "sender_id": contact_id
+    }
+    logger.info(f"[ROTEAMENTO] Injetando mensagem INCOMING (sender_id={contact_id}) na Conta {account_id} para abrir janela de 24h...")
+    res_msg = await chatwoot_service._request(
+        method="POST",
+        endpoint=f"conversations/{conversation_id}/messages",
+        data=msg_payload,
+        account_id=account_id
+    )
+    if not res_msg:
+        logger.warning(f"[ROTEAMENTO AVISO] Falha ao enviar mensagem INCOMING pura. Tentando fallback sem sender_id...")
+        msg_payload_fallback = {
+            "content": conteudo_msg,
+            "message_type": "incoming",
+            "private": False
         }
         await chatwoot_service._request(
             method="POST",
             endpoint=f"conversations/{conversation_id}/messages",
-            data=msg_payload,
+            data=msg_payload_fallback,
             account_id=account_id
         )
 

@@ -62,21 +62,17 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** conectado
 
 ## 3. Principais Soluções Técnicas Aplicadas
 
-### A. Restrição de API Meta ("Incoming Messages Not Allowed")
-- **Problema**: O Chatwoot não permite criar mensagens com `message_type: "incoming"` via API em Inboxes que não são Api Inboxes primários.
-- **Solução**: Mensagens encaminhadas de clientes para contas de departamento utilizam `message_type: "outgoing"` com `private: True` (Nota Privada).
+### A. Restrição de Janela de 24 Horas em Inboxes WhatsApp sem Conexão Física
+- **Desafio Arquitetural**: As contas dos departamentos (Conta 2 a 6) usam o tipo de caixa de entrada **WhatsApp** para permitir o uso de **Modelos/Templates Oficiais do Meta** pelos atendentes. Como não há um número de celular fisicamente conectado a essas inboxes secundárias, o Chatwoot aplica nativamente uma trava de restrição de 24 horas caso não exista mensagem do tipo `incoming` registrada do cliente naquela caixa.
+- **Abordagem Aplicada (`chatwoot_router.py`)**: Ao transferir a conversa para a conta da área, o backend realiza a injeção da mensagem inicial com `message_type: "incoming"`, `private: False` e vinculada ao `sender_id` (ID do contato na conta de destino). Isso simula o registro nativo da mensagem do cliente na caixa WhatsApp da área, abrindo o cronômetro de 24h para o atendente responder.
 
-### B. Notificação de "Falha ao Enviar" (Bolha Vermelha)
-- **Problema**: Ao tentar injetar mensagens com `private: False` em inboxes secundários, o Chatwoot tentava retransmitir a mensagem para a API Meta, gerando erro visual de falha.
-- **Solução**: Todas as mensagens de sincronização entre contas e registros do Typebot utilizam `private: True`.
-
-### C. Prevenção de Loop de Reabertura do Menu Typebot
+### B. Prevenção de Loop de Reabertura do Menu Typebot
 - **Problema**: Ao encerrar a conversa na Conta 1 durante a transferência, qualquer nova resposta do cliente ("OK") abria um novo atendimento na Conta 1, ativando o Typebot novamente.
 - **Solução**: A conversa na Conta 1 **permanece aberta e vinculada**, permitindo que o webhook encaminhe as respostas diretamente para o departamento ativo sem disparar a triagem inicial.
 
-### D. Validação Tolerante a Falhas do Webhook do Typebot (`/api/chatwoot/rotear-area`)
-- **Problema**: Incompatibilidades de JSON (`HTTP 422 Unprocessable Entity`) ao receber payloads dinâmicos do Typebot.
-- **Solução**: Implementado `@model_validator` com fallbacks automáticos para chaves alternativas (`phone`, `number`, `department`, `setor`, `name`).
+### C. Validação Tolerante a Falhas do Webhook do Typebot (`/api/chatwoot/rotear-area`)
+- **Problema**: Incompatibilidades de JSON (`HTTP 422 Unprocessable Entity`) ao receber payloads dinâmicos do Typebot ou ausência do parâmetro `phone`.
+- **Solução**: Implementado `@model_validator` com fallbacks automáticos para chaves alternativas e recuperação secundária do telefone através da conversa ativa na Conta 1.
 
 ---
 
@@ -93,3 +89,4 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** conectado
 * [app/routers/chatwoot_router.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/chatwoot_router.py): Endpoint de roteamento chamado pelo Typebot.
 * [app/core/config.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/config.py): Mapeamento de IDs de contas e inboxes do Chatwoot.
 * [app/core/chatwoot_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/chatwoot_service.py): Métodos de comunicação HTTP com a API REST do Chatwoot.
+

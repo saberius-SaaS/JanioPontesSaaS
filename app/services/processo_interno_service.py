@@ -10,9 +10,87 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
+import asyncio
+import logging
+
 from app.models.processo_interno import ProcessoInterno, ProcessoAtuacao, StatusProcesso, PrioridadeProcesso, VisibilidadeProcesso
 from app.models.usuario import Usuario
 from app.schemas.processo_interno import ProcessoInternoCreate, ProcessoAtuacaoCreate
+from app.core.email_service import email_service
+
+logger = logging.getLogger(__name__)
+
+
+def _disparar_email_notificacao_processo(
+    db: Session,
+    processo: ProcessoInterno,
+    responsavel_id: UUID,
+    remetente: Usuario,
+    tipo_evento: str,  # "novo" ou "tramite"
+    descricao_evento: str
+):
+    """Auxiliar para disparar o e-mail de notificação de forma segura sem travar a requisição."""
+    if not responsavel_id:
+        return
+
+    responsavel = db.query(Usuario).filter(Usuario.id == responsavel_id).first()
+    if not responsavel or not responsavel.email:
+        return
+
+    prazo_etapa_str = processo.prazo_etapa.strftime("%d/%m/%Y %H:%M") if processo.prazo_etapa else None
+    data_limite_str = processo.data_limite.strftime("%d/%m/%Y %H:%M") if processo.data_limite else None
+
+    try:
+        # Tenta pegar a execução de um event loop existente ou cria uma tarefa async
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                loop.create_task(
+                    email_service.enviar_notificacao_processo_interno(
+                        para_email=responsavel.email,
+                        para_nome=responsavel.nome,
+                        remetente_nome=remetente.nome,
+                        codigo_processo=processo.codigo,
+                        titulo_processo=processo.titulo,
+                        area=processo.area_atual,
+                        descricao=descricao_evento,
+                        tipo_evento=tipo_evento,
+                        prazo_etapa=prazo_etapa_str,
+                        data_limite=data_limite_str
+                    )
+                )
+            else:
+                loop.run_until_complete(
+                    email_service.enviar_notificacao_processo_interno(
+                        para_email=responsavel.email,
+                        para_nome=responsavel.nome,
+                        remetente_nome=remetente.nome,
+                        codigo_processo=processo.codigo,
+                        titulo_processo=processo.titulo,
+                        area=processo.area_atual,
+                        descricao=descricao_evento,
+                        tipo_evento=tipo_evento,
+                        prazo_etapa=prazo_etapa_str,
+                        data_limite=data_limite_str
+                    )
+                )
+        except RuntimeError:
+            asyncio.run(
+                email_service.enviar_notificacao_processo_interno(
+                    para_email=responsavel.email,
+                    para_nome=responsavel.nome,
+                    remetente_nome=remetente.nome,
+                    codigo_processo=processo.codigo,
+                    titulo_processo=processo.titulo,
+                    area=processo.area_atual,
+                    descricao=descricao_evento,
+                    tipo_evento=tipo_evento,
+                    prazo_etapa=prazo_etapa_str,
+                    data_limite=data_limite_str
+                )
+            )
+    except Exception as e:
+        logger.error(f"Erro ao disparar e-mail de notificação do processo {processo.codigo}: {e}")
 
 
 def gerar_codigo_processo(db: Session, tenant_id: UUID) -> str:
@@ -83,6 +161,18 @@ def criar_processo_interno(
     db.add(atuacao_inicial)
     db.commit()
     db.refresh(processo)
+
+    # Dispara e-mail para o responsável atribuído na abertura
+    if dados.responsavel_atual_id:
+        _disparar_email_notificacao_processo(
+            db=db,
+            processo=processo,
+            responsavel_id=dados.responsavel_atual_id,
+            remetente=usuario_atual,
+            tipo_evento="novo",
+            descricao_evento=dados.descricao
+        )
+
     return processo
 
 
@@ -154,6 +244,19 @@ def registrar_atuacao(
     db.commit()
     db.refresh(processo)
     db.refresh(atuacao)
+
+    # Dispara e-mail de notificação se o processo tiver um responsável de destino
+    # e se ele for diferente do usuário logado que tramitou ou se foi alterado
+    if responsavel_destino_id and responsavel_destino_id != usuario_atual.id:
+        _disparar_email_notificacao_processo(
+            db=db,
+            processo=processo,
+            responsavel_id=responsavel_destino_id,
+            remetente=usuario_atual,
+            tipo_evento="tramite",
+            descricao_evento=dados.descricao
+        )
+
     return atuacao
 
 
@@ -220,6 +323,8 @@ def editar_processo_interno(
             detail="Apenas o criador do processo ou Administradores/Gestores podem editar as informações."
         )
 
+    responsavel_anterior_id = processo.responsavel_atual_id
+
     if titulo:
         processo.titulo = titulo
     if descricao:
@@ -241,4 +346,21 @@ def editar_processo_interno(
 
     db.commit()
     db.refresh(processo)
+
+    # Se o responsável foi alterado e for diferente do usuário logado, notifica por e-mail
+    if (
+        responsavel_atual_id 
+        and responsavel_atual_id != responsavel_anterior_id 
+        and responsavel_atual_id != usuario_atual.id
+    ):
+        _disparar_email_notificacao_processo(
+            db=db,
+            processo=processo,
+            responsavel_id=responsavel_atual_id,
+            remetente=usuario_atual,
+            tipo_evento="tramite",
+            descricao_evento=f"Processo atribuído a você através da edição de dados por {usuario_atual.nome}."
+        )
+
     return processo
+
