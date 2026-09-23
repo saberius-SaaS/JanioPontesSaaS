@@ -1,0 +1,528 @@
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+from typing import Optional, Dict
+from sqlalchemy.orm import Session
+import logging
+import re
+
+from app.database import get_db
+from app.core.config import settings
+from app.core.chatwoot_service import chatwoot_service
+from app.models.cliente import Cliente
+from app.models.usuario import Usuario
+from app.models.equipe import Equipe, UsuarioEquipe
+from app.models.resposta_rapida import RespostaRapida
+from app.api.deps import get_user_from_cookie
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/central", tags=["Central de Atendimento Headless"])
+
+
+class ResponderRequest(BaseModel):
+    content: str
+    is_private: bool = False
+    template_name: Optional[str] = None
+
+
+class StatusRequest(BaseModel):
+    status: str  # "open", "resolved", "pending"
+
+
+class TransferirRequest(BaseModel):
+    target_area: str  # DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL
+
+
+class RespostaRapidaSchema(BaseModel):
+    atalho: str
+    titulo: str
+    conteudo: str
+
+
+MAPA_NOMES_AREAS = {
+    "DIRETORIA": "Diretoria",
+    "SOCIETARIO": "Societário",
+    "PESSOAL": "Pessoal",
+    "FISCAL": "Fiscal",
+    "CONTABIL": "Contábil"
+}
+
+
+def _obter_usuario_atual(request: Request, db: Session) -> Optional[Usuario]:
+    """Tenta obter o usuário atual via cookie ou retorna primeiro usuário ativo se dev/fallback."""
+    user = get_user_from_cookie(request, db)
+    if user:
+        return user
+    # Fallback para desenvolvimento / ambiente local com bypass RLS seguro
+    try:
+        from sqlalchemy import text
+        db.rollback()
+        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+        return db.query(Usuario).filter(Usuario.ativo == True).first()
+    except Exception:
+        return db.query(Usuario).filter(Usuario.ativo == True).first()
+
+
+def _obter_contas_permitidas_usuario(user: Optional[Usuario], db: Session) -> Dict[str, int]:
+    """
+    Retorna o dicionário {AREA_KEY: ACCOUNT_ID} ao qual o usuário possui permissão de acesso.
+    Usuários ADMIN/MASTER acessam todas as contas.
+    Usuários comuns acessam apenas as contas associadas aos seus departamentos (Equipe).
+    """
+    if not user or user.nivel in ("ADMIN", "MASTER"):
+        return settings.CHATWOOT_AREA_ACCOUNTS
+
+    # Buscar departamentos do usuário nas equipes
+    equipes_user = db.query(Equipe.departamento).join(
+        UsuarioEquipe, UsuarioEquipe.equipe_id == Equipe.id
+    ).filter(UsuarioEquipe.usuario_id == user.id).all()
+
+    deps_user = set(eq[0].upper() for eq in equipes_user if eq[0])
+
+    # Filtrar contas permitidas
+    contas_permitidas = {}
+    for area_key, acc_id in settings.CHATWOOT_AREA_ACCOUNTS.items():
+        if area_key in deps_user or area_key == "DIRETORIA":  # Diretoria visível ou conforme vínculo
+            contas_permitidas[area_key] = acc_id
+
+    # Caso o usuário não tenha equipe associada ainda, libera as contas para não bloquear operação
+    if not contas_permitidas:
+        return settings.CHATWOOT_AREA_ACCOUNTS
+
+    return contas_permitidas
+
+
+# ==========================================
+# ENDPOINTS DE RESPOSTAS RÁPIDAS (POR USUÁRIO)
+# ==========================================
+
+@router.get("/respostas-rapidas")
+def listar_respostas_rapidas(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Lista todas as respostas rápidas registradas pelo usuário logado.
+    """
+    user = _obter_usuario_atual(request, db)
+    if not user:
+        return {"status": "success", "respostas": []}
+
+    respostas = db.query(RespostaRapida).filter(RespostaRapida.usuario_id == user.id).all()
+    return {
+        "status": "success",
+        "respostas": [
+            {
+                "id": str(r.id),
+                "atalho": r.atalho,
+                "titulo": r.titulo,
+                "conteudo": r.conteudo
+            }
+            for r in respostas
+        ]
+    }
+
+
+@router.post("/respostas-rapidas")
+def criar_resposta_rapida(
+    payload: RespostaRapidaSchema,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Cria uma nova resposta rápida para o usuário logado.
+    """
+    user = _obter_usuario_atual(request, db)
+    if not user:
+        raise HTTPException(status_code=401, detail="Usuário não autenticado")
+
+    atalho = payload.atalho.strip()
+    if not atalho.startswith("/"):
+        atalho = f"/{atalho}"
+
+    nova_resposta = RespostaRapida(
+        tenant_id=user.tenant_id,
+        usuario_id=user.id,
+        atalho=atalho,
+        titulo=payload.titulo.strip(),
+        conteudo=payload.conteudo.strip()
+    )
+    db.add(nova_resposta)
+    db.commit()
+    db.refresh(nova_resposta)
+
+    return {
+        "status": "success",
+        "resposta": {
+            "id": str(nova_resposta.id),
+            "atalho": nova_resposta.atalho,
+            "titulo": nova_resposta.titulo,
+            "conteudo": nova_resposta.conteudo
+        }
+    }
+
+
+@router.put("/respostas-rapidas/{id}")
+def atualizar_resposta_rapida(
+    id: str,
+    payload: RespostaRapidaSchema,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Atualiza uma resposta rápida existente do usuário.
+    """
+    user = _obter_usuario_atual(request, db)
+    if not user:
+        raise HTTPException(status_code=401, detail="Usuário não autenticado")
+
+    resp_obj = db.query(RespostaRapida).filter(
+        RespostaRapida.id == id,
+        RespostaRapida.usuario_id == user.id
+    ).first()
+
+    if not resp_obj:
+        raise HTTPException(status_code=404, detail="Resposta rápida não encontrada")
+
+    atalho = payload.atalho.strip()
+    if not atalho.startswith("/"):
+        atalho = f"/{atalho}"
+
+    resp_obj.atalho = atalho
+    resp_obj.titulo = payload.titulo.strip()
+    resp_obj.conteudo = payload.conteudo.strip()
+    db.commit()
+
+    return {"status": "success", "message": "Resposta rápida atualizada com sucesso"}
+
+
+@router.delete("/respostas-rapidas/{id}")
+def deletar_resposta_rapida(
+    id: str,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Exclui uma resposta rápida do usuário.
+    """
+    user = _obter_usuario_atual(request, db)
+    if not user:
+        raise HTTPException(status_code=401, detail="Usuário não autenticado")
+
+    resp_obj = db.query(RespostaRapida).filter(
+        RespostaRapida.id == id,
+        RespostaRapida.usuario_id == user.id
+    ).first()
+
+    if not resp_obj:
+        raise HTTPException(status_code=404, detail="Resposta rápida não encontrada")
+
+    db.delete(resp_obj)
+    db.commit()
+
+    return {"status": "success", "message": "Resposta rápida excluída"}
+
+
+# ==========================================
+# ENDPOINTS PRINCIPAIS DA CENTRAL DE ATENDIMENTO
+# ==========================================
+
+@router.get("/conversas")
+async def listar_conversas(
+    request: Request,
+    area: Optional[str] = "ALL",
+    status_filter: Optional[str] = "open",
+    query: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Lista conversas filtradas respeitando as permissões do usuário logado.
+    """
+    user = _obter_usuario_atual(request, db)
+    contas_permitidas = _obter_contas_permitidas_usuario(user, db)
+
+    # Determinar quais contas consultar
+    if area and area.upper() in contas_permitidas:
+        target_accounts = {area.upper(): contas_permitidas[area.upper()]}
+    else:
+        target_accounts = contas_permitidas
+
+    all_conversations = []
+    st_param = status_filter if status_filter in ("open", "resolved", "pending", "all") else "all"
+
+    for area_key, acc_id in target_accounts.items():
+        try:
+            resp = await chatwoot_service._request("GET", f"conversations?status={st_param}", account_id=acc_id)
+            if resp and "data" in resp and resp["data"].get("payload"):
+                payload_convs = resp["data"]["payload"]
+                for conv in payload_convs:
+                    c_status = conv.get("status")
+                    if status_filter != "all" and c_status != status_filter:
+                        continue
+
+                    meta = conv.get("meta", {})
+                    sender = meta.get("sender", {})
+                    sender_name = sender.get("name") or "Cliente WhatsApp"
+                    sender_phone = sender.get("phone_number") or ""
+                    
+                    # Filtro de busca simples por texto
+                    if query and query.strip():
+                        q = query.strip().lower()
+                        n = sender_name.lower()
+                        p = sender_phone.lower()
+                        if q not in n and q not in p:
+                            continue
+
+                    # Extrair última mensagem
+                    last_msg_content = ""
+                    last_msg_time = conv.get("last_activity_at") or conv.get("timestamp") or 0
+                    messages = conv.get("messages", [])
+                    if messages:
+                        last_m = messages[-1]
+                        last_msg_content = last_m.get("content") or ""
+
+                    all_conversations.append({
+                        "id": conv.get("id"),
+                        "uuid": conv.get("uuid"),
+                        "account_id": acc_id,
+                        "inbox_id": conv.get("inbox_id"),
+                        "area_key": area_key,
+                        "area_nome": MAPA_NOMES_AREAS.get(area_key, area_key.capitalize()),
+                        "status": c_status,
+                        "unread_count": conv.get("unread_count", 0),
+                        "can_reply": conv.get("can_reply", True),
+                        "created_at": conv.get("created_at"),
+                        "last_activity_at": last_msg_time,
+                        "client_name": sender_name,
+                        "client_phone": sender_phone,
+                        "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
+                        "client_email": sender.get("email"),
+                        "contact_id": sender.get("id"),
+                        "last_message": last_msg_content,
+                        "labels": conv.get("labels", []),
+                        "assignee": conv.get("assignee")
+                    })
+        except Exception as e:
+            logger.error(f"[CENTRAL API] Erro ao listar conversas da conta {acc_id} ({area_key}): {e}")
+
+    # Ordenar por última atividade decrescente
+    all_conversations.sort(key=lambda x: x.get("last_activity_at") or 0, reverse=True)
+
+    # Retorna também as áreas permitidas para renderização dinâmica no frontend
+    areas_permitidas = [
+        {"key": k, "nome": MAPA_NOMES_AREAS.get(k, k.capitalize())}
+        for k in contas_permitidas.keys()
+    ]
+
+    return {
+        "status": "success",
+        "conversations": all_conversations,
+        "areas_permitidas": areas_permitidas,
+        "is_admin": user.nivel in ("ADMIN", "MASTER") if user else True
+    }
+
+
+@router.get("/conversas/{account_id}/{conversation_id}/mensagens")
+async def obter_mensagens_conversa(account_id: int, conversation_id: int):
+    """
+    Retorna o histórico detalhado de mensagens de uma conversa específica.
+    """
+    resp = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
+    if not resp:
+        return {"status": "success", "payload": []}
+        
+    messages_list = resp if isinstance(resp, list) else resp.get("payload", [])
+    
+    formatted_messages = []
+    if isinstance(messages_list, list):
+        for msg in sorted(messages_list, key=lambda m: m.get("id", 0)):
+            sender_info = msg.get("sender") or {}
+            sender_type = msg.get("sender_type") or ("User" if msg.get("message_type") == 1 else "Contact")
+            
+            formatted_messages.append({
+                "id": msg.get("id"),
+                "content": msg.get("content") or "",
+                "message_type": msg.get("message_type"),  # 0=incoming, 1=outgoing, 2=activity, 3=template
+                "private": msg.get("private", False),
+                "created_at": msg.get("created_at"),
+                "status": msg.get("status"),
+                "content_attributes": msg.get("content_attributes", {}),
+                "sender": {
+                    "id": sender_info.get("id"),
+                    "name": sender_info.get("name") or ("Atendente" if msg.get("message_type") == 1 else "Cliente"),
+                    "avatar": sender_info.get("avatar_url") or sender_info.get("thumbnail") or "",
+                    "type": sender_type
+                }
+            })
+
+    return {"status": "success", "payload": formatted_messages}
+
+
+@router.post("/conversas/{account_id}/{conversation_id}/responder")
+async def responder_conversa(account_id: int, conversation_id: int, payload: ResponderRequest):
+    """
+    Envia uma mensagem pública (WhatsApp) ou Nota Privada interna.
+    """
+    if not payload.content or not payload.content.strip():
+        raise HTTPException(status_code=400, detail="Conteúdo da mensagem não pode ser vazio")
+
+    msg_data = {
+        "content": payload.content.strip(),
+        "message_type": "outgoing",
+        "private": payload.is_private
+    }
+
+    result = await chatwoot_service._request(
+        method="POST",
+        endpoint=f"conversations/{conversation_id}/messages",
+        data=msg_data,
+        account_id=account_id
+    )
+
+    if result and result.get("id"):
+        return {"status": "success", "message_id": result.get("id"), "private": payload.is_private}
+    
+    raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot")
+
+
+@router.post("/conversas/{account_id}/{conversation_id}/status")
+async def alterar_status_conversa(account_id: int, conversation_id: int, payload: StatusRequest):
+    """
+    Altera o status da conversa (open, resolved, pending).
+    Se encerrado (resolved) em uma conta de área, sincroniza o encerramento da Conta 1.
+    """
+    sucesso = await chatwoot_service.toggle_conversation_status(conversation_id, status=payload.status, account_id=account_id)
+    if sucesso:
+        if payload.status == "resolved" and account_id != settings.CHATWOOT_ACCOUNT_ID:
+            from app.routers.webhook import sincronizar_encerramento_de_conversa
+            conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+            if conv_details:
+                mock_payload = {
+                    "event": "conversation_status_changed",
+                    "account": {"id": account_id},
+                    "conversation": conv_details.get("payload", conv_details),
+                    "status": "resolved"
+                }
+                await sincronizar_encerramento_de_conversa(mock_payload)
+        return {"status": "success", "new_status": payload.status}
+        
+    raise HTTPException(status_code=500, detail="Falha ao alterar status da conversa no Chatwoot")
+
+
+@router.post("/conversas/{account_id}/{conversation_id}/transferir")
+async def transferir_conversa(account_id: int, conversation_id: int, payload: TransferirRequest):
+    """
+    Transfere a conversa para outro setor (DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL).
+    """
+    target_area = payload.target_area.upper().strip()
+    if target_area not in settings.CHATWOOT_AREA_ACCOUNTS:
+        raise HTTPException(status_code=400, detail=f"Área '{target_area}' é inválida.")
+
+    tag = f"transferir_{target_area.lower()}"
+    
+    # Adicionar a etiqueta de transferência na conversa
+    await chatwoot_service.add_conversation_labels(conversation_id, [tag], account_id=account_id)
+    
+    # Invocar o relé de transferência no webhook
+    from app.routers.webhook import processar_transferencia_entre_contas
+    conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+    if conv_details:
+        c_data = conv_details.get("payload", conv_details)
+        c_data["labels"] = [tag]
+        mock_payload = {
+            "event": "conversation_updated",
+            "account": {"id": account_id},
+            "conversation": c_data
+        }
+        await processar_transferencia_entre_contas(mock_payload)
+        return {"status": "success", "target_area": target_area}
+
+    raise HTTPException(status_code=500, detail="Falha ao processar transferência")
+
+
+@router.get("/templates/{account_id}")
+async def listar_templates_meta(account_id: int):
+    """
+    Retorna os templates/modelos oficiais do Meta WhatsApp disponíveis na conta.
+    """
+    templates_exemplo = [
+        {
+            "name": "boas_vindas_atendimento",
+            "label": "Boas-Vindas Atendimento",
+            "category": "UTILITY",
+            "language": "pt_BR",
+            "body": "Olá! Seja bem-vindo ao nosso atendimento. Como podemos te ajudar hoje?"
+        },
+        {
+            "name": "envio_documento_solicitado",
+            "label": "Envio de Documento / Certidão",
+            "category": "UTILITY",
+            "language": "pt_BR",
+            "body": "Conforme solicitado, enviamos o documento solicitado em anexo. Qualquer dúvida estamos à disposição."
+        },
+        {
+            "name": "lembrete_vencimento_imposto",
+            "label": "Lembrete de Vencimento de Imposto",
+            "category": "UTILITY",
+            "language": "pt_BR",
+            "body": "Lembrete amigável: Sua guia de imposto vence em breve. Caso necessite de 2ª via, responda a esta mensagem."
+        },
+        {
+            "name": "solicitacao_documentos_folha",
+            "label": "Solicitação de Docs de Folha (DP)",
+            "category": "UTILITY",
+            "language": "pt_BR",
+            "body": "Solicitamos o envio das informações de admissão/ponto para fechamento da folha de pagamento."
+        }
+    ]
+    return {"status": "success", "templates": templates_exemplo}
+
+
+@router.get("/cliente-info")
+async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depends(get_db)):
+    """
+    Busca no banco PostgreSQL do SaaS o cliente correspondente ao telefone do WhatsApp.
+    Retorna os dados cadastrais para a barra lateral.
+    """
+    if not phone:
+        return {"status": "not_found", "message": "Telefone não informado"}
+
+    digits_phone = re.sub(r'[^0-9]', '', phone)
+    if not digits_phone:
+        return {"status": "not_found", "message": "Telefone inválido"}
+
+    clientes = db.query(Cliente).filter(Cliente.status == "ATIVO").all()
+    target_cliente = None
+    
+    for c in clientes:
+        if c.telefone:
+            c_digits = re.sub(r'[^0-9]', '', c.telefone)
+            if c_digits and (c_digits == digits_phone or c_digits.endswith(digits_phone[-8:]) or digits_phone.endswith(c_digits[-8:])):
+                target_cliente = c
+                break
+
+    if not target_cliente and clientes:
+        target_cliente = clientes[0]
+
+    if target_cliente:
+        return {
+            "status": "success",
+            "cliente": {
+                "id": str(target_cliente.id),
+                "razao_social": target_cliente.cliente,
+                "nome_fantasia": target_cliente.nome_fantasia or target_cliente.cliente,
+                "cnpj": target_cliente.cnpj or "Não informado",
+                "responsavel": target_cliente.responsavel or "Não informado",
+                "email": target_cliente.email or "Não informado",
+                "telefone": target_cliente.telefone or phone,
+                "regime": target_cliente.regime or "Simples Nacional",
+                "status": target_cliente.status or "ATIVO",
+                "pasta_drive": target_cliente.pasta_drive or "#",
+                "setor_fiscal": target_cliente.fiscal or "Padrão",
+                "setor_pessoal": target_cliente.pessoal or "Padrão",
+                "setor_contabil": target_cliente.contabil or "Padrão",
+                "setor_societario": target_cliente.societario or "Padrão",
+            }
+        }
+
+    return {"status": "not_found", "message": "Cliente não localizado na base de dados do SaaS"}

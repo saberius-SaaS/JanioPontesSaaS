@@ -108,7 +108,6 @@ def ensure_schema_updates():
             SolicitacaoRecorrente.__table__.create(engine, checkfirst=True)
             with engine.connect() as conn:
                 conn.execute(text("ALTER TABLE solicitacoes_recorrentes ENABLE ROW LEVEL SECURITY;"))
-                # Cria a policy se não existir
                 conn.execute(text("""
                 DO $$
                 BEGIN
@@ -125,6 +124,29 @@ def ensure_schema_updates():
             logger.info("[SCHEMA] Tabela 'solicitacoes_recorrentes' e RLS verificados/criados.")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao criar tabela solicitacoes_recorrentes: {e}")
+
+        # Criar tabela de respostas rápidas caso não exista
+        try:
+            from app.models.resposta_rapida import RespostaRapida
+            RespostaRapida.__table__.create(engine, checkfirst=True)
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE respostas_rapidas ENABLE ROW LEVEL SECURITY;"))
+                conn.execute(text("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_policies WHERE tablename = 'respostas_rapidas' AND policyname = 'tenant_isolation_policy'
+                    ) THEN
+                        CREATE POLICY tenant_isolation_policy ON respostas_rapidas 
+                        USING (tenant_id::text = current_setting('app.current_tenant', true) OR current_setting('app.bypass_rls', true) = 'on');
+                    END IF;
+                END
+                $$;
+                """))
+                conn.commit()
+            logger.info("[SCHEMA] Tabela 'respostas_rapidas' e RLS verificados/criados.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao criar tabela respostas_rapidas: {e}")
         
         if "regras_roteamento" not in colunas:
             with engine.connect() as conn:
@@ -291,9 +313,10 @@ app.include_router(protocolo.router, tags=["Protocolos"])
 app.include_router(webhook.router, prefix="/webhook", tags=["Webhooks"])
 app.include_router(scheduler.router, prefix="/scheduler", tags=["Rotinas Agendadas"])
 
-from app.routers import solicitacao_recorrente, chatwoot_router
+from app.routers import solicitacao_recorrente, chatwoot_router, central_atendimento
 app.include_router(solicitacao_recorrente.router, tags=["Solicitações Recorrentes"])
 app.include_router(chatwoot_router.router)
+app.include_router(central_atendimento.router)
 
 
 from app.routers import painel_gestao

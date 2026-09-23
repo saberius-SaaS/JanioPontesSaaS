@@ -1,0 +1,107 @@
+import pytest
+from unittest.mock import patch, AsyncMock
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from app.main import app
+from app.database import get_db, engine
+from app.models.usuario import Usuario
+from app.models.resposta_rapida import RespostaRapida
+from app.models.base import gerar_uuid
+
+client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def setup_dummy_user():
+    """Garante que existe ao menos um usuário ativo e a tabela respostas_rapidas no banco."""
+    db = next(get_db())
+    try:
+        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+        RespostaRapida.__table__.create(engine, checkfirst=True)
+    except Exception:
+        pass
+
+    user = db.query(Usuario).filter(Usuario.ativo == True).first()
+    if not user:
+        user = Usuario(
+            id=gerar_uuid(),
+            email="test_central@saas.com",
+            nome="Atendente Teste Central",
+            nivel="ADMIN",
+            ativo=True,
+            tenant_id=gerar_uuid()
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    yield user
+
+
+def test_listar_respostas_rapidas_empty():
+    response = client.get("/api/central/respostas-rapidas")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert "respostas" in data
+
+
+def test_criar_e_deletar_resposta_rapida():
+    payload = {
+        "atalho": "bomdia",
+        "titulo": "Saudação Inicial",
+        "conteudo": "Olá! Bom dia, como posso te ajudar hoje?"
+    }
+    resp_create = client.post("/api/central/respostas-rapidas", json=payload)
+    assert resp_create.status_code == 200
+    data_create = resp_create.json()
+    assert data_create["status"] == "success"
+    item = data_create["resposta"]
+    assert item["atalho"] == "/bomdia"
+    assert item["titulo"] == "Saudação Inicial"
+
+    qr_id = item["id"]
+
+    payload_update = {
+        "atalho": "/bomdia_alterado",
+        "titulo": "Saudação Alterada",
+        "conteudo": "Conteúdo modificado"
+    }
+    resp_update = client.put(f"/api/central/respostas-rapidas/{qr_id}", json=payload_update)
+    assert resp_update.status_code == 200
+    assert resp_update.json()["status"] == "success"
+
+    resp_delete = client.delete(f"/api/central/respostas-rapidas/{qr_id}")
+    assert resp_delete.status_code == 200
+    assert resp_delete.json()["status"] == "success"
+
+
+@patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+def test_listar_conversas_central(mock_req):
+    mock_req.return_value = {
+        "data": {
+            "payload": [
+                {
+                    "id": 101,
+                    "uuid": "abc-123",
+                    "status": "open",
+                    "unread_count": 0,
+                    "created_at": 1600000000,
+                    "meta": {
+                        "sender": {
+                            "name": "Cliente Teste",
+                            "phone_number": "+5534999998888"
+                        }
+                    },
+                    "messages": [{"content": "Olá!"}]
+                }
+            ]
+        }
+    }
+
+    response = client.get("/api/central/conversas?area=FISCAL&status_filter=open")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert "conversations" in data
+    assert "areas_permitidas" in data

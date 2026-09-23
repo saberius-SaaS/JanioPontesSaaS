@@ -21,6 +21,7 @@ from app.models.chat_cfo import SessaoChatCFO, MensagemChatCFO
 from app.models.justificativa import TicketJustificativa
 from app.models.obrigacao import Obrigacao
 from app.models.processo_interno import ProcessoInterno, ProcessoAtuacao, PrioridadeProcesso, StatusProcesso, VisibilidadeProcesso
+from app.models.resposta_rapida import RespostaRapida
 
 __all__ = [
     "Base",
@@ -59,7 +60,8 @@ __all__ = [
     "ProcessoAtuacao",
     "PrioridadeProcesso",
     "StatusProcesso",
-    "VisibilidadeProcesso"
+    "VisibilidadeProcesso",
+    "RespostaRapida"
 ]
 
 
