@@ -1512,8 +1512,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Pre-selecionar a área/departamento atualmente ativa no painel se houver
         const areaSelect = document.getElementById('start-chat-area-select');
-        if (areaSelect && state.currentArea && state.currentArea !== 'ALL') {
-            areaSelect.value = state.currentArea;
+        if (areaSelect) {
+            let targetArea = null;
+            if (state.currentArea && state.currentArea !== 'ALL') {
+                targetArea = state.currentArea;
+            } else if (state.activeConversation && state.activeConversation.area_key) {
+                targetArea = state.activeConversation.area_key;
+            } else if (state.userAllowedAreas && state.userAllowedAreas.length > 0) {
+                targetArea = state.userAllowedAreas[0].key;
+            }
+
+            if (targetArea) {
+                const targetUpper = String(targetArea).toUpperCase();
+                const matchedOption = Array.from(areaSelect.options).find(
+                    opt => opt.value.toUpperCase() === targetUpper
+                );
+                if (matchedOption) {
+                    areaSelect.value = matchedOption.value;
+                }
+            }
+        }
+
+        // Função interna para carregar templates da área selecionada
+        async function updateModalTemplates() {
+            const templateSelect = document.getElementById('start-chat-template-select');
+            if (!templateSelect) return;
+            try {
+                const selectedArea = areaSelect ? areaSelect.value : 'FISCAL';
+                const resp = await fetch(`/api/central/templates/${selectedArea}`);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data.templates && data.templates.length > 0) {
+                        let tHtml = '';
+                        data.templates.forEach(t => {
+                            tHtml += `<option value="${t.name}">${escapeHtml(t.display_name || t.label || t.name)}</option>`;
+                        });
+                        templateSelect.innerHTML = tHtml;
+                    }
+                }
+            } catch (err) {
+                console.warn('Erro ao carregar templates Meta:', err);
+            }
+        }
+
+        await updateModalTemplates();
+
+        // Adicionar event listener para mudar templates caso o usuário troque a área no modal
+        if (areaSelect && !areaSelect.dataset.listenerAttached) {
+            areaSelect.dataset.listenerAttached = 'true';
+            areaSelect.addEventListener('change', () => {
+                updateModalTemplates();
+            });
         }
 
         if (prefillContactId && contactSelect) {
