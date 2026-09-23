@@ -323,12 +323,18 @@ async def processar_evento_chatwoot(payload: dict):
                     logger.info(f"[ROUTER BOT] Ignorando mensagem de eco de botão de modelo: '{content}'")
                     return
 
-                # Procurar conversa aberta em todas as outras contas (incluindo Conta 1 e contas de área)
-                all_accounts = list(set([settings.CHATWOOT_ACCOUNT_ID] + list(settings.CHATWOOT_AREA_ACCOUNTS.values())))
-                other_accounts = [acc for acc in all_accounts if acc != account_id]
-                logger.warning(f"[ROTEAMENTO CHECK] Procurando conversa ativa para phone={phone_number} (veio na Conta {account_id}) em outras contas: {other_accounts}")
+                # Se a mensagem JÁ chegou em uma conta de área (Contas 2 a 6), garantir que a conversa está ABERTA e encerrar processamento
+                if account_id != settings.CHATWOOT_ACCOUNT_ID:
+                    logger.info(f"[ROTEAMENTO DEPARTAMENTO] Mensagem recebida diretamente na Conta {account_id}. Garantindo status 'open' na conversa {conversation_id}.")
+                    if conversation_id:
+                        await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
+                    return
+
+                # Se a mensagem chegou na Conta 1 (Principal), verificar se o cliente possui atendimento ativo em algum departamento
+                department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
+                logger.info(f"[ROTEAMENTO CHECK] Procurando conversa ativa para phone={phone_number} (veio na Conta 1) nos departamentos: {department_accounts}")
                 
-                for dept_acc in other_accounts:
+                for dept_acc in department_accounts:
                     try:
                         dept_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
                         if dept_convs and "data" in dept_convs and dept_convs["data"].get("payload"):
@@ -348,11 +354,11 @@ async def processar_evento_chatwoot(payload: dict):
                                         except Exception:
                                             pass
 
-                                logger.warning(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
+                                logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
 
                                 if d_sender_phone and _phones_match(d_sender_phone, phone_number):
                                     d_conv_id = d_conv.get("id")
-                                    logger.warning(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta {account_id} -> Conta {dept_acc} (Conversa #{d_conv_id})")
+                                    logger.info(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
                                     
                                     # Descobrir a chave da área pelo ID da conta
                                     dept_area_key = "DIRETORIA"
@@ -372,9 +378,12 @@ async def processar_evento_chatwoot(payload: dict):
                                         content=content
                                     )
                                     
-                                    # Resolver a conversa duplicada criada na conta de origem/principal
+                                    # Garantir que a conversa no departamento esteja ABERTA
+                                    await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
+                                    
+                                    # Resolver a conversa antiga de triagem na Conta 1 (Principal)
                                     if conversation_id:
-                                        await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=account_id)
+                                        await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
                                     return
                     except Exception as e:
                         logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")

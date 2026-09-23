@@ -100,10 +100,10 @@ async def rotear_area(payload: RouteAreaRequest):
         except Exception:
             pass
 
-    # Se a conversa veio da Conta 1 e estamos indo para outra conta, mantemos aberta na Conta 1 para manter a janela de 24h ativa
-    # if old_conv_id_to_resolve and settings.CHATWOOT_ACCOUNT_ID != account_id:
-    #     logger.info(f"[ROTEAMENTO] Resolvendo conversa antiga #{old_conv_id_to_resolve} na Conta 1...")
-    #     await chatwoot_service.toggle_conversation_status(old_conv_id_to_resolve, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
+    # Se a conversa veio da Conta 1 e estamos indo para a conta do departamento, resolver a conversa na Conta 1
+    if old_conv_id_to_resolve and settings.CHATWOOT_ACCOUNT_ID != account_id:
+        logger.info(f"[ROTEAMENTO] Resolvendo conversa inicial de triagem #{old_conv_id_to_resolve} na Conta 1...")
+        await chatwoot_service.toggle_conversation_status(old_conv_id_to_resolve, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
 
     # 1. Obter ou criar contato na Conta da Área
     contact_id = await chatwoot_service.get_or_create_contact(
@@ -121,7 +121,7 @@ async def rotear_area(payload: RouteAreaRequest):
             detail="Falha ao sincronizar contato na conta de destino do Chatwoot"
         )
 
-    # 2. Criar/obter conversa na Conta da Área
+    # 2. Criar/obter conversa na Conta da Área e garantir que está ABERTA (status="open")
     conversation_id = await chatwoot_service.get_or_create_conversation(
         contact_id=contact_id,
         account_id=account_id,
@@ -134,6 +134,9 @@ async def rotear_area(payload: RouteAreaRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Falha ao abrir conversa na conta de destino do Chatwoot"
         )
+
+    # Garantir expressamente que o status da conversa na conta de destino está ABERTO
+    await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
 
     # 3. Enviar a mensagem inicial do cliente no endpoint do Meta Webhook para a inbox da área
     # Isso abre a janela de 24 horas (can_reply: True) na caixa de entrada do departamento!
