@@ -214,27 +214,30 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!state.userAllowedAreas || state.userAllowedAreas.length === 0) return;
 
         let html = `
-            <button data-area="ALL" class="dept-tab px-2.5 py-1 text-xs font-semibold rounded-md border whitespace-nowrap ${
-                state.currentArea === 'ALL' 
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-bold' 
-                    : 'bg-slate-800/60 text-slate-400 border-slate-700 hover:text-slate-200'
-            }">
-                Todos
-            </button>
+            <div class="grid grid-cols-3 gap-1.5">
+                <button data-area="ALL" class="dept-tab px-2 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-center truncate ${
+                    state.currentArea === 'ALL' 
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-bold shadow-sm' 
+                        : 'bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200 hover:bg-slate-700'
+                }">
+                    Todos
+                </button>
         `;
 
         state.userAllowedAreas.forEach(area => {
             const isActive = state.currentArea === area.key;
             html += `
-                <button data-area="${area.key}" class="dept-tab px-2.5 py-1 text-xs font-semibold rounded-md border whitespace-nowrap ${
+                <button data-area="${area.key}" class="dept-tab px-2 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-center truncate ${
                     isActive 
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-bold' 
-                        : 'bg-slate-800/60 text-slate-400 border-slate-700 hover:text-slate-200'
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-bold shadow-sm' 
+                        : 'bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200 hover:bg-slate-700'
                 }">
                     ${area.nome}
                 </button>
             `;
         });
+
+        html += '</div>';
 
         deptTabsContainer.innerHTML = html;
 
