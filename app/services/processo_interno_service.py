@@ -3,7 +3,7 @@ Serviço de Negócio para Processos Internos.
 Regras de permissão, tramitação, geração de código e registro de atuações.
 """
 from datetime import datetime
-from typing import List, Optional
+from typing import Optional
 from uuid import UUID
 
 from fastapi import HTTPException, status

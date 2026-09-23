@@ -2,8 +2,6 @@
 Testes automatizados para a funcionalidade de Processos Internos e Atuações.
 """
 import pytest
-from datetime import datetime
-from uuid import uuid4
 
 from app import models
 from app.models.processo_interno import StatusProcesso, PrioridadeProcesso
@@ -61,7 +59,7 @@ def test_criacao_e_atuacao_processo_interno(db):
         status_novo=StatusProcesso.EM_ANDAMENTO
     )
 
-    atuacao_1 = registrar_atuacao(db, tenant.id, usuario_fiscal, processo.id, dados_atuacao_1)
+    registrar_atuacao(db, tenant.id, usuario_fiscal, processo.id, dados_atuacao_1)
     assert processo.area_atual == "Financeiro"
     assert processo.status == StatusProcesso.EM_ANDAMENTO
     assert len(processo.atuacoes) == 2
@@ -79,7 +77,7 @@ def test_criacao_e_atuacao_processo_interno(db):
         descricao="Ajuste efetuado pelo financeiro e comprovante validado com cliente. Processo concluído.",
         status_novo=StatusProcesso.CONCLUIDO
     )
-    atuacao_conclusao = registrar_atuacao(db, tenant.id, usuario_criador, processo.id, dados_conclusao)
+    registrar_atuacao(db, tenant.id, usuario_criador, processo.id, dados_conclusao)
     assert processo.status == StatusProcesso.CONCLUIDO
 
 

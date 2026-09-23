@@ -1,4 +1,3 @@
-import pytest
 from app.services.router_bot import classificar_mensagem_cliente
 
 def test_classificacao_por_palavras_chave():

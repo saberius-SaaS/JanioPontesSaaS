@@ -62,9 +62,9 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** conectado
 
 ## 3. Principais Soluções Técnicas Aplicadas
 
-### A. Restrição de Janela de 24 Horas em Inboxes WhatsApp sem Conexão Física
-- **Desafio Arquitetural**: As contas dos departamentos (Conta 2 a 6) usam o tipo de caixa de entrada **WhatsApp** para permitir o uso de **Modelos/Templates Oficiais do Meta** pelos atendentes. Como não há um número de celular fisicamente conectado a essas inboxes secundárias, o Chatwoot aplica nativamente uma trava de restrição de 24 horas caso não exista mensagem do tipo `incoming` registrada do cliente naquela caixa.
-- **Abordagem Aplicada (`chatwoot_router.py`)**: Ao transferir a conversa para a conta da área, o backend realiza a injeção da mensagem inicial com `message_type: "incoming"`, `private: False` e vinculada ao `sender_id` (ID do contato na conta de destino). Isso simula o registro nativo da mensagem do cliente na caixa WhatsApp da área, abrindo o cronômetro de 24h para o atendente responder.
+### A. Liberação da Janela de 24 Horas em Inboxes WhatsApp via Injeção de Meta Webhook
+- **Desafio Arquitetural**: As contas dos departamentos (Conta 2 a 6) usam o tipo de caixa de entrada **WhatsApp (Cloud API)** para permitir o uso de **Modelos/Templates Oficiais da Meta** pelos atendentes. O Chatwoot exige mensagens `incoming` nativas para calcular `can_reply: True` e abrir a janela de 24 horas. Tentativas de enviar `message_type: "incoming"` via API REST normal do Chatwoot eram rejeitadas com `HTTP 422 ("Incoming messages are only allowed in Api inboxes")`.
+- **Solução Definitiva (`inject_incoming_whatsapp_message`)**: O backend FastAPI agora dispara o payload no formato oficial do **Meta Webhook** diretamente para o endpoint interno do Chatwoot (`POST /webhooks/whatsapp/{inbox_phone}`). Isso registra a mensagem do cliente como mensagem nativa de WhatsApp na caixa do departamento, ativando `can_reply: True`, liberando o campo de texto dos atendentes e permitindo o envio de mensagens e templates oficiais Meta.
 
 ### B. Prevenção de Loop de Reabertura do Menu Typebot
 - **Problema**: Ao encerrar a conversa na Conta 1 durante a transferência, qualquer nova resposta do cliente ("OK") abria um novo atendimento na Conta 1, ativando o Typebot novamente.

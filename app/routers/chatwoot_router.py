@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, model_validator
 from typing import Optional
 import logging
@@ -50,7 +50,7 @@ async def rotear_area(payload: RouteAreaRequest):
     """
     logger.info(f"[ROTEAMENTO RECEBIDO] Payload processado: {payload.model_dump()}")
     if not payload.area:
-        logger.error(f"[ROTEAMENTO ERRO] Nenhuma área informada no payload.")
+        logger.error("[ROTEAMENTO ERRO] Nenhuma área informada no payload.")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"O campo 'area' é obrigatório. Áreas aceitas: {list(settings.CHATWOOT_AREA_ACCOUNTS.keys())}"
@@ -135,35 +135,18 @@ async def rotear_area(payload: RouteAreaRequest):
             detail="Falha ao abrir conversa na conta de destino do Chatwoot"
         )
 
-    # 3. Enviar a mensagem inicial do cliente na conversa criada como mensagem INCOMING do cliente
-    # Isso abre a janela de 24 horas na caixa de entrada do departamento!
-    conteudo_msg = payload.mensagem_inicial or "Menu de atendimento acessado / Escolha efetuada"
-    msg_payload = {
-        "content": conteudo_msg,
-        "message_type": "incoming",
-        "private": False,
-        "sender_id": contact_id
-    }
-    logger.info(f"[ROTEAMENTO] Injetando mensagem INCOMING (sender_id={contact_id}) na Conta {account_id} para abrir janela de 24h...")
-    res_msg = await chatwoot_service._request(
-        method="POST",
-        endpoint=f"conversations/{conversation_id}/messages",
-        data=msg_payload,
-        account_id=account_id
+    # 3. Enviar a mensagem inicial do cliente no endpoint do Meta Webhook para a inbox da área
+    # Isso abre a janela de 24 horas (can_reply: True) na caixa de entrada do departamento!
+    conteudo_msg = payload.mensagem_inicial or f"Menu de atendimento acessado / Escolha efetuada: Setor {area_key.capitalize()}"
+    inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(area_key, "+553433186219")
+    
+    logger.info(f"[ROTEAMENTO] Injetando mensagem INCOMING via Meta Webhook (inbox_phone={inbox_phone}) na Conta {account_id} para abrir janela de 24h...")
+    await chatwoot_service.inject_incoming_whatsapp_message(
+        inbox_phone_number=inbox_phone,
+        customer_phone=phone or "+5534999999999",
+        customer_name=payload.nome or "Cliente WhatsApp",
+        content=conteudo_msg
     )
-    if not res_msg:
-        logger.warning(f"[ROTEAMENTO AVISO] Falha ao enviar mensagem INCOMING pura. Tentando fallback sem sender_id...")
-        msg_payload_fallback = {
-            "content": conteudo_msg,
-            "message_type": "incoming",
-            "private": False
-        }
-        await chatwoot_service._request(
-            method="POST",
-            endpoint=f"conversations/{conversation_id}/messages",
-            data=msg_payload_fallback,
-            account_id=account_id
-        )
 
     logger.info(f"[ROTEAMENTO SUCESSO] Conversa {conversation_id} aberta na Conta {account_id} ({area_key})")
     

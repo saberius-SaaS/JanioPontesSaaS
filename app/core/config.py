@@ -22,18 +22,18 @@ class Settings:
     CHATWOOT_WEB_TOKEN: str = os.getenv("CHATWOOT_WEB_TOKEN", "") # Website Token para o widget
 
     # Multi-Account Chatwoot Architecture (Privacy & Security Isolation)
-    CHATWOOT_ACCOUNT_DIRETORIA: int = int(os.getenv("CHATWOOT_ACCOUNT_DIRETORIA", "1"))
-    CHATWOOT_ACCOUNT_SOCIETARIO: int = int(os.getenv("CHATWOOT_ACCOUNT_SOCIETARIO", "2"))
-    CHATWOOT_ACCOUNT_PESSOAL: int = int(os.getenv("CHATWOOT_ACCOUNT_PESSOAL", "3"))
-    CHATWOOT_ACCOUNT_FISCAL: int = int(os.getenv("CHATWOOT_ACCOUNT_FISCAL", "4"))
-    CHATWOOT_ACCOUNT_CONTABIL: int = int(os.getenv("CHATWOOT_ACCOUNT_CONTABIL", "5"))
+    CHATWOOT_ACCOUNT_DIRETORIA: int = int(os.getenv("CHATWOOT_ACCOUNT_DIRETORIA", "2"))
+    CHATWOOT_ACCOUNT_SOCIETARIO: int = int(os.getenv("CHATWOOT_ACCOUNT_SOCIETARIO", "3"))
+    CHATWOOT_ACCOUNT_PESSOAL: int = int(os.getenv("CHATWOOT_ACCOUNT_PESSOAL", "4"))
+    CHATWOOT_ACCOUNT_FISCAL: int = int(os.getenv("CHATWOOT_ACCOUNT_FISCAL", "5"))
+    CHATWOOT_ACCOUNT_CONTABIL: int = int(os.getenv("CHATWOOT_ACCOUNT_CONTABIL", "6"))
 
     # Inboxes por Área
-    CHATWOOT_INBOX_DIRETORIA: int = int(os.getenv("CHATWOOT_INBOX_DIRETORIA", "1"))
-    CHATWOOT_INBOX_SOCIETARIO: int = int(os.getenv("CHATWOOT_INBOX_SOCIETARIO", "1"))
-    CHATWOOT_INBOX_PESSOAL: int = int(os.getenv("CHATWOOT_INBOX_PESSOAL", "1"))
-    CHATWOOT_INBOX_FISCAL: int = int(os.getenv("CHATWOOT_INBOX_FISCAL", "1"))
-    CHATWOOT_INBOX_CONTABIL: int = int(os.getenv("CHATWOOT_INBOX_CONTABIL", "1"))
+    CHATWOOT_INBOX_DIRETORIA: int = int(os.getenv("CHATWOOT_INBOX_DIRETORIA", "13"))
+    CHATWOOT_INBOX_SOCIETARIO: int = int(os.getenv("CHATWOOT_INBOX_SOCIETARIO", "14"))
+    CHATWOOT_INBOX_PESSOAL: int = int(os.getenv("CHATWOOT_INBOX_PESSOAL", "15"))
+    CHATWOOT_INBOX_FISCAL: int = int(os.getenv("CHATWOOT_INBOX_FISCAL", "16"))
+    CHATWOOT_INBOX_CONTABIL: int = int(os.getenv("CHATWOOT_INBOX_CONTABIL", "17"))
 
     @property
     def CHATWOOT_AREA_ACCOUNTS(self) -> dict:
@@ -53,6 +53,16 @@ class Settings:
             "PESSOAL": self.CHATWOOT_INBOX_PESSOAL,
             "FISCAL": self.CHATWOOT_INBOX_FISCAL,
             "CONTABIL": self.CHATWOOT_INBOX_CONTABIL,
+        }
+
+    @property
+    def CHATWOOT_AREA_INBOX_PHONES(self) -> dict:
+        return {
+            "DIRETORIA": os.getenv("CHATWOOT_INBOX_PHONE_DIRETORIA", "+5534331862192"),
+            "SOCIETARIO": os.getenv("CHATWOOT_INBOX_PHONE_SOCIETARIO", "+5534331862193"),
+            "PESSOAL": os.getenv("CHATWOOT_INBOX_PHONE_PESSOAL", "+5534331862194"),
+            "FISCAL": os.getenv("CHATWOOT_INBOX_PHONE_FISCAL", "+5534331862195"),
+            "CONTABIL": os.getenv("CHATWOOT_INBOX_PHONE_CONTABIL", "+5534331862196"),
         }
 
 settings = Settings()

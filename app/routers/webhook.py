@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 import logging
-import json
 
 from app.database import get_db
 from app.core.chatwoot_service import chatwoot_service, _phones_match
@@ -39,7 +38,7 @@ async def processar_transferencia_entre_contas(payload: dict):
 
     # Evita re-transferir se já estiver na conta de destino
     if current_account_id == meta_account_id:
-        logger.info(f"[TRANSFER DEBUG] Já está na conta de destino. Ignorando.")
+        logger.info("[TRANSFER DEBUG] Já está na conta de destino. Ignorando.")
         return
 
     meta_contact = conversation.get("meta", {}).get("sender", {}) or payload.get("sender", {})
@@ -153,7 +152,6 @@ async def processar_transferencia_entre_contas(payload: dict):
         logger.error(f"[TRANSFERÊNCIA ERRO] Falha ao criar/obter contato na conta {meta_account_id}")
 
 
-from app.services.router_bot import classificar_mensagem_cliente, MENU_TEXT
 
 
 async def sincronizar_contato_entre_contas(payload: dict):
@@ -355,16 +353,25 @@ async def processar_evento_chatwoot(payload: dict):
                                 if d_sender_phone and _phones_match(d_sender_phone, phone_number):
                                     d_conv_id = d_conv.get("id")
                                     logger.warning(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta {account_id} -> Conta {dept_acc} (Conversa #{d_conv_id})")
-                                    await chatwoot_service._request(
-                                        method="POST",
-                                        endpoint=f"conversations/{d_conv_id}/messages",
-                                        data={
-                                            "content": f"💬 [{payload.get('sender', {}).get('name', 'Cliente')}]: {content}",
-                                            "message_type": "outgoing",
-                                            "private": True
-                                        },
-                                        account_id=dept_acc
+                                    
+                                    # Descobrir a chave da área pelo ID da conta
+                                    dept_area_key = "DIRETORIA"
+                                    for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
+                                        if v == dept_acc:
+                                            dept_area_key = k
+                                            break
+                                    
+                                    dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
+                                    customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
+                                    
+                                    # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para manter a janela de 24h aberta
+                                    await chatwoot_service.inject_incoming_whatsapp_message(
+                                        inbox_phone_number=dept_inbox_phone,
+                                        customer_phone=phone_number,
+                                        customer_name=customer_name,
+                                        content=content
                                     )
+                                    
                                     # Resolver a conversa duplicada criada na conta de origem/principal
                                     if conversation_id:
                                         await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=account_id)
