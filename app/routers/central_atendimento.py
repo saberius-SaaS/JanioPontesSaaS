@@ -50,6 +50,16 @@ class ContatoSchema(BaseModel):
     observacoes: Optional[str] = None
 
 
+class IniciarConversaSchema(BaseModel):
+    area: str  # ex: "COMERCIAL", "SOCIETARIO", "PESSOAL", "FISCAL", "CONTABIL", "DIRETORIA"
+    contato_id: Optional[str] = None
+    telefone: Optional[str] = None
+    nome: Optional[str] = None
+    template_name: str
+    template_params: Optional[list] = []
+
+
+
 MAPA_NOMES_AREAS = {
     "DIRETORIA": "Diretoria",
     "SOCIETARIO": "Societário",
@@ -737,3 +747,153 @@ async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depend
         "phone": phone,
         "clientes_disponiveis": lista_clientes_simplificada
     }
+
+
+@router.post("/contatos/importar-chatwoot")
+async def importar_contatos_chatwoot(request: Request, db: Session = Depends(get_db)):
+    """
+    Importa/Sincroniza todos os contatos existentes de todas as contas permitidas do Chatwoot
+    para a base de dados PostgreSQL unificada de Contatos do Tenant.
+    """
+    user = _obter_usuario_atual(request, db)
+    contas = _obter_contas_permitidas_usuario(user, db)
+
+    total_processados = 0
+    criados = 0
+    atualizados = 0
+
+    tenant_id = user.tenant_id if user else None
+
+    # Iterar por cada conta de área e buscar os contatos
+    for area_key, acc_id in contas.items():
+        contacts_cw = await chatwoot_service.list_all_contacts(account_id=acc_id)
+        for cw in contacts_cw:
+            name = cw.get("name") or "Contato Chatwoot"
+            phone = cw.get("phone_number")
+            email = cw.get("email")
+
+            if not phone:
+                continue
+
+            total_processados += 1
+            digits_phone = re.sub(r'[^0-9]', '', phone)
+            if not digits_phone or len(digits_phone) < 8:
+                continue
+
+            # Buscar no banco se já existe contato com telefone parecido
+            contatos_existentes = db.query(Contato).all()
+            existente = None
+            for ct in contatos_existentes:
+                if ct.telefone:
+                    ct_digits = re.sub(r'[^0-9]', '', ct.telefone)
+                    if ct_digits and (ct_digits == digits_phone or ct_digits.endswith(digits_phone[-8:]) or digits_phone.endswith(ct_digits[-8:])):
+                        existente = ct
+                        break
+
+            if existente:
+                # Atualizar email ou nome se veio do Chatwoot e estava em branco
+                modificado = False
+                if email and not existente.email:
+                    existente.email = email
+                    modificado = True
+                if name and (not existente.nome or existente.nome == "Sem Nome"):
+                    existente.nome = name
+                    modificado = True
+                if modificado:
+                    atualizados += 1
+            else:
+                novo_contato = Contato(
+                    tenant_id=tenant_id,
+                    nome=name,
+                    telefone=phone,
+                    email=email if email and "@" in email else None,
+                    tipo="AVULSO",
+                    cargo_funcao="Importado do Chatwoot",
+                    observacoes=f"Importado da conta {area_key} ({acc_id}) no Chatwoot"
+                )
+                db.add(novo_contato)
+                criados += 1
+
+    db.commit()
+
+    return {
+        "status": "success",
+        "message": f"Sincronização concluída com sucesso! Criados: {criados}, Atualizados: {atualizados}, Total validados: {total_processados}",
+        "criados": criados,
+        "atualizados": atualizados,
+        "total_processados": total_processados
+    }
+
+
+@router.post("/iniciar-conversa")
+async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Request, db: Session = Depends(get_db)):
+    """
+    Inicia ativamente uma nova conversa (outbound) no Chatwoot enviando obrigatoriamente um template aprovado.
+    """
+    user = _obter_usuario_atual(request, db)
+    contas = _obter_contas_permitidas_usuario(user, db)
+
+    area_key = data.area.upper()
+    if area_key not in contas:
+        target_account = list(contas.values())[0] if contas else settings.CHATWOOT_ACCOUNT_ID
+    else:
+        target_account = contas[area_key]
+
+    nome_target = data.nome or "Cliente/Contato"
+    phone_target = data.telefone
+    email_target = None
+
+    # Se informado contato_id, resolver dados do banco
+    if data.contato_id:
+        ct = db.query(Contato).filter(Contato.id == data.contato_id).first()
+        if ct:
+            nome_target = ct.nome
+            phone_target = ct.telefone
+            email_target = ct.email
+
+    if not phone_target:
+        raise HTTPException(status_code=400, detail="É necessário informar um número de telefone ou selecionar um contato válido.")
+
+    # Validação estrita: mensagem inicial via template é OBRIGATÓRIA
+    if not data.template_name:
+        raise HTTPException(status_code=400, detail="A mensagem inicial deve ser obrigatoriamente um template aprovado do WhatsApp.")
+
+    # 1. Obter/Criar contato no Chatwoot
+    contact_id = await chatwoot_service.get_or_create_contact(
+        name=nome_target,
+        email=email_target or f"contato_{re.sub(r'[^0-9]', '', phone_target)}@janiopontes.com.br",
+        phone_number=phone_target,
+        account_id=target_account
+    )
+    if not contact_id:
+        raise HTTPException(status_code=500, detail="Falha ao sincronizar/criar contato na conta de atendimento.")
+
+    # 2. Obter/Criar conversa no Chatwoot
+    conversation_id = await chatwoot_service.get_or_create_conversation(
+        contact_id=contact_id,
+        account_id=target_account
+    )
+    if not conversation_id:
+        raise HTTPException(status_code=500, detail="Falha ao abrir nova conversa no canal de atendimento.")
+
+    # 3. Enviar template obrigatório
+    enviado = await chatwoot_service.send_template_notification(
+        name=nome_target,
+        email=email_target or f"contato_{re.sub(r'[^0-9]', '', phone_target)}@janiopontes.com.br",
+        template_name=data.template_name,
+        phone_number=phone_target,
+        template_params=data.template_params or [],
+        agent_email=user.email if user else None
+    )
+
+    if not enviado:
+        logger.warning(f"O template '{data.template_name}' pode ter falhado no envio, mas a conversa {conversation_id} foi iniciada.")
+
+    return {
+        "status": "success",
+        "message": f"Conversa iniciada com sucesso via template '{data.template_name}'.",
+        "conversation_id": conversation_id,
+        "account_id": target_account,
+        "contact_id": contact_id
+    }
+

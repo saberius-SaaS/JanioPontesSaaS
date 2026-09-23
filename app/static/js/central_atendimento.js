@@ -209,6 +209,31 @@ document.addEventListener('DOMContentLoaded', () => {
             btnCancelCtEdit.addEventListener('click', resetContactForm);
         }
 
+        const btnImportChatwoot = document.getElementById('btn-import-chatwoot');
+        if (btnImportChatwoot) {
+            btnImportChatwoot.addEventListener('click', handleImportChatwootContacts);
+        }
+
+        // Modal de Iniciar Nova Conversa Outbound
+        const btnStartNewChat = document.getElementById('btn-start-new-chat');
+        if (btnStartNewChat) {
+            btnStartNewChat.addEventListener('click', () => openStartChatModal());
+        }
+
+        const btnCloseStartChatModal = document.getElementById('btn-close-start-chat-modal');
+        const btnCancelStartChat = document.getElementById('btn-cancel-start-chat');
+        if (btnCloseStartChatModal) btnCloseStartChatModal.addEventListener('click', closeStartChatModal);
+        if (btnCancelStartChat) btnCancelStartChat.addEventListener('click', closeStartChatModal);
+
+        document.querySelectorAll('input[name="start-chat-target-mode"]').forEach(r => {
+            r.addEventListener('change', (e) => setStartChatTargetMode(e.target.value));
+        });
+
+        const formStartChat = document.getElementById('form-start-chat');
+        if (formStartChat) {
+            formStartChat.addEventListener('submit', handleStartConversationSubmit);
+        }
+
         document.querySelectorAll('.btn-filter-ct-tipo').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const tipo = e.currentTarget.getAttribute('data-filter-tipo');
@@ -1274,6 +1299,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </div>
                     <div class="flex items-center space-x-1 shrink-0">
+                        <button data-ct-id="${ct.id}" class="btn-start-chat-from-ct px-2 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold rounded-lg transition" title="Iniciar Conversa">💬 Conversar</button>
                         <button data-ct-id="${ct.id}" class="btn-edit-ct p-1.5 text-slate-400 hover:text-indigo-600 transition" title="Editar Contato">✏️</button>
                         <button data-ct-id="${ct.id}" class="btn-delete-ct p-1.5 text-slate-400 hover:text-red-600 transition" title="Excluir Contato">🗑️</button>
                     </div>
@@ -1282,6 +1308,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         modalContactsList.innerHTML = html;
+
+        modalContactsList.querySelectorAll('.btn-start-chat-from-ct').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-ct-id');
+                const ct = state.contacts.find(c => c.id === id);
+                if (ct) {
+                    if (modalContacts) {
+                        modalContacts.classList.add('hidden');
+                        modalContacts.classList.remove('flex');
+                    }
+                    openStartChatModal(ct.id, ct.telefone, ct.nome);
+                }
+            });
+        });
 
         modalContactsList.querySelectorAll('.btn-edit-ct').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1412,5 +1452,186 @@ document.addEventListener('DOMContentLoaded', () => {
     function escapeAttr(str) {
         if (!str) return '';
         return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    // ==========================================
+    // IMPORTAR CONTATOS DO CHATWOOT & NOVA CONVERSA OUTBOUND
+    // ==========================================
+
+    async function handleImportChatwootContacts() {
+        const btnImport = document.getElementById('btn-import-chatwoot');
+        if (btnImport) {
+            btnImport.disabled = true;
+            btnImport.innerHTML = '<span>⏳</span> Importando...';
+        }
+
+        try {
+            const res = await fetch('/api/central/contatos/importar-chatwoot', { method: 'POST' });
+            const data = await res.json();
+            if (data.status === 'success') {
+                if (typeof showToast === 'function') {
+                    showToast('Importação Chatwoot', data.message, 'success');
+                }
+                await loadContacts();
+            } else {
+                if (typeof showToast === 'function') {
+                    showToast('Erro na Importação', data.detail || 'Falha ao importar contatos.', 'error');
+                }
+            }
+        } catch (err) {
+            console.error('Erro ao importar contatos do Chatwoot:', err);
+        } finally {
+            if (btnImport) {
+                btnImport.disabled = false;
+                btnImport.innerHTML = '<span>📥</span> Importar do Chatwoot';
+            }
+        }
+    }
+
+    async function openStartChatModal(prefillContactId = null, prefillPhone = null, prefillName = null) {
+        const modalStartChat = document.getElementById('modal-start-chat');
+        const contactSelect = document.getElementById('start-chat-contact-select');
+        const manualName = document.getElementById('start-chat-manual-name');
+        const manualPhone = document.getElementById('start-chat-manual-phone');
+        
+        if (!modalStartChat) return;
+
+        // Garantir que contatos locais estão carregados
+        if (!state.contacts || state.contacts.length === 0) {
+            await loadContacts();
+        }
+
+        // Preencher dropdown de contatos salvos
+        if (contactSelect) {
+            let html = '<option value="">-- Selecione um Contato Salvo --</option>';
+            (state.contacts || []).forEach(c => {
+                html += `<option value="${c.id}">${escapeHtml(c.nome)} (${escapeHtml(c.telefone)})</option>`;
+            });
+            contactSelect.innerHTML = html;
+        }
+
+        if (prefillContactId && contactSelect) {
+            contactSelect.value = prefillContactId;
+            setStartChatTargetMode('CONTACT');
+        } else if (prefillPhone) {
+            if (manualPhone) manualPhone.value = prefillPhone;
+            if (manualName) manualName.value = prefillName || '';
+            setStartChatTargetMode('PHONE');
+        } else {
+            setStartChatTargetMode('CONTACT');
+        }
+
+        modalStartChat.classList.remove('hidden');
+        modalStartChat.classList.add('flex');
+    }
+
+    function closeStartChatModal() {
+        const modalStartChat = document.getElementById('modal-start-chat');
+        if (modalStartChat) {
+            modalStartChat.classList.add('hidden');
+            modalStartChat.classList.remove('flex');
+        }
+    }
+
+    function setStartChatTargetMode(mode) {
+        const wrapperSelect = document.getElementById('wrapper-start-chat-contact-select');
+        const wrapperManual = document.getElementById('wrapper-start-chat-manual-inputs');
+        const radios = document.querySelectorAll('input[name="start-chat-target-mode"]');
+
+        radios.forEach(r => {
+            r.checked = (r.value === mode);
+        });
+
+        if (mode === 'CONTACT') {
+            if (wrapperSelect) wrapperSelect.classList.remove('hidden');
+            if (wrapperManual) wrapperManual.classList.add('hidden');
+        } else {
+            if (wrapperSelect) wrapperSelect.classList.add('hidden');
+            if (wrapperManual) wrapperManual.classList.remove('hidden');
+        }
+    }
+
+    async function handleStartConversationSubmit(e) {
+        if (e) e.preventDefault();
+
+        const area = document.getElementById('start-chat-area-select').value;
+        const targetMode = document.querySelector('input[name="start-chat-target-mode"]:checked')?.value || 'CONTACT';
+        const contactId = document.getElementById('start-chat-contact-select').value;
+        const manualName = document.getElementById('start-chat-manual-name').value;
+        const manualPhone = document.getElementById('start-chat-manual-phone').value;
+        const templateName = document.getElementById('start-chat-template-select').value;
+        const param1 = document.getElementById('start-chat-template-param1').value;
+
+        if (targetMode === 'CONTACT' && !contactId) {
+            if (typeof showToast === 'function') showToast('Atenção', 'Selecione um contato salvo ou mude para Novo Número.', 'warning');
+            return;
+        }
+        if (targetMode === 'PHONE' && !manualPhone) {
+            if (typeof showToast === 'function') showToast('Atenção', 'Informe o número de telefone/WhatsApp.', 'warning');
+            return;
+        }
+        if (!templateName) {
+            if (typeof showToast === 'function') showToast('Atenção', 'A mensagem inicial deve ser obrigatoriamente um template aprovado.', 'warning');
+            return;
+        }
+
+        const payload = {
+            area: area,
+            template_name: templateName,
+            template_params: param1 ? [param1] : []
+        };
+
+        if (targetMode === 'CONTACT') {
+            payload.contato_id = contactId;
+        } else {
+            payload.nome = manualName || 'Novo Contato';
+            payload.telefone = manualPhone;
+        }
+
+        const btnSubmit = document.getElementById('btn-submit-start-chat');
+        if (btnSubmit) {
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = '<span>⏳</span> Iniciando...';
+        }
+
+        try {
+            const res = await fetch('/api/central/iniciar-conversa', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            if (data.status === 'success') {
+                closeStartChatModal();
+                if (typeof showToast === 'function') {
+                    showToast('Conversa Iniciada', data.message, 'success');
+                }
+
+                // Alternar para a área destinatária e carregar conversas
+                state.currentArea = area;
+                renderDepartmentTabs();
+                await loadConversations();
+
+                // Focar e carregar mensagens da nova conversa criada se retornada no payload
+                if (data.conversation_id && data.account_id) {
+                    const found = (state.currentConversationsList || []).find(c => c.id === data.conversation_id && c.account_id === data.account_id);
+                    if (found) {
+                        selectConversation(found);
+                    }
+                }
+            } else {
+                if (typeof showToast === 'function') {
+                    showToast('Erro ao Iniciar Conversa', data.detail || 'Falha ao iniciar conversa', 'error');
+                }
+            }
+        } catch (err) {
+            console.error('Erro ao iniciar conversa:', err);
+        } finally {
+            if (btnSubmit) {
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = '<span>🚀</span> Iniciar Conversa';
+            }
+        }
     }
 });
