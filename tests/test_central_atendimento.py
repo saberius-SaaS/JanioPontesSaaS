@@ -17,25 +17,28 @@ def setup_dummy_user():
     """Garante que existe ao menos um usuário ativo e a tabela respostas_rapidas no banco."""
     db = next(get_db())
     try:
-        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-        RespostaRapida.__table__.create(engine, checkfirst=True)
-    except Exception:
-        pass
+        try:
+            db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+            RespostaRapida.__table__.create(engine, checkfirst=True)
+        except Exception:
+            pass
 
-    user = db.query(Usuario).filter(Usuario.ativo == True).first()
-    if not user:
-        user = Usuario(
-            id=gerar_uuid(),
-            email="test_central@saas.com",
-            nome="Atendente Teste Central",
-            nivel="ADMIN",
-            ativo=True,
-            tenant_id=gerar_uuid()
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    yield user
+        user = db.query(Usuario).filter(Usuario.ativo == True).first()
+        if not user:
+            user = Usuario(
+                id=gerar_uuid(),
+                email="test_central@saas.com",
+                nome="Atendente Teste Central",
+                nivel="ADMIN",
+                ativo=True,
+                tenant_id=gerar_uuid()
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+        yield user
+    finally:
+        db.close()
 
 
 def test_listar_respostas_rapidas_empty():

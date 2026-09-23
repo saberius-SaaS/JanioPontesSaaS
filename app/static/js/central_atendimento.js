@@ -217,8 +217,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="grid grid-cols-3 gap-1.5">
                 <button data-area="ALL" class="dept-tab px-2 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-center truncate ${
                     state.currentArea === 'ALL' 
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-bold shadow-sm' 
-                        : 'bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200 hover:bg-slate-700'
+                        ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm' 
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-indigo-600 hover:bg-slate-100'
                 }">
                     Todos
                 </button>
@@ -229,8 +229,8 @@ document.addEventListener('DOMContentLoaded', () => {
             html += `
                 <button data-area="${area.key}" class="dept-tab px-2 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-center truncate ${
                     isActive 
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-bold shadow-sm' 
-                        : 'bg-slate-800/80 text-slate-400 border-slate-700/80 hover:text-slate-200 hover:bg-slate-700'
+                        ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm' 
+                        : 'bg-white text-slate-600 border-slate-200 hover:text-indigo-600 hover:bg-slate-100'
                 }">
                     ${area.nome}
                 </button>
@@ -270,25 +270,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div 
                     data-id="${c.id}" 
                     data-acc="${c.account_id}" 
-                    class="conv-card p-3 cursor-pointer hover:bg-slate-800/70 transition border-l-2 ${
-                        isActive ? 'bg-slate-800 border-emerald-500' : 'border-transparent'
+                    class="conv-card p-3 cursor-pointer hover:bg-slate-100 transition border-l-4 ${
+                        isActive ? 'bg-indigo-50/80 border-indigo-600 shadow-sm' : 'border-transparent bg-white'
                     }"
                 >
                     <div class="flex items-start space-x-3">
-                        <div class="w-8 h-8 rounded-full bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                        <div class="w-8.5 h-8.5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 border border-indigo-200">
                             ${initial}
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center justify-between">
-                                <h4 class="text-xs font-semibold text-white truncate">${escapeHtml(c.client_name)}</h4>
-                                <span class="text-[10px] text-slate-500 font-mono">${timeAgo}</span>
+                                <h4 class="text-xs font-bold text-slate-800 truncate">${escapeHtml(c.client_name)}</h4>
+                                <span class="text-[10px] text-slate-400 font-mono">${timeAgo}</span>
                             </div>
-                            <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(c.last_message || 'Sem mensagens')}</p>
+                            <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(c.last_message || 'Sem mensagens')}</p>
                             <div class="flex items-center space-x-1.5 mt-1.5">
-                                <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-slate-800 text-slate-300 border border-slate-700">
+                                <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-slate-100 text-slate-600 border border-slate-200">
                                     ${c.area_nome}
                                 </span>
-                                ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-slate-950">${c.unread_count}</span>` : ''}
+                                ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white">${c.unread_count}</span>` : ''}
                             </div>
                         </div>
                     </div>
@@ -325,10 +325,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const assigneeName = (conv.assignee && conv.assignee.name) ? conv.assignee.name : (conv.auto_assigned ? state.userName : null);
             if (assigneeName) {
                 activeAssigneeBadge.innerText = `👤 Atribuído: ${assigneeName}`;
-                activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+                activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200";
             } else {
                 activeAssigneeBadge.innerText = "👤 Livre (Atribui ao responder)";
-                activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-800 text-slate-400 border border-slate-700";
+                activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-100 text-slate-600 border border-slate-200";
             }
         }
 
@@ -338,8 +338,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         toggleResolveBtn.innerText = conv.status === 'resolved' ? '🔄 Reabrir' : '✅ Encerrar';
         toggleResolveBtn.className = conv.status === 'resolved'
-            ? 'px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold rounded-lg transition'
-            : 'px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow transition';
+            ? 'px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition'
+            : 'px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition';
 
         // Carregar Mensagens e Raio-X
         loadMessages(conv.account_id, conv.id);
@@ -373,40 +373,40 @@ document.addEventListener('DOMContentLoaded', () => {
             const createdTime = formatTime(m.created_at);
 
             if (isPrivate) {
-                // Nota Privada (Amarelo / Amber)
+                // Nota Privada (Amarelo / Amber Suave)
                 const senderName = m.sender && m.sender.name ? m.sender.name : (state.userName || 'Atendente');
                 html += `
                     <div class="flex justify-center my-2">
-                        <div class="max-w-md w-full bg-amber-950/40 border border-amber-500/30 rounded-xl p-3 text-amber-200 text-xs shadow-lg">
-                            <div class="flex items-center justify-between mb-1 text-[10px] text-amber-400 font-semibold border-b border-amber-500/20 pb-1">
-                                <span>🔒 NOTA PRIVADA (Interna) — ${escapeHtml(senderName)}</span>
-                                <span>${createdTime}</span>
+                        <div class="max-w-md w-full bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-amber-950 text-xs shadow-sm">
+                            <div class="flex items-center justify-between mb-1 text-[10px] text-amber-800 font-bold border-b border-amber-200 pb-1">
+                                <span>🔒 NOTA PRIVADA (Equipe) — ${escapeHtml(senderName)}</span>
+                                <span class="font-mono text-amber-700/80">${createdTime}</span>
                             </div>
-                            <div class="whitespace-pre-wrap">${escapeHtml(m.content)}</div>
+                            <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.content)}</div>
                         </div>
                     </div>
                 `;
             } else if (isOutgoing) {
-                // Mensagem Enviada (Atendente / WhatsApp Verde)
+                // Mensagem Enviada (Atendente / WhatsApp Verde Vibrante)
                 const senderName = m.sender && m.sender.name ? m.sender.name : (state.userName || 'Atendente');
                 html += `
                     <div class="flex justify-end my-1.5">
-                        <div class="max-w-sm bg-emerald-900/60 border border-emerald-600/40 text-emerald-100 rounded-2xl rounded-tr-none px-3.5 py-2 text-xs shadow">
-                            <div class="text-[10px] font-semibold text-emerald-300/90 mb-0.5 text-right flex items-center justify-end gap-1">
+                        <div class="max-w-sm bg-emerald-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-xs shadow-md shadow-emerald-600/10">
+                            <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
                                 <span>👤 ${escapeHtml(senderName)}</span>
                             </div>
-                            <div class="whitespace-pre-wrap">${escapeHtml(m.content)}</div>
-                            <div class="text-[9px] text-emerald-400/80 text-right mt-1 font-mono">${createdTime}</div>
+                            <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.content)}</div>
+                            <div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>
                         </div>
                     </div>
                 `;
             } else {
-                // Mensagem Recebida (Cliente / Cinza-Slate)
+                // Mensagem Recebida (Cliente / Branco Limpo com Borda)
                 html += `
                     <div class="flex justify-start my-1.5">
-                        <div class="max-w-sm bg-slate-800 border border-slate-700 text-slate-100 rounded-2xl rounded-tl-none px-3.5 py-2 text-xs shadow">
-                            <div class="text-[10px] font-semibold text-emerald-400 mb-0.5">${escapeHtml(m.sender.name)}</div>
-                            <div class="whitespace-pre-wrap">${escapeHtml(m.content)}</div>
+                        <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
+                            <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${escapeHtml(m.sender.name)}</div>
+                            <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.content)}</div>
                             <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
                         </div>
                     </div>
@@ -435,7 +435,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.activeConversation.auto_assigned = true;
         if (activeAssigneeBadge) {
             activeAssigneeBadge.innerText = `👤 Atribuído: ${state.userName}`;
-            activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+            activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200";
         }
 
         try {
@@ -521,11 +521,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function setStatusFilter(status) {
         state.currentStatus = status;
         if (status === 'open') {
-            statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white shadow transition';
-            statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-medium rounded-lg bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition';
+            statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow-sm transition';
+            statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
         } else {
-            statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white shadow transition';
-            statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-medium rounded-lg bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition';
+            statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow-sm transition';
+            statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
         }
         loadConversations();
     }
@@ -559,65 +559,65 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="space-y-4 text-xs">
                 
                 <!-- CABEÇALHO DO CLIENTE -->
-                <div class="text-center pb-3 border-b border-slate-800">
-                    <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-500 to-teal-500 text-white font-bold text-base flex items-center justify-center mx-auto mb-2 shadow-lg">
+                <div class="text-center pb-3 border-b border-slate-200">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-teal-500 text-white font-bold text-base flex items-center justify-center mx-auto mb-2 shadow-md">
                         ${(c.razao_social || 'C').charAt(0).toUpperCase()}
                     </div>
-                    <h3 class="font-bold text-white leading-tight">${escapeHtml(c.razao_social)}</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(c.nome_fantasia)}</p>
-                    <span class="inline-block mt-2 px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <h3 class="font-bold text-slate-800 leading-tight">${escapeHtml(c.razao_social)}</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5 font-medium">${escapeHtml(c.nome_fantasia)}</p>
+                    <span class="inline-block mt-2 px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
                         ${c.status}
                     </span>
                 </div>
 
                 <!-- DADOS CADASTRAIS DA FICHA -->
-                <div class="space-y-2.5">
+                <div class="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
                     <div>
-                        <span class="text-[10px] font-bold text-slate-500 uppercase block">CNPJ / CPF</span>
-                        <span class="text-slate-200 font-mono font-medium">${c.cnpj}</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase block">CNPJ / CPF</span>
+                        <span class="text-slate-800 font-mono font-bold">${c.cnpj}</span>
                     </div>
                     <div>
-                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Responsável</span>
-                        <span class="text-slate-200 font-medium">${escapeHtml(c.responsavel)}</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase block">Responsável</span>
+                        <span class="text-slate-700 font-medium">${escapeHtml(c.responsavel)}</span>
                     </div>
                     <div>
-                        <span class="text-[10px] font-bold text-slate-500 uppercase block">E-mail</span>
-                        <span class="text-slate-200 truncate block">${escapeHtml(c.email)}</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase block">E-mail</span>
+                        <span class="text-slate-700 truncate block font-medium">${escapeHtml(c.email)}</span>
                     </div>
                     <div>
-                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Regime Tributário</span>
-                        <span class="px-2 py-0.5 text-[10px] rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 inline-block mt-0.5">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase block">Regime Tributário</span>
+                        <span class="px-2 py-0.5 text-[10px] rounded bg-indigo-50 text-indigo-700 border border-indigo-200 inline-block font-semibold mt-0.5">
                             ${c.regime}
                         </span>
                     </div>
                 </div>
 
                 <!-- RESPONSAVEIS POR SETOR NO ESCRITORIO -->
-                <div class="pt-3 border-t border-slate-800">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase block mb-2">Equipes Responsáveis:</span>
+                <div class="pt-2 border-t border-slate-200">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase block mb-2">Equipes Responsáveis:</span>
                     <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                        <div class="bg-slate-800/60 p-1.5 rounded border border-slate-700/50">
-                            <span class="text-[9px] text-slate-500 block">Fiscal</span>
-                            <span class="text-slate-200 font-semibold">${c.setor_fiscal}</span>
+                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                            <span class="text-[9px] text-slate-400 font-semibold block">Fiscal</span>
+                            <span class="text-slate-800 font-bold">${c.setor_fiscal}</span>
                         </div>
-                        <div class="bg-slate-800/60 p-1.5 rounded border border-slate-700/50">
-                            <span class="text-[9px] text-slate-500 block">Pessoal</span>
-                            <span class="text-slate-200 font-semibold">${c.setor_pessoal}</span>
+                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                            <span class="text-[9px] text-slate-400 font-semibold block">Pessoal</span>
+                            <span class="text-slate-800 font-bold">${c.setor_pessoal}</span>
                         </div>
-                        <div class="bg-slate-800/60 p-1.5 rounded border border-slate-700/50">
-                            <span class="text-[9px] text-slate-500 block">Contábil</span>
-                            <span class="text-slate-200 font-semibold">${c.setor_contabil}</span>
+                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                            <span class="text-[9px] text-slate-400 font-semibold block">Contábil</span>
+                            <span class="text-slate-800 font-bold">${c.setor_contabil}</span>
                         </div>
-                        <div class="bg-slate-800/60 p-1.5 rounded border border-slate-700/50">
-                            <span class="text-[9px] text-slate-500 block">Societário</span>
-                            <span class="text-slate-200 font-semibold">${c.setor_societario}</span>
+                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                            <span class="text-[9px] text-slate-400 font-semibold block">Societário</span>
+                            <span class="text-slate-800 font-bold">${c.setor_societario}</span>
                         </div>
                     </div>
                 </div>
 
                 <!-- ATALHOS SAAS -->
-                <div class="pt-3 border-t border-slate-800 space-y-2">
-                    <a href="/clientes?id=${c.id}" target="_blank" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded border border-slate-700 transition flex items-center justify-center gap-1">
+                <div class="pt-2 border-t border-slate-200 space-y-2">
+                    <a href="/clientes?id=${c.id}" target="_blank" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition flex items-center justify-center gap-1 shadow-sm">
                         <span>🔗 Abrir Ficha no SaaS</span>
                     </a>
                 </div>
@@ -654,10 +654,10 @@ document.addEventListener('DOMContentLoaded', () => {
             html += `
                 <button 
                     data-content="${escapeAttr(qr.conteudo)}"
-                    class="btn-insert-qr w-full text-left px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-700 rounded transition flex items-center justify-between group"
+                    class="btn-insert-qr w-full text-left px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-100 rounded-lg transition flex items-center justify-between group"
                 >
-                    <span class="font-semibold text-emerald-400 group-hover:text-emerald-300">${escapeHtml(qr.atalho)}</span>
-                    <span class="text-[10px] text-slate-400 truncate max-w-[120px]">${escapeHtml(qr.titulo)}</span>
+                    <span class="font-bold text-indigo-600 group-hover:text-indigo-700">${escapeHtml(qr.atalho)}</span>
+                    <span class="text-[10px] text-slate-400 truncate max-w-[120px] font-medium">${escapeHtml(qr.titulo)}</span>
                 </button>
             `;
         });
@@ -685,17 +685,17 @@ document.addEventListener('DOMContentLoaded', () => {
         let html = '';
         state.quickReplies.forEach(qr => {
             html += `
-                <div class="bg-slate-950 p-2.5 rounded border border-slate-800 flex items-center justify-between gap-2">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2 shadow-2xs">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2">
-                            <span class="font-bold text-xs text-emerald-400">${escapeHtml(qr.atalho)}</span>
-                            <span class="text-xs text-white font-medium">${escapeHtml(qr.titulo)}</span>
+                            <span class="font-bold text-xs text-indigo-600">${escapeHtml(qr.atalho)}</span>
+                            <span class="text-xs text-slate-800 font-bold">${escapeHtml(qr.titulo)}</span>
                         </div>
-                        <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(qr.conteudo)}</p>
+                        <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(qr.conteudo)}</p>
                     </div>
                     <div class="flex items-center space-x-1 shrink-0">
-                        <button data-id="${qr.id}" class="btn-edit-qr p-1 text-slate-400 hover:text-white" title="Editar">✏️</button>
-                        <button data-id="${qr.id}" class="btn-delete-qr p-1 text-slate-400 hover:text-red-400" title="Excluir">🗑️</button>
+                        <button data-id="${qr.id}" class="btn-edit-qr p-1 text-slate-400 hover:text-slate-700 transition" title="Editar">✏️</button>
+                        <button data-id="${qr.id}" class="btn-delete-qr p-1 text-slate-400 hover:text-red-500 transition" title="Excluir">🗑️</button>
                     </div>
                 </div>
             `;
@@ -782,15 +782,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 let html = '';
                 data.templates.forEach(t => {
                     html += `
-                        <div class="bg-slate-950 p-3 rounded border border-slate-800 space-y-2">
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2 shadow-2xs">
                             <div class="flex items-center justify-between">
-                                <h4 class="text-xs font-bold text-indigo-300">${escapeHtml(t.label)}</h4>
-                                <span class="text-[9px] font-mono text-slate-500">${t.name}</span>
+                                <h4 class="text-xs font-bold text-indigo-700">${escapeHtml(t.label)}</h4>
+                                <span class="text-[9px] font-mono text-slate-400">${t.name}</span>
                             </div>
-                            <p class="text-[11px] text-slate-300 bg-slate-900 p-2 rounded border border-slate-800 font-mono">${escapeHtml(t.body)}</p>
+                            <p class="text-[11px] text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200 font-mono">${escapeHtml(t.body)}</p>
                             <button 
                                 data-body="${escapeAttr(t.body)}" 
-                                class="btn-use-template w-full py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded shadow transition"
+                                class="btn-use-template w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
                             >
                                 Usar Template na Mensagem
                             </button>
