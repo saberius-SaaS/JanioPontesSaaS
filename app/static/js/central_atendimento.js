@@ -1510,6 +1510,12 @@ document.addEventListener('DOMContentLoaded', () => {
             contactSelect.innerHTML = html;
         }
 
+        // Pre-selecionar a área/departamento atualmente ativa no painel se houver
+        const areaSelect = document.getElementById('start-chat-area-select');
+        if (areaSelect && state.currentArea && state.currentArea !== 'ALL') {
+            areaSelect.value = state.currentArea;
+        }
+
         if (prefillContactId && contactSelect) {
             contactSelect.value = prefillContactId;
             setStartChatTargetMode('CONTACT');

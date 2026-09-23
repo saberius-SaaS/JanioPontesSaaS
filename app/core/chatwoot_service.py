@@ -129,28 +129,32 @@ class ChatwootService:
         target_account = account_id or self.account_id
         all_contacts = []
         page = 1
-        max_pages = 20  # Trava de segurança para evitar loop infinito
-        
+        max_pages = 200  # Suporta até 3.000 contatos por conta
+
         while page <= max_pages:
             res = await self._request("GET", f"contacts?page={page}", account_id=target_account)
-            if not res or "payload" not in res or not res["payload"]:
+            if not res or not isinstance(res, dict):
                 break
-            
-            contacts_page = res["payload"]
+
+            contacts_page = []
+            if "payload" in res and isinstance(res["payload"], list):
+                contacts_page = res["payload"]
+            elif "data" in res and isinstance(res["data"], dict) and "payload" in res["data"]:
+                contacts_page = res["data"]["payload"]
+
+            if not contacts_page:
+                break
+
             all_contacts.extend(contacts_page)
-            
-            meta = res.get("meta", {})
-            current_page = meta.get("current_page", page)
-            total_pages = meta.get("total_pages")
-            
-            if total_pages and current_page >= total_pages:
-                break
+
+            # Verificar se retornou menos que o tamanho padrão de página (15)
             if len(contacts_page) < 15:
                 break
-                
+
             page += 1
-            
+
         return all_contacts
+
 
 
     async def get_or_create_conversation(self, contact_id: int, account_id: Optional[int] = None, inbox_id: Optional[int] = None) -> Optional[int]:

@@ -409,60 +409,69 @@ async def listar_conversas(
         target_accounts = contas_permitidas
 
     all_conversations = []
-    st_param = status_filter if status_filter in ("open", "resolved", "pending", "all") else "all"
+    statuses_to_fetch = [status_filter] if status_filter not in ("open", "all") else (["open", "pending"] if status_filter == "open" else ["all"])
 
     for area_key, acc_id in target_accounts.items():
         try:
-            resp = await chatwoot_service._request("GET", f"conversations?status={st_param}", account_id=acc_id)
-            if resp and "data" in resp and resp["data"].get("payload"):
-                payload_convs = resp["data"]["payload"]
-                for conv in payload_convs:
-                    c_status = conv.get("status")
-                    if status_filter != "all" and c_status != status_filter:
-                        continue
+            seen_ids = set()
+            for st_param in statuses_to_fetch:
+                resp = await chatwoot_service._request("GET", f"conversations?status={st_param}", account_id=acc_id)
+                if resp and "data" in resp and resp["data"].get("payload"):
+                    payload_convs = resp["data"]["payload"]
+                    for conv in payload_convs:
+                        conv_id = conv.get("id")
+                        if conv_id in seen_ids:
+                            continue
+                        seen_ids.add(conv_id)
 
-                    meta = conv.get("meta", {})
-                    sender = meta.get("sender", {})
-                    sender_name = sender.get("name") or "Cliente WhatsApp"
-                    sender_phone = sender.get("phone_number") or ""
-                    
-                    # Filtro de busca simples por texto
-                    if query and query.strip():
-                        q = query.strip().lower()
-                        n = sender_name.lower()
-                        p = sender_phone.lower()
-                        if q not in n and q not in p:
+                        c_status = conv.get("status")
+                        if status_filter == "open" and c_status not in ("open", "pending"):
+                            continue
+                        elif status_filter != "all" and status_filter != "open" and c_status != status_filter:
                             continue
 
-                    # Extrair última mensagem
-                    last_msg_content = ""
-                    last_msg_time = conv.get("last_activity_at") or conv.get("timestamp") or 0
-                    messages = conv.get("messages", [])
-                    if messages:
-                        last_m = messages[-1]
-                        last_msg_content = last_m.get("content") or ""
+                        meta = conv.get("meta", {})
+                        sender = meta.get("sender", {})
+                        sender_name = sender.get("name") or "Cliente WhatsApp"
+                        sender_phone = sender.get("phone_number") or ""
+                        
+                        # Filtro de busca simples por texto
+                        if query and query.strip():
+                            q = query.strip().lower()
+                            n = sender_name.lower()
+                            p = sender_phone.lower()
+                            if q not in n and q not in p:
+                                continue
 
-                    all_conversations.append({
-                        "id": conv.get("id"),
-                        "uuid": conv.get("uuid"),
-                        "account_id": acc_id,
-                        "inbox_id": conv.get("inbox_id"),
-                        "area_key": area_key,
-                        "area_nome": MAPA_NOMES_AREAS.get(area_key, area_key.capitalize()),
-                        "status": c_status,
-                        "unread_count": conv.get("unread_count", 0),
-                        "can_reply": conv.get("can_reply", True),
-                        "created_at": conv.get("created_at"),
-                        "last_activity_at": last_msg_time,
-                        "client_name": sender_name,
-                        "client_phone": sender_phone,
-                        "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
-                        "client_email": sender.get("email"),
-                        "contact_id": sender.get("id"),
-                        "last_message": last_msg_content,
-                        "labels": conv.get("labels", []),
-                        "assignee": conv.get("assignee")
-                    })
+                        # Extrair última mensagem
+                        last_msg_content = ""
+                        last_msg_time = conv.get("last_activity_at") or conv.get("timestamp") or 0
+                        messages = conv.get("messages", [])
+                        if messages:
+                            last_m = messages[-1]
+                            last_msg_content = last_m.get("content") or ""
+
+                        all_conversations.append({
+                            "id": conv.get("id"),
+                            "uuid": conv.get("uuid"),
+                            "account_id": acc_id,
+                            "inbox_id": conv.get("inbox_id"),
+                            "area_key": area_key,
+                            "area_nome": MAPA_NOMES_AREAS.get(area_key, area_key.capitalize()),
+                            "status": c_status,
+                            "unread_count": conv.get("unread_count", 0),
+                            "can_reply": conv.get("can_reply", True),
+                            "created_at": conv.get("created_at"),
+                            "last_activity_at": last_msg_time,
+                            "client_name": sender_name,
+                            "client_phone": sender_phone,
+                            "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
+                            "client_email": sender.get("email"),
+                            "contact_id": sender.get("id"),
+                            "last_message": last_msg_content,
+                            "labels": conv.get("labels", []),
+                            "assignee": conv.get("assignee")
+                        })
         except Exception as e:
             logger.error(f"[CENTRAL API] Erro ao listar conversas da conta {acc_id} ({area_key}): {e}")
 
@@ -752,8 +761,8 @@ async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depend
 @router.post("/contatos/importar-chatwoot")
 async def importar_contatos_chatwoot(request: Request, db: Session = Depends(get_db)):
     """
-    Importa/Sincroniza todos os contatos existentes de todas as contas permitidas do Chatwoot
-    para a base de dados PostgreSQL unificada de Contatos do Tenant.
+    Importa/Sincroniza todos os contatos existentes do Chatwoot (iniciando pela Conta Principal 1
+    e demais contas de departamentos) para a base unificada PostgreSQL de Contatos.
     """
     user = _obter_usuario_atual(request, db)
     contas = _obter_contas_permitidas_usuario(user, db)
@@ -761,57 +770,70 @@ async def importar_contatos_chatwoot(request: Request, db: Session = Depends(get
     total_processados = 0
     criados = 0
     atualizados = 0
-
     tenant_id = user.tenant_id if user else None
 
-    # Iterar por cada conta de área e buscar os contatos
-    for area_key, acc_id in contas.items():
+    # 1. Carregar contatos já existentes na base PostgreSQL local para mapa de deduplicação em memória
+    contatos_db = db.query(Contato).all()
+    mapa_contatos = {}
+
+    def _obter_chave_tel(tel: str) -> Optional[str]:
+        if not tel:
+            return None
+        d = re.sub(r'[^0-9]', '', str(tel))
+        if len(d) >= 8:
+            return d[-8:]  # Utilizar últimos 8 dígitos para deduplicação precisa
+        return d if d else None
+
+    for ct in contatos_db:
+        key = _obter_chave_tel(ct.telefone)
+        if key:
+            mapa_contatos[key] = ct
+
+    # Priorizar Conta Principal (Account ID 1 ou menor ID) no início da fila
+    contas_ordenadas = sorted(contas.items(), key=lambda x: 0 if x[1] == settings.CHATWOOT_ACCOUNT_ID else x[1])
+
+    for area_key, acc_id in contas_ordenadas:
         contacts_cw = await chatwoot_service.list_all_contacts(account_id=acc_id)
         for cw in contacts_cw:
             name = cw.get("name") or "Contato Chatwoot"
-            phone = cw.get("phone_number")
+            phone = cw.get("phone_number") or (cw.get("additional_attributes") or {}).get("phone_number") or cw.get("identifier")
             email = cw.get("email")
 
             if not phone:
                 continue
 
-            total_processados += 1
-            digits_phone = re.sub(r'[^0-9]', '', phone)
-            if not digits_phone or len(digits_phone) < 8:
+            digits = re.sub(r'[^0-9]', '', str(phone))
+            if not digits or len(digits) < 8:
                 continue
 
-            # Buscar no banco se já existe contato com telefone parecido
-            contatos_existentes = db.query(Contato).all()
-            existente = None
-            for ct in contatos_existentes:
-                if ct.telefone:
-                    ct_digits = re.sub(r'[^0-9]', '', ct.telefone)
-                    if ct_digits and (ct_digits == digits_phone or ct_digits.endswith(digits_phone[-8:]) or digits_phone.endswith(ct_digits[-8:])):
-                        existente = ct
-                        break
+            total_processados += 1
+            key = _obter_chave_tel(digits)
+
+            existente = mapa_contatos.get(key) if key else None
 
             if existente:
-                # Atualizar email ou nome se veio do Chatwoot e estava em branco
                 modificado = False
-                if email and not existente.email:
-                    existente.email = email
+                if email and not existente.email and "@" in str(email):
+                    existente.email = str(email)
                     modificado = True
-                if name and (not existente.nome or existente.nome == "Sem Nome"):
-                    existente.nome = name
+                if name and (not existente.nome or existente.nome in ("Sem Nome", "Contato Chatwoot")):
+                    existente.nome = str(name)
                     modificado = True
                 if modificado:
                     atualizados += 1
             else:
                 novo_contato = Contato(
                     tenant_id=tenant_id,
-                    nome=name,
-                    telefone=phone,
-                    email=email if email and "@" in email else None,
+                    nome=str(name),
+                    telefone=str(phone),
+                    email=str(email) if email and "@" in str(email) else None,
                     tipo="AVULSO",
                     cargo_funcao="Importado do Chatwoot",
                     observacoes=f"Importado da conta {area_key} ({acc_id}) no Chatwoot"
                 )
                 db.add(novo_contato)
+                if key:
+                    mapa_contatos[key] = novo_contato
                 criados += 1
 
     db.commit()
