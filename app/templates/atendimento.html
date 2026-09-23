@@ -111,8 +111,32 @@
     <!-- COLUNA 2: ÁREA DO CHAT ATIVO E COMPOSER -->
     <main class="flex-1 bg-slate-100/60 flex flex-col relative overflow-hidden">
       
+      <!-- DASHBOARD CENTRAL EM GRADE (QUANDO SEM CONVERSA ABERTA) -->
+      <div id="chat-dashboard-container" class="flex-1 overflow-y-auto p-5 custom-scrollbar space-y-4">
+        <!-- HEADER DO DASHBOARD DA ÁREA -->
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-teal-500 text-white font-bold text-base flex items-center justify-center shadow-md">
+              📊
+            </div>
+            <div>
+              <h2 id="dashboard-area-title" class="text-sm font-bold text-slate-800">Painel Geral do Departamento</h2>
+              <p id="dashboard-area-subtitle" class="text-xs text-slate-500">Selecione uma conversa para atender ou clique nos cards abaixo</p>
+            </div>
+          </div>
+          <div id="dashboard-area-count-badge" class="px-3 py-1 bg-indigo-50 text-indigo-700 font-extrabold text-xs rounded-xl border border-indigo-200 shadow-2xs">
+            0 Atendimentos
+          </div>
+        </div>
+
+        <!-- GRID DE CARDS DAS CONVERSAS DA ÁREA -->
+        <div id="dashboard-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+
       <!-- HEADER DA CONVERSA ATIVA -->
-      <div id="chat-active-header" class="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0 shadow-xs">
+      <div id="chat-active-header" class="hidden h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between shrink-0 shadow-xs">
         <div class="flex items-center space-x-3">
           <div id="active-client-avatar" class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-700 text-white font-bold text-sm flex items-center justify-center shadow-xs">
             ?
@@ -134,6 +158,11 @@
         <!-- ACOES DO ATENDIMENTO -->
         <div id="active-chat-actions" class="hidden items-center space-x-2">
           
+          <!-- BOTÃO MINIMIZAR / FECHAR VISUALIZAÇÃO (VOLTAR AO DASHBOARD) -->
+          <button id="btn-minimize-chat" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition flex items-center gap-1 shadow-xs" title="Fechar visualização e voltar ao Painel">
+            <span>✖ Fechar Visualização</span>
+          </button>
+
           <!-- DROPDOWN DE TRANSFERENCIA DE DEPARTAMENTO -->
           <div class="relative group">
             <button class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition flex items-center gap-1 shadow-xs">
@@ -158,9 +187,9 @@
       </div>
 
       <!-- STREAM DE MENSAGENS -->
-      <div id="chat-messages-container" class="flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar bg-slate-100/60">
+      <div id="chat-messages-container" class="hidden flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar bg-slate-100/60">
         <div class="flex items-center justify-center h-full text-slate-400 text-xs font-medium">
-          Selecione um atendimento à esquerda para visualizar o histórico de mensagens.
+          Selecione um atendimento para visualizar o histórico de mensagens.
         </div>
       </div>
 

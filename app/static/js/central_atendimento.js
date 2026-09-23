@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeAssigneeBadge = document.getElementById('active-assignee-badge');
     const chatActionsEl = document.getElementById('active-chat-actions');
     const toggleResolveBtn = document.getElementById('btn-toggle-resolve');
+    const btnMinimizeChat = document.getElementById('btn-minimize-chat');
     const messagesContainer = document.getElementById('chat-messages-container');
     const composerContainer = document.getElementById('chat-composer-container');
     const composerModePublicBtn = document.getElementById('composer-mode-public');
@@ -49,6 +50,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const quickDropdown = document.getElementById('quick-replies-dropdown');
     const quickItemsContainer = document.getElementById('quick-replies-items-container');
     const btnOpenTemplates = document.getElementById('btn-open-meta-templates');
+
+    // ELEMENTOS DASHBOARD CENTRAL
+    const dashboardContainer = document.getElementById('chat-dashboard-container');
+    const dashboardTitle = document.getElementById('dashboard-area-title');
+    const dashboardSubtitle = document.getElementById('dashboard-area-subtitle');
+    const dashboardCountBadge = document.getElementById('dashboard-area-count-badge');
+    const dashboardCardsGrid = document.getElementById('dashboard-cards-grid');
 
     // ELEMENTOS DOM - COLUNA 3
     const raioxContainer = document.getElementById('client-raiox-container');
@@ -225,6 +233,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 }, 200);
             });
         }
+
+        // Minimizar chat e voltar ao Dashboard Central
+        if (btnMinimizeChat) {
+            btnMinimizeChat.addEventListener('click', () => {
+                showDashboardView();
+            });
+        }
     }
 
     // ==========================================
@@ -251,6 +266,171 @@ document.addEventListener('DOMContentLoaded', () => {
     // CARREGAMENTO DE CONVERSAS & PERMISSOES
     // ==========================================
 
+    // MAPA DE NOMES E CORES DE DEPARTAMENTO
+    const DEPT_STYLE_MAP = {
+        'FISCAL': 'bg-teal-100 text-teal-800 border border-teal-200',
+        'PESSOAL': 'bg-indigo-100 text-indigo-800 border border-indigo-200',
+        'CONTABIL': 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+        'SOCIETARIO': 'bg-amber-100 text-amber-800 border border-amber-200',
+        'DIRETORIA': 'bg-sky-100 text-sky-800 border border-sky-200'
+    };
+
+    const DEPT_NAME_MAP = {
+        'DIRETORIA': 'Diretoria',
+        'SOCIETARIO': 'Societário',
+        'PESSOAL': 'Pessoal',
+        'FISCAL': 'Fiscal',
+        'CONTABIL': 'Contábil'
+    };
+
+    // ==========================================
+    // ALTERNÂNCIA DE MODO (DASHBOARD VS CHAT ATIVO)
+    // ==========================================
+
+    function showDashboardView() {
+        state.isDashboardView = true;
+        state.activeConversation = null;
+
+        if (dashboardContainer) {
+            dashboardContainer.classList.remove('hidden');
+        }
+        if (activeHeader) {
+            activeHeader.classList.add('hidden');
+            activeHeader.classList.remove('flex');
+        }
+        if (messagesContainer) {
+            messagesContainer.classList.add('hidden');
+        }
+        if (composerContainer) {
+            composerContainer.classList.add('hidden');
+        }
+
+        // Reseta destaque dos cards na coluna lateral
+        if (convListContainer) {
+            convListContainer.querySelectorAll('.conv-card').forEach(card => {
+                card.className = 'conv-card p-3 cursor-pointer hover:bg-slate-100 transition border-l-4 border-transparent bg-white';
+            });
+        }
+
+        // Reseta painel Raio-X
+        if (raioxContainer) {
+            raioxContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-full text-center text-slate-400 text-xs p-4">
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-2 text-xl font-bold">
+                        📊
+                    </div>
+                    <p class="font-bold text-slate-700 text-xs mb-1">Painel do Departamento</p>
+                    <p class="text-[11px] text-slate-500">Selecione um atendimento na grade central ou na lista à esquerda para carregar a Ficha do Cliente.</p>
+                </div>
+            `;
+        }
+
+        renderDashboardGrid(state.currentConversationsList || []);
+    }
+
+    function showChatView() {
+        state.isDashboardView = false;
+        if (dashboardContainer) {
+            dashboardContainer.classList.add('hidden');
+        }
+        if (activeHeader) {
+            activeHeader.classList.remove('hidden');
+            activeHeader.classList.add('flex');
+        }
+        if (messagesContainer) {
+            messagesContainer.classList.remove('hidden');
+        }
+        if (composerContainer) {
+            composerContainer.classList.remove('hidden');
+        }
+    }
+
+    function renderDashboardGrid(conversations) {
+        if (!dashboardCardsGrid) return;
+
+        const areaTitle = state.currentArea === 'ALL' ? 'Painel Geral — Todos os Departamentos' : `Painel Geral — Setor ${DEPT_NAME_MAP[state.currentArea] || state.currentArea}`;
+        if (dashboardTitle) dashboardTitle.innerText = areaTitle;
+
+        const countText = `${conversations.length} Atendimento${conversations.length !== 1 ? 's' : ''}`;
+        if (dashboardCountBadge) dashboardCountBadge.innerText = countText;
+
+        if (conversations.length === 0) {
+            dashboardCardsGrid.innerHTML = `
+                <div class="col-span-full bg-white p-8 rounded-2xl border border-slate-200/90 text-center shadow-2xs space-y-2">
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 font-bold text-xl flex items-center justify-center mx-auto mb-1">
+                        ✨
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-800">Nenhum atendimento pendente neste filtro</h3>
+                    <p class="text-xs text-slate-500">Tudo em dia por aqui! Novas mensagens do WhatsApp aparecerão automaticamente nesta grade.</p>
+                </div>
+            `;
+            return;
+        }
+
+        let html = '';
+        conversations.forEach(c => {
+            const timeAgo = formatTimeAgo(c.last_activity_at);
+            const initial = (c.client_name || '?').charAt(0).toUpperCase();
+            const deptStyle = DEPT_STYLE_MAP[c.area_key] || 'bg-slate-100 text-slate-700 border border-slate-200';
+            
+            const assigneeName = (c.assignee && c.assignee.name) ? c.assignee.name : (c.auto_assigned ? state.userName : null);
+            const assigneeBadge = assigneeName
+                ? `<span class="px-2 py-0.5 text-[9.5px] font-semibold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">👤 ${escapeHtml(assigneeName)}</span>`
+                : '<span class="px-2 py-0.5 text-[9.5px] font-semibold rounded-md bg-slate-100 text-slate-600 border border-slate-200">👤 Livre</span>';
+
+            html += `
+                <div 
+                    data-id="${c.id}" 
+                    data-acc="${c.account_id}" 
+                    class="dashboard-card bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl p-4 cursor-pointer transition-all duration-200 shadow-2xs hover:shadow-md hover:border-indigo-300 flex flex-col justify-between space-y-3 group"
+                >
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center space-x-2.5 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-teal-500 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                                    ${initial}
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="text-xs font-bold text-slate-800 truncate group-hover:text-indigo-600 transition-colors">${escapeHtml(c.client_name)}</h4>
+                                    <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(c.client_phone || '--')}</span>
+                                </div>
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-mono shrink-0">${timeAgo}</span>
+                        </div>
+                        <p class="text-xs text-slate-600 line-clamp-2 mt-2 bg-slate-50/90 p-2 rounded-lg border border-slate-200/60 font-medium">
+                            "${escapeHtml(c.last_message || 'Sem mensagens no histórico')}"
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-between border-t border-slate-100 pt-2.5">
+                        <div class="flex items-center space-x-1.5">
+                            <span class="px-2 py-0.5 text-[9.5px] font-extrabold rounded-md ${deptStyle}">
+                                ${c.area_nome}
+                            </span>
+                            ${assigneeBadge}
+                        </div>
+                        ${c.unread_count > 0 ? `<span class="px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-500 text-white shadow-xs animate-pulse">${c.unread_count} nova${c.unread_count > 1 ? 's' : ''}</span>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+
+        dashboardCardsGrid.innerHTML = html;
+
+        dashboardCardsGrid.querySelectorAll('.dashboard-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const convId = parseInt(card.getAttribute('data-id'));
+                const accId = parseInt(card.getAttribute('data-acc'));
+                const convObj = conversations.find(c => c.id === convId && c.account_id === accId);
+                if (convObj) selectConversation(convObj);
+            });
+        });
+    }
+
+    // ==========================================
+    // CARREGAMENTO DE CONVERSAS & PERMISSOES
+    // ==========================================
+
     async function loadConversations() {
         try {
             const params = new URLSearchParams({
@@ -268,8 +448,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     attendantNameDisplay.innerText = state.userName;
                 }
                 state.userAllowedAreas = data.areas_permitidas || [];
+                state.currentConversationsList = data.conversations || [];
                 renderDepartmentTabs();
-                renderConversationsList(data.conversations || []);
+                renderConversationsList(state.currentConversationsList);
+                if (!state.activeConversation || state.isDashboardView) {
+                    renderDashboardGrid(state.currentConversationsList);
+                }
             }
         } catch (err) {
             console.error('Erro ao carregar conversas:', err);
@@ -380,6 +564,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function selectConversation(conv) {
         state.activeConversation = conv;
+        showChatView();
         
         // Atualizar Header
         avatarEl.innerText = (conv.client_name || '?').charAt(0).toUpperCase();
