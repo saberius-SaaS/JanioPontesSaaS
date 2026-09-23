@@ -478,9 +478,28 @@ async def listar_conversas(
     # Ordenar por última atividade decrescente
     all_conversations.sort(key=lambda x: x.get("last_activity_at") or 0, reverse=True)
 
-    # Retorna também as áreas permitidas para renderização dinâmica no frontend
+    # Calcular contagem de conversas por área (counts_per_area) em todas as contas permitidas
+    counts_per_area = {"ALL": 0}
+    for k in contas_permitidas.keys():
+        counts_per_area[k] = 0
+
+    for area_key, acc_id in contas_permitidas.items():
+        try:
+            resp_c = await chatwoot_service._request("GET", "conversations?status=open", account_id=acc_id)
+            if resp_c and "data" in resp_c and resp_c["data"].get("payload"):
+                cnt = len(resp_c["data"]["payload"])
+                counts_per_area[area_key] = cnt
+                counts_per_area["ALL"] += cnt
+        except Exception:
+            pass
+
+    # Retorna também as áreas permitidas com contagens dinâmicas
     areas_permitidas = [
-        {"key": k, "nome": MAPA_NOMES_AREAS.get(k, k.capitalize())}
+        {
+            "key": k,
+            "nome": MAPA_NOMES_AREAS.get(k, k.capitalize()),
+            "count": counts_per_area.get(k, 0)
+        }
         for k in contas_permitidas.keys()
     ]
 
@@ -488,6 +507,7 @@ async def listar_conversas(
         "status": "success",
         "conversations": all_conversations,
         "areas_permitidas": areas_permitidas,
+        "counts_per_area": counts_per_area,
         "user_name": user.nome if user else "Atendente",
         "is_admin": user.nivel in ("ADMIN", "MASTER") if user else True
     }

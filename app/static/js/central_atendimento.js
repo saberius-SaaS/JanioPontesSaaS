@@ -488,26 +488,43 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderDepartmentTabs() {
         if (!state.userAllowedAreas || state.userAllowedAreas.length === 0) return;
 
+        let totalCount = 0;
+        state.userAllowedAreas.forEach(a => {
+            totalCount += (a.count || 0);
+        });
+
+        const isAllActive = state.currentArea === 'ALL';
+        const allBadgeStyle = totalCount > 0 
+            ? (isAllActive ? 'bg-white text-indigo-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
+            : 'bg-slate-200/80 text-slate-500';
+
         let html = `
             <div class="grid grid-cols-3 gap-1.5">
-                <button data-area="ALL" class="dept-tab px-2 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-center truncate ${
-                    state.currentArea === 'ALL' 
+                <button data-area="ALL" class="dept-tab px-1.5 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-between truncate ${
+                    isAllActive 
                         ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm' 
                         : 'bg-white text-slate-600 border-slate-200 hover:text-indigo-600 hover:bg-slate-100'
                 }">
-                    Todos
+                    <span class="truncate">Todos</span>
+                    <span class="ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${allBadgeStyle}">${totalCount}</span>
                 </button>
         `;
 
         state.userAllowedAreas.forEach(area => {
             const isActive = state.currentArea === area.key;
+            const cCount = area.count || 0;
+            const badgeStyle = cCount > 0
+                ? (isActive ? 'bg-white text-indigo-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
+                : 'bg-slate-200/80 text-slate-500';
+
             html += `
-                <button data-area="${area.key}" class="dept-tab px-2 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-center truncate ${
+                <button data-area="${area.key}" class="dept-tab px-1.5 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-between truncate ${
                     isActive 
                         ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm' 
                         : 'bg-white text-slate-600 border-slate-200 hover:text-indigo-600 hover:bg-slate-100'
                 }">
-                    ${area.nome}
+                    <span class="truncate">${area.nome}</span>
+                    <span class="ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${badgeStyle}">${cCount}</span>
                 </button>
             `;
         });
@@ -624,12 +641,31 @@ document.addEventListener('DOMContentLoaded', () => {
         loadConversations();
     }
 
-    async function loadMessages(accId, convId) {
+    let lastRenderedMessagesCount = 0;
+
+    function startPolling() {
+        if (state.pollingTimer) {
+            clearInterval(state.pollingTimer);
+        }
+        state.pollingTimer = setInterval(async () => {
+            await loadConversations();
+            if (state.activeConversation && state.activeConversation.id && state.activeConversation.account_id) {
+                await loadMessages(state.activeConversation.account_id, state.activeConversation.id, true);
+            }
+        }, 4000);
+    }
+
+    async function loadMessages(accId, convId, isSilent = false) {
         try {
             const res = await fetch(`/api/central/conversas/${accId}/${convId}/mensagens`);
             const data = await res.json();
             if (data.status === 'success') {
-                renderMessages(data.payload || []);
+                const msgs = data.payload || [];
+                if (isSilent && msgs.length === lastRenderedMessagesCount) {
+                    return;
+                }
+                lastRenderedMessagesCount = msgs.length;
+                renderMessages(msgs);
             }
         } catch (err) {
             console.error('Erro ao carregar mensagens:', err);

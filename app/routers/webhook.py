@@ -383,19 +383,15 @@ async def processar_evento_chatwoot(payload: dict):
                         await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
                     return
 
-                # Se a mensagem chegou na Conta 1 (Principal), verificar se o cliente possui atendimento ativo em algum departamento
+                # Se a mensagem chegou na Conta 1 (Principal), verificar se o cliente possui atendimento (aberto ou resolvido recentemente) em algum departamento
                 department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
-                logger.info(f"[ROTEAMENTO CHECK] Procurando conversa ativa para phone={phone_number} (veio na Conta 1) nos departamentos: {department_accounts}")
+                logger.info(f"[ROTEAMENTO CHECK] Procurando conversa no departamento para phone={phone_number} (veio na Conta 1) nos departamentos: {department_accounts}")
                 
                 for dept_acc in department_accounts:
                     try:
                         dept_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
                         if dept_convs and "data" in dept_convs and dept_convs["data"].get("payload"):
                             for d_conv in dept_convs["data"]["payload"]:
-                                d_status = d_conv.get("status")
-                                if d_status not in ("open", "pending", "bot"):
-                                    continue
-
                                 d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
                                 if not d_sender_phone:
                                     d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
@@ -407,11 +403,11 @@ async def processar_evento_chatwoot(payload: dict):
                                         except Exception:
                                             pass
 
-                                logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
+                                logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_conv.get('status')} | Phone {d_sender_phone} vs {phone_number}")
 
                                 if d_sender_phone and _phones_match(d_sender_phone, phone_number):
                                     d_conv_id = d_conv.get("id")
-                                    logger.info(f"[ROTEAMENTO MENSAGEM SUCESSO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
+                                    logger.info(f"[ROTEAMENTO REABERTURA SUCESSO] Reabrindo/Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
                                     
                                     # Descobrir a chave da área pelo ID da conta
                                     dept_area_key = "DIRETORIA"
@@ -431,7 +427,7 @@ async def processar_evento_chatwoot(payload: dict):
                                         content=content
                                     )
                                     
-                                    # Garantir que a conversa no departamento esteja ABERTA
+                                    # Reabrir e garantir que a conversa no departamento esteja ABERTA (status="open")
                                     await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
                                     
                                     # Desativar o Typebot na Conta 1 (Principal) marcando como open e atribuindo etiquetas de controle
