@@ -427,8 +427,9 @@ async def processar_evento_chatwoot(payload: dict):
                                         content=content
                                     )
                                     
-                                    # Reabrir e garantir que a conversa no departamento esteja ABERTA (status="open")
-                                    await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
+                                    # Se a conversa no departamento já estava em andamento (open/pending), mantemos o mesmo ID aberto
+                                    if d_conv.get("status") in ("open", "pending", "bot"):
+                                        await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
                                     
                                     # Desativar o Typebot na Conta 1 (Principal) marcando como open e atribuindo etiquetas de controle
                                     if conversation_id:
