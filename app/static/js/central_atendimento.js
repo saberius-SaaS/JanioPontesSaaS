@@ -1,6 +1,6 @@
 /**
  * Central de Atendimento Nativa SaaS (Headless Chatwoot Engine)
- * Gerenciador de Estado, Streaming em Tempo Real e Respostas Rápidas
+ * Gerenciador de Estado, Streaming em Tempo Real, Atribuição Automática e Respostas Rápidas
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
         searchQuery: '',
         activeConversation: null, // { id, account_id, inbox_id, client_phone, area_key, ... }
         isPrivateNote: false,
+        userName: 'Atendente',
         userAllowedAreas: [],
         quickReplies: [],
         pollingTimer: null
@@ -23,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.getElementById('search-conversation-input');
     const convListContainer = document.getElementById('conversations-list-container');
     const refreshBtn = document.getElementById('btn-refresh-central');
+    const attendantNameDisplay = document.getElementById('attendant-name-display');
 
     // ELEMENTOS DOM - COLUNA 2
     const activeHeader = document.getElementById('chat-active-header');
@@ -30,6 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nameEl = document.getElementById('active-client-name');
     const phoneEl = document.getElementById('active-client-phone');
     const areaBadgeEl = document.getElementById('active-area-badge');
+    const activeAssigneeBadge = document.getElementById('active-assignee-badge');
     const chatActionsEl = document.getElementById('active-chat-actions');
     const toggleResolveBtn = document.getElementById('btn-toggle-resolve');
     const messagesContainer = document.getElementById('chat-messages-container');
@@ -99,8 +102,20 @@ document.addEventListener('DOMContentLoaded', () => {
         composerModePublicBtn.addEventListener('click', () => setComposerMode(false));
         composerModePrivateBtn.addEventListener('click', () => setComposerMode(true));
 
-        // Envio de mensagem
+        // Envio de mensagem (Submit e Enter)
         sendForm.addEventListener('submit', handleSendMessage);
+        
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                expandQuickRepliesInInput();
+                handleSendMessage(e);
+            }
+        });
+
+        messageInput.addEventListener('input', () => {
+            expandQuickRepliesInInput();
+        });
 
         // Resolução / Reabertura
         toggleResolveBtn.addEventListener('click', handleToggleResolve);
@@ -147,6 +162,26 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ==========================================
+    // EXPANSÃO AUTOMÁTICA DE ATALHOS
+    // ==========================================
+
+    function expandQuickRepliesInInput() {
+        let val = messageInput.value;
+        if (!val || !state.quickReplies || state.quickReplies.length === 0) return;
+
+        state.quickReplies.forEach(qr => {
+            if (qr.atalho) {
+                const regex = new RegExp(qr.atalho.replace('/', '\\/'), 'gi');
+                if (regex.test(val)) {
+                    val = val.replace(regex, qr.conteudo);
+                }
+            }
+        });
+
+        messageInput.value = val;
+    }
+
+    // ==========================================
     // CARREGAMENTO DE CONVERSAS & PERMISSOES
     // ==========================================
 
@@ -162,6 +197,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await res.json();
 
             if (data.status === 'success') {
+                state.userName = data.user_name || 'Atendente';
+                if (attendantNameDisplay) {
+                    attendantNameDisplay.innerText = state.userName;
+                }
                 state.userAllowedAreas = data.areas_permitidas || [];
                 renderDepartmentTabs();
                 renderConversationsList(data.conversations || []);
@@ -199,7 +238,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         deptTabsContainer.innerHTML = html;
 
-        // Binar eventos nas abas renderizadas
         deptTabsContainer.querySelectorAll('.dept-tab').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const selectedArea = e.currentTarget.getAttribute('data-area');
@@ -257,7 +295,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         convListContainer.innerHTML = html;
 
-        // Bind evento de seleção do card
         convListContainer.querySelectorAll('.conv-card').forEach(card => {
             card.addEventListener('click', () => {
                 const convId = parseInt(card.getAttribute('data-id'));
@@ -281,6 +318,17 @@ document.addEventListener('DOMContentLoaded', () => {
         phoneEl.innerText = conv.client_phone || '--';
         areaBadgeEl.innerText = conv.area_nome;
 
+        if (activeAssigneeBadge) {
+            const assigneeName = (conv.assignee && conv.assignee.name) ? conv.assignee.name : (conv.auto_assigned ? state.userName : null);
+            if (assigneeName) {
+                activeAssigneeBadge.innerText = `👤 Atribuído: ${assigneeName}`;
+                activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+            } else {
+                activeAssigneeBadge.innerText = "👤 Livre (Atribui ao responder)";
+                activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-800 text-slate-400 border border-slate-700";
+            }
+        }
+
         chatActionsEl.classList.remove('hidden');
         chatActionsEl.classList.add('flex');
         composerContainer.classList.remove('hidden');
@@ -294,7 +342,6 @@ document.addEventListener('DOMContentLoaded', () => {
         loadMessages(conv.account_id, conv.id);
         loadClientRaioX(conv.client_phone);
 
-        // Re-renderizar cards de lista para atualizar destaque
         loadConversations();
     }
 
@@ -324,11 +371,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (isPrivate) {
                 // Nota Privada (Amarelo / Amber)
+                const senderName = m.sender && m.sender.name ? m.sender.name : (state.userName || 'Atendente');
                 html += `
                     <div class="flex justify-center my-2">
                         <div class="max-w-md w-full bg-amber-950/40 border border-amber-500/30 rounded-xl p-3 text-amber-200 text-xs shadow-lg">
                             <div class="flex items-center justify-between mb-1 text-[10px] text-amber-400 font-semibold border-b border-amber-500/20 pb-1">
-                                <span>🔒 NOTA PRIVADA (Interna) — ${escapeHtml(m.sender.name)}</span>
+                                <span>🔒 NOTA PRIVADA (Interna) — ${escapeHtml(senderName)}</span>
                                 <span>${createdTime}</span>
                             </div>
                             <div class="whitespace-pre-wrap">${escapeHtml(m.content)}</div>
@@ -337,9 +385,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 `;
             } else if (isOutgoing) {
                 // Mensagem Enviada (Atendente / WhatsApp Verde)
+                const senderName = m.sender && m.sender.name ? m.sender.name : (state.userName || 'Atendente');
                 html += `
                     <div class="flex justify-end my-1.5">
                         <div class="max-w-sm bg-emerald-900/60 border border-emerald-600/40 text-emerald-100 rounded-2xl rounded-tr-none px-3.5 py-2 text-xs shadow">
+                            <div class="text-[10px] font-semibold text-emerald-300/90 mb-0.5 text-right flex items-center justify-end gap-1">
+                                <span>👤 ${escapeHtml(senderName)}</span>
+                            </div>
                             <div class="whitespace-pre-wrap">${escapeHtml(m.content)}</div>
                             <div class="text-[9px] text-emerald-400/80 text-right mt-1 font-mono">${createdTime}</div>
                         </div>
@@ -364,15 +416,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ==========================================
-    // ENVIO DE MENSAGENS E NOTAS
+    // ENVIO DE MENSAGENS, NOTAS E ATRIBUIÇÃO AUTOMÁTICA
     // ==========================================
 
     async function handleSendMessage(e) {
-        e.preventDefault();
+        if (e) e.preventDefault();
         if (!state.activeConversation) return;
 
+        expandQuickRepliesInInput();
         const content = messageInput.value.trim();
         if (!content) return;
+
+        // Atribuição automática imediata na interface
+        state.activeConversation.assignee = { name: state.userName };
+        state.activeConversation.auto_assigned = true;
+        if (activeAssigneeBadge) {
+            activeAssigneeBadge.innerText = `👤 Atribuído: ${state.userName}`;
+            activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+        }
 
         try {
             const res = await fetch(`/api/central/conversas/${state.activeConversation.account_id}/${state.activeConversation.id}/responder`, {

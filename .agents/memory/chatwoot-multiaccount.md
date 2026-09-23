@@ -98,8 +98,31 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** (`+553433
 * [app/routers/webhook.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/webhook.py): Webhook do Chatwoot, relé de mensagens, comandos de transferência e encerramento sincronizado.
 * [app/routers/chatwoot_router.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/chatwoot_router.py): Endpoint de roteamento chamado pelo Typebot.
 * [app/core/config.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/config.py): Mapeamento de IDs de contas, inboxes e telefones de inboxes do Chatwoot.
-* [app/core/chatwoot_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/chatwoot_service.py): Métodos de comunicação com a API REST do Chatwoot e injeção do Meta Webhook (`inject_incoming_whatsapp_message`).do Chatwoot e roteamento em background.
-* [app/routers/chatwoot_router.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/chatwoot_router.py): Endpoint de roteamento chamado pelo Typebot.
-* [app/core/config.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/config.py): Mapeamento de IDs de contas e inboxes do Chatwoot.
-* [app/core/chatwoot_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/chatwoot_service.py): Métodos de comunicação HTTP com a API REST do Chatwoot.
+* [app/core/chatwoot_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/chatwoot_service.py): Métodos de comunicação com a API REST do Chatwoot e injeção do Meta Webhook (`inject_incoming_whatsapp_message`).
+* [app/routers/central_atendimento.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento.py): API Proxy para a Central Nativa Headless (mensagens, status, transferências, respostas rápidas por usuário).
+* [app/models/resposta_rapida.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/models/resposta_rapida.py): Modelo SQLAlchemy de respostas rápidas com isolamento por usuário e tenant.
+* [app/templates/atendimento.html](file:///g:/Meu%20Drive/JanioPontesSaas/app/templates/atendimento.html): Dashboard nativo 3 colunas (sem iFrame).
+* [app/static/js/central_atendimento.js](file:///g:/Meu%20Drive/JanioPontesSaas/app/static/js/central_atendimento.js): Gerenciador de estado, streaming ao vivo (4s polling), popover de atalhos e modais.
+
+---
+
+## 6. Central de Atendimento Nativa (Headless Chatwoot)
+
+### A. Interface 3 Colunas Integrada
+- **Coluna 1 (Navegação & Lista)**: Abas dinâmicas de departamentos (filtradas por permissão), alternador Abertos/Resolvidos, busca instantânea.
+- **Coluna 2 (Chat & Composer)**:
+  - Alternador entre Mensagem Pública (WhatsApp) e Nota Privada (Equipe).
+  - Popover de Respostas Rápidas (⚡).
+  - Seletor de Templates Meta WhatsApp.
+  - Transferência rápida e Encerramento/Reabertura.
+- **Coluna 3 (Raio-X do Cliente)**: Ficha cadastral com CNPJ, Razão Social, Regime, Responsáveis e links diretos no SaaS.
+
+### B. Controle de Acesso por Departamento/Caixa (RBAC)
+- Usuários comuns (`USER`) operam exclusivamente as caixas dos setores dos quais fazem parte (`UsuarioEquipe`).
+- Usuários `ADMIN` e `MASTER` possuem visão e controle total sobre todas as contas do escritório.
+
+### C. Cadastro de Respostas Rápidas por Usuário
+- Tabela `respostas_rapidas` no PostgreSQL com isolamento RLS e colunas `usuario_id`, `atalho`, `titulo`, `conteudo`.
+- Gerenciamento completo (Criar/Editar/Excluir) diretamente pelo modal na interface da Central.
+
 

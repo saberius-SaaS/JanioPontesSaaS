@@ -318,6 +318,7 @@ async def listar_conversas(
         "status": "success",
         "conversations": all_conversations,
         "areas_permitidas": areas_permitidas,
+        "user_name": user.nome if user else "Atendente",
         "is_admin": user.nivel in ("ADMIN", "MASTER") if user else True
     }
 
