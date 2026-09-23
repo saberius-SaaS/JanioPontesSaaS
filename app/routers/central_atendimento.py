@@ -892,8 +892,10 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
     area_key = data.area.upper()
     if area_key not in contas:
         target_account = list(contas.values())[0] if contas else settings.CHATWOOT_ACCOUNT_ID
+        target_inbox = settings.CHATWOOT_INBOX_ID
     else:
         target_account = contas[area_key]
+        target_inbox = settings.CHATWOOT_AREA_INBOXES.get(area_key, settings.CHATWOOT_INBOX_ID)
 
     nome_target = data.nome or "Cliente/Contato"
     phone_target = data.telefone
@@ -914,23 +916,30 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
     if not data.template_name:
         raise HTTPException(status_code=400, detail="A mensagem inicial deve ser obrigatoriamente um template aprovado do WhatsApp.")
 
-    # 1. Obter/Criar contato no Chatwoot
+    # 1. Obter/Criar contato no Chatwoot com o inbox_id correto do departamento
     contact_id = await chatwoot_service.get_or_create_contact(
         name=nome_target,
         email=email_target or f"contato_{re.sub(r'[^0-9]', '', phone_target)}@janiopontes.com.br",
         phone_number=phone_target,
-        account_id=target_account
+        account_id=target_account,
+        inbox_id=target_inbox
     )
     if not contact_id:
         raise HTTPException(status_code=500, detail="Falha ao sincronizar/criar contato na conta de atendimento.")
 
-    # 2. Obter/Criar conversa no Chatwoot
+    # 2. Obter/Criar conversa no Chatwoot no inbox_id correto do departamento
     conversation_id = await chatwoot_service.get_or_create_conversation(
         contact_id=contact_id,
-        account_id=target_account
+        account_id=target_account,
+        inbox_id=target_inbox
     )
     if not conversation_id:
         raise HTTPException(status_code=500, detail="Falha ao abrir nova conversa no canal de atendimento.")
+
+    # Fallback automático: se o parâmetro 1 estiver em branco, utiliza o Nome do Contato
+    params_envio = data.template_params or []
+    if not params_envio or not any(str(p).strip() for p in params_envio):
+        params_envio = [nome_target]
 
     # 3. Enviar template obrigatório
     enviado = await chatwoot_service.send_template_notification(
@@ -938,7 +947,7 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
         email=email_target or f"contato_{re.sub(r'[^0-9]', '', phone_target)}@janiopontes.com.br",
         template_name=data.template_name,
         phone_number=phone_target,
-        template_params=data.template_params or [],
+        template_params=params_envio,
         agent_email=user.email if user else None
     )
 
