@@ -141,11 +141,24 @@ async def processar_transferencia_entre_contas(payload: dict):
                 account_id=meta_account_id
             )
 
-            # 4. Manter a conversa antiga na conta de origem para preservar a janela de 24h aberta na Meta API
-            # if current_account_id and old_conv_id:
-            #     await chatwoot_service.toggle_conversation_status(old_conv_id, status="resolved", account_id=current_account_id)
+            # 4. Injetar mensagem Meta Webhook no inbox da área de destino para abrir a janela de 24h (can_reply: True)
+            target_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(target_area, "+553433186219")
+            msg_transferencia = f"Atendimento transferido de {nome_area_origem} para o setor {nome_area_destino}."
+            await chatwoot_service.inject_incoming_whatsapp_message(
+                inbox_phone_number=target_inbox_phone,
+                customer_phone=phone_number,
+                customer_name=contact_name,
+                content=msg_transferencia
+            )
+
+            # 5. Garantir que a conversa na área de destino está ABERTA
+            await chatwoot_service.toggle_conversation_status(new_conv_id, status="open", account_id=meta_account_id)
+
+            # 6. Encerrar a conversa na conta de origem da transferência
+            if current_account_id and old_conv_id:
+                await chatwoot_service.toggle_conversation_status(old_conv_id, status="resolved", account_id=current_account_id)
             
-            logger.info(f"[TRANSFERÊNCIA SUCESSO] Conversa {new_conv_id} aberta na Conta {meta_account_id} ({target_area}) com histórico anexado.")
+            logger.info(f"[TRANSFERÊNCIA SUCESSO] Conversa {new_conv_id} aberta na Conta {meta_account_id} ({target_area}) com janela 24h ativada.")
         else:
             logger.error(f"[TRANSFERÊNCIA ERRO] Falha ao criar conversa na conta {meta_account_id}")
     else:
