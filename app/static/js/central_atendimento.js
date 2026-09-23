@@ -14,6 +14,10 @@ document.addEventListener('DOMContentLoaded', () => {
         userName: 'Atendente',
         userAllowedAreas: [],
         quickReplies: [],
+        contacts: [],
+        contactsFilterTipo: 'TODOS',
+        contactsSearchQuery: '',
+        clientsList: [],
         pollingTimer: null
     };
 
@@ -64,6 +68,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalMetaTemplates = document.getElementById('modal-meta-templates');
     const btnCloseTemplatesModal = document.getElementById('btn-close-templates-modal');
     const metaTemplatesList = document.getElementById('meta-templates-list');
+
+    // MODAL DE CONTATOS
+    const btnManageContacts = document.getElementById('btn-manage-contacts');
+    const modalContacts = document.getElementById('modal-contacts');
+    const btnCloseContactsModal = document.getElementById('btn-close-contacts-modal');
+    const formContactEdit = document.getElementById('form-contact-edit');
+    const ctIdInput = document.getElementById('ct-id-input');
+    const ctNomeInput = document.getElementById('ct-nome-input');
+    const ctTelefoneInput = document.getElementById('ct-telefone-input');
+    const ctCargoInput = document.getElementById('ct-cargo-input');
+    const ctEmailInput = document.getElementById('ct-email-input');
+    const ctTipoInput = document.getElementById('ct-tipo-input');
+    const ctClienteIdInput = document.getElementById('ct-cliente-id-input');
+    const ctObsInput = document.getElementById('ct-obs-input');
+    const btnCancelCtEdit = document.getElementById('btn-cancel-ct-edit');
+    const modalContactsList = document.getElementById('modal-contacts-list');
+    const searchContactInput = document.getElementById('search-contact-input');
 
     // INICIALIZACAO
     init();
@@ -159,6 +180,51 @@ document.addEventListener('DOMContentLoaded', () => {
             modalMetaTemplates.classList.add('hidden');
             modalMetaTemplates.classList.remove('flex');
         });
+
+        // Modal de Gestão Unificada de Contatos
+        if (btnManageContacts) {
+            btnManageContacts.addEventListener('click', () => {
+                openContactsModal();
+            });
+        }
+        if (btnCloseContactsModal) {
+            btnCloseContactsModal.addEventListener('click', () => {
+                modalContacts.classList.add('hidden');
+                modalContacts.classList.remove('flex');
+                resetContactForm();
+            });
+        }
+        if (formContactEdit) {
+            formContactEdit.addEventListener('submit', handleSaveContact);
+        }
+        if (btnCancelCtEdit) {
+            btnCancelCtEdit.addEventListener('click', resetContactForm);
+        }
+
+        document.querySelectorAll('.btn-filter-ct-tipo').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const tipo = e.currentTarget.getAttribute('data-filter-tipo');
+                state.contactsFilterTipo = tipo;
+                
+                document.querySelectorAll('.btn-filter-ct-tipo').forEach(b => {
+                    b.className = 'btn-filter-ct-tipo px-2.5 py-1 rounded-lg text-slate-700 hover:text-slate-900 transition';
+                });
+                e.currentTarget.className = 'btn-filter-ct-tipo px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold transition';
+
+                renderContactsModalList();
+            });
+        });
+
+        if (searchContactInput) {
+            let ctSearchTimeout;
+            searchContactInput.addEventListener('input', (e) => {
+                clearTimeout(ctSearchTimeout);
+                ctSearchTimeout = setTimeout(() => {
+                    state.contactsSearchQuery = e.target.value.toLowerCase();
+                    renderContactsModalList();
+                }, 200);
+            });
+        }
     }
 
     // ==========================================
@@ -453,7 +519,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 messageInput.value = '';
                 loadMessages(state.activeConversation.account_id, state.activeConversation.id);
             } else {
-                alert('Erro ao enviar mensagem: ' + (data.detail || 'Falha no servidor'));
+                if (typeof showToast === 'function') {
+                    showToast('Erro ao enviar', data.detail || 'Falha no servidor', 'error');
+                }
             }
         } catch (err) {
             console.error('Erro ao enviar resposta:', err);
@@ -491,6 +559,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.status === 'success') {
                 state.activeConversation.status = newStatus;
                 selectConversation(state.activeConversation);
+                if (typeof showToast === 'function') {
+                    showToast('Status Atualizado', newStatus === 'resolved' ? 'Atendimento encerrado.' : 'Atendimento reaberto.', 'info');
+                }
             }
         } catch (err) {
             console.error('Erro ao alterar status:', err);
@@ -500,8 +571,6 @@ document.addEventListener('DOMContentLoaded', () => {
     async function handleTransfer(targetArea) {
         if (!state.activeConversation) return;
 
-        if (!confirm(`Deseja transferir esta conversa para o setor ${targetArea}?`)) return;
-
         try {
             const res = await fetch(`/api/central/conversas/${state.activeConversation.account_id}/${state.activeConversation.id}/transferir`, {
                 method: 'POST',
@@ -510,7 +579,9 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (data.status === 'success') {
-                alert(`Conversa transferida com sucesso para ${targetArea}!`);
+                if (typeof showToast === 'function') {
+                    showToast('Transferência Realizada', `Conversa transferida para o setor ${targetArea}.`, 'success');
+                }
                 loadConversations();
             }
         } catch (err) {
@@ -538,26 +609,91 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const res = await fetch(`/api/central/cliente-info?phone=${encodeURIComponent(phone || '')}`);
             const data = await res.json();
-            if (data.status === 'success' && data.cliente) {
-                renderClientRaioX(data.cliente);
-            } else {
-                raioxContainer.innerHTML = `
-                    <div class="p-4 text-center text-slate-400 text-xs">
-                        <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-500">❓</div>
-                        <p class="font-semibold text-slate-300">Cliente Não Cadastrado</p>
-                        <p class="text-[11px] text-slate-500 mt-1">Nenhum cadastro vinculado no SaaS para este telefone.</p>
-                    </div>
-                `;
-            }
+            renderClientRaioX(data, phone);
         } catch (err) {
             console.error('Erro ao carregar Raio-X:', err);
         }
     }
 
-    function renderClientRaioX(c) {
-        raioxContainer.innerHTML = `
-            <div class="space-y-4 text-xs">
-                
+    function renderClientRaioX(data, currentPhone) {
+        if (!data || data.status === 'not_found' || (!data.cliente && !data.contato)) {
+            const availableClients = data.clientes_disponiveis || [];
+            let clientOptionsHtml = '<option value="">-- Vincular a Cliente Cadastrado --</option>';
+            availableClients.forEach(cl => {
+                clientOptionsHtml += `<option value="${cl.id}">${escapeHtml(cl.nome)}</option>`;
+            });
+
+            raioxContainer.innerHTML = `
+                <div class="space-y-4 text-xs">
+                    <div class="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 text-center shadow-xs">
+                        <div class="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-700 flex items-center justify-center mx-auto mb-2 text-lg font-bold">⚠️</div>
+                        <h4 class="font-bold text-amber-950 text-xs">Contato Não Cadastrado</h4>
+                        <p class="text-[11px] text-amber-800 mt-1 font-mono">${currentPhone || '--'}</p>
+                    </div>
+
+                    <div class="bg-white p-3.5 border border-slate-200 rounded-xl space-y-3 shadow-xs">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block tracking-wider">Ações Rápidas de Cadastro:</span>
+                        <button id="btn-quick-create-contact" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
+                            <span>➕ Cadastrar Novo Contato</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            const btnQuickCreate = document.getElementById('btn-quick-create-contact');
+            if (btnQuickCreate) {
+                btnQuickCreate.addEventListener('click', () => {
+                    const clientName = state.activeConversation ? state.activeConversation.client_name : '';
+                    openContactsModal({
+                        nome: clientName,
+                        telefone: currentPhone
+                    });
+                });
+            }
+            return;
+        }
+
+        const ct = data.contato;
+        const c = data.cliente;
+
+        let html = '<div class="space-y-4 text-xs">';
+
+        // SE TIVER CONTATO CADASTRADO: CRACHÁ DO CONTATO
+        if (ct) {
+            const tipoBadges = {
+                'CLIENTE_VINCULADO': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">👤 Cliente</span>',
+                'FORNECEDOR': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200">🏭 Fornecedor</span>',
+                'PARCEIRO': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-sky-100 text-sky-800 border border-sky-200">🤝 Parceiro</span>',
+                'ORGAO_PUBLICO': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-amber-100 text-amber-800 border border-amber-200">🏛️ Órgão Público</span>',
+                'PROSPECT': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-purple-100 text-purple-800 border border-purple-200">🎯 Prospect</span>',
+                'OUTROS': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-slate-100 text-slate-700 border border-slate-200">📌 Outros</span>'
+            };
+
+            html += `
+                <div class="bg-gradient-to-br from-indigo-50/80 via-white to-slate-50 p-3.5 rounded-2xl border border-indigo-200/80 shadow-xs space-y-2">
+                    <div class="flex items-center justify-between border-b border-indigo-100 pb-2">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                                ${(ct.nome || 'C').charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-xs leading-tight">${escapeHtml(ct.nome)}</h4>
+                                <span class="text-[10px] text-indigo-600 font-semibold block">${escapeHtml(ct.cargo_funcao)}</span>
+                            </div>
+                        </div>
+                        <button id="btn-edit-current-contact" data-ct-id="${ct.id}" class="text-slate-400 hover:text-indigo-600 p-1 transition" title="Editar Contato">✏️</button>
+                    </div>
+                    <div class="flex items-center justify-between pt-0.5">
+                        <span class="text-[10px] text-slate-500 font-mono">${escapeHtml(ct.telefone)}</span>
+                        ${tipoBadges[ct.tipo] || tipoBadges['OUTROS']}
+                    </div>
+                </div>
+            `;
+        }
+
+        // SE TIVER CLIENTE VINCULADO: FICHA COMPLETA DO CLIENTE
+        if (c) {
+            html += `
                 <!-- CABEÇALHO DO CLIENTE -->
                 <div class="text-center pb-3 border-b border-slate-200">
                     <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-teal-500 text-white font-bold text-base flex items-center justify-center mx-auto mb-2 shadow-md">
@@ -565,7 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                     <h3 class="font-bold text-slate-800 leading-tight">${escapeHtml(c.razao_social)}</h3>
                     <p class="text-[11px] text-slate-500 mt-0.5 font-medium">${escapeHtml(c.nome_fantasia)}</p>
-                    <span class="inline-block mt-2 px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                    <span class="inline-block mt-2 px-2.5 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                         ${c.status}
                     </span>
                 </div>
@@ -596,20 +732,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="pt-2 border-t border-slate-200">
                     <span class="text-[10px] font-bold text-slate-500 uppercase block mb-2">Equipes Responsáveis:</span>
                     <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
-                            <span class="text-[9px] text-slate-400 font-semibold block">Fiscal</span>
+                        <div class="bg-teal-50/70 p-2 rounded-lg border border-teal-200/80">
+                            <span class="text-[9px] text-teal-700 font-bold block">Fiscal</span>
                             <span class="text-slate-800 font-bold">${c.setor_fiscal}</span>
                         </div>
-                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
-                            <span class="text-[9px] text-slate-400 font-semibold block">Pessoal</span>
+                        <div class="bg-indigo-50/70 p-2 rounded-lg border border-indigo-200/80">
+                            <span class="text-[9px] text-indigo-700 font-bold block">Pessoal</span>
                             <span class="text-slate-800 font-bold">${c.setor_pessoal}</span>
                         </div>
-                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
-                            <span class="text-[9px] text-slate-400 font-semibold block">Contábil</span>
+                        <div class="bg-emerald-50/70 p-2 rounded-lg border border-emerald-200/80">
+                            <span class="text-[9px] text-emerald-700 font-bold block">Contábil</span>
                             <span class="text-slate-800 font-bold">${c.setor_contabil}</span>
                         </div>
-                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
-                            <span class="text-[9px] text-slate-400 font-semibold block">Societário</span>
+                        <div class="bg-amber-50/70 p-2 rounded-lg border border-amber-200/80">
+                            <span class="text-[9px] text-amber-700 font-bold block">Societário</span>
                             <span class="text-slate-800 font-bold">${c.setor_societario}</span>
                         </div>
                     </div>
@@ -617,13 +753,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 <!-- ATALHOS SAAS -->
                 <div class="pt-2 border-t border-slate-200 space-y-2">
-                    <a href="/clientes?id=${c.id}" target="_blank" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition flex items-center justify-center gap-1 shadow-sm">
+                    <a href="/clientes?id=${c.id}" target="_blank" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition flex items-center justify-center gap-1 shadow-2xs">
                         <span>🔗 Abrir Ficha no SaaS</span>
                     </a>
                 </div>
+            `;
+        }
 
-            </div>
-        `;
+        html += '</div>';
+        raioxContainer.innerHTML = html;
+
+        const btnEditCurrentCt = document.getElementById('btn-edit-current-contact');
+        if (btnEditCurrentCt && ct) {
+            btnEditCurrentCt.addEventListener('click', () => {
+                openContactsModal(ct);
+            });
+        }
     }
 
     // ==========================================
@@ -831,6 +976,219 @@ document.addEventListener('DOMContentLoaded', () => {
                 loadMessages(state.activeConversation.account_id, state.activeConversation.id);
             }
         }, 4000); // Polling a cada 4 segundos
+    }
+
+    // ==========================================
+    // GESTÃO UNIFICADA DE CONTATOS
+    // ==========================================
+
+    async function openContactsModal(prefillData = null) {
+        if (modalContacts) {
+            modalContacts.classList.remove('hidden');
+            modalContacts.classList.add('flex');
+        }
+        await populateClientsDropdown();
+        await loadContacts();
+
+        if (prefillData) {
+            if (prefillData.id) {
+                ctIdInput.value = prefillData.id;
+                ctNomeInput.value = prefillData.nome || '';
+                ctTelefoneInput.value = prefillData.telefone || '';
+                ctCargoInput.value = prefillData.cargo_funcao || '';
+                ctEmailInput.value = prefillData.email || '';
+                ctTipoInput.value = prefillData.tipo || 'CLIENTE_VINCULADO';
+                ctClienteIdInput.value = prefillData.cliente_id || '';
+                ctObsInput.value = prefillData.observacoes || '';
+                if (btnCancelCtEdit) btnCancelCtEdit.classList.remove('hidden');
+            } else {
+                resetContactForm();
+                if (prefillData.nome) ctNomeInput.value = prefillData.nome;
+                if (prefillData.telefone) ctTelefoneInput.value = prefillData.telefone;
+            }
+        }
+    }
+
+    async function populateClientsDropdown() {
+        if (!ctClienteIdInput) return;
+        try {
+            const res = await fetch('/api/central/cliente-info?phone=test_list');
+            const data = await res.json();
+            const clients = data.clientes_disponiveis || [];
+            let html = '<option value="">-- Sem Vínculo (Avulso) --</option>';
+            clients.forEach(c => {
+                html += `<option value="${c.id}">${escapeHtml(c.nome)}</option>`;
+            });
+            ctClienteIdInput.innerHTML = html;
+        } catch (err) {
+            console.error('Erro ao listar clientes para select:', err);
+        }
+    }
+
+    async function loadContacts() {
+        try {
+            const res = await fetch('/api/central/contatos');
+            const data = await res.json();
+            if (data.status === 'success') {
+                state.contacts = data.contatos || [];
+                renderContactsModalList();
+            }
+        } catch (err) {
+            console.error('Erro ao carregar contatos:', err);
+        }
+    }
+
+    function renderContactsModalList() {
+        if (!modalContactsList) return;
+
+        let filtered = state.contacts || [];
+
+        if (state.contactsFilterTipo && state.contactsFilterTipo !== 'TODOS') {
+            filtered = filtered.filter(c => c.tipo === state.contactsFilterTipo);
+        }
+
+        if (state.contactsSearchQuery) {
+            const q = state.contactsSearchQuery;
+            filtered = filtered.filter(c => 
+                (c.nome && c.nome.toLowerCase().includes(q)) ||
+                (c.telefone && c.telefone.toLowerCase().includes(q)) ||
+                (c.cargo_funcao && c.cargo_funcao.toLowerCase().includes(q)) ||
+                (c.cliente_nome && c.cliente_nome.toLowerCase().includes(q))
+            );
+        }
+
+        if (filtered.length === 0) {
+            modalContactsList.innerHTML = '<div class="text-xs text-slate-500 italic p-3 text-center">Nenhum contato encontrado neste filtro.</div>';
+            return;
+        }
+
+        let html = '';
+        filtered.forEach(ct => {
+            const tipoLabels = {
+                'CLIENTE_VINCULADO': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">👤 Cliente</span>',
+                'FORNECEDOR': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-indigo-100 text-indigo-800 border border-indigo-200">🏭 Fornecedor</span>',
+                'PARCEIRO': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-sky-100 text-sky-800 border border-sky-200">🤝 Parceiro</span>',
+                'ORGAO_PUBLICO': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-amber-100 text-amber-800 border border-amber-200">🏛️ Órgão Público</span>',
+                'PROSPECT': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-purple-100 text-purple-800 border border-purple-200">🎯 Prospect</span>',
+                'OUTROS': '<span class="px-2 py-0.5 text-[9px] font-extrabold rounded-md bg-slate-100 text-slate-700 border border-slate-200">📌 Outros</span>'
+            };
+
+            const vinculationText = ct.cliente_nome ? `<span class="text-[10px] text-slate-500 font-medium">Vinculado a: <strong>${escapeHtml(ct.cliente_nome)}</strong></span>` : '<span class="text-[10px] text-slate-400 italic">Contato Avulso</span>';
+
+            html += `
+                <div class="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3 shadow-2xs">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-bold text-xs text-slate-800">${escapeHtml(ct.nome)}</h4>
+                            ${tipoLabels[ct.tipo] || tipoLabels['OUTROS']}
+                            ${ct.cargo_funcao ? `<span class="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200">${escapeHtml(ct.cargo_funcao)}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-3 mt-1">
+                            <span class="text-[11px] font-mono font-semibold text-indigo-600">${escapeHtml(ct.telefone)}</span>
+                            ${vinculationText}
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-1 shrink-0">
+                        <button data-ct-id="${ct.id}" class="btn-edit-ct p-1.5 text-slate-400 hover:text-indigo-600 transition" title="Editar Contato">✏️</button>
+                        <button data-ct-id="${ct.id}" class="btn-delete-ct p-1.5 text-slate-400 hover:text-red-600 transition" title="Excluir Contato">🗑️</button>
+                    </div>
+                </div>
+            `;
+        });
+
+        modalContactsList.innerHTML = html;
+
+        modalContactsList.querySelectorAll('.btn-edit-ct').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-ct-id');
+                const ct = state.contacts.find(c => c.id === id);
+                if (ct) {
+                    openContactsModal(ct);
+                }
+            });
+        });
+
+        modalContactsList.querySelectorAll('.btn-delete-ct').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-ct-id');
+                if (id) {
+                    await handleDeleteContact(id);
+                }
+            });
+        });
+    }
+
+    async function handleSaveContact(e) {
+        if (e) e.preventDefault();
+        const id = ctIdInput.value;
+        const payload = {
+            nome: ctNomeInput.value,
+            telefone: ctTelefoneInput.value,
+            cargo_funcao: ctCargoInput.value,
+            email: ctEmailInput.value,
+            tipo: ctTipoInput.value,
+            cliente_id: ctClienteIdInput.value,
+            observacoes: ctObsInput.value
+        };
+
+        try {
+            const url = id ? `/api/central/contatos/${id}` : '/api/central/contatos';
+            const method = id ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            if (data.status === 'success') {
+                if (typeof showToast === 'function') {
+                    showToast('Contato Salvo', 'As informações do contato foram atualizadas.', 'success');
+                }
+                resetContactForm();
+                await loadContacts();
+                if (state.activeConversation) {
+                    loadClientRaioX(state.activeConversation.client_phone);
+                }
+            } else {
+                if (typeof showToast === 'function') {
+                    showToast('Erro ao salvar', data.detail || 'Falha ao salvar contato', 'error');
+                }
+            }
+        } catch (err) {
+            console.error('Erro ao salvar contato:', err);
+        }
+    }
+
+    async function handleDeleteContact(id) {
+        try {
+            const res = await fetch(`/api/central/contatos/${id}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (data.status === 'success') {
+                if (typeof showToast === 'function') {
+                    showToast('Contato Excluído', 'O contato foi removido do sistema.', 'info');
+                }
+                await loadContacts();
+                if (state.activeConversation) {
+                    loadClientRaioX(state.activeConversation.client_phone);
+                }
+            }
+        } catch (err) {
+            console.error('Erro ao deletar contato:', err);
+        }
+    }
+
+    function resetContactForm() {
+        ctIdInput.value = '';
+        ctNomeInput.value = '';
+        ctTelefoneInput.value = '';
+        ctCargoInput.value = '';
+        ctEmailInput.value = '';
+        ctTipoInput.value = 'CLIENTE_VINCULADO';
+        ctClienteIdInput.value = '';
+        ctObsInput.value = '';
+        if (btnCancelCtEdit) btnCancelCtEdit.classList.add('hidden');
     }
 
     // ==========================================

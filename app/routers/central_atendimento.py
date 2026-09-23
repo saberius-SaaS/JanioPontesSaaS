@@ -12,6 +12,7 @@ from app.models.cliente import Cliente
 from app.models.usuario import Usuario
 from app.models.equipe import Equipe, UsuarioEquipe
 from app.models.resposta_rapida import RespostaRapida
+from app.models.contato import Contato
 from app.api.deps import get_user_from_cookie
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,16 @@ class RespostaRapidaSchema(BaseModel):
     atalho: str
     titulo: str
     conteudo: str
+
+
+class ContatoSchema(BaseModel):
+    nome: str
+    telefone: str
+    email: Optional[str] = None
+    cargo_funcao: Optional[str] = None
+    tipo: Optional[str] = "CLIENTE_VINCULADO"
+    cliente_id: Optional[str] = None
+    observacoes: Optional[str] = None
 
 
 MAPA_NOMES_AREAS = {
@@ -221,6 +232,146 @@ def deletar_resposta_rapida(
     db.commit()
 
     return {"status": "success", "message": "Resposta rápida excluída"}
+
+
+# ==========================================
+# ENDPOINTS DE GESTÃO DE CONTATOS
+# ==========================================
+
+@router.get("/contatos")
+def listar_contatos(
+    request: Request,
+    tipo: Optional[str] = None,
+    query: Optional[str] = None,
+    cliente_id: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Lista os contatos cadastrados no SaaS com filtros por tipo, busca ou cliente_id.
+    """
+    q = db.query(Contato)
+    if tipo and tipo != "TODOS":
+        q = q.filter(Contato.tipo == tipo)
+    if cliente_id:
+        q = q.filter(Contato.cliente_id == cliente_id)
+    if query:
+        term = f"%{query.strip()}%"
+        q = q.filter((Contato.nome.ilike(term)) | (Contato.telefone.ilike(term)) | (Contato.email.ilike(term)))
+
+    contatos = q.order_by(Contato.nome.asc()).all()
+    clientes = db.query(Cliente).filter(Cliente.status == "ATIVO").all()
+    mapa_clientes = {str(c.id): c.cliente for c in clientes}
+
+    res = []
+    for ct in contatos:
+        c_nome = mapa_clientes.get(str(ct.cliente_id)) if ct.cliente_id else None
+        res.append({
+            "id": str(ct.id),
+            "nome": ct.nome,
+            "telefone": ct.telefone,
+            "email": ct.email or "",
+            "cargo_funcao": ct.cargo_funcao or "",
+            "tipo": ct.tipo or "CLIENTE_VINCULADO",
+            "cliente_id": str(ct.cliente_id) if ct.cliente_id else None,
+            "cliente_nome": c_nome,
+            "observacoes": ct.observacoes or ""
+        })
+
+    return {"status": "success", "contatos": res}
+
+
+@router.post("/contatos")
+def criar_contato(
+    payload: ContatoSchema,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Cadastra um novo contato (vinculado a um cliente ou avulso).
+    """
+    user = _obter_usuario_atual(request, db)
+    tenant_id = user.tenant_id if user else None
+
+    digits = re.sub(r'[^0-9]', '', payload.telefone)
+    if not digits:
+        raise HTTPException(status_code=400, detail="Número de telefone inválido")
+
+    c_id = payload.cliente_id if (payload.cliente_id and payload.cliente_id.strip()) else None
+
+    novo_contato = Contato(
+        nome=payload.nome.strip(),
+        telefone=payload.telefone.strip(),
+        email=payload.email.strip() if payload.email else None,
+        cargo_funcao=payload.cargo_funcao.strip() if payload.cargo_funcao else None,
+        tipo=payload.tipo if payload.tipo else "CLIENTE_VINCULADO",
+        cliente_id=c_id,
+        observacoes=payload.observacoes.strip() if payload.observacoes else None,
+        tenant_id=tenant_id
+    )
+
+    db.add(novo_contato)
+    db.commit()
+    db.refresh(novo_contato)
+
+    return {
+        "status": "success",
+        "contato": {
+            "id": str(novo_contato.id),
+            "nome": novo_contato.nome,
+            "telefone": novo_contato.telefone,
+            "email": novo_contato.email or "",
+            "cargo_funcao": novo_contato.cargo_funcao or "",
+            "tipo": novo_contato.tipo,
+            "cliente_id": str(novo_contato.cliente_id) if novo_contato.cliente_id else None,
+            "observacoes": novo_contato.observacoes or ""
+        }
+    }
+
+
+@router.put("/contatos/{id}")
+def atualizar_contato(
+    id: str,
+    payload: ContatoSchema,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Atualiza dados de um contato existente.
+    """
+    ct = db.query(Contato).filter(Contato.id == id).first()
+    if not ct:
+        raise HTTPException(status_code=404, detail="Contato não encontrado")
+
+    c_id = payload.cliente_id if (payload.cliente_id and payload.cliente_id.strip()) else None
+
+    ct.nome = payload.nome.strip()
+    ct.telefone = payload.telefone.strip()
+    ct.email = payload.email.strip() if payload.email else None
+    ct.cargo_funcao = payload.cargo_funcao.strip() if payload.cargo_funcao else None
+    ct.tipo = payload.tipo if payload.tipo else "CLIENTE_VINCULADO"
+    ct.cliente_id = c_id
+    ct.observacoes = payload.observacoes.strip() if payload.observacoes else None
+
+    db.commit()
+    return {"status": "success", "message": "Contato atualizado com sucesso"}
+
+
+@router.delete("/contatos/{id}")
+def deletar_contato(
+    id: str,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Exclui um contato do sistema.
+    """
+    ct = db.query(Contato).filter(Contato.id == id).first()
+    if not ct:
+        raise HTTPException(status_code=404, detail="Contato não encontrado")
+
+    db.delete(ct)
+    db.commit()
+    return {"status": "success", "message": "Contato excluído com sucesso"}
 
 
 # ==========================================
@@ -482,8 +633,10 @@ async def listar_templates_meta(account_id: int):
 @router.get("/cliente-info")
 async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depends(get_db)):
     """
-    Busca no banco PostgreSQL do SaaS o cliente correspondente ao telefone do WhatsApp.
-    Retorna os dados cadastrais para a barra lateral.
+    Busca no banco PostgreSQL a resolução de contato/cliente pelo telefone.
+    1. Busca na tabela `contatos`
+    2. Fallback para tabela `clientes`
+    3. Se não cadastrado, retorna lista de clientes para vinculo/cadastro rápido
     """
     if not phone:
         return {"status": "not_found", "message": "Telefone não informado"}
@@ -492,9 +645,58 @@ async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depend
     if not digits_phone:
         return {"status": "not_found", "message": "Telefone inválido"}
 
+    # 1. Busca na tabela Contatos
+    contatos = db.query(Contato).all()
+    target_contato = None
+    for ct in contatos:
+        if ct.telefone:
+            ct_digits = re.sub(r'[^0-9]', '', ct.telefone)
+            if ct_digits and (ct_digits == digits_phone or ct_digits.endswith(digits_phone[-8:]) or digits_phone.endswith(ct_digits[-8:])):
+                target_contato = ct
+                break
+
+    if target_contato:
+        target_cliente = None
+        if target_contato.cliente_id:
+            target_cliente = db.query(Cliente).filter(Cliente.id == target_contato.cliente_id).first()
+
+        cliente_payload = None
+        if target_cliente:
+            cliente_payload = {
+                "id": str(target_cliente.id),
+                "razao_social": target_cliente.cliente,
+                "nome_fantasia": target_cliente.nome_fantasia or target_cliente.cliente,
+                "cnpj": target_cliente.cnpj or "Não informado",
+                "responsavel": target_cliente.responsavel or "Não informado",
+                "email": target_cliente.email or "Não informado",
+                "telefone": target_cliente.telefone or phone,
+                "regime": target_cliente.regime or "Simples Nacional",
+                "status": target_cliente.status or "ATIVO",
+                "pasta_drive": target_cliente.pasta_drive or "#",
+                "setor_fiscal": target_cliente.fiscal or "Padrão",
+                "setor_pessoal": target_cliente.pessoal or "Padrão",
+                "setor_contabil": target_cliente.contabil or "Padrão",
+                "setor_societario": target_cliente.societario or "Padrão",
+            }
+
+        return {
+            "status": "success",
+            "contato": {
+                "id": str(target_contato.id),
+                "nome": target_contato.nome,
+                "telefone": target_contato.telefone,
+                "email": target_contato.email or "",
+                "cargo_funcao": target_contato.cargo_funcao or "Não informado",
+                "tipo": target_contato.tipo or "CLIENTE_VINCULADO",
+                "cliente_id": str(target_contato.cliente_id) if target_contato.cliente_id else None,
+                "observacoes": target_contato.observacoes or ""
+            },
+            "cliente": cliente_payload
+        }
+
+    # 2. Fallback: Busca na tabela Clientes
     clientes = db.query(Cliente).filter(Cliente.status == "ATIVO").all()
     target_cliente = None
-    
     for c in clientes:
         if c.telefone:
             c_digits = re.sub(r'[^0-9]', '', c.telefone)
@@ -502,12 +704,10 @@ async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depend
                 target_cliente = c
                 break
 
-    if not target_cliente and clientes:
-        target_cliente = clientes[0]
-
     if target_cliente:
         return {
             "status": "success",
+            "contato": None,
             "cliente": {
                 "id": str(target_cliente.id),
                 "razao_social": target_cliente.cliente,
@@ -526,4 +726,14 @@ async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depend
             }
         }
 
-    return {"status": "not_found", "message": "Cliente não localizado na base de dados do SaaS"}
+    # 3. Não localizado: Retorna status not_found com a lista de clientes para vínculo rápido
+    lista_clientes_simplificada = [
+        {"id": str(cl.id), "nome": cl.cliente, "cnpj": cl.cnpj or ""} for cl in clientes[:100]
+    ]
+
+    return {
+        "status": "not_found",
+        "message": "Telefone não localizado na base de contatos",
+        "phone": phone,
+        "clientes_disponiveis": lista_clientes_simplificada
+    }
