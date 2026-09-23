@@ -187,6 +187,45 @@ async def sincronizar_contato_entre_contas(payload: dict):
                 logger.error(f"[SYNC CONTATO ERRO] Falha ao replicar para conta #{target_acc}: {e}")
 
 
+async def sincronizar_encerramento_de_conversa(payload: dict):
+    """
+    Quando uma conversa em uma conta de departamento (Contas 2 a 6) for encerrada (status: resolved),
+    também encerra a conversa correspondente na Conta 1 (Principal).
+    """
+    event_type = payload.get("event")
+    if event_type not in ("conversation_updated", "conversation_status_changed"):
+        return
+
+    account_id = payload.get("account", {}).get("id") or payload.get("conversation", {}).get("account_id")
+    main_account = settings.CHATWOOT_ACCOUNT_ID
+    
+    # Executa apenas para contas de área (diferentes da Conta 1)
+    if not account_id or account_id == main_account:
+        return
+
+    conversation = payload.get("conversation", {})
+    new_status = conversation.get("status") or payload.get("status")
+    
+    if new_status == "resolved":
+        meta_sender = conversation.get("meta", {}).get("sender", {})
+        phone_number = meta_sender.get("phone_number")
+        
+        if phone_number:
+            logger.info(f"[ENCERRAMENTO DEPARTAMENTO] Conversa {conversation.get('id')} na Conta {account_id} foi resolvida. Buscando conversa aberta na Conta 1 para encerrar...")
+            try:
+                main_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=main_account)
+                if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
+                    for m_conv in main_convs["data"]["payload"]:
+                        if m_conv.get("status") in ("open", "pending", "bot"):
+                            m_phone = m_conv.get("meta", {}).get("sender", {}).get("phone_number")
+                            if m_phone and _phones_match(m_phone, phone_number):
+                                m_id = m_conv.get("id")
+                                logger.info(f"[ENCERRAMENTO SUCESSO] Resolvendo conversa #{m_id} na Conta 1...")
+                                await chatwoot_service.toggle_conversation_status(m_id, status="resolved", account_id=main_account)
+            except Exception as e:
+                logger.error(f"[ENCERRAMENTO ERRO] Falha ao encerrar conversa na Conta 1: {e}")
+
+
 async def processar_evento_chatwoot(payload: dict):
     """Processa o evento em background para liberar o webhook imediatamente"""
     event_type = payload.get("event")
@@ -195,9 +234,10 @@ async def processar_evento_chatwoot(payload: dict):
     if event_type in ("contact_created", "contact_updated"):
         await sincronizar_contato_entre_contas(payload)
 
-    # Verificação de transferência por etiquetas
-    if event_type in ("conversation_updated", "message_created"):
+    # Verificação de transferência por etiquetas e encerramento de conversas
+    if event_type in ("conversation_updated", "conversation_status_changed", "message_created"):
         await processar_transferencia_entre_contas(payload)
+        await sincronizar_encerramento_de_conversa(payload)
 
     if event_type == "message_created":
         message_type = payload.get("message_type")
@@ -381,9 +421,10 @@ async def processar_evento_chatwoot(payload: dict):
                                     # Garantir que a conversa no departamento esteja ABERTA
                                     await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
                                     
-                                    # Resolver a conversa antiga de triagem na Conta 1 (Principal)
+                                    # Desativar o Typebot na Conta 1 (Principal) marcando como open e atribuindo etiquetas de controle
                                     if conversation_id:
-                                        await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                        await chatwoot_service.assign_to_default_agent(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                        await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
                                     return
                     except Exception as e:
                         logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")

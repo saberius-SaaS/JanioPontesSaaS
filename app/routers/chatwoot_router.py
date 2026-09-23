@@ -100,10 +100,11 @@ async def rotear_area(payload: RouteAreaRequest):
         except Exception:
             pass
 
-    # Se a conversa veio da Conta 1 e estamos indo para a conta do departamento, resolver a conversa na Conta 1
+    # Se a conversa veio da Conta 1 e estamos indo para a conta do departamento, desativamos o Typebot na Conta 1 (marcando como open e atribuindo etiqueta de controle)
     if old_conv_id_to_resolve and settings.CHATWOOT_ACCOUNT_ID != account_id:
-        logger.info(f"[ROTEAMENTO] Resolvendo conversa inicial de triagem #{old_conv_id_to_resolve} na Conta 1...")
-        await chatwoot_service.toggle_conversation_status(old_conv_id_to_resolve, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
+        logger.info(f"[ROTEAMENTO] Desativando Typebot na conversa #{old_conv_id_to_resolve} da Conta 1 (atribuindo etiquetas sistema/proativo)...")
+        await chatwoot_service.assign_to_default_agent(old_conv_id_to_resolve, account_id=settings.CHATWOOT_ACCOUNT_ID)
+        await chatwoot_service.add_conversation_labels(old_conv_id_to_resolve, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
 
     # 1. Obter ou criar contato na Conta da Área
     contact_id = await chatwoot_service.get_or_create_contact(
