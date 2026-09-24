@@ -551,6 +551,10 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int):
     return {"status": "success", "payload": formatted_messages}
 
 
+class AtribuirAgenteRequest(BaseModel):
+    agent_id: Optional[int] = None
+
+
 @router.post("/conversas/{account_id}/{conversation_id}/responder")
 async def responder_conversa(account_id: int, conversation_id: int, payload: ResponderRequest, request: Request, db: Session = Depends(get_db)):
     """
@@ -560,9 +564,11 @@ async def responder_conversa(account_id: int, conversation_id: int, payload: Res
         raise HTTPException(status_code=400, detail="Conteúdo da mensagem não pode ser vazio")
 
     user = _obter_usuario_atual(request, db)
-    agent_id = None
-    if user and user.email:
-        agent_id = await chatwoot_service.get_agent_by_email(user.email, account_id=account_id)
+    agent_id = await chatwoot_service.get_agent_by_email(
+        email=user.email if user else None,
+        user_name=user.nome if user else None,
+        account_id=account_id
+    )
 
     msg_data = {
         "content": payload.content.strip(),
@@ -588,6 +594,38 @@ async def responder_conversa(account_id: int, conversation_id: int, payload: Res
         return {"status": "success", "message_id": result.get("id"), "private": payload.is_private}
     
     raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot")
+
+
+@router.get("/agentes/{account_id}")
+async def listar_agentes_da_conta(account_id: int):
+    """
+    Retorna a lista de agentes cadastrados na conta especificada do Chatwoot.
+    """
+    agents = await chatwoot_service._request("GET", "agents", account_id=account_id)
+    if not agents or not isinstance(agents, list):
+        return {"status": "success", "agents": []}
+
+    formatted = [
+        {
+            "id": a.get("id"),
+            "name": a.get("name") or a.get("email") or "Agente",
+            "email": a.get("email") or "",
+            "role": a.get("role") or "agent"
+        }
+        for a in agents
+    ]
+    return {"status": "success", "agents": formatted}
+
+
+@router.post("/conversas/{account_id}/{conversation_id}/atribuir-agente")
+async def atribuir_agente_conversa(account_id: int, conversation_id: int, payload: AtribuirAgenteRequest):
+    """
+    Atribui ou reatribui a conversa a um agente do mesmo setor (ou desatribui se agent_id for None/0).
+    """
+    sucesso = await chatwoot_service.assign_to_agent_id(conversation_id, payload.agent_id, account_id=account_id)
+    if sucesso:
+        return {"status": "success", "agent_id": payload.agent_id}
+    raise HTTPException(status_code=500, detail="Falha ao reatribuir agente no Chatwoot")
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/status")

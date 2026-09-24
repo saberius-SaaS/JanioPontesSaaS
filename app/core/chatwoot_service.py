@@ -448,28 +448,38 @@ class ChatwootService:
         logger.warning(f"[CHATWOOT TEMPLATE] Resposta da API: {result}")
         return bool(result and result.get("id"))
 
-    async def get_agent_by_email(self, email: str, account_id: Optional[int] = None) -> Optional[int]:
+    async def get_agent_by_email(self, email: Optional[str] = None, user_name: Optional[str] = None, account_id: Optional[int] = None) -> Optional[int]:
         """
         Lista agentes da conta e encontra o ID correspondente ao e-mail ou nome (case-insensitive).
+        Fallback para o primeiro agente da conta para garantir atribuição.
         """
-        if not email:
-            return None
         agents = await self._request("GET", "agents", account_id=account_id)
-        if agents and isinstance(agents, list):
-            target_email = email.strip().lower()
-            target_name = target_email.split('@')[0]
-            
-            # 1. Tentar por e-mail exato (case-insensitive)
+        if not agents or not isinstance(agents, list):
+            return None
+
+        target_email = (email or "").strip().lower()
+        email_prefix = target_email.split('@')[0] if target_email else ""
+        target_name = (user_name or "").strip().lower()
+
+        # 1. Tentar por e-mail exato
+        if target_email:
             for agent in agents:
                 a_email = (agent.get("email") or "").strip().lower()
                 if a_email == target_email:
                     return agent.get("id")
 
-            # 2. Tentar por nome (ex: "alriane" em "Alriane Silva")
-            for agent in agents:
-                a_name = (agent.get("name") or "").strip().lower()
-                if target_name in a_name or a_name in target_name:
-                    return agent.get("id")
+        # 2. Tentar por nome do usuário ou prefixo do e-mail
+        for agent in agents:
+            a_name = (agent.get("name") or "").strip().lower()
+            a_email = (agent.get("email") or "").strip().lower()
+            if target_name and (target_name in a_name or a_name in target_name):
+                return agent.get("id")
+            if email_prefix and (email_prefix in a_name or email_prefix in a_email):
+                return agent.get("id")
+
+        # 3. Fallback: Retorna o primeiro agente cadastrado na conta
+        if len(agents) > 0:
+            return agents[0].get("id")
 
         return None
 
@@ -561,16 +571,16 @@ class ChatwootService:
         result = await self._request("POST", f"conversations/{conversation_id}/labels", {"labels": labels}, account_id=account_id)
         return bool(result)
 
-    async def assign_to_agent_id(self, conversation_id: int, agent_id: int, account_id: Optional[int] = None) -> bool:
+    async def assign_to_agent_id(self, conversation_id: int, agent_id: Optional[int], account_id: Optional[int] = None) -> bool:
         """
-        Atribui a conversa diretamente a um ID de agente específico (User).
-        Isso impede que o Typebot assuma a conversa.
+        Atribui a conversa diretamente a um ID de agente específico (User) ou desatribui se agent_id for None/0.
         """
         logger.info(f"Atribuindo conversa {conversation_id} ao agente ID {agent_id} (Conta {account_id})")
-        result = await self._request("PUT", f"conversations/{conversation_id}", {
-            "assignee_id": agent_id,
+        payload = {
+            "assignee_id": agent_id if agent_id else None,
             "status": "open"
-        }, account_id=account_id)
+        }
+        result = await self._request("PUT", f"conversations/{conversation_id}", payload, account_id=account_id)
         return bool(result and result.get("id"))
 
     async def inject_incoming_whatsapp_message(
