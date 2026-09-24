@@ -332,8 +332,8 @@ async def processar_evento_chatwoot(payload: dict):
 
             if not assignee_id and is_user and sender_id:
                 logger.info(f"[CHATWOOT PROATIVO] Agente {sender.get('name')} iniciou a conversa {conversation_id}. Atribuindo a ele preventivamente.")
-                await chatwoot_service.assign_to_agent_id(conversation_id, sender_id)
-                await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"])
+                await chatwoot_service.assign_to_agent_id(conversation_id, sender_id, account_id=account_id)
+                await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
 
         # 2. Lógica para mensagens enviadas pelo cliente (incoming)
         if message_type == "incoming" and conversation_id:
@@ -469,8 +469,8 @@ async def processar_evento_chatwoot(payload: dict):
             if is_proactive:
                 if not conversation.get("assignee_id"):
                     logger.info(f"[CHATWOOT BYPASS] Conversa {conversation_id} foi iniciada por um agente. Atribuindo agente e marcando etiquetas para desativar bot.")
-                    await chatwoot_service.assign_to_default_agent(conversation_id)
-                    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"])
+                    await chatwoot_service.assign_to_default_agent(conversation_id, account_id=account_id)
+                    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
 
 
 @router.post("/chatwoot")

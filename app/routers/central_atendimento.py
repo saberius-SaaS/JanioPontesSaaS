@@ -945,6 +945,28 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
     if not conversation_id:
         raise HTTPException(status_code=500, detail="Falha ao abrir nova conversa no canal de atendimento.")
 
+    # Se a conversa for iniciada em um departamento (Contas 2 a 6), garante trava na Conta 1 para desativar o Typebot
+    if target_account != settings.CHATWOOT_ACCOUNT_ID:
+        try:
+            main_contact_id = await chatwoot_service.get_or_create_contact(
+                name=nome_target,
+                email=email_target or f"contato_{re.sub(r'[^0-9]', '', phone_target)}@janiopontes.com.br",
+                phone_number=phone_target,
+                account_id=settings.CHATWOOT_ACCOUNT_ID,
+                inbox_id=settings.CHATWOOT_INBOX_ID
+            )
+            if main_contact_id:
+                main_conv_id = await chatwoot_service.get_or_create_conversation(
+                    contact_id=main_contact_id,
+                    account_id=settings.CHATWOOT_ACCOUNT_ID,
+                    inbox_id=settings.CHATWOOT_INBOX_ID
+                )
+                if main_conv_id:
+                    await chatwoot_service.assign_to_default_agent(main_conv_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+                    await chatwoot_service.add_conversation_labels(main_conv_id, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
+        except Exception as e:
+            logger.warning(f"[OUTBOUND CONTA 1 SYNC] Falha ao registrar trava em Conta 1: {e}")
+
     # Fallback automático: se o parâmetro 1 estiver em branco, utiliza o Nome do Contato
     params_envio = data.template_params or []
     if not params_envio or not any(str(p).strip() for p in params_envio):

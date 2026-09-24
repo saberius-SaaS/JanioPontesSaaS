@@ -23,7 +23,7 @@ def _normalize_phone(raw: str) -> Optional[str]:
 
 
 def _phones_match(a: Optional[str], b: Optional[str]) -> bool:
-    """Compara dois telefones ignorando formatação."""
+    """Compara dois telefones ignorando formatação e o 9º dígito móvel brasileiro."""
     if not a or not b:
         return False
     da = re.sub(r'[^0-9]', '', a)
@@ -36,6 +36,13 @@ def _phones_match(a: Optional[str], b: Optional[str]) -> bool:
         return True
     if db.startswith('55') and db[2:] == da:
         return True
+    # Comparar números móveis brasileiros com/sem 9º dígito (ex: 5534999721001 vs 553499721001)
+    if len(da) >= 10 and len(db) >= 10:
+        if da[-8:] == db[-8:]:
+            ddd_a = da[:-9][-2:] if len(da) >= 11 else da[:-8][-2:]
+            ddd_b = db[:-9][-2:] if len(db) >= 11 else db[:-8][-2:]
+            if ddd_a and ddd_b and ddd_a == ddd_b:
+                return True
     return False
 
 class ChatwootService:
@@ -230,12 +237,26 @@ class ChatwootService:
         """Busca phone_number_id e api_key do inbox do WhatsApp no Chatwoot."""
         target_inbox = inbox_id or settings.CHATWOOT_INBOX_ID
         target_account = account_id or self.account_id
-        inbox = await self._request("GET", f"inboxes/{target_inbox}", account_id=target_account)
-        if inbox:
-            # A API pode retornar provider_config direto no inbox ou dentro de channel
-            config = inbox.get("provider_config") or (inbox.get("channel", {}).get("provider_config")) or {}
-            
-            phone_id = config.get("phone_number_id") or inbox.get("phone_number") or inbox.get("channel", {}).get("phone_number")
+        
+        resp = await self._request("GET", "inboxes", account_id=target_account)
+        inboxes = []
+        if resp:
+            if isinstance(resp, list):
+                inboxes = resp
+            elif isinstance(resp, dict):
+                inboxes = resp.get("payload") or resp.get("data") or []
+
+        target_inbox_obj = None
+        for ib in inboxes:
+            if ib.get("id") == target_inbox:
+                target_inbox_obj = ib
+                break
+        if not target_inbox_obj and inboxes:
+            target_inbox_obj = inboxes[0]
+
+        if target_inbox_obj:
+            config = target_inbox_obj.get("provider_config") or (target_inbox_obj.get("channel", {}).get("provider_config")) or {}
+            phone_id = config.get("phone_number_id") or target_inbox_obj.get("phone_number") or target_inbox_obj.get("channel", {}).get("phone_number")
             api_key = config.get("api_key")
             
             if phone_id and api_key:
