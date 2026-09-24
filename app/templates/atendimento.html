@@ -540,7 +540,14 @@
   </div>
 </div>
 
-<script src="/static/js/central_atendimento.js"></script>
+<!-- CADEIA JS MODULAR DA CENTRAL DE ATENDIMENTO -->
+<script src="{{ url_for('static', path='js/central/state.js') }}"></script>
+<script src="{{ url_for('static', path='js/central/api.js') }}"></script>
+<script src="{{ url_for('static', path='js/central/conversations.js') }}"></script>
+<script src="{{ url_for('static', path='js/central/chat.js') }}"></script>
+<script src="{{ url_for('static', path='js/central/modals.js') }}"></script>
+<script src="{{ url_for('static', path='js/central/stream.js') }}"></script>
+<script src="{{ url_for('static', path='js/central/main.js') }}"></script>
 {% endblock %}
 
 

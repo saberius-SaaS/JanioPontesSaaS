@@ -1,0 +1,266 @@
+/**
+ * Central de Atendimento Nativa SaaS (Headless Chatwoot Engine)
+ * Main Orchestrator & Event Listener Binder (main.js)
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+    'use strict';
+
+    const CA = window.CentralAtendimento;
+    if (!CA) {
+        console.error('CentralAtendimento namespace não inicializado.');
+        return;
+    }
+
+    // ELEMENTOS DOM - COLUNA 1
+    const statusFilterOpenBtn = document.getElementById('status-filter-open');
+    const statusFilterResolvedBtn = document.getElementById('status-filter-resolved');
+    const searchInput = document.getElementById('search-conversation-input');
+    const refreshBtn = document.getElementById('btn-refresh-central');
+
+    // ELEMENTOS DOM - COLUNA 2
+    const toggleResolveBtn = document.getElementById('btn-toggle-resolve');
+    const btnMinimizeChat = document.getElementById('btn-minimize-chat');
+    const composerModePublicBtn = document.getElementById('composer-mode-public');
+    const composerModePrivateBtn = document.getElementById('composer-mode-private');
+    const messageInput = document.getElementById('chat-message-input');
+    const sendForm = document.getElementById('chat-send-form');
+    const btnQuickPopover = document.getElementById('btn-quick-replies-popover');
+    const quickDropdown = document.getElementById('quick-replies-dropdown');
+
+    // MODAIS - RESPOSTAS RÁPIDAS
+    const btnManageQuickReplies = document.getElementById('btn-manage-quick-replies');
+    const modalQuickReplies = document.getElementById('modal-quick-replies');
+    const btnCloseQuickModal = document.getElementById('btn-close-quick-modal');
+    const formQuickReply = document.getElementById('form-quick-reply');
+    const btnCancelQrEdit = document.getElementById('btn-cancel-qr-edit');
+
+    // MODAIS - META TEMPLATES
+    const modalMetaTemplates = document.getElementById('modal-meta-templates');
+    const btnOpenTemplates = document.getElementById('btn-open-templates');
+    const btnCloseTemplatesModal = document.getElementById('btn-close-templates-modal');
+
+    // MODAIS - CONTATOS UNIFICADOS
+    const btnManageContacts = document.getElementById('btn-manage-contacts');
+    const modalContacts = document.getElementById('modal-contacts');
+    const btnCloseContactsModal = document.getElementById('btn-close-contacts-modal');
+    const formContactEdit = document.getElementById('form-contact-edit');
+    const btnCancelCtEdit = document.getElementById('btn-cancel-ct-edit');
+    const searchContactInput = document.getElementById('search-contact-input');
+    const btnImportChatwoot = document.getElementById('btn-import-chatwoot');
+
+    // MODAIS - OUTBOUND CHAT
+    const btnStartNewChat = document.getElementById('btn-start-new-chat');
+    const btnCloseStartChatModal = document.getElementById('btn-close-start-chat-modal');
+    const btnCancelStartChat = document.getElementById('btn-cancel-start-chat');
+    const formStartChat = document.getElementById('form-start-chat');
+
+    init();
+
+    function init() {
+        bindEvents();
+        if (CA.modals) CA.modals.loadQuickReplies();
+        if (CA.conversations) CA.conversations.loadConversations();
+        if (CA.stream) CA.stream.startPolling();
+    }
+
+    function bindEvents() {
+        // Filtros de status (Abertos / Encerrados)
+        if (statusFilterOpenBtn) {
+            statusFilterOpenBtn.addEventListener('click', () => CA.conversations.setStatusFilter('open'));
+        }
+        if (statusFilterResolvedBtn) {
+            statusFilterResolvedBtn.addEventListener('click', () => CA.conversations.setStatusFilter('resolved'));
+        }
+
+        // Busca de conversas
+        let searchTimeout;
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    CA.state.searchQuery = e.target.value;
+                    CA.conversations.loadConversations();
+                }, 300);
+            });
+        }
+
+        // Botão Atualizar
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', () => {
+                CA.conversations.loadConversations();
+                if (CA.state.activeConversation && CA.chat) {
+                    CA.chat.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
+                }
+            });
+        }
+
+        // Alternar modo de mensagens (Público vs Nota Privada)
+        if (composerModePublicBtn) {
+            composerModePublicBtn.addEventListener('click', () => CA.chat.setComposerMode(false));
+        }
+        if (composerModePrivateBtn) {
+            composerModePrivateBtn.addEventListener('click', () => CA.chat.setComposerMode(true));
+        }
+
+        // Envio de mensagens (Submit & Keydown Enter)
+        if (sendForm) {
+            sendForm.addEventListener('submit', (e) => CA.chat.handleSendMessage(e));
+        }
+        
+        if (messageInput) {
+            messageInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (CA.chat) CA.chat.expandQuickRepliesInInput();
+                    if (CA.chat) CA.chat.handleSendMessage(e);
+                }
+            });
+
+            messageInput.addEventListener('input', () => {
+                if (CA.chat) CA.chat.expandQuickRepliesInInput();
+            });
+        }
+
+        // Resolução / Reabertura de conversa
+        if (toggleResolveBtn) {
+            toggleResolveBtn.addEventListener('click', () => CA.chat.handleToggleResolve());
+        }
+
+        // Transferência de departamento
+        document.querySelectorAll('.btn-transfer-target').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const targetArea = e.currentTarget.getAttribute('data-transfer');
+                if (targetArea && CA.chat) CA.chat.handleTransfer(targetArea);
+            });
+        });
+
+        // Popover de respostas rápidas no composer
+        if (btnQuickPopover) {
+            btnQuickPopover.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (quickDropdown) quickDropdown.classList.toggle('hidden');
+            });
+        }
+        document.addEventListener('click', (e) => {
+            if (quickDropdown && btnQuickPopover && !quickDropdown.contains(e.target) && e.target !== btnQuickPopover) {
+                quickDropdown.classList.add('hidden');
+            }
+        });
+
+        // Modal de gerenciamento de respostas rápidas
+        if (btnManageQuickReplies) {
+            btnManageQuickReplies.addEventListener('click', () => {
+                if (modalQuickReplies) {
+                    modalQuickReplies.classList.remove('hidden');
+                    modalQuickReplies.classList.add('flex');
+                }
+                if (CA.modals) CA.modals.renderQuickRepliesModal();
+            });
+        }
+        if (btnCloseQuickModal) {
+            btnCloseQuickModal.addEventListener('click', () => {
+                if (modalQuickReplies) {
+                    modalQuickReplies.classList.add('hidden');
+                    modalQuickReplies.classList.remove('flex');
+                }
+                if (CA.modals) CA.modals.resetQuickReplyForm();
+            });
+        }
+        if (formQuickReply && CA.modals) {
+            formQuickReply.addEventListener('submit', (e) => CA.modals.handleSaveQuickReply(e));
+        }
+        if (btnCancelQrEdit && CA.modals) {
+            btnCancelQrEdit.addEventListener('click', () => CA.modals.resetQuickReplyForm());
+        }
+
+        // Modal de templates Meta
+        if (btnOpenTemplates && CA.modals) {
+            btnOpenTemplates.addEventListener('click', () => CA.modals.openMetaTemplatesModal());
+        }
+        if (btnCloseTemplatesModal) {
+            btnCloseTemplatesModal.addEventListener('click', () => {
+                if (modalMetaTemplates) {
+                    modalMetaTemplates.classList.add('hidden');
+                    modalMetaTemplates.classList.remove('flex');
+                }
+            });
+        }
+
+        // Modal de Gestão Unificada de Contatos
+        if (btnManageContacts && CA.modals) {
+            btnManageContacts.addEventListener('click', () => CA.modals.openContactsModal());
+        }
+        if (btnCloseContactsModal) {
+            btnCloseContactsModal.addEventListener('click', () => {
+                if (modalContacts) {
+                    modalContacts.classList.add('hidden');
+                    modalContacts.classList.remove('flex');
+                }
+                if (CA.modals) CA.modals.resetContactForm();
+            });
+        }
+        if (formContactEdit && CA.modals) {
+            formContactEdit.addEventListener('submit', (e) => CA.modals.handleSaveContact(e));
+        }
+        if (btnCancelCtEdit && CA.modals) {
+            btnCancelCtEdit.addEventListener('click', () => CA.modals.resetContactForm());
+        }
+
+        if (btnImportChatwoot && CA.modals) {
+            btnImportChatwoot.addEventListener('click', () => CA.modals.handleImportChatwootContacts());
+        }
+
+        // Filtro por tipo de contato
+        document.querySelectorAll('.btn-filter-ct-tipo').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const tipo = e.currentTarget.getAttribute('data-filter-tipo');
+                CA.state.contactsFilterTipo = tipo;
+                
+                document.querySelectorAll('.btn-filter-ct-tipo').forEach(b => {
+                    b.className = 'btn-filter-ct-tipo px-2.5 py-1 rounded-lg text-slate-700 hover:text-slate-900 transition';
+                });
+                e.currentTarget.className = 'btn-filter-ct-tipo px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold transition';
+
+                if (CA.modals) CA.modals.renderContactsModalList();
+            });
+        });
+
+        if (searchContactInput) {
+            let ctSearchTimeout;
+            searchContactInput.addEventListener('input', (e) => {
+                clearTimeout(ctSearchTimeout);
+                ctSearchTimeout = setTimeout(() => {
+                    CA.state.contactsSearchQuery = e.target.value.toLowerCase();
+                    if (CA.modals) CA.modals.renderContactsModalList();
+                }, 200);
+            });
+        }
+
+        // Modal de Iniciar Nova Conversa Outbound
+        if (btnStartNewChat && CA.modals) {
+            btnStartNewChat.addEventListener('click', () => CA.modals.openStartChatModal());
+        }
+        if (btnCloseStartChatModal && CA.modals) {
+            btnCloseStartChatModal.addEventListener('click', () => CA.modals.closeStartChatModal());
+        }
+        if (btnCancelStartChat && CA.modals) {
+            btnCancelStartChat.addEventListener('click', () => CA.modals.closeStartChatModal());
+        }
+
+        document.querySelectorAll('input[name="start-chat-target-mode"]').forEach(r => {
+            r.addEventListener('change', (e) => {
+                if (CA.modals) CA.modals.setStartChatTargetMode(e.target.value);
+            });
+        });
+
+        if (formStartChat && CA.modals) {
+            formStartChat.addEventListener('submit', (e) => CA.modals.handleStartConversationSubmit(e));
+        }
+
+        // Minimizar chat e voltar ao Dashboard Central
+        if (btnMinimizeChat && CA.conversations) {
+            btnMinimizeChat.addEventListener('click', () => CA.conversations.showDashboardView());
+        }
+    }
+});
