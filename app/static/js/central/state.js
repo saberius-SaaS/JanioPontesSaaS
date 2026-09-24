@@ -1,0 +1,81 @@
+/**
+ * Central de Atendimento — Módulo de Estado e Utilitários (state.js)
+ */
+
+window.CentralAtendimento = window.CentralAtendimento || {};
+
+(function(CA) {
+    'use strict';
+
+    // ESTADO GLOBAL DA CENTRAL
+    CA.state = {
+        currentArea: 'ALL',
+        currentStatus: 'open',
+        searchQuery: '',
+        activeConversation: null, // { id, account_id, inbox_id, client_phone, area_key, ... }
+        isPrivateNote: false,
+        isDashboardView: true,
+        userName: 'Atendente',
+        userAllowedAreas: [],
+        currentConversationsList: [],
+        quickReplies: [],
+        contacts: [],
+        contactsFilterTipo: 'TODOS',
+        contactsSearchQuery: '',
+        clientsList: [],
+        pollingTimer: null
+    };
+
+    // MAPAS DE ESTILO E NOME DE DEPARTAMENTOS
+    CA.DEPT_STYLE_MAP = {
+        'FISCAL': 'bg-teal-100 text-teal-800 border border-teal-200',
+        'PESSOAL': 'bg-indigo-100 text-indigo-800 border border-indigo-200',
+        'CONTABIL': 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+        'SOCIETARIO': 'bg-amber-100 text-amber-800 border border-amber-200',
+        'DIRETORIA': 'bg-sky-100 text-sky-800 border border-sky-200'
+    };
+
+    CA.DEPT_NAME_MAP = {
+        'DIRETORIA': 'Diretoria',
+        'SOCIETARIO': 'Societário',
+        'PESSOAL': 'Pessoal',
+        'FISCAL': 'Fiscal',
+        'CONTABIL': 'Contábil'
+    };
+
+    // UTILITÁRIOS DE FORMATAÇÃO E SEGURANÇA
+    CA.formatTime = function(timestamp) {
+        if (!timestamp) return '';
+        const d = new Date(typeof timestamp === 'number' ? timestamp * 1000 : timestamp);
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    };
+
+    CA.formatTimeAgo = function(timestamp) {
+        if (!timestamp) return '';
+        const date = new Date(typeof timestamp === 'number' ? timestamp * 1000 : timestamp);
+        const now = new Date();
+        const diffMs = now - date;
+        const diffMins = Math.floor(diffMs / 60000);
+        if (diffMins < 1) return 'Agora';
+        if (diffMins < 60) return `${diffMins}m`;
+        const diffHours = Math.floor(diffMins / 60);
+        if (diffHours < 24) return `${diffHours}h`;
+        return `${Math.floor(diffHours / 24)}d`;
+    };
+
+    CA.escapeHtml = function(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    };
+
+    CA.escapeAttr = function(str) {
+        if (!str) return '';
+        return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    };
+
+})(window.CentralAtendimento);

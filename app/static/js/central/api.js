@@ -1,0 +1,137 @@
+/**
+ * Central de Atendimento — Módulo de Cliente API REST (api.js)
+ */
+
+window.CentralAtendimento = window.CentralAtendimento || {};
+
+(function(CA) {
+    'use strict';
+
+    CA.api = {
+        async fetchConversations(area, statusFilter, query) {
+            const params = new URLSearchParams({
+                area: area || 'ALL',
+                status_filter: statusFilter || 'open',
+                query: query || ''
+            });
+            const res = await fetch(`/api/central/conversas?${params.toString()}`);
+            return await res.json();
+        },
+
+        async fetchMessages(accId, convId) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/mensagens`);
+            return await res.json();
+        },
+
+        async sendMessage(accId, convId, content, isPrivate) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/responder`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    content: content,
+                    is_private: isPrivate
+                })
+            });
+            return await res.json();
+        },
+
+        async toggleStatus(accId, convId, status) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            return await res.json();
+        },
+
+        async transferArea(accId, convId, targetArea) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/transferir`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_area: targetArea })
+            });
+            return await res.json();
+        },
+
+        async fetchAccountAgents(accId) {
+            const res = await fetch(`/api/central/agentes/${accId}`);
+            return await res.json();
+        },
+
+        async assignAgent(accId, convId, agentId) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/atribuir-agente`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ agent_id: agentId })
+            });
+            return await res.json();
+        },
+
+        async fetchClientRaioX(phone) {
+            const res = await fetch(`/api/central/cliente-info?phone=${encodeURIComponent(phone || '')}`);
+            return await res.json();
+        },
+
+        async fetchQuickReplies() {
+            const res = await fetch('/api/central/respostas-rapidas');
+            return await res.json();
+        },
+
+        async saveQuickReply(payload, id = null) {
+            const url = id ? `/api/central/respostas-rapidas/${id}` : '/api/central/respostas-rapidas';
+            const method = id ? 'PUT' : 'POST';
+            const res = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        },
+
+        async deleteQuickReply(id) {
+            const res = await fetch(`/api/central/respostas-rapidas/${id}`, { method: 'DELETE' });
+            return await res.json();
+        },
+
+        async fetchTemplates(accIdOrArea) {
+            const res = await fetch(`/api/central/templates/${accIdOrArea}`);
+            return await res.json();
+        },
+
+        async fetchContacts() {
+            const res = await fetch('/api/central/contatos');
+            return await res.json();
+        },
+
+        async saveContact(payload, id = null) {
+            const url = id ? `/api/central/contatos/${id}` : '/api/central/contatos';
+            const method = id ? 'PUT' : 'POST';
+            const res = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        },
+
+        async deleteContact(id) {
+            const res = await fetch(`/api/central/contatos/${id}`, { method: 'DELETE' });
+            return await res.json();
+        },
+
+        async importChatwootContacts() {
+            const res = await fetch('/api/central/contatos/importar-chatwoot', { method: 'POST' });
+            return await res.json();
+        },
+
+        async startOutboundConversation(payload) {
+            const res = await fetch('/api/central/iniciar-conversa', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        }
+    };
+
+})(window.CentralAtendimento);
