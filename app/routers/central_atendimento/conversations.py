@@ -35,67 +35,109 @@ async def listar_conversas(
     all_conversations = []
     statuses_to_fetch = [status_filter] if status_filter not in ("open", "all") else (["open", "pending"] if status_filter == "open" else ["all"])
 
-    for area_key, acc_id in target_accounts.items():
-        try:
-            seen_ids = set()
-            for st_param in statuses_to_fetch:
+    import asyncio
+
+    async def _fetch_account_convs(area_key: str, acc_id: int):
+        convs = []
+        seen_ids = set()
+        for st_param in statuses_to_fetch:
+            try:
                 resp = await chatwoot_service._request("GET", f"conversations?status={st_param}", account_id=acc_id)
-                if resp and "data" in resp and resp["data"].get("payload"):
-                    payload_convs = resp["data"]["payload"]
-                    for conv in payload_convs:
-                        conv_id = conv.get("id")
-                        if conv_id in seen_ids:
+                if not resp:
+                    continue
+
+                if isinstance(resp, dict):
+                    if "data" in resp and isinstance(resp["data"], dict):
+                        payload_convs = resp["data"].get("payload") or []
+                    else:
+                        payload_convs = resp.get("payload") or []
+                elif isinstance(resp, list):
+                    payload_convs = resp
+                else:
+                    payload_convs = []
+
+                for conv in payload_convs:
+                    if not isinstance(conv, dict):
+                        continue
+                    conv_id = conv.get("id")
+                    if not conv_id or conv_id in seen_ids:
+                        continue
+                    seen_ids.add(conv_id)
+
+                    c_status = conv.get("status")
+                    if status_filter == "open" and c_status not in ("open", "pending"):
+                        continue
+                    elif status_filter != "all" and status_filter != "open" and c_status != status_filter:
+                        continue
+
+                    meta = conv.get("meta", {})
+                    sender = meta.get("sender", {})
+                    sender_name = sender.get("name") or "Cliente WhatsApp"
+                    sender_phone = sender.get("phone_number") or ""
+                    
+                    if query and query.strip():
+                        q = query.strip().lower()
+                        n = sender_name.lower()
+                        p = sender_phone.lower()
+                        if q not in n and q not in p:
                             continue
-                        seen_ids.add(conv_id)
 
-                        c_status = conv.get("status")
-                        if status_filter == "open" and c_status not in ("open", "pending"):
-                            continue
-                        elif status_filter != "all" and status_filter != "open" and c_status != status_filter:
-                            continue
+                    last_msg_content = ""
+                    last_msg_time = conv.get("last_activity_at") or conv.get("timestamp") or 0
+                    messages = conv.get("messages", [])
+                    if messages:
+                        last_m = messages[-1]
+                        last_msg_content = last_m.get("content") or ""
 
-                        meta = conv.get("meta", {})
-                        sender = meta.get("sender", {})
-                        sender_name = sender.get("name") or "Cliente WhatsApp"
-                        sender_phone = sender.get("phone_number") or ""
-                        
-                        if query and query.strip():
-                            q = query.strip().lower()
-                            n = sender_name.lower()
-                            p = sender_phone.lower()
-                            if q not in n and q not in p:
-                                continue
+                    convs.append({
+                        "id": conv.get("id"),
+                        "uuid": conv.get("uuid"),
+                        "account_id": acc_id,
+                        "inbox_id": conv.get("inbox_id"),
+                        "area_key": area_key,
+                        "area_nome": MAPA_NOMES_AREAS.get(area_key, area_key.capitalize()),
+                        "status": c_status,
+                        "unread_count": conv.get("unread_count", 0),
+                        "can_reply": conv.get("can_reply", True),
+                        "created_at": conv.get("created_at"),
+                        "last_activity_at": last_msg_time,
+                        "client_name": sender_name,
+                        "client_phone": sender_phone,
+                        "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
+                        "client_email": sender.get("email"),
+                        "contact_id": sender.get("id"),
+                        "last_message": last_msg_content,
+                        "labels": conv.get("labels", []),
+                        "assignee": conv.get("meta", {}).get("assignee") or conv.get("assignee")
+                    })
+            except Exception as e:
+                logger.error(f"[CENTRAL API] Erro ao carregar conversas conta {acc_id} ({area_key}): {e}")
+        return area_key, convs
 
-                        last_msg_content = ""
-                        last_msg_time = conv.get("last_activity_at") or conv.get("timestamp") or 0
-                        messages = conv.get("messages", [])
-                        if messages:
-                            last_m = messages[-1]
-                            last_msg_content = last_m.get("content") or ""
+    async def _fetch_account_count(area_key: str, acc_id: int):
+        try:
+            resp_c = await chatwoot_service._request("GET", "conversations?status=open", account_id=acc_id)
+            if not resp_c:
+                return area_key, 0
+            if isinstance(resp_c, dict):
+                if "data" in resp_c and isinstance(resp_c["data"], dict):
+                    payload = resp_c["data"].get("payload") or []
+                else:
+                    payload = resp_c.get("payload") or []
+            elif isinstance(resp_c, list):
+                payload = resp_c
+            else:
+                payload = []
+            return area_key, len(payload)
+        except Exception:
+            return area_key, 0
 
-                        all_conversations.append({
-                            "id": conv.get("id"),
-                            "uuid": conv.get("uuid"),
-                            "account_id": acc_id,
-                            "inbox_id": conv.get("inbox_id"),
-                            "area_key": area_key,
-                            "area_nome": MAPA_NOMES_AREAS.get(area_key, area_key.capitalize()),
-                            "status": c_status,
-                            "unread_count": conv.get("unread_count", 0),
-                            "can_reply": conv.get("can_reply", True),
-                            "created_at": conv.get("created_at"),
-                            "last_activity_at": last_msg_time,
-                            "client_name": sender_name,
-                            "client_phone": sender_phone,
-                            "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
-                            "client_email": sender.get("email"),
-                            "contact_id": sender.get("id"),
-                            "last_message": last_msg_content,
-                            "labels": conv.get("labels", []),
-                            "assignee": conv.get("meta", {}).get("assignee") or conv.get("assignee")
-                        })
-        except Exception as e:
-            logger.error(f"[CENTRAL API] Erro ao listar conversas da conta {acc_id} ({area_key}): {e}")
+    # Busca em paralelo para performance máxima
+    conv_results = await asyncio.gather(
+        *[_fetch_account_convs(area_key, acc_id) for area_key, acc_id in target_accounts.items()]
+    )
+    for _, convs in conv_results:
+        all_conversations.extend(convs)
 
     all_conversations.sort(key=lambda x: x.get("last_activity_at") or 0, reverse=True)
 
@@ -103,15 +145,12 @@ async def listar_conversas(
     for k in contas_permitidas.keys():
         counts_per_area[k] = 0
 
-    for area_key, acc_id in contas_permitidas.items():
-        try:
-            resp_c = await chatwoot_service._request("GET", "conversations?status=open", account_id=acc_id)
-            if resp_c and "data" in resp_c and resp_c["data"].get("payload"):
-                cnt = len(resp_c["data"]["payload"])
-                counts_per_area[area_key] = cnt
-                counts_per_area["ALL"] += cnt
-        except Exception:
-            pass
+    count_results = await asyncio.gather(
+        *[_fetch_account_count(area_key, acc_id) for area_key, acc_id in contas_permitidas.items()]
+    )
+    for area_key, count in count_results:
+        counts_per_area[area_key] = count
+        counts_per_area["ALL"] += count
 
     areas_permitidas = [
         {

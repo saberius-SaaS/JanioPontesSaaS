@@ -499,9 +499,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!state.activeConversation || state.isDashboardView) {
                     renderDashboardGrid(state.currentConversationsList);
                 }
+            } else {
+                renderConversationsError(data?.detail || 'Erro ao carregar atendimentos.');
             }
         } catch (err) {
             console.error('Erro ao carregar conversas:', err);
+            renderConversationsError('Falha de conexão com a Central de Atendimento.');
+        }
+    }
+
+    function renderConversationsError(msg) {
+        if (convListContainer) {
+            convListContainer.innerHTML = `
+                <div class="p-6 text-center text-slate-500 text-xs">
+                    <p class="font-bold text-amber-600 mb-1">⚠️ ${escapeHtml(msg)}</p>
+                    <button onclick="window.location.reload()" class="mt-2 px-3 py-1 bg-indigo-600 text-white rounded text-[11px] font-semibold hover:bg-indigo-700 transition">
+                        Atualizar Página
+                    </button>
+                </div>
+            `;
         }
     }
 

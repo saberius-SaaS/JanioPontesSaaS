@@ -154,7 +154,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         async loadConversations() {
             try {
                 const data = await CA.api.fetchConversations(CA.state.currentArea, CA.state.currentStatus, CA.state.searchQuery);
-                if (data.status === 'success') {
+                if (data && data.status === 'success') {
                     CA.state.userName = data.user_name || 'Atendente';
                     const attendantNameDisplay = document.getElementById('attendant-name-display');
                     if (attendantNameDisplay) attendantNameDisplay.innerText = CA.state.userName;
@@ -167,9 +167,26 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     if (!CA.state.activeConversation || CA.state.isDashboardView) {
                         this.renderDashboardGrid(CA.state.currentConversationsList);
                     }
+                } else {
+                    this.renderConversationsError(data?.detail || 'Erro ao carregar lista de atendimentos.');
                 }
             } catch (err) {
                 console.error('Erro ao carregar conversas:', err);
+                this.renderConversationsError('Não foi possível conectar à Central. Verifique a conexão.');
+            }
+        },
+
+        renderConversationsError(msg) {
+            const convListContainer = document.getElementById('conversations-list-container');
+            if (convListContainer) {
+                convListContainer.innerHTML = `
+                    <div class="p-6 text-center text-slate-500 text-xs">
+                        <p class="font-bold text-amber-600 mb-1">⚠️ ${CA.escapeHtml(msg)}</p>
+                        <button onclick="if(window.CentralAtendimento && window.CentralAtendimento.conversations) window.CentralAtendimento.conversations.loadConversations()" class="mt-2 px-3 py-1 bg-indigo-600 text-white rounded text-[11px] font-semibold hover:bg-indigo-700 transition">
+                            Tentar Novamente
+                        </button>
+                    </div>
+                `;
             }
         },
 
