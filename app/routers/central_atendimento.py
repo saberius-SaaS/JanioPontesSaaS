@@ -598,17 +598,19 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
     """
     sucesso = await chatwoot_service.toggle_conversation_status(conversation_id, status=payload.status, account_id=account_id)
     if sucesso:
-        if payload.status == "resolved" and account_id != settings.CHATWOOT_ACCOUNT_ID:
-            from app.routers.webhook import sincronizar_encerramento_de_conversa
-            conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
-            if conv_details:
-                mock_payload = {
-                    "event": "conversation_status_changed",
-                    "account": {"id": account_id},
-                    "conversation": conv_details.get("payload", conv_details),
-                    "status": "resolved"
-                }
-                await sincronizar_encerramento_de_conversa(mock_payload)
+        if payload.status == "resolved":
+            await chatwoot_service.add_conversation_labels(conversation_id, [], account_id=account_id)
+            if account_id != settings.CHATWOOT_ACCOUNT_ID:
+                from app.routers.webhook import sincronizar_encerramento_de_conversa
+                conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                if conv_details:
+                    mock_payload = {
+                        "event": "conversation_status_changed",
+                        "account": {"id": account_id},
+                        "conversation": conv_details.get("payload", conv_details),
+                        "status": "resolved"
+                    }
+                    await sincronizar_encerramento_de_conversa(mock_payload)
         return {"status": "success", "new_status": payload.status}
         
     raise HTTPException(status_code=500, detail="Falha ao alterar status da conversa no Chatwoot")
