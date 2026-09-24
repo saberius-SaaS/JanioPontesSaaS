@@ -657,41 +657,6 @@ async def listar_templates_meta(account_id: str):
             "category": "UTILITY",
             "language": "pt_BR",
             "body": "Olá, {{1}}! Tudo bem? Aqui é da Janio Pontes Contabilidade. Estamos atualizando nosso WhatsApp para facilitar o atendimento e o envio de documentos. Por favor, responda com um 'OK' para confirmarmos este número como seu canal oficial de suporte."
-        },
-        {
-            "name": "entrega_documento",
-            "label": "📄 Entrega de Documento / Certidão no Portal",
-            "category": "UTILITY",
-            "language": "pt_BR",
-            "body": "Olá, *{{1}}*! 👋 Informamos que o documento *{{2}}* está disponível para consulta no seu Portal do Cliente. Acesse pelo botão abaixo para visualizar e baixar. *Janio Pontes Contabilidade*"
-        },
-        {
-            "name": "vencimento_impostos",
-            "label": "⚠️ Lembrete de Vencimento de Impostos",
-            "category": "UTILITY",
-            "language": "pt_BR",
-            "body": "Prezado cliente {{1}}. Comunicamos que o documento de arrecadação fiscal enviado anteriormente possui vencimento programado para a data de hoje. Solicitamos a verificação para evitar a incidência de encargos operacionais. Atenciosamente, Janio Pontes Contabilidade."
-        },
-        {
-            "name": "automatico_protocolos",
-            "label": "📋 Notificação de Documentos/Protocolos Pendentes",
-            "category": "UTILITY",
-            "language": "pt_BR",
-            "body": "Prezado cliente {{1}}. A Janio Pontes Contabilidade informa que você possui {{2}} novo(s) documento(s) pendente(s) de leitura no seu portal. Verifique seu e-mail para conferir. Em caso de dúvidas, responda esta mensagem."
-        },
-        {
-            "name": "customer_satisfaction_survey_1_4",
-            "label": "✅ Encerramento de Atendimento",
-            "category": "UTILITY",
-            "language": "pt_BR",
-            "body": "Agradecemos o seu contato! Esta conversa foi encerrada. Se precisar de algo mais, basta nos enviar uma nova mensagem por aqui."
-        },
-        {
-            "name": "customer_satisfaction_survey_1_3",
-            "label": "⭐ Pesquisa de Qualidade e Avaliação",
-            "category": "UTILITY",
-            "language": "pt_BR",
-            "body": "Prezado Cliente, chamado encerrado. Para o controle de nossa qualidade, avalie este atendimento."
         }
     ]
     return {"status": "success", "templates": templates_oficiais}

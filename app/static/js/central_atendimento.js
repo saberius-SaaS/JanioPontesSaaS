@@ -49,7 +49,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnQuickPopover = document.getElementById('btn-quick-replies-popover');
     const quickDropdown = document.getElementById('quick-replies-dropdown');
     const quickItemsContainer = document.getElementById('quick-replies-items-container');
-    const btnOpenTemplates = document.getElementById('btn-open-meta-templates');
 
     // ELEMENTOS DASHBOARD CENTRAL
     const dashboardContainer = document.getElementById('chat-dashboard-container');
