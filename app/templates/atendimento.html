@@ -202,10 +202,10 @@
         <!-- TABS DE MODULOS: RESPOSTA PUBLICA VS NOTA PRIVADA -->
         <div class="flex items-center justify-between mb-2.5">
           <div class="flex space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
-            <button id="composer-mode-public" class="px-3 py-1 text-xs font-bold rounded-lg bg-emerald-600 text-white transition flex items-center gap-1 shadow-xs">
+            <button id="composer-mode-public" type="button" class="px-3 py-1 text-xs font-bold rounded-lg bg-emerald-600 text-white transition flex items-center gap-1 shadow-xs">
               <span>💬 Mensagem Pública (WhatsApp)</span>
             </button>
-            <button id="composer-mode-private" class="px-3 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1">
+            <button id="composer-mode-private" type="button" class="px-3 py-1 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center gap-1">
               <span>🔒 Nota Privada (Equipe)</span>
             </button>
           </div>
@@ -215,7 +215,7 @@
             
             <!-- SELECTOR DE RESPOSTAS RAPIDAS (POPOVER DROPDOWN) -->
             <div class="relative">
-              <button id="btn-quick-replies-popover" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/80 rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs">
+              <button id="btn-quick-replies-popover" type="button" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/80 rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs">
                 <span>⚡ Resposta Rápida</span>
               </button>
               <div id="quick-replies-dropdown" class="hidden absolute right-0 bottom-8 w-64 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2 z-50 max-h-60 overflow-y-auto custom-scrollbar">
@@ -223,6 +223,7 @@
                 <div id="quick-replies-items-container" class="space-y-1">
                   <!-- Renderizado via JS -->
                 </div>
+              </div>
             </div>
           </div>
         </div>

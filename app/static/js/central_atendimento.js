@@ -73,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalQuickList = document.getElementById('modal-quick-replies-list');
 
     const modalMetaTemplates = document.getElementById('modal-meta-templates');
+    const btnOpenTemplates = document.getElementById('btn-open-templates');
     const btnCloseTemplatesModal = document.getElementById('btn-close-templates-modal');
     const metaTemplatesList = document.getElementById('meta-templates-list');
 
@@ -105,48 +106,54 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function bindEvents() {
         // Filtros de status
-        statusFilterOpenBtn.addEventListener('click', () => setStatusFilter('open'));
-        statusFilterResolvedBtn.addEventListener('click', () => setStatusFilter('resolved'));
+        if (statusFilterOpenBtn) statusFilterOpenBtn.addEventListener('click', () => setStatusFilter('open'));
+        if (statusFilterResolvedBtn) statusFilterResolvedBtn.addEventListener('click', () => setStatusFilter('resolved'));
 
         // Busca
         let searchTimeout;
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(() => {
-                state.searchQuery = e.target.value;
-                loadConversations();
-            }, 300);
-        });
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    state.searchQuery = e.target.value;
+                    loadConversations();
+                }, 300);
+            });
+        }
 
         // Botao atualizar
-        refreshBtn.addEventListener('click', () => {
-            loadConversations();
-            if (state.activeConversation) {
-                loadMessages(state.activeConversation.account_id, state.activeConversation.id);
-            }
-        });
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', () => {
+                loadConversations();
+                if (state.activeConversation) {
+                    loadMessages(state.activeConversation.account_id, state.activeConversation.id);
+                }
+            });
+        }
 
         // Modos Publico vs Nota Privada
-        composerModePublicBtn.addEventListener('click', () => setComposerMode(false));
-        composerModePrivateBtn.addEventListener('click', () => setComposerMode(true));
+        if (composerModePublicBtn) composerModePublicBtn.addEventListener('click', () => setComposerMode(false));
+        if (composerModePrivateBtn) composerModePrivateBtn.addEventListener('click', () => setComposerMode(true));
 
         // Envio de mensagem (Submit e Enter)
-        sendForm.addEventListener('submit', handleSendMessage);
+        if (sendForm) sendForm.addEventListener('submit', handleSendMessage);
         
-        messageInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                expandQuickRepliesInInput();
-                handleSendMessage(e);
-            }
-        });
+        if (messageInput) {
+            messageInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    expandQuickRepliesInInput();
+                    handleSendMessage(e);
+                }
+            });
 
-        messageInput.addEventListener('input', () => {
-            expandQuickRepliesInInput();
-        });
+            messageInput.addEventListener('input', () => {
+                expandQuickRepliesInInput();
+            });
+        }
 
         // Resolução / Reabertura
-        toggleResolveBtn.addEventListener('click', handleToggleResolve);
+        if (toggleResolveBtn) toggleResolveBtn.addEventListener('click', handleToggleResolve);
 
         // Transferência de departamento
         document.querySelectorAll('.btn-transfer-target').forEach(btn => {
@@ -157,36 +164,50 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // Popover de respostas rápidas no composer
-        btnQuickPopover.addEventListener('click', (e) => {
-            e.stopPropagation();
-            quickDropdown.classList.toggle('hidden');
-        });
+        if (btnQuickPopover) {
+            btnQuickPopover.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (quickDropdown) quickDropdown.classList.toggle('hidden');
+            });
+        }
         document.addEventListener('click', (e) => {
-            if (!quickDropdown.contains(e.target) && e.target !== btnQuickPopover) {
+            if (quickDropdown && btnQuickPopover && !quickDropdown.contains(e.target) && e.target !== btnQuickPopover) {
                 quickDropdown.classList.add('hidden');
             }
         });
 
         // Modal de gerenciamento de respostas rápidas
-        btnManageQuickReplies.addEventListener('click', () => {
-            modalQuickReplies.classList.remove('hidden');
-            modalQuickReplies.classList.add('flex');
-            renderQuickRepliesModal();
-        });
-        btnCloseQuickModal.addEventListener('click', () => {
-            modalQuickReplies.classList.add('hidden');
-            modalQuickReplies.classList.remove('flex');
-            resetQuickReplyForm();
-        });
-        formQuickReply.addEventListener('submit', handleSaveQuickReply);
-        btnCancelQrEdit.addEventListener('click', resetQuickReplyForm);
+        if (btnManageQuickReplies) {
+            btnManageQuickReplies.addEventListener('click', () => {
+                if (modalQuickReplies) {
+                    modalQuickReplies.classList.remove('hidden');
+                    modalQuickReplies.classList.add('flex');
+                }
+                renderQuickRepliesModal();
+            });
+        }
+        if (btnCloseQuickModal) {
+            btnCloseQuickModal.addEventListener('click', () => {
+                if (modalQuickReplies) {
+                    modalQuickReplies.classList.add('hidden');
+                    modalQuickReplies.classList.remove('flex');
+                }
+                resetQuickReplyForm();
+            });
+        }
+        if (formQuickReply) formQuickReply.addEventListener('submit', handleSaveQuickReply);
+        if (btnCancelQrEdit) btnCancelQrEdit.addEventListener('click', resetQuickReplyForm);
 
         // Modal de templates Meta
-        btnOpenTemplates.addEventListener('click', openMetaTemplatesModal);
-        btnCloseTemplatesModal.addEventListener('click', () => {
-            modalMetaTemplates.classList.add('hidden');
-            modalMetaTemplates.classList.remove('flex');
-        });
+        if (btnOpenTemplates) btnOpenTemplates.addEventListener('click', openMetaTemplatesModal);
+        if (btnCloseTemplatesModal) {
+            btnCloseTemplatesModal.addEventListener('click', () => {
+                if (modalMetaTemplates) {
+                    modalMetaTemplates.classList.add('hidden');
+                    modalMetaTemplates.classList.remove('flex');
+                }
+            });
+        }
 
         // Modal de Gestão Unificada de Contatos
         if (btnManageContacts) {
