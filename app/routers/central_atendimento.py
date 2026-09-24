@@ -550,18 +550,25 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int):
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/responder")
-async def responder_conversa(account_id: int, conversation_id: int, payload: ResponderRequest):
+async def responder_conversa(account_id: int, conversation_id: int, payload: ResponderRequest, request: Request, db: Session = Depends(get_db)):
     """
-    Envia uma mensagem pública (WhatsApp) ou Nota Privada interna.
+    Envia uma mensagem pública (WhatsApp) ou Nota Privada interna vinculando ao atendente logado no SaaS.
     """
     if not payload.content or not payload.content.strip():
         raise HTTPException(status_code=400, detail="Conteúdo da mensagem não pode ser vazio")
+
+    user = _obter_usuario_atual(request, db)
+    agent_id = None
+    if user and user.email:
+        agent_id = await chatwoot_service.get_agent_by_email(user.email, account_id=account_id)
 
     msg_data = {
         "content": payload.content.strip(),
         "message_type": "outgoing",
         "private": payload.is_private
     }
+    if agent_id:
+        msg_data["user_id"] = agent_id
 
     result = await chatwoot_service._request(
         method="POST",
@@ -571,6 +578,8 @@ async def responder_conversa(account_id: int, conversation_id: int, payload: Res
     )
 
     if result and result.get("id"):
+        if not payload.is_private and agent_id:
+            await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
         return {"status": "success", "message_id": result.get("id"), "private": payload.is_private}
     
     raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot")
@@ -948,7 +957,9 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
         template_name=data.template_name,
         phone_number=phone_target,
         template_params=params_envio,
-        agent_email=user.email if user else None
+        agent_email=user.email if user else None,
+        account_id=target_account,
+        inbox_id=target_inbox
     )
 
     if not enviado:
