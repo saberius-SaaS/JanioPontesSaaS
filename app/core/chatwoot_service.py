@@ -339,8 +339,11 @@ class ChatwootService:
         template_params: list = None, 
         button_params: list = None, 
         agent_email: Optional[str] = None,
+        agent_name: Optional[str] = None,
         account_id: Optional[int] = None,
-        inbox_id: Optional[int] = None
+        inbox_id: Optional[int] = None,
+        contact_id: Optional[int] = None,
+        conversation_id: Optional[int] = None
     ) -> bool:
         """
         Busca/cria contato e conversa, depois envia um template aprovado do WhatsApp.
@@ -355,6 +358,11 @@ class ChatwootService:
         if agent_email:
             agent_id = await self.get_agent_by_email(agent_email, account_id=target_account)
 
+        sender_display_name = agent_name or (agent_email.split("@")[0].title() if agent_email else "Atendente")
+
+        c_id = contact_id
+        conv_id = conversation_id
+
         if phone_number:
             sucesso_meta = await self.send_template_via_meta(
                 phone_number=phone_number,
@@ -367,38 +375,45 @@ class ChatwootService:
             )
             if sucesso_meta:
                 # Registra a mensagem no Chatwoot para visibilidade dos atendentes
-                contact_id = await self.get_or_create_contact(name, email, phone_number, account_id=target_account, inbox_id=target_inbox)
-                if contact_id:
-                    conversation_id = await self.get_or_create_conversation(contact_id, account_id=target_account, inbox_id=target_inbox)
-                    if conversation_id:
-                        # Atribuir ao agente no Chatwoot
-                        await self.assign_to_default_agent(conversation_id, agent_email=agent_email, account_id=target_account)
-                        await self.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=target_account)
+                if not c_id:
+                    c_id = await self.get_or_create_contact(name, email, phone_number, account_id=target_account, inbox_id=target_inbox)
+                if c_id and not conv_id:
+                    conv_id = await self.get_or_create_conversation(c_id, account_id=target_account, inbox_id=target_inbox)
+                
+                if conv_id:
+                    # Atribuir ao agente no Chatwoot
+                    await self.assign_to_default_agent(conv_id, agent_email=agent_email, account_id=target_account)
+                    await self.add_conversation_labels(conv_id, ["sistema", "proativo"], account_id=target_account)
 
-                        preview = f"📱 [WhatsApp Enviado]\nTemplate: {template_name}"
-                        if template_params:
-                            preview += f"\nParâmetros: {', '.join(str(p) for p in template_params)}"
-                        
-                        post_msg = {
-                            "content": preview,
-                            "message_type": "outgoing",
-                            "private": False
+                    preview = f"📱 [WhatsApp Enviado]\nTemplate: {template_name}"
+                    if template_params:
+                        preview += f"\nParâmetros: {', '.join(str(p) for p in template_params)}"
+                    
+                    post_msg = {
+                        "content": preview,
+                        "message_type": "outgoing",
+                        "private": False,
+                        "content_attributes": {
+                            "sender_name": sender_display_name
                         }
-                        if agent_id:
-                            post_msg["user_id"] = agent_id
+                    }
+                    if agent_id:
+                        post_msg["user_id"] = agent_id
 
-                        await self._request("POST", f"conversations/{conversation_id}/messages", post_msg, account_id=target_account)
+                    await self._request("POST", f"conversations/{conv_id}/messages", post_msg, account_id=target_account)
                 return True
 
         # Templates sem botão ou sem disparo Meta direto: usar Chatwoot normalmente
-        contact_id = await self.get_or_create_contact(name, email, phone_number, account_id=target_account, inbox_id=target_inbox)
-        if not contact_id:
+        if not c_id:
+            c_id = await self.get_or_create_contact(name, email, phone_number, account_id=target_account, inbox_id=target_inbox)
+        if not c_id:
             logger.error(f"Falha ao obter/criar contato no Chatwoot para: {email}")
             return False
             
-        conversation_id = await self.get_or_create_conversation(contact_id, account_id=target_account, inbox_id=target_inbox)
-        if not conversation_id:
-            logger.error(f"Falha ao obter/criar conversa no Chatwoot para contato ID: {contact_id}")
+        if not conv_id:
+            conv_id = await self.get_or_create_conversation(c_id, account_id=target_account, inbox_id=target_inbox)
+        if not conv_id:
+            logger.error(f"Falha ao obter/criar conversa no Chatwoot para contato ID: {c_id}")
             return False
 
         processed_params = {}
@@ -413,7 +428,9 @@ class ChatwootService:
         msg_data = {
             "content": preview_text,
             "message_type": "template",
-            "content_attributes": {},
+            "content_attributes": {
+                "sender_name": sender_display_name
+            },
             "template_params": {
                 "name": template_name,
                 "language": "pt_BR",

@@ -96,11 +96,15 @@ def test_iniciar_conversa_outbound(db_session_mock):
     # Testar início de conversa com template válido
     with patch("app.core.chatwoot_service.chatwoot_service.get_or_create_contact", new_callable=AsyncMock) as mock_ct, \
          patch("app.core.chatwoot_service.chatwoot_service.get_or_create_conversation", new_callable=AsyncMock) as mock_conv, \
-         patch("app.core.chatwoot_service.chatwoot_service.send_template_notification", new_callable=AsyncMock) as mock_send:
+         patch("app.core.chatwoot_service.chatwoot_service.send_template_notification", new_callable=AsyncMock) as mock_send, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
 
         mock_ct.return_value = 1234
         mock_conv.return_value = 5678
         mock_send.return_value = True
+        mock_assign.return_value = True
+        mock_labels.return_value = True
 
         payload = {
             "area": "COMERCIAL",

@@ -470,7 +470,7 @@ async def listar_conversas(
                             "contact_id": sender.get("id"),
                             "last_message": last_msg_content,
                             "labels": conv.get("labels", []),
-                            "assignee": conv.get("assignee")
+                            "assignee": conv.get("meta", {}).get("assignee") or conv.get("assignee")
                         })
         except Exception as e:
             logger.error(f"[CENTRAL API] Erro ao listar conversas da conta {acc_id} ({area_key}): {e}")
@@ -529,6 +529,8 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int):
         for msg in sorted(messages_list, key=lambda m: m.get("id", 0)):
             sender_info = msg.get("sender") or {}
             sender_type = msg.get("sender_type") or ("User" if msg.get("message_type") == 1 else "Contact")
+            content_attrs = msg.get("content_attributes") or {}
+            custom_sender_name = content_attrs.get("sender_name")
             
             formatted_messages.append({
                 "id": msg.get("id"),
@@ -537,10 +539,10 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int):
                 "private": msg.get("private", False),
                 "created_at": msg.get("created_at"),
                 "status": msg.get("status"),
-                "content_attributes": msg.get("content_attributes", {}),
+                "content_attributes": content_attrs,
                 "sender": {
                     "id": sender_info.get("id"),
-                    "name": sender_info.get("name") or ("Atendente" if msg.get("message_type") == 1 else "Cliente"),
+                    "name": custom_sender_name or sender_info.get("name") or ("Atendente" if msg.get("message_type") == 1 else "Cliente"),
                     "avatar": sender_info.get("avatar_url") or sender_info.get("thumbnail") or "",
                     "type": sender_type
                 }
@@ -565,7 +567,10 @@ async def responder_conversa(account_id: int, conversation_id: int, payload: Res
     msg_data = {
         "content": payload.content.strip(),
         "message_type": "outgoing",
-        "private": payload.is_private
+        "private": payload.is_private,
+        "content_attributes": {
+            "sender_name": user.nome if user else "Atendente"
+        }
     }
     if agent_id:
         msg_data["user_id"] = agent_id
@@ -980,6 +985,7 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
         phone_number=phone_target,
         template_params=params_envio,
         agent_email=user.email if user else None,
+        agent_name=user.nome if user else None,
         account_id=target_account,
         inbox_id=target_inbox
     )
