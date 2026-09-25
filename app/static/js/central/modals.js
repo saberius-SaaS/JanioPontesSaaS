@@ -259,6 +259,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     if (prefillData.nome && ctNomeInput) ctNomeInput.value = prefillData.nome;
                     if (prefillData.telefone && ctTelefoneInput) ctTelefoneInput.value = prefillData.telefone;
                 }
+            } else {
+                this.resetContactForm();
             }
         },
 
@@ -266,7 +268,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const ctClienteIdInput = document.getElementById('ct-cliente-id-input');
             if (!ctClienteIdInput) return;
             try {
-                const data = await CA.api.fetchClientRaioX('test_list');
+                const data = await CA.api.fetchClientsList();
                 const clients = data.clientes_disponiveis || [];
                 let html = '<option value="">-- Sem Vínculo (Avulso) --</option>';
                 clients.forEach(c => {

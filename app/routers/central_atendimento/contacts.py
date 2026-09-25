@@ -75,6 +75,12 @@ def criar_contato(
         raise HTTPException(status_code=400, detail="Número de telefone inválido")
 
     c_id = payload.cliente_id if (payload.cliente_id and payload.cliente_id.strip()) else None
+    if c_id:
+        try:
+            import uuid
+            c_id = uuid.UUID(str(c_id))
+        except Exception:
+            pass
 
     novo_contato = Contato(
         nome=payload.nome.strip(),
@@ -169,17 +175,40 @@ def deletar_contato(
     return {"status": "success", "message": "Contato excluído com sucesso"}
 
 
+@router.get("/clientes-lista")
+def listar_clientes_simplificados(db: Session = Depends(get_db)):
+    """
+    Retorna a lista simplificada de todas as empresas clientes ativas para dropdowns de vinculação.
+    """
+    clientes_todos = db.query(Cliente).filter(Cliente.status == "ATIVO").order_by(Cliente.cliente.asc()).all()
+    lista = [{"id": str(cl.id), "nome": cl.cliente, "cnpj": cl.cnpj or ""} for cl in clientes_todos]
+    return {"status": "success", "clientes_disponiveis": lista}
+
+
 @router.get("/cliente-info")
 async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depends(get_db)):
     """
     Busca no banco PostgreSQL a resolução de contato/cliente pelo telefone.
     """
-    if not phone:
-        return {"status": "not_found", "message": "Telefone não informado"}
+    clientes_todos = db.query(Cliente).filter(Cliente.status == "ATIVO").order_by(Cliente.cliente.asc()).all()
+    lista_clientes_simplificada = [
+        {"id": str(cl.id), "nome": cl.cliente, "cnpj": cl.cnpj or ""} for cl in clientes_todos
+    ]
+
+    if not phone or phone == "test_list":
+        return {
+            "status": "not_found",
+            "message": "Lista de clientes disponibilizada",
+            "clientes_disponiveis": lista_clientes_simplificada
+        }
 
     digits_phone = re.sub(r'[^0-9]', '', phone)
     if not digits_phone:
-        return {"status": "not_found", "message": "Telefone inválido"}
+        return {
+            "status": "not_found",
+            "message": "Telefone inválido",
+            "clientes_disponiveis": lista_clientes_simplificada
+        }
 
     contatos = db.query(Contato).all()
     target_contato = None
@@ -226,12 +255,12 @@ async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depend
                 "cliente_id": str(target_contato.cliente_id) if target_contato.cliente_id else None,
                 "observacoes": target_contato.observacoes or ""
             },
-            "cliente": cliente_payload
+            "cliente": cliente_payload,
+            "clientes_disponiveis": lista_clientes_simplificada
         }
 
-    clientes = db.query(Cliente).filter(Cliente.status == "ATIVO").all()
     target_cliente = None
-    for c in clientes:
+    for c in clientes_todos:
         if c.telefone:
             c_digits = re.sub(r'[^0-9]', '', c.telefone)
             if c_digits and (c_digits == digits_phone or c_digits.endswith(digits_phone[-8:]) or digits_phone.endswith(c_digits[-8:])):
@@ -257,12 +286,9 @@ async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depend
                 "setor_pessoal": target_cliente.pessoal or "Padrão",
                 "setor_contabil": target_cliente.contabil or "Padrão",
                 "setor_societario": target_cliente.societario or "Padrão",
-            }
+            },
+            "clientes_disponiveis": lista_clientes_simplificada
         }
-
-    lista_clientes_simplificada = [
-        {"id": str(cl.id), "nome": cl.cliente, "cnpj": cl.cnpj or ""} for cl in clientes[:100]
-    ]
 
     return {
         "status": "not_found",

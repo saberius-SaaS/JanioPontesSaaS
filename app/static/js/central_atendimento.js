@@ -1376,7 +1376,10 @@ document.addEventListener('DOMContentLoaded', () => {
     async function populateClientsDropdown() {
         if (!ctClienteIdInput) return;
         try {
-            const res = await fetch('/api/central/cliente-info?phone=test_list');
+            let res = await fetch('/api/central/clientes-lista');
+            if (!res.ok) {
+                res = await fetch('/api/central/cliente-info?phone=test_list');
+            }
             const data = await res.json();
             const clients = data.clientes_disponiveis || [];
             let html = '<option value="">-- Sem Vínculo (Avulso) --</option>';

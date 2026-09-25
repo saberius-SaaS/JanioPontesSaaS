@@ -81,6 +81,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return await res.json();
         },
 
+        async fetchClientsList() {
+            const res = await fetch('/api/central/clientes-lista');
+            if (res.ok) {
+                return await res.json();
+            }
+            return await this.fetchClientRaioX('test_list');
+        },
+
         async fetchClientRaioX(phone) {
             const res = await fetch(`/api/central/cliente-info?phone=${encodeURIComponent(phone || '')}`);
             return await res.json();
