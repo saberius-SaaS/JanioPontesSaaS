@@ -7,7 +7,7 @@ from app.main import app
 from app.models.contato import Contato
 from app.models.usuario import Usuario
 from app.models.tenant import Tenant
-from app.models.base import gerar_uuid
+from app.models.base import Base, gerar_uuid
 
 client = TestClient(app)
 
@@ -17,14 +17,19 @@ def db_session_mock():
     from app.database import SessionLocal
     db = SessionLocal()
     try:
-        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+        if db.bind.dialect.name == "postgresql":
+            try:
+                db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+            except Exception:
+                pass
+        Base.metadata.create_all(bind=db.get_bind())
         
         # Buscar tenant existente ou criar um tenant válido
         tenant = db.query(Tenant).first()
         if not tenant:
             tenant = Tenant(
                 id=gerar_uuid(),
-                nome="Tenant Teste Import",
+                razao_social="Tenant Teste Import",
                 cnpj="11222333000199",
                 ativo=True
             )

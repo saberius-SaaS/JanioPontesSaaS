@@ -26,7 +26,24 @@ if DB_HOST.startswith("/cloudsql"):
 else:
     DATABASE_URL = f"postgresql://{DB_USER}:{encoded_password}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
-engine = create_engine(DATABASE_URL, echo=False, pool_pre_ping=True, connect_args={"options": "-c timezone=America/Sao_Paulo"})
+if os.getenv("TESTING") == "true":
+    from sqlalchemy.pool import NullPool
+    engine = create_engine(
+        DATABASE_URL,
+        echo=False,
+        poolclass=NullPool,
+        connect_args={"options": "-c timezone=America/Sao_Paulo"}
+    )
+else:
+    engine = create_engine(
+        DATABASE_URL,
+        echo=False,
+        pool_pre_ping=True,
+        pool_size=10,
+        max_overflow=20,
+        pool_recycle=1800,
+        connect_args={"options": "-c timezone=America/Sao_Paulo"}
+    )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -48,6 +65,9 @@ def set_tenant_on_begin(session, transaction, connection):
     Reaplica as configurações de RLS a cada nova transação do banco.
     Resolve o problema de perda de contexto (SET LOCAL) após um db.commit().
     """
+    if connection.dialect.name != "postgresql":
+        return
+
     tenant_id = session.info.get("tenant_id")
     bypass_rls = session.info.get("bypass_rls")
     

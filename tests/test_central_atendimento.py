@@ -7,21 +7,22 @@ from app.main import app
 from app.database import get_db, engine
 from app.models.usuario import Usuario
 from app.models.resposta_rapida import RespostaRapida
-from app.models.base import gerar_uuid
+from app.models.base import Base, gerar_uuid
 
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def setup_dummy_user():
-    """Garante que existe ao menos um usuário ativo e a tabela respostas_rapidas no banco."""
+    """Garante que existe ao menos um usuário ativo e as tabelas necessárias no banco."""
     db = next(get_db())
     try:
-        try:
-            db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-            RespostaRapida.__table__.create(engine, checkfirst=True)
-        except Exception:
-            pass
+        if db.bind.dialect.name == "postgresql":
+            try:
+                db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+            except Exception:
+                pass
+        Base.metadata.create_all(bind=db.get_bind())
 
         user = db.query(Usuario).filter(Usuario.ativo == True).first()
         if not user:

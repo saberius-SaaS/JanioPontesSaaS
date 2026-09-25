@@ -264,6 +264,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 const timeAgo = CA.formatTimeAgo(c.last_activity_at);
                 const initial = (c.client_name || '?').charAt(0).toUpperCase();
 
+                const assigneeName = (c.assignee && c.assignee.name) ? c.assignee.name : (c.auto_assigned ? CA.state.userName : null);
+                const assigneeBadge = assigneeName
+                    ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 truncate max-w-[110px]" title="Atribuído a ${CA.escapeHtml(assigneeName)}">👤 ${CA.escapeHtml(assigneeName)}</span>`
+                    : `<span class="px-1.5 py-0.5 text-[9px] font-medium rounded bg-slate-100 text-slate-500 border border-slate-200 shrink-0">👤 Livre</span>`;
+
                 html += `
                     <div 
                         data-id="${c.id}" 
@@ -282,11 +287,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <span class="text-[10px] text-slate-400 font-mono">${timeAgo}</span>
                                 </div>
                                 <p class="text-[11px] text-slate-500 truncate mt-0.5">${CA.escapeHtml(c.last_message || 'Sem mensagens')}</p>
-                                <div class="flex items-center space-x-1.5 mt-1.5">
-                                    <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-slate-100 text-slate-600 border border-slate-200">
+                                <div class="flex items-center space-x-1.5 mt-1.5 flex-wrap gap-y-1">
+                                    ${assigneeBadge}
+                                    <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
                                         ${c.area_nome}
                                     </span>
-                                    ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white">${c.unread_count}</span>` : ''}
+                                    ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white shrink-0">${c.unread_count}</span>` : ''}
                                 </div>
                             </div>
                         </div>

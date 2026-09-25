@@ -453,8 +453,12 @@ class ChatwootService:
         Lista agentes da conta e encontra o ID correspondente ao e-mail ou nome (case-insensitive).
         Fallback para o primeiro agente da conta para garantir atribuição.
         """
-        agents = await self._request("GET", "agents", account_id=account_id)
-        if not agents or not isinstance(agents, list):
+        res = await self._request("GET", "agents", account_id=account_id)
+        if not res:
+            return None
+
+        agents = res.get("payload", res) if isinstance(res, dict) else res
+        if not isinstance(agents, list):
             return None
 
         target_email = (email or "").strip().lower()
@@ -464,21 +468,23 @@ class ChatwootService:
         # 1. Tentar por e-mail exato
         if target_email:
             for agent in agents:
-                a_email = (agent.get("email") or "").strip().lower()
-                if a_email == target_email:
-                    return agent.get("id")
+                if isinstance(agent, dict):
+                    a_email = (agent.get("email") or "").strip().lower()
+                    if a_email == target_email:
+                        return agent.get("id")
 
         # 2. Tentar por nome do usuário ou prefixo do e-mail
         for agent in agents:
-            a_name = (agent.get("name") or "").strip().lower()
-            a_email = (agent.get("email") or "").strip().lower()
-            if target_name and (target_name in a_name or a_name in target_name):
-                return agent.get("id")
-            if email_prefix and (email_prefix in a_name or email_prefix in a_email):
-                return agent.get("id")
+            if isinstance(agent, dict):
+                a_name = (agent.get("name") or "").strip().lower()
+                a_email = (agent.get("email") or "").strip().lower()
+                if target_name and (target_name in a_name or a_name in target_name):
+                    return agent.get("id")
+                if email_prefix and (email_prefix in a_name or email_prefix in a_email):
+                    return agent.get("id")
 
         # 3. Fallback: Retorna o primeiro agente cadastrado na conta
-        if len(agents) > 0:
+        if len(agents) > 0 and isinstance(agents[0], dict):
             return agents[0].get("id")
 
         return None
@@ -528,40 +534,40 @@ class ChatwootService:
         ou o primeiro agente disponível e atribui a conversa.
         Isso move a conversa para 'open' e impede o Agent Bot de interceptá-la.
         """
-        agents = await self._request("GET", "agents", account_id=account_id)
-        if not agents or not isinstance(agents, list):
+        res = await self._request("GET", "agents", account_id=account_id)
+        if not res:
             logger.warning("Nenhum agente encontrado para atribuição.")
             return await self.toggle_conversation_status(conversation_id, "open", account_id=account_id)
-            
+
+        agents = res.get("payload", res) if isinstance(res, dict) else res
+        if not isinstance(agents, list):
+            return await self.toggle_conversation_status(conversation_id, "open", account_id=account_id)
+
         emails_to_try = []
         if agent_email:
             emails_to_try.append(agent_email)
         emails_to_try.append("janiopontes@janiopontes.com.br")
-        
+
         agent_id = None
         for email in emails_to_try:
             target_email = email.strip().lower()
             target_name = target_email.split('@')[0]
             for agent in agents:
-                a_email = (agent.get("email") or "").strip().lower()
-                a_name = (agent.get("name") or "").strip().lower()
-                if a_email == target_email or target_name in a_name or a_name in target_name:
-                    agent_id = agent.get("id")
-                    break
+                if isinstance(agent, dict):
+                    a_email = (agent.get("email") or "").strip().lower()
+                    a_name = (agent.get("name") or "").strip().lower()
+                    if a_email == target_email or target_name in a_name or a_name in target_name:
+                        agent_id = agent.get("id")
+                        break
             if agent_id:
                 break
-                
-        if not agent_id and len(agents) > 0:
+
+        if not agent_id and len(agents) > 0 and isinstance(agents[0], dict):
             agent_id = agents[0].get("id")
-            
+
         if agent_id:
-            logger.info(f"Atribuindo conversa {conversation_id} ao agente ID {agent_id} (Conta {account_id})")
-            result = await self._request("PUT", f"conversations/{conversation_id}", {
-                "assignee_id": agent_id,
-                "status": "open"
-            }, account_id=account_id)
-            return bool(result and result.get("id"))
-            
+            return await self.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
+
         return await self.toggle_conversation_status(conversation_id, "open", account_id=account_id)
 
     async def add_conversation_labels(self, conversation_id: int, labels: list[str], account_id: Optional[int] = None) -> bool:

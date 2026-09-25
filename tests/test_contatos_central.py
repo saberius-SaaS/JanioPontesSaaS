@@ -7,7 +7,7 @@ from app.database import get_db, engine
 from app.models.usuario import Usuario
 from app.models.cliente import Cliente
 from app.models.contato import Contato
-from app.models.base import gerar_uuid
+from app.models.base import Base, gerar_uuid
 
 client = TestClient(app)
 
@@ -17,12 +17,12 @@ def setup_dummy_user_and_tables():
     """Garante que existem as tabelas necessárias e RLS desativado para os testes."""
     db = next(get_db())
     try:
-        try:
-            db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-            Contato.__table__.create(engine, checkfirst=True)
-            Cliente.__table__.create(engine, checkfirst=True)
-        except Exception:
-            pass
+        if db.bind.dialect.name == "postgresql":
+            try:
+                db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+            except Exception:
+                pass
+        Base.metadata.create_all(bind=db.get_bind())
 
         user = db.query(Usuario).filter(Usuario.ativo == True).first()
         if not user:
