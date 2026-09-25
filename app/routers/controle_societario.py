@@ -97,7 +97,7 @@ async def create_societario(
         try:
             dt_venc = datetime.datetime.strptime(vencimento.strip(), '%Y-%m-%d').date()
         except ValueError:
-            return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Data inválida.', 'error');}else{alert('Data inválida');}</script>")
+            return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Data inválida.', 'error');}</script>")
 
     arquivo_url = None
     if arquivo and arquivo.filename:
@@ -142,7 +142,7 @@ async def create_societario(
             ).first()
             
             if doc_existente:
-                return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Já existe um documento com este nome para o cliente selecionado.', 'error'); setTimeout(() => window.location.reload(), 1500);}else{alert('Já existe um documento com este nome.'); window.location.reload();}</script>")
+                return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Já existe um documento com este nome para o cliente selecionado.', 'error'); setTimeout(() => window.location.reload(), 1500);}</script>")
 
             novo_doc = Model(
                 tenant_id=current_user.tenant_id,
@@ -165,7 +165,7 @@ async def create_societario(
             query_dup = query_dup.filter(Model.vencimento == dt_venc)
             
         if query_dup.first():
-            return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Já existe um documento com este prazo para o cliente selecionado.', 'error'); setTimeout(() => window.location.reload(), 1500);}else{alert('Já existe um documento cadastrado.'); window.location.reload();}</script>")
+            return HTMLResponse("<script>if(typeof showToast === 'function'){showToast('Erro', 'Já existe um documento com este prazo para o cliente selecionado.', 'error'); setTimeout(() => window.location.reload(), 1500);}</script>")
 
         novo_doc = Model(
             tenant_id=current_user.tenant_id,

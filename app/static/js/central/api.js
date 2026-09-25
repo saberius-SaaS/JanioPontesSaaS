@@ -23,16 +23,30 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return await res.json();
         },
 
-        async sendMessage(accId, convId, content, isPrivate) {
-            const res = await fetch(`/api/central/conversas/${accId}/${convId}/responder`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    content: content,
-                    is_private: isPrivate
-                })
-            });
-            return await res.json();
+        async sendMessage(accId, convId, content, isPrivate, files = []) {
+            if (files && files.length > 0) {
+                const formData = new FormData();
+                formData.append('content', content || '');
+                formData.append('is_private', isPrivate ? 'true' : 'false');
+                files.forEach(file => {
+                    formData.append('files', file);
+                });
+                const res = await fetch(`/api/central/conversas/${accId}/${convId}/responder`, {
+                    method: 'POST',
+                    body: formData
+                });
+                return await res.json();
+            } else {
+                const res = await fetch(`/api/central/conversas/${accId}/${convId}/responder`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        content: content,
+                        is_private: isPrivate
+                    })
+                });
+                return await res.json();
+            }
         },
 
         async toggleStatus(accId, convId, status) {

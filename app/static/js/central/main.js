@@ -107,6 +107,30 @@ document.addEventListener('DOMContentLoaded', () => {
         if (sendForm) {
             sendForm.addEventListener('submit', (e) => CA.chat.handleSendMessage(e));
         }
+
+        // Anexo de arquivos e imagens no composer
+        const btnTriggerFileSelect = document.getElementById('btn-trigger-file-select');
+        const chatFileInput = document.getElementById('chat-file-input');
+        const btnClearAttachments = document.getElementById('btn-clear-attachments');
+
+        if (btnTriggerFileSelect && chatFileInput) {
+            btnTriggerFileSelect.addEventListener('click', () => chatFileInput.click());
+        }
+
+        if (chatFileInput) {
+            chatFileInput.addEventListener('change', (e) => {
+                if (CA.chat && e.target.files) {
+                    CA.chat.addFiles(e.target.files);
+                    chatFileInput.value = '';
+                }
+            });
+        }
+
+        if (btnClearAttachments) {
+            btnClearAttachments.addEventListener('click', () => {
+                if (CA.chat) CA.chat.clearFiles();
+            });
+        }
         
         if (messageInput) {
             messageInput.addEventListener('keydown', (e) => {

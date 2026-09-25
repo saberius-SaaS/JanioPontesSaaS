@@ -36,6 +36,7 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int):
                 "created_at": msg.get("created_at"),
                 "status": msg.get("status"),
                 "content_attributes": content_attrs,
+                "attachments": msg.get("attachments") or [],
                 "sender": {
                     "id": sender_info.get("id"),
                     "name": custom_sender_name or sender_info.get("name") or ("Atendente" if msg.get("message_type") == 1 else "Cliente"),
@@ -48,12 +49,37 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int):
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/responder")
-async def responder_conversa(account_id: int, conversation_id: int, payload: ResponderRequest, request: Request, db: Session = Depends(get_db)):
+async def responder_conversa(account_id: int, conversation_id: int, request: Request, db: Session = Depends(get_db)):
     """
-    Envia uma mensagem pública (WhatsApp) ou Nota Privada interna vinculando ao atendente logado no SaaS.
+    Envia uma mensagem pública (WhatsApp) ou Nota Privada interna vinculando ao atendente logado no SaaS,
+    suportando envio de texto e/ou múltiplos arquivos/imagens anexados.
     """
-    if not payload.content or not payload.content.strip():
-        raise HTTPException(status_code=400, detail="Conteúdo da mensagem não pode ser vazio")
+    content_type = request.headers.get("content-type", "")
+    content = ""
+    is_private = False
+    files_payload = []
+
+    if content_type.startswith("multipart/form-data"):
+        form = await request.form()
+        content = str(form.get("content") or "").strip()
+        is_private_raw = form.get("is_private") or form.get("private")
+        is_private = str(is_private_raw).lower() in ("true", "1", "yes", "on")
+
+        for key, value in form.multi_items():
+            if key in ("files", "files[]", "attachments", "attachments[]") and hasattr(value, "filename") and value.filename:
+                file_bytes = await value.read()
+                mime = value.content_type or "application/octet-stream"
+                files_payload.append((value.filename, file_bytes, mime))
+    else:
+        try:
+            payload = await request.json()
+            content = str(payload.get("content") or "").strip()
+            is_private = bool(payload.get("is_private", False))
+        except Exception:
+            raise HTTPException(status_code=400, detail="Formato de requisição inválido")
+
+    if not content and not files_payload:
+        raise HTTPException(status_code=400, detail="A mensagem deve conter texto ou pelo menos um arquivo/imagem anexado")
 
     user = _obter_usuario_atual(request, db)
     agent_id = await chatwoot_service.get_agent_by_email(
@@ -62,28 +88,22 @@ async def responder_conversa(account_id: int, conversation_id: int, payload: Res
         account_id=account_id
     )
 
-    msg_data = {
-        "content": payload.content.strip(),
-        "message_type": "outgoing",
-        "private": payload.is_private,
-        "content_attributes": {
-            "sender_name": user.nome if user else "Atendente"
-        }
-    }
-    if agent_id:
-        msg_data["user_id"] = agent_id
+    sender_name = user.nome if user else "Atendente"
 
-    result = await chatwoot_service._request(
-        method="POST",
-        endpoint=f"conversations/{conversation_id}/messages",
-        data=msg_data,
-        account_id=account_id
+    result = await chatwoot_service.send_message_with_attachments(
+        conversation_id=conversation_id,
+        content=content,
+        is_private=is_private,
+        agent_id=agent_id,
+        account_id=account_id,
+        sender_name=sender_name,
+        files=files_payload
     )
 
     if result and result.get("id"):
-        if not payload.is_private and agent_id:
+        if not is_private and agent_id:
             await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
-        return {"status": "success", "message_id": result.get("id"), "private": payload.is_private}
+        return {"status": "success", "message_id": result.get("id"), "private": is_private}
     
     raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot")
 

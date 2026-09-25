@@ -77,6 +77,72 @@ class ChatwootService:
                 logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
                 return None
 
+    async def send_message_with_attachments(
+        self,
+        conversation_id: int,
+        content: str = "",
+        is_private: bool = False,
+        agent_id: Optional[int] = None,
+        account_id: Optional[int] = None,
+        sender_name: Optional[str] = None,
+        files: Optional[list] = None
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Envia mensagem pública ou privada para a conversa no Chatwoot com suporte a uploads de anexos/imagens.
+        """
+        if not self.api_token:
+            logger.warning("Chatwoot API Token não configurado. Ignorando chamada.")
+            return None
+
+        acc_id = account_id or self.account_id
+        url = f"{self.base_url}/api/v1/accounts/{acc_id}/conversations/{conversation_id}/messages"
+
+        headers = {
+            "api-access-token": self.api_token,
+            "Accept": "application/json"
+        }
+
+        form_data = {
+            "content": content or "",
+            "message_type": "outgoing",
+            "private": "true" if is_private else "false"
+        }
+        if agent_id:
+            form_data["user_id"] = str(agent_id)
+        if sender_name:
+            form_data["content_attributes[sender_name]"] = sender_name
+
+        files_payload = []
+        if files:
+            for item in files:
+                # item é tupla: (filename, bytes_content, content_type)
+                files_payload.append(("attachments[]", item))
+
+        async with httpx.AsyncClient() as client:
+            try:
+                if files_payload:
+                    response = await client.post(url, headers=headers, data=form_data, files=files_payload, timeout=30.0)
+                else:
+                    headers["Content-Type"] = "application/json"
+                    json_data = {
+                        "content": content or "",
+                        "message_type": "outgoing",
+                        "private": is_private,
+                        "content_attributes": {"sender_name": sender_name} if sender_name else {}
+                    }
+                    if agent_id:
+                        json_data["user_id"] = agent_id
+                    response = await client.post(url, headers=headers, json=json_data, timeout=15.0)
+
+                response.raise_for_status()
+                return response.json()
+            except httpx.HTTPStatusError as e:
+                logger.error(f"Erro HTTP na API do Chatwoot ao enviar anexo/mensagem ({url}): {e.response.status_code} - {e.response.text}")
+                return None
+            except Exception as e:
+                logger.error(f"Erro na API do Chatwoot ao enviar anexo/mensagem ({url}): {str(e)}")
+                return None
+
     async def get_or_create_contact(self, name: str, email: str, phone_number: Optional[str] = None, account_id: Optional[int] = None, inbox_id: Optional[int] = None) -> Optional[int]:
         """
         Busca um contato por telefone no Chatwoot (em uma conta específica) e retorna seu ID.

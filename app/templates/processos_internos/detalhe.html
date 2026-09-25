@@ -383,12 +383,21 @@ async function enviarEdicaoProcesso(event) {
         });
         const res = await response.json();
         if (res.success) {
-            window.location.reload();
+            if (typeof showToast === 'function') {
+                showToast('Sucesso', 'Processo editado com sucesso.', 'success');
+            }
+            setTimeout(() => {
+                window.location.reload();
+            }, 800);
         } else {
-            alert('Erro ao editar processo: ' + (res.detail || res.message));
+            if (typeof showToast === 'function') {
+                showToast('Erro', 'Erro ao editar processo: ' + (res.detail || res.message), 'error');
+            }
         }
     } catch (e) {
-        alert('Erro de conexão ao salvar edição do processo.');
+        if (typeof showToast === 'function') {
+            showToast('Erro', 'Erro de conexão ao salvar edição do processo.', 'error');
+        }
     }
 }
 
@@ -404,12 +413,21 @@ async function enviarAtuacao(event) {
         });
         const res = await response.json();
         if (res.success) {
-            window.location.reload();
+            if (typeof showToast === 'function') {
+                showToast('Sucesso', 'Atuação registrada com sucesso.', 'success');
+            }
+            setTimeout(() => {
+                window.location.reload();
+            }, 800);
         } else {
-            alert('Erro ao registrar atuação: ' + (res.detail || res.message));
+            if (typeof showToast === 'function') {
+                showToast('Erro', 'Erro ao registrar atuação: ' + (res.detail || res.message), 'error');
+            }
         }
     } catch (e) {
-        alert('Erro de conexão ao enviar a atuação.');
+        if (typeof showToast === 'function') {
+            showToast('Erro', 'Erro de conexão ao enviar a atuação.', 'error');
+        }
     }
 }
 </script>

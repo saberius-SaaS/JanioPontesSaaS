@@ -305,13 +305,21 @@ async function enviarNovoProcesso(event) {
         });
         const res = await response.json();
         if (res.success) {
-            alert('Processo criado com sucesso! Código: ' + res.codigo);
-            window.location.href = '/processos-internos/' + res.id;
+            if (typeof showToast === 'function') {
+                showToast('Sucesso', 'Processo criado com sucesso! Código: ' + res.codigo, 'success');
+            }
+            setTimeout(() => {
+                window.location.href = '/processos-internos/' + res.id;
+            }, 800);
         } else {
-            alert('Erro ao criar processo: ' + (res.detail || res.message));
+            if (typeof showToast === 'function') {
+                showToast('Erro', 'Erro ao criar processo: ' + (res.detail || res.message), 'error');
+            }
         }
     } catch (e) {
-        alert('Erro de conexão ao enviar o formulário.');
+        if (typeof showToast === 'function') {
+            showToast('Erro', 'Erro de conexão ao enviar o formulário.', 'error');
+        }
     }
 }
 </script>

@@ -98,6 +98,103 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
         },
 
+        stagedFiles: [],
+
+        addFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+            for (let i = 0; i < fileList.length; i++) {
+                this.stagedFiles.push(fileList[i]);
+            }
+            this.updateAttachmentPreview();
+        },
+
+        removeFile(index) {
+            if (index >= 0 && index < this.stagedFiles.length) {
+                this.stagedFiles.splice(index, 1);
+                this.updateAttachmentPreview();
+            }
+        },
+
+        clearFiles() {
+            this.stagedFiles = [];
+            const fileInput = document.getElementById('chat-file-input');
+            if (fileInput) fileInput.value = '';
+            this.updateAttachmentPreview();
+        },
+
+        updateAttachmentPreview() {
+            const container = document.getElementById('attachment-preview-container');
+            const list = document.getElementById('attachment-preview-list');
+            const countLabel = document.getElementById('attachment-count-label');
+            if (!container || !list) return;
+
+            if (this.stagedFiles.length === 0) {
+                container.classList.add('hidden');
+                list.innerHTML = '';
+                if (countLabel) countLabel.innerText = '0';
+                return;
+            }
+
+            container.classList.remove('hidden');
+            if (countLabel) countLabel.innerText = this.stagedFiles.length;
+
+            let html = '';
+            this.stagedFiles.forEach((file, idx) => {
+                const isImage = file.type.startsWith('image/');
+                const sizeKb = Math.round(file.size / 1024);
+
+                html += `
+                    <div class="flex items-center gap-1.5 bg-white border border-indigo-200 rounded-lg px-2.5 py-1 text-xs shadow-2xs">
+                        <span class="text-xs">${isImage ? '🖼️' : '📄'}</span>
+                        <span class="font-semibold text-slate-800 max-w-[140px] truncate">${CA.escapeHtml(file.name)}</span>
+                        <span class="text-[9px] text-slate-400 font-mono">(${sizeKb}KB)</span>
+                        <button type="button" onclick="CentralAtendimento.chat.removeFile(${idx})" class="ml-1 text-red-500 hover:text-red-700 font-bold text-xs hover:bg-red-50 rounded-full w-4 h-4 flex items-center justify-center transition">&times;</button>
+                    </div>
+                `;
+            });
+            list.innerHTML = html;
+        },
+
+        renderAttachmentsHTML(attachments) {
+            if (!attachments || !Array.isArray(attachments) || attachments.length === 0) return '';
+            let html = '<div class="mt-2 space-y-1.5 border-t border-slate-200/50 pt-1.5">';
+            attachments.forEach(att => {
+                const fileUrl = att.data_url || att.thumb_url || '';
+                const fileType = att.file_type || '';
+
+                if (fileType === 'image' || /\.(png|jpe?g|gif|webp|bmp|svg)/i.test(fileUrl)) {
+                    html += `
+                        <a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-slate-200/80 max-w-xs transition hover:opacity-95 my-1">
+                            <img src="${fileUrl}" alt="Imagem em anexo" class="max-h-56 w-full object-cover rounded-xl" />
+                        </a>
+                    `;
+                } else if (fileType === 'audio' || /\.(mp3|ogg|wav|m4a)/i.test(fileUrl)) {
+                    html += `
+                        <div class="my-1">
+                            <audio controls class="w-full h-8 text-xs" src="${fileUrl}"></audio>
+                        </div>
+                    `;
+                } else if (fileType === 'video' || /\.(mp4|webm|mov)/i.test(fileUrl)) {
+                    html += `
+                        <div class="my-1 overflow-hidden rounded-xl max-w-xs">
+                            <video controls class="max-h-56 w-full rounded-xl" src="${fileUrl}"></video>
+                        </div>
+                    `;
+                } else {
+                    const fileName = att.file_size ? `${Math.round(att.file_size / 1024)} KB` : 'Download';
+                    html += `
+                        <a href="${fileUrl}" target="_blank" download rel="noopener noreferrer" class="flex items-center gap-2 p-2 bg-slate-100/90 hover:bg-slate-200 text-slate-800 rounded-xl my-1 border border-slate-200/80 transition text-xs group">
+                            <span class="text-base shrink-0">📄</span>
+                            <span class="truncate font-semibold flex-1">Documento / Anexo</span>
+                            <span class="text-[10px] text-indigo-600 font-bold group-hover:underline">${fileName} ↗</span>
+                        </a>
+                    `;
+                }
+            });
+            html += '</div>';
+            return html;
+        },
+
         renderMessages(messages) {
             const messagesContainer = document.getElementById('chat-messages-container');
             if (!messagesContainer) return;
@@ -112,6 +209,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 const isPrivate = m.private;
                 const isOutgoing = m.message_type === 1; // 1 = outgoing
                 const createdTime = CA.formatTime(m.created_at);
+                const attHtml = this.renderAttachmentsHTML(m.attachments);
 
                 if (isPrivate) {
                     const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
@@ -122,7 +220,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <span>🔒 NOTA PRIVADA (Equipe) — ${CA.escapeHtml(senderName)}</span>
                                     <span class="font-mono text-amber-700/80">${createdTime}</span>
                                 </div>
-                                <div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>` : ''}
+                                ${attHtml}
                             </div>
                         </div>
                     `;
@@ -134,7 +233,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                 <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
                                     <span>👤 ${CA.escapeHtml(senderName)}</span>
                                 </div>
-                                <div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>` : ''}
+                                ${attHtml}
                                 <div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>
                             </div>
                         </div>
@@ -145,7 +245,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         <div class="flex justify-start my-1.5">
                             <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
                                 <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${CA.escapeHtml(senderName)}</div>
-                                <div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>` : ''}
+                                ${attHtml}
                                 <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
                             </div>
                         </div>
@@ -185,7 +286,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             this.expandQuickRepliesInInput();
             const content = messageInput.value.trim();
-            if (!content) return;
+            const filesToSend = [...this.stagedFiles];
+
+            if (!content && filesToSend.length === 0) return;
 
             CA.state.activeConversation.assignee = { name: CA.state.userName };
             CA.state.activeConversation.auto_assigned = true;
@@ -199,11 +302,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     CA.state.activeConversation.account_id,
                     CA.state.activeConversation.id,
                     content,
-                    CA.state.isPrivateNote
+                    CA.state.isPrivateNote,
+                    filesToSend
                 );
 
                 if (data.status === 'success') {
                     messageInput.value = '';
+                    this.clearFiles();
                     this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
                 } else {
                     if (typeof showToast === 'function') {

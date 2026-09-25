@@ -107,3 +107,29 @@ def test_listar_conversas_central(mock_req, client):
     assert data["status"] == "success"
     assert "conversations" in data
     assert "areas_permitidas" in data
+
+
+@patch("app.core.chatwoot_service.chatwoot_service.assign_to_agent_id", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock)
+def test_responder_conversa_com_anexo(mock_get_agent, mock_send, mock_assign, client):
+    mock_get_agent.return_value = 12
+    mock_send.return_value = {"id": 999}
+    mock_assign.return_value = True
+
+    files = [
+        ("files", ("comprovante.png", b"fake_png_data", "image/png"))
+    ]
+    data = {
+        "content": "Segue o comprovante solicitado.",
+        "is_private": "false"
+    }
+
+    response = client.post("/api/central/conversas/1/101/responder", data=data, files=files)
+    assert response.status_code == 200
+    res_data = response.json()
+    assert res_data["status"] == "success"
+    assert res_data["message_id"] == 999
+    assert mock_send.called
+    assert mock_assign.called
+
