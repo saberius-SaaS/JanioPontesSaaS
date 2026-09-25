@@ -9,13 +9,10 @@ from app.models.usuario import Usuario
 from app.models.tenant import Tenant
 from app.models.base import Base, gerar_uuid
 
-client = TestClient(app)
-
+# client é fornecido como fixture pelo conftest.py para garantir override do DB
 
 @pytest.fixture
-def db_session_mock():
-    from app.database import SessionLocal
-    db = SessionLocal()
+def db_session_mock(db):
     try:
         if db.bind.dialect.name == "postgresql":
             try:
@@ -54,10 +51,10 @@ def db_session_mock():
             
         yield db
     finally:
-        db.close()
+        pass
 
 
-def test_importar_contatos_chatwoot(db_session_mock):
+def test_importar_contatos_chatwoot(client, db_session_mock):
     mock_contacts = [
         {
             "id": 9901,
@@ -83,12 +80,13 @@ def test_importar_contatos_chatwoot(db_session_mock):
         assert data["criados"] >= 0
 
         # Verificar se os contatos foram inseridos no banco
+        db_session_mock.expire_all()
         ct1 = db_session_mock.query(Contato).filter(Contato.telefone == "+5534988887777").first()
         assert ct1 is not None
         assert ct1.nome == "Cliente Chatwoot Importado 1"
 
 
-def test_iniciar_conversa_outbound(db_session_mock):
+def test_iniciar_conversa_outbound(client, db_session_mock):
     # Testar validação: erro se não passar template_name
     response_no_template = client.post("/api/central/iniciar-conversa", json={
         "area": "COMERCIAL",

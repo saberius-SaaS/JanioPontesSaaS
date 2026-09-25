@@ -9,18 +9,156 @@
     padding: 0 !important;
     height: 100% !important;
   }
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 5px;
+
+  /* ═══ SCROLLBAR — LEFT PANEL (COOL TEAL) ═══ */
+  .scroll-left::-webkit-scrollbar { width: 4px; }
+  .scroll-left::-webkit-scrollbar-track { background: transparent; }
+  .scroll-left::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #5eead4 0%, #2dd4bf 100%); border-radius: 8px; }
+  .scroll-left::-webkit-scrollbar-thumb:hover { background: #14b8a6; }
+
+  /* ═══ SCROLLBAR — CENTER PANEL (NEUTRAL) ═══ */
+  .scroll-center::-webkit-scrollbar { width: 4px; }
+  .scroll-center::-webkit-scrollbar-track { background: transparent; }
+  .scroll-center::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+  .scroll-center::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+  /* ═══ SCROLLBAR — RIGHT PANEL (WARM GOLD) ═══ */
+  .scroll-right::-webkit-scrollbar { width: 4px; }
+  .scroll-right::-webkit-scrollbar-track { background: transparent; }
+  .scroll-right::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%); border-radius: 8px; }
+  .scroll-right::-webkit-scrollbar-thumb:hover { background: #d97706; }
+
+  /* ═══ FALLBACK custom-scrollbar (modals etc.) ═══ */
+  .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+  .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+  /* ═══ LEFT SIDEBAR — COOL TEAL CANVAS ═══ */
+  .sidebar-left {
+    background: linear-gradient(175deg, #f0fdfa 0%, #e6fffa 30%, #f0f9ff 70%, #f8fafc 100%);
+    border-right: 1px solid rgba(94, 234, 212, 0.25);
   }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
+  .sidebar-left-header {
+    background: linear-gradient(135deg, rgba(240,253,250,0.95) 0%, rgba(204,251,241,0.6) 100%);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(94, 234, 212, 0.2);
   }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 4px;
+  .sidebar-left-search {
+    background: linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(240,253,250,0.7) 100%);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(94, 234, 212, 0.15);
   }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+  .sidebar-left .dept-tabs-wrapper {
+    background: linear-gradient(135deg, rgba(204,251,241,0.3) 0%, rgba(240,253,250,0.5) 100%);
+    border-bottom: 1px solid rgba(94, 234, 212, 0.15);
+  }
+
+  /* ═══ RIGHT SIDEBAR — WARM GOLD CANVAS ═══ */
+  .sidebar-right {
+    background: linear-gradient(175deg, #fffbeb 0%, #fef3c7 25%, #fff7ed 60%, #fefce8 100%);
+    border-left: 1px solid rgba(251, 191, 36, 0.2);
+  }
+
+  /* ═══ CENTER — CLEAN NEUTRAL ═══ */
+  .panel-center {
+    background: #f8fafc;
+  }
+
+  /* ═══ CONVERSATION CARD — LEFT LIST ═══ */
+  .conv-card-enhanced {
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(6px);
+    border-left: 3px solid transparent;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .conv-card-enhanced:hover {
+    background: rgba(240, 253, 250, 0.85);
+    border-left-color: #2dd4bf;
+    box-shadow: 0 2px 8px rgba(45, 212, 191, 0.08);
+  }
+  .conv-card-enhanced.conv-active {
+    background: rgba(204, 251, 241, 0.45);
+    border-left-color: #0d9488;
+    box-shadow: 0 2px 12px rgba(13, 148, 136, 0.1);
+  }
+
+  /* ═══ DASHBOARD CARD — CENTER ═══ */
+  .dashboard-card-enhanced {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .dashboard-card-enhanced:hover {
+    border-color: #94a3b8;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    transform: translateY(-1px);
+  }
+
+  /* ═══ RAIO-X CARD — RIGHT ═══ */
+  .raiox-card {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(251, 191, 36, 0.15);
+  }
+
+  /* ═══ BADGE DEPARTAMENTO ACCENT STRIPE ═══ */
+  .dept-stripe-fiscal { border-left: 3px solid #0d9488; }
+  .dept-stripe-pessoal { border-left: 3px solid #6366f1; }
+  .dept-stripe-contabil { border-left: 3px solid #059669; }
+  .dept-stripe-societario { border-left: 3px solid #d97706; }
+  .dept-stripe-diretoria { border-left: 3px solid #0284c7; }
+
+  /* ═══ MICRO ANIMATION — FADE SLIDE IN ═══ */
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .animate-fade-in {
+    animation: fadeSlideUp 0.25s ease-out forwards;
+  }
+
+  /* ═══ LEFT PANEL ORNAMENT LINE ═══ */
+  .sidebar-left::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 2px; height: 100%;
+    background: linear-gradient(180deg, #5eead4 0%, transparent 40%, transparent 60%, #5eead4 100%);
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  /* ═══ RIGHT PANEL ORNAMENT LINE ═══ */
+  .sidebar-right::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 2px; height: 100%;
+    background: linear-gradient(180deg, #fbbf24 0%, transparent 40%, transparent 60%, #fbbf24 100%);
+    opacity: 0.25;
+    pointer-events: none;
+  }
+
+  /* ═══ STATUS PILL TOGGLE — LEFT PANEL ═══ */
+  .status-pill-wrapper {
+    background: linear-gradient(135deg, rgba(204,251,241,0.4) 0%, rgba(255,255,255,0.6) 100%);
+    border: 1px solid rgba(94, 234, 212, 0.2);
+  }
+  .status-pill-active {
+    background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%) !important;
+    color: white !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 8px rgba(13,148,136,0.25);
+  }
+
+  /* ═══ GLOW DOT (header) ═══ */
+  @keyframes softGlow {
+    0%, 100% { box-shadow: 0 0 4px rgba(52,211,153,0.5); }
+    50%      { box-shadow: 0 0 10px rgba(52,211,153,0.8); }
+  }
+  .glow-dot {
+    animation: softGlow 2.5s ease-in-out infinite;
   }
 </style>
 {% endblock %}
@@ -40,7 +178,7 @@
       <div class="min-w-0">
         <h1 class="text-xs sm:text-sm font-bold text-white tracking-wide truncate">Central de Atendimento Nativa</h1>
         <p class="text-[11px] text-indigo-200/80 flex items-center gap-1.5 truncate">
-          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 glow-dot shrink-0"></span>
           Conexão Multi-Departamento Ativa
         </p>
       </div>
@@ -69,53 +207,53 @@
   <!-- GRID PRINCIPAL DE 3 COLUNAS (SLATE LIGHT WORKSPACE) -->
   <div class="flex-1 flex overflow-hidden">
     
-    <!-- COLUNA 1: FILTROS E LISTA DE CONVERSAS -->
-    <aside class="w-80 border-r border-slate-200 bg-slate-50 flex flex-col shrink-0">
+    <!-- COLUNA 1: FILTROS E LISTA DE CONVERSAS (COOL TEAL CANVAS) -->
+    <aside class="sidebar-left w-80 flex flex-col shrink-0 relative">
       
       <!-- FILTRO DE STATUS -->
-      <div class="p-3 border-b border-slate-200 bg-white">
-        <div class="bg-slate-100 p-1 rounded-xl flex gap-1 border border-slate-200/80">
-          <button id="status-filter-open" class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow-sm transition">
+      <div class="sidebar-left-header p-3">
+        <div class="status-pill-wrapper p-1 rounded-xl flex gap-1">
+          <button id="status-filter-open" class="status-pill-active flex-1 py-1.5 text-xs rounded-lg transition">
             Abertos
           </button>
-          <button id="status-filter-resolved" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+          <button id="status-filter-resolved" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition">
             Resolvidos
           </button>
         </div>
       </div>
 
       <!-- NAV DE SETORES / DEPARTAMENTOS PERMITIDOS -->
-      <div id="departments-tab-container" class="p-2.5 border-b border-slate-200 bg-slate-100/70">
+      <div id="departments-tab-container" class="dept-tabs-wrapper p-2.5">
         <!-- Gerado dinamicamente via JS (Grid de 3 colunas) -->
       </div>
 
       <!-- CAMPO DE BUSCA -->
-      <div class="p-3 border-b border-slate-200 bg-white">
+      <div class="sidebar-left-search p-3">
         <div class="relative">
           <input 
             type="text" 
             id="search-conversation-input" 
             placeholder="Buscar por nome ou telefone..." 
-            class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 transition"
+            class="w-full pl-8 pr-3 py-1.5 text-xs bg-white/70 border border-teal-200/50 rounded-xl text-slate-800 placeholder-teal-400/60 focus:outline-none focus:border-teal-400 focus:bg-white focus:ring-2 focus:ring-teal-100 transition backdrop-blur-sm"
           />
-          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <svg class="w-3.5 h-3.5 text-teal-400/70 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
         </div>
       </div>
 
       <!-- CONTAINER DE LISTA DE CONVERSAS -->
-      <div id="conversations-list-container" class="flex-1 overflow-y-auto custom-scrollbar divide-y divide-slate-200/80 bg-slate-50">
-        <div class="p-6 text-center text-slate-400 text-xs flex flex-col items-center justify-center h-full">
-          <div class="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-2"></div>
+      <div id="conversations-list-container" class="flex-1 overflow-y-auto scroll-left">
+        <div class="p-6 text-center text-teal-500/70 text-xs flex flex-col items-center justify-center h-full">
+          <div class="w-6 h-6 border-2 border-teal-500 border-t-transparent rounded-full animate-spin mb-2"></div>
           Carregando atendimentos...
         </div>
       </div>
     </aside>
 
-    <!-- COLUNA 2: ÁREA DO CHAT ATIVO E COMPOSER -->
-    <main class="flex-1 bg-slate-100/60 flex flex-col relative overflow-hidden">
+    <!-- COLUNA 2: ÁREA DO CHAT ATIVO E COMPOSER (CLEAN NEUTRAL) -->
+    <main class="panel-center flex-1 flex flex-col relative overflow-hidden">
       
       <!-- DASHBOARD CENTRAL EM GRADE (QUANDO SEM CONVERSA ABERTA) -->
-      <div id="chat-dashboard-container" class="flex-1 overflow-y-auto p-5 custom-scrollbar space-y-4">
+      <div id="chat-dashboard-container" class="flex-1 overflow-y-auto p-5 scroll-center space-y-4">
         <!-- HEADER DO DASHBOARD DA ÁREA -->
         <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex items-center justify-between">
           <div class="flex items-center space-x-3">
@@ -204,7 +342,7 @@
       </div>
 
       <!-- STREAM DE MENSAGENS -->
-      <div id="chat-messages-container" class="hidden flex-1 overflow-y-auto p-4 space-y-3.5 custom-scrollbar bg-slate-100/60">
+      <div id="chat-messages-container" class="hidden flex-1 overflow-y-auto p-4 space-y-3.5 scroll-center bg-slate-50/40">
         <div class="flex items-center justify-center h-full text-slate-400 text-xs font-medium">
           Selecione um atendimento para visualizar o histórico de mensagens.
         </div>
@@ -262,11 +400,13 @@
 
     </main>
 
-    <!-- COLUNA 3: RAIO-X DO CLIENTE SAAS (SIDEBAR DIREITA) -->
-    <aside id="client-raiox-container" class="w-72 border-l border-slate-200 bg-white flex flex-col shrink-0 p-4 overflow-y-auto custom-scrollbar shadow-xs">
-      <div class="flex flex-col items-center justify-center h-full text-center text-slate-400 text-xs">
-        <svg class="w-10 h-10 mb-2 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
-        Selecione uma conversa para carregar o Raio-X do Cliente SaaS.
+    <!-- COLUNA 3: RAIO-X DO CLIENTE SAAS (WARM GOLD CANVAS) -->
+    <aside id="client-raiox-container" class="sidebar-right w-72 flex flex-col shrink-0 p-4 overflow-y-auto scroll-right relative">
+      <div class="flex flex-col items-center justify-center h-full text-center text-amber-600/50 text-xs">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-50 border border-amber-200/60 flex items-center justify-center mb-3 shadow-sm">
+          <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+        </div>
+        <p class="text-amber-700/60 font-medium">Selecione uma conversa para carregar o Raio-X do Cliente SaaS.</p>
       </div>
     </aside>
 

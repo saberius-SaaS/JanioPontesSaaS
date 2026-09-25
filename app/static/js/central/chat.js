@@ -287,15 +287,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                 raioxContainer.innerHTML = `
                     <div class="space-y-4 text-xs">
-                        <div class="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 text-center shadow-xs">
-                            <div class="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-700 flex items-center justify-center mx-auto mb-2 text-lg font-bold">⚠️</div>
-                            <h4 class="font-bold text-amber-950 text-xs">Contato Não Cadastrado</h4>
-                            <p class="text-[11px] text-amber-800 mt-1 font-mono">${currentPhone || '--'}</p>
+                        <div class="raiox-card rounded-2xl p-4 text-center shadow-xs">
+                            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-50 border border-amber-200/50 text-amber-500 flex items-center justify-center mx-auto mb-2 text-lg font-bold">⚠️</div>
+                            <h4 class="font-bold text-amber-900 text-xs">Contato Não Cadastrado</h4>
+                            <p class="text-[11px] text-amber-700/70 mt-1 font-mono">${currentPhone || '--'}</p>
                         </div>
 
-                        <div class="bg-white p-3.5 border border-slate-200 rounded-xl space-y-3 shadow-xs">
-                            <span class="text-[10px] font-bold text-slate-500 uppercase block tracking-wider">Ações Rápidas de Cadastro:</span>
-                            <button id="btn-quick-create-contact" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
+                        <div class="raiox-card p-3.5 rounded-xl space-y-3">
+                            <span class="text-[10px] font-bold text-amber-600/70 uppercase block tracking-wider">Ações Rápidas de Cadastro:</span>
+                            <button id="btn-quick-create-contact" class="w-full py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
                                 <span>➕ Cadastrar Novo Contato</span>
                             </button>
                         </div>
@@ -333,18 +333,18 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 };
 
                 html += `
-                    <div class="bg-gradient-to-br from-indigo-50/80 via-white to-slate-50 p-3.5 rounded-2xl border border-indigo-200/80 shadow-xs space-y-2">
-                        <div class="flex items-center justify-between border-b border-indigo-100 pb-2">
+                    <div class="raiox-card rounded-2xl p-3.5 space-y-2">
+                        <div class="flex items-center justify-between border-b border-amber-200/30 pb-2">
                             <div class="flex items-center space-x-2">
-                                <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
                                     ${(ct.nome || 'C').charAt(0).toUpperCase()}
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-slate-800 text-xs leading-tight">${CA.escapeHtml(ct.nome)}</h4>
-                                    <span class="text-[10px] text-indigo-600 font-semibold block">${CA.escapeHtml(ct.cargo_funcao)}</span>
+                                    <span class="text-[10px] text-amber-600 font-semibold block">${CA.escapeHtml(ct.cargo_funcao)}</span>
                                 </div>
                             </div>
-                            <button id="btn-edit-current-contact" data-ct-id="${ct.id}" class="text-slate-400 hover:text-indigo-600 p-1 transition" title="Editar Contato">✏️</button>
+                            <button id="btn-edit-current-contact" data-ct-id="${ct.id}" class="text-amber-400 hover:text-amber-600 p-1 transition" title="Editar Contato">✏️</button>
                         </div>
                         <div class="flex items-center justify-between pt-0.5">
                             <span class="text-[10px] text-slate-500 font-mono">${CA.escapeHtml(ct.telefone)}</span>
@@ -357,7 +357,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             if (c) {
                 html += `
                     <div class="text-center pb-3 border-b border-slate-200">
-                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-teal-500 text-white font-bold text-base flex items-center justify-center mx-auto mb-2 shadow-md">
+                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-500 text-white font-bold text-base flex items-center justify-center mx-auto mb-2 shadow-md">
                             ${(c.razao_social || 'C').charAt(0).toUpperCase()}
                         </div>
                         <h3 class="font-bold text-slate-800 leading-tight">${CA.escapeHtml(c.razao_social)}</h3>
@@ -367,7 +367,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         </span>
                     </div>
 
-                    <div class="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                    <div class="space-y-2.5 raiox-card p-3 rounded-xl">
                         <div>
                             <span class="text-[10px] font-bold text-slate-400 uppercase block">CNPJ / CPF</span>
                             <span class="text-slate-800 font-mono font-bold">${c.cnpj}</span>
@@ -382,7 +382,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         </div>
                         <div>
                             <span class="text-[10px] font-bold text-slate-400 uppercase block">Regime Tributário</span>
-                            <span class="px-2 py-0.5 text-[10px] rounded bg-indigo-50 text-indigo-700 border border-indigo-200 inline-block font-semibold mt-0.5">
+                            <span class="px-2 py-0.5 text-[10px] rounded bg-amber-50 text-amber-700 border border-amber-200 inline-block font-semibold mt-0.5">
                                 ${c.regime}
                             </span>
                         </div>
@@ -411,7 +411,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     </div>
 
                     <div class="pt-2 border-t border-slate-200 space-y-2">
-                        <a href="/clientes?id=${c.id}" target="_blank" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl border border-indigo-200 transition flex items-center justify-center gap-1 shadow-2xs">
+                        <a href="/clientes?id=${c.id}" target="_blank" class="w-full py-2 bg-gradient-to-r from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 text-amber-800 text-xs font-bold rounded-xl border border-amber-200/60 transition flex items-center justify-center gap-1 shadow-2xs">
                             <span>🔗 Abrir Ficha no SaaS</span>
                         </a>
                     </div>

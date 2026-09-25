@@ -116,11 +116,22 @@ def atualizar_contato(
     """
     Atualiza dados de um contato existente.
     """
-    ct = db.query(Contato).filter(Contato.id == id).first()
+    import uuid
+    try:
+        target_id = uuid.UUID(str(id))
+    except Exception:
+        target_id = id
+
+    ct = db.query(Contato).filter(Contato.id == target_id).first()
     if not ct:
         raise HTTPException(status_code=404, detail="Contato não encontrado")
 
     c_id = payload.cliente_id if (payload.cliente_id and payload.cliente_id.strip()) else None
+    if c_id:
+        try:
+            c_id = uuid.UUID(str(c_id))
+        except Exception:
+            pass
 
     ct.nome = payload.nome.strip()
     ct.telefone = payload.telefone.strip()
@@ -143,7 +154,13 @@ def deletar_contato(
     """
     Exclui um contato do sistema.
     """
-    ct = db.query(Contato).filter(Contato.id == id).first()
+    import uuid
+    try:
+        target_id = uuid.UUID(str(id))
+    except Exception:
+        target_id = id
+
+    ct = db.query(Contato).filter(Contato.id == target_id).first()
     if not ct:
         raise HTTPException(status_code=404, detail="Contato não encontrado")
 

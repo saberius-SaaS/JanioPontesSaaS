@@ -29,18 +29,18 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             if (convListContainer) {
                 convListContainer.querySelectorAll('.conv-card').forEach(card => {
-                    card.className = 'conv-card p-3 cursor-pointer hover:bg-slate-100 transition border-l-4 border-transparent bg-white';
+                    card.className = 'conv-card conv-card-enhanced p-3 cursor-pointer transition';
                 });
             }
 
             if (raioxContainer) {
                 raioxContainer.innerHTML = `
-                    <div class="flex flex-col items-center justify-center h-full text-center text-slate-400 text-xs p-4">
-                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-2 text-xl font-bold">
+                    <div class="flex flex-col items-center justify-center h-full text-center text-amber-600/50 text-xs p-4">
+                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-50 border border-amber-200/60 text-amber-400 flex items-center justify-center mx-auto mb-3 shadow-sm text-xl font-bold">
                             📊
                         </div>
-                        <p class="font-bold text-slate-700 text-xs mb-1">Painel do Departamento</p>
-                        <p class="text-[11px] text-slate-500">Selecione um atendimento na grade central ou na lista à esquerda para carregar a Ficha do Cliente.</p>
+                        <p class="font-bold text-amber-700/70 text-xs mb-1">Painel do Departamento</p>
+                        <p class="text-[11px] text-amber-600/50">Selecione um atendimento na grade central ou na lista à esquerda para carregar a Ficha do Cliente.</p>
                     </div>
                 `;
             }
@@ -199,15 +199,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             const isAllActive = CA.state.currentArea === 'ALL';
             const allBadgeStyle = totalCount > 0 
-                ? (isAllActive ? 'bg-white text-indigo-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
-                : 'bg-slate-200/80 text-slate-500';
+                ? (isAllActive ? 'bg-white text-teal-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
+                : 'bg-teal-100/50 text-teal-500';
 
-            let html = `
+                    let html = `
                 <div class="grid grid-cols-3 gap-1.5">
                     <button data-area="ALL" class="dept-tab px-1.5 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-between truncate ${
                         isAllActive 
-                            ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm' 
-                            : 'bg-white text-slate-600 border-slate-200 hover:text-indigo-600 hover:bg-slate-100'
+                            ? 'bg-gradient-to-r from-teal-600 to-teal-700 text-white border-teal-600 font-bold shadow-sm' 
+                            : 'bg-white/70 text-teal-800 border-teal-200/50 hover:text-teal-700 hover:bg-teal-50/50 backdrop-blur-sm'
                     }">
                         <span class="truncate">Todos</span>
                         <span class="ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${allBadgeStyle}">${totalCount}</span>
@@ -218,14 +218,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 const isActive = CA.state.currentArea === area.key;
                 const cCount = area.count || 0;
                 const badgeStyle = cCount > 0
-                    ? (isActive ? 'bg-white text-indigo-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
-                    : 'bg-slate-200/80 text-slate-500';
+                    ? (isActive ? 'bg-white text-teal-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
+                    : 'bg-teal-100/50 text-teal-500';
 
                 html += `
                     <button data-area="${area.key}" class="dept-tab px-1.5 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-between truncate ${
                         isActive 
-                            ? 'bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm' 
-                            : 'bg-white text-slate-600 border-slate-200 hover:text-indigo-600 hover:bg-slate-100'
+                            ? 'bg-gradient-to-r from-teal-600 to-teal-700 text-white border-teal-600 font-bold shadow-sm' 
+                            : 'bg-white/70 text-teal-800 border-teal-200/50 hover:text-teal-700 hover:bg-teal-50/50 backdrop-blur-sm'
                     }">
                         <span class="truncate">${area.nome}</span>
                         <span class="ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${badgeStyle}">${cCount}</span>
@@ -269,27 +269,36 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 truncate max-w-[110px]" title="Atribuído a ${CA.escapeHtml(assigneeName)}">👤 ${CA.escapeHtml(assigneeName)}</span>`
                     : `<span class="px-1.5 py-0.5 text-[9px] font-medium rounded bg-slate-100 text-slate-500 border border-slate-200 shrink-0">👤 Livre</span>`;
 
+                const deptStripe = {
+                    'FISCAL': 'dept-stripe-fiscal',
+                    'PESSOAL': 'dept-stripe-pessoal',
+                    'CONTABIL': 'dept-stripe-contabil',
+                    'SOCIETARIO': 'dept-stripe-societario',
+                    'DIRETORIA': 'dept-stripe-diretoria'
+                };
+                const stripeClass = deptStripe[c.area_key] || '';
+
                 html += `
                     <div 
                         data-id="${c.id}" 
                         data-acc="${c.account_id}" 
-                        class="conv-card p-3 cursor-pointer hover:bg-slate-100 transition border-l-4 ${
-                            isActive ? 'bg-indigo-50/80 border-indigo-600 shadow-sm' : 'border-transparent bg-white'
+                        class="conv-card conv-card-enhanced ${stripeClass} p-3 cursor-pointer transition ${
+                            isActive ? 'conv-active' : ''
                         }"
                     >
                         <div class="flex items-start space-x-3">
-                            <div class="w-8.5 h-8.5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 border border-indigo-200">
+                            <div class="w-8.5 h-8.5 rounded-full bg-gradient-to-br from-teal-100 to-teal-50 text-teal-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 border border-teal-200/60">
                                 ${initial}
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between">
                                     <h4 class="text-xs font-bold text-slate-800 truncate">${CA.escapeHtml(c.client_name)}</h4>
-                                    <span class="text-[10px] text-slate-400 font-mono">${timeAgo}</span>
+                                    <span class="text-[10px] text-teal-500/70 font-mono">${timeAgo}</span>
                                 </div>
                                 <p class="text-[11px] text-slate-500 truncate mt-0.5">${CA.escapeHtml(c.last_message || 'Sem mensagens')}</p>
                                 <div class="flex items-center space-x-1.5 mt-1.5 flex-wrap gap-y-1">
                                     ${assigneeBadge}
-                                    <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                    <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200/60 shrink-0">
                                         ${c.area_nome}
                                     </span>
                                     ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white shrink-0">${c.unread_count}</span>` : ''}
@@ -369,11 +378,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const statusFilterResolvedBtn = document.getElementById('status-filter-resolved');
 
             if (status === 'open') {
-                if (statusFilterOpenBtn) statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow-sm transition';
-                if (statusFilterResolvedBtn) statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+                if (statusFilterOpenBtn) statusFilterOpenBtn.className = 'status-pill-active flex-1 py-1.5 text-xs rounded-lg transition';
+                if (statusFilterResolvedBtn) statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition';
             } else {
-                if (statusFilterResolvedBtn) statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow-sm transition';
-                if (statusFilterOpenBtn) statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+                if (statusFilterResolvedBtn) statusFilterResolvedBtn.className = 'status-pill-active flex-1 py-1.5 text-xs rounded-lg transition';
+                if (statusFilterOpenBtn) statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition';
             }
             this.loadConversations();
         }

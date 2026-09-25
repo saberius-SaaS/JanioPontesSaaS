@@ -89,8 +89,14 @@ def atualizar_resposta_rapida(
     if not user:
         raise HTTPException(status_code=401, detail="Usuário não autenticado")
 
+    import uuid
+    try:
+        target_id = uuid.UUID(str(id))
+    except Exception:
+        target_id = id
+
     resp_obj = db.query(RespostaRapida).filter(
-        RespostaRapida.id == id,
+        RespostaRapida.id == target_id,
         RespostaRapida.usuario_id == user.id
     ).first()
 
@@ -122,8 +128,14 @@ def deletar_resposta_rapida(
     if not user:
         raise HTTPException(status_code=401, detail="Usuário não autenticado")
 
+    import uuid
+    try:
+        target_id = uuid.UUID(str(id))
+    except Exception:
+        target_id = id
+
     resp_obj = db.query(RespostaRapida).filter(
-        RespostaRapida.id == id,
+        RespostaRapida.id == target_id,
         RespostaRapida.usuario_id == user.id
     ).first()
 

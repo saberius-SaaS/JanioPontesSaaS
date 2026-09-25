@@ -9,13 +9,11 @@ from app.models.usuario import Usuario
 from app.models.resposta_rapida import RespostaRapida
 from app.models.base import Base, gerar_uuid
 
-client = TestClient(app)
-
+# client é fornecido como fixture pelo conftest.py
 
 @pytest.fixture(autouse=True)
-def setup_dummy_user():
+def setup_dummy_user(db):
     """Garante que existe ao menos um usuário ativo e as tabelas necessárias no banco."""
-    db = next(get_db())
     try:
         if db.bind.dialect.name == "postgresql":
             try:
@@ -39,10 +37,10 @@ def setup_dummy_user():
             db.refresh(user)
         yield user
     finally:
-        db.close()
+        pass
 
 
-def test_listar_respostas_rapidas_empty():
+def test_listar_respostas_rapidas_empty(client):
     response = client.get("/api/central/respostas-rapidas")
     assert response.status_code == 200
     data = response.json()
@@ -50,7 +48,7 @@ def test_listar_respostas_rapidas_empty():
     assert "respostas" in data
 
 
-def test_criar_e_deletar_resposta_rapida():
+def test_criar_e_deletar_resposta_rapida(client):
     payload = {
         "atalho": "bomdia",
         "titulo": "Saudação Inicial",
@@ -81,7 +79,7 @@ def test_criar_e_deletar_resposta_rapida():
 
 
 @patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
-def test_listar_conversas_central(mock_req):
+def test_listar_conversas_central(mock_req, client):
     mock_req.return_value = {
         "data": {
             "payload": [

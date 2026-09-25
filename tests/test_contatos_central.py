@@ -9,13 +9,12 @@ from app.models.cliente import Cliente
 from app.models.contato import Contato
 from app.models.base import Base, gerar_uuid
 
-client = TestClient(app)
+# client é fornecido como fixture pelo conftest.py
 
 
 @pytest.fixture(autouse=True)
-def setup_dummy_user_and_tables():
+def setup_dummy_user_and_tables(db):
     """Garante que existem as tabelas necessárias e RLS desativado para os testes."""
-    db = next(get_db())
     try:
         if db.bind.dialect.name == "postgresql":
             try:
@@ -56,10 +55,10 @@ def setup_dummy_user_and_tables():
 
         yield {"user": user, "cliente": cli}
     finally:
-        db.close()
+        pass
 
 
-def test_crud_contatos():
+def test_crud_contatos(client):
     # 1. Criar contato
     payload_create = {
         "nome": "João Silva",
@@ -105,7 +104,7 @@ def test_crud_contatos():
     assert resp_del.json()["status"] == "success"
 
 
-def test_lookup_cliente_info_com_contatos():
+def test_lookup_cliente_info_com_contatos(client):
     # 1. Criar fornecedor avulso (sem cliente_id)
     ct_payload = {
         "nome": "Maria Fornecedora",
