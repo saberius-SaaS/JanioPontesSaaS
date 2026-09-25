@@ -86,6 +86,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         async loadMessages(accId, convId, isSilent = false) {
             try {
+                const convKey = `${accId}_${convId}`;
+                if (convKey !== CA.state.lastLoadedConvKey) {
+                    CA.state.lastLoadedConvKey = convKey;
+                    lastRenderedMessagesCount = -1;
+                    isSilent = false;
+                }
+
                 const data = await CA.api.fetchMessages(accId, convId);
                 if (data.status === 'success') {
                     const msgs = data.payload || [];

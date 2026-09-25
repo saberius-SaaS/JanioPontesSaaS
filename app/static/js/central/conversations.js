@@ -139,7 +139,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 `;
             });
 
+            const savedScroll = dashboardCardsGrid.scrollTop;
             dashboardCardsGrid.innerHTML = html;
+            dashboardCardsGrid.scrollTop = savedScroll;
 
             dashboardCardsGrid.querySelectorAll('.dashboard-card').forEach(card => {
                 card.addEventListener('click', () => {
@@ -151,13 +153,30 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             });
         },
 
-        async loadConversations() {
+        lastConversationsSignature: null,
+
+        async loadConversations(isSilent = false) {
             try {
                 const data = await CA.api.fetchConversations(CA.state.currentArea, CA.state.currentStatus, CA.state.searchQuery);
                 if (data && data.status === 'success') {
+                    const newSignature = JSON.stringify({
+                        convs: data.conversations,
+                        areas: data.areas_permitidas,
+                        currentArea: CA.state.currentArea,
+                        currentStatus: CA.state.currentStatus,
+                        search: CA.state.searchQuery
+                    });
+
+                    if (isSilent && this.lastConversationsSignature === newSignature) {
+                        return;
+                    }
+                    this.lastConversationsSignature = newSignature;
+
                     CA.state.userName = data.user_name || 'Atendente';
                     const attendantNameDisplay = document.getElementById('attendant-name-display');
-                    if (attendantNameDisplay) attendantNameDisplay.innerText = CA.state.userName;
+                    if (attendantNameDisplay && attendantNameDisplay.innerText !== CA.state.userName) {
+                        attendantNameDisplay.innerText = CA.state.userName;
+                    }
 
                     CA.state.userAllowedAreas = data.areas_permitidas || [];
                     CA.state.currentConversationsList = data.conversations || [];
@@ -167,12 +186,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     if (!CA.state.activeConversation || CA.state.isDashboardView) {
                         this.renderDashboardGrid(CA.state.currentConversationsList);
                     }
-                } else {
+                } else if (!isSilent) {
                     this.renderConversationsError(data?.detail || 'Erro ao carregar lista de atendimentos.');
                 }
             } catch (err) {
                 console.error('Erro ao carregar conversas:', err);
-                this.renderConversationsError('Não foi possível conectar à Central. Verifique a conexão.');
+                if (!isSilent) {
+                    this.renderConversationsError('Não foi possível conectar à Central. Verifique a conexão.');
+                }
             }
         },
 
@@ -309,7 +330,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 `;
             });
 
+            const savedScroll = convListContainer.scrollTop;
             convListContainer.innerHTML = html;
+            convListContainer.scrollTop = savedScroll;
 
             convListContainer.querySelectorAll('.conv-card').forEach(card => {
                 card.addEventListener('click', () => {
@@ -371,7 +394,19 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 CA.chat.loadAccountAgents(conv.account_id);
             }
 
-            this.loadConversations();
+            // Update active state in sidebar list locally without destroying DOM
+            const convListContainer = document.getElementById('conversations-list-container');
+            if (convListContainer) {
+                convListContainer.querySelectorAll('.conv-card').forEach(card => {
+                    const cardId = parseInt(card.getAttribute('data-id'));
+                    const cardAcc = parseInt(card.getAttribute('data-acc'));
+                    if (cardId === conv.id && cardAcc === conv.account_id) {
+                        card.classList.add('conv-active');
+                    } else {
+                        card.classList.remove('conv-active');
+                    }
+                });
+            }
         },
 
         setStatusFilter(status) {

@@ -14,7 +14,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
             CA.state.pollingTimer = setInterval(async () => {
                 if (CA.conversations) {
-                    await CA.conversations.loadConversations();
+                    await CA.conversations.loadConversations(true); // isSilent = true
                 }
                 if (CA.state.activeConversation && CA.chat) {
                     await CA.chat.loadMessages(
