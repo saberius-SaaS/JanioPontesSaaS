@@ -7,7 +7,7 @@ from app.database import get_db
 from app.core.config import settings
 from app.core.chatwoot_service import chatwoot_service
 from .schemas import StatusRequest, TransferirRequest, AtribuirAgenteRequest
-from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario, MAPA_NOMES_AREAS
+from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario, _validar_permissao_conta, MAPA_NOMES_AREAS
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -22,13 +22,29 @@ async def listar_conversas(
     db: Session = Depends(get_db)
 ):
     """
-    Lista conversas filtradas respeitando as permissões do usuário logado.
+    Lista conversas filtradas respeitando estritamente as permissões do departamento do usuário logado.
     """
     user = _obter_usuario_atual(request, db)
     contas_permitidas = _obter_contas_permitidas_usuario(user, db)
 
-    if area and area.upper() in contas_permitidas:
-        target_accounts = {area.upper(): contas_permitidas[area.upper()]}
+    if not contas_permitidas:
+        return {
+            "status": "success",
+            "user_name": user.nome if user else "Atendente",
+            "conversations": [],
+            "areas_permitidas": [],
+            "counts_per_area": {"ALL": 0},
+            "unassigned_count": 0,
+            "is_admin": user.nivel in ("ADMIN", "MASTER") if user else False
+        }
+
+    if area and area.upper() != "ALL":
+        area_upper = area.upper().strip()
+        if area_upper not in contas_permitidas:
+            user_name = user.nome if user else "Desconhecido"
+            logger.warning(f"[ACESSO NEGADO] Usuário '{user_name}' tentou listar a área restrita '{area_upper}'.")
+            raise HTTPException(status_code=403, detail=f"Acesso negado: Você não possui permissão para acessar a pasta/área '{area_upper}'.")
+        target_accounts = {area_upper: contas_permitidas[area_upper]}
     else:
         target_accounts = contas_permitidas
 
@@ -172,10 +188,13 @@ async def listar_conversas(
 
 
 @router.get("/agentes/{account_id}")
-async def listar_agentes_da_conta(account_id: int):
+async def listar_agentes_da_conta(account_id: int, request: Request, db: Session = Depends(get_db)):
     """
-    Retorna a lista de agentes cadastrados na conta especificada do Chatwoot.
+    Retorna a lista de agentes cadastrados na conta especificada do Chatwoot após validar permissão de área.
     """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+
     res = await chatwoot_service._request("GET", "agents", account_id=account_id)
     if not res:
         return {"status": "success", "agents": []}
@@ -197,10 +216,13 @@ async def listar_agentes_da_conta(account_id: int):
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/atribuir-agente")
-async def atribuir_agente_conversa(account_id: int, conversation_id: int, payload: AtribuirAgenteRequest):
+async def atribuir_agente_conversa(account_id: int, conversation_id: int, payload: AtribuirAgenteRequest, request: Request, db: Session = Depends(get_db)):
     """
     Atribui ou reatribui a conversa a um agente do mesmo setor (ou desatribui se agent_id for None/0).
     """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+
     sucesso = await chatwoot_service.assign_to_agent_id(conversation_id, payload.agent_id, account_id=account_id)
     if sucesso:
         return {"status": "success", "agent_id": payload.agent_id}
@@ -208,10 +230,13 @@ async def atribuir_agente_conversa(account_id: int, conversation_id: int, payloa
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/status")
-async def alterar_status_conversa(account_id: int, conversation_id: int, payload: StatusRequest):
+async def alterar_status_conversa(account_id: int, conversation_id: int, payload: StatusRequest, request: Request, db: Session = Depends(get_db)):
     """
     Altera o status da conversa (open, resolved, pending).
     """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+
     sucesso = await chatwoot_service.toggle_conversation_status(conversation_id, status=payload.status, account_id=account_id)
     if sucesso:
         if payload.status == "resolved":
@@ -233,10 +258,13 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/transferir")
-async def transferir_conversa(account_id: int, conversation_id: int, payload: TransferirRequest):
+async def transferir_conversa(account_id: int, conversation_id: int, payload: TransferirRequest, request: Request, db: Session = Depends(get_db)):
     """
     Transfere a conversa para outro setor (DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL).
     """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+
     target_area = payload.target_area.upper().strip()
     if target_area not in settings.CHATWOOT_AREA_ACCOUNTS:
         raise HTTPException(status_code=400, detail=f"Área '{target_area}' é inválida.")

@@ -141,11 +141,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             let html = '';
             this.stagedFiles.forEach((file, idx) => {
                 const isImage = file.type.startsWith('image/');
+                const iconClass = isImage ? 'fa-image text-indigo-600' : 'fa-file-lines text-slate-500';
                 const sizeKb = Math.round(file.size / 1024);
 
                 html += `
                     <div class="flex items-center gap-1.5 bg-white border border-indigo-200 rounded-lg px-2.5 py-1 text-xs shadow-2xs">
-                        <span class="text-xs">${isImage ? '🖼️' : '📄'}</span>
+                        <i class="fa-solid ${iconClass} text-xs"></i>
                         <span class="font-semibold text-slate-800 max-w-[140px] truncate">${CA.escapeHtml(file.name)}</span>
                         <span class="text-[9px] text-slate-400 font-mono">(${sizeKb}KB)</span>
                         <button type="button" onclick="CentralAtendimento.chat.removeFile(${idx})" class="ml-1 text-red-500 hover:text-red-700 font-bold text-xs hover:bg-red-50 rounded-full w-4 h-4 flex items-center justify-center transition">&times;</button>
@@ -184,9 +185,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     const fileName = att.file_size ? `${Math.round(att.file_size / 1024)} KB` : 'Download';
                     html += `
                         <a href="${fileUrl}" target="_blank" download rel="noopener noreferrer" class="flex items-center gap-2 p-2 bg-slate-100/90 hover:bg-slate-200 text-slate-800 rounded-xl my-1 border border-slate-200/80 transition text-xs group">
-                            <span class="text-base shrink-0">📄</span>
+                            <i class="fa-solid fa-file-arrow-down text-base text-indigo-600 shrink-0"></i>
                             <span class="truncate font-semibold flex-1">Documento / Anexo</span>
-                            <span class="text-[10px] text-indigo-600 font-bold group-hover:underline">${fileName} ↗</span>
+                            <span class="text-[10px] text-indigo-600 font-bold group-hover:underline">${fileName} <i class="fa-solid fa-arrow-up-right-from-square text-[9px] ml-0.5"></i></span>
                         </a>
                     `;
                 }

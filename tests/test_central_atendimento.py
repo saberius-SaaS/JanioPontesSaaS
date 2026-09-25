@@ -22,7 +22,7 @@ def setup_dummy_user(db):
                 pass
         Base.metadata.create_all(bind=db.get_bind())
 
-        user = db.query(Usuario).filter(Usuario.ativo == True).first()
+        user = db.query(Usuario).filter(Usuario.email == "test_central@saas.com").first()
         if not user:
             user = Usuario(
                 id=gerar_uuid(),
@@ -35,6 +35,11 @@ def setup_dummy_user(db):
             db.add(user)
             db.commit()
             db.refresh(user)
+        else:
+            if user.nivel != "ADMIN":
+                user.nivel = "ADMIN"
+                db.commit()
+                db.refresh(user)
         yield user
     finally:
         pass
@@ -132,4 +137,66 @@ def test_responder_conversa_com_anexo(mock_get_agent, mock_send, mock_assign, cl
     assert res_data["message_id"] == 999
     assert mock_send.called
     assert mock_assign.called
+
+
+@patch("app.routers.central_atendimento.conversations._obter_usuario_atual")
+def test_vedacao_acesso_pasta_nao_autorizada(mock_user, client, db):
+    """Garante que usuário comum do departamento SOCIETARIO não consegue acessar a pasta DIRETORIA."""
+    from app.models.equipe import Equipe, UsuarioEquipe
+    user_societario = Usuario(
+        id=gerar_uuid(),
+        email="societario_test_user@saas.com",
+        nome="Alriane Societario Teste",
+        nivel="USER",
+        ativo=True,
+        tenant_id=gerar_uuid()
+    )
+    db.add(user_societario)
+    db.commit()
+
+    eq = Equipe(nome="Equipe Societário Teste", departamento="SOCIETARIO", tenant_id=user_societario.tenant_id)
+    db.add(eq)
+    db.commit()
+
+    ue = UsuarioEquipe(equipe_id=eq.id, usuario_id=user_societario.id, tenant_id=user_societario.tenant_id)
+    db.add(ue)
+    db.commit()
+
+    mock_user.return_value = user_societario
+
+    # Tentativa de listar a pasta DIRETORIA deve retornar 403 Forbidden
+    resp_diretoria = client.get("/api/central/conversas?area=DIRETORIA")
+    assert resp_diretoria.status_code == 403
+    assert "Acesso negado" in resp_diretoria.json()["detail"]
+
+    # Tentativa de listar a pasta SOCIETARIO deve retornar 200 OK
+    with patch("app.routers.central_atendimento.conversations.chatwoot_service._request", new_callable=AsyncMock) as mock_req:
+        mock_req.return_value = {"payload": []}
+        resp_societario = client.get("/api/central/conversas?area=SOCIETARIO")
+        assert resp_societario.status_code == 200
+
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_vedacao_mensagens_conta_nao_autorizada(mock_get_msgs, mock_user, client, db):
+    """Garante que usuário comum sem permissão na conta recebe 403 ao tentar ver mensagens."""
+    user_sem_equipe = Usuario(
+        id=gerar_uuid(),
+        email="sem_equipe_user@saas.com",
+        nome="Usuário Sem Equipe",
+        nivel="USER",
+        ativo=True,
+        tenant_id=gerar_uuid()
+    )
+    db.add(user_sem_equipe)
+    db.commit()
+
+    mock_user.return_value = user_sem_equipe
+    mock_get_msgs.return_value = []
+
+    # Conta 6 (Diretoria) fora das permissões de um usuário comum sem equipe
+    resp = client.get("/api/central/conversas/6/999/mensagens")
+    assert resp.status_code == 403
+    assert "Acesso negado" in resp.json()["detail"]
+    assert not mock_get_msgs.called
 

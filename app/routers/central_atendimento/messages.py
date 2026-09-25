@@ -4,16 +4,19 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.core.chatwoot_service import chatwoot_service
 from .schemas import ResponderRequest
-from .helpers import _obter_usuario_atual
+from .helpers import _obter_usuario_atual, _validar_permissao_conta
 
 router = APIRouter()
 
 
 @router.get("/conversas/{account_id}/{conversation_id}/mensagens")
-async def obter_mensagens_conversa(account_id: int, conversation_id: int):
+async def obter_mensagens_conversa(account_id: int, conversation_id: int, request: Request, db: Session = Depends(get_db)):
     """
-    Retorna o histórico detalhado de mensagens de uma conversa específica.
+    Retorna o histórico detalhado de mensagens de uma conversa específica após validar a permissão de área do usuário.
     """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+
     resp = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
     if not resp:
         return {"status": "success", "payload": []}
@@ -78,10 +81,12 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
         except Exception:
             raise HTTPException(status_code=400, detail="Formato de requisição inválido")
 
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+
     if not content and not files_payload:
         raise HTTPException(status_code=400, detail="A mensagem deve conter texto ou pelo menos um arquivo/imagem anexado")
 
-    user = _obter_usuario_atual(request, db)
     agent_id = await chatwoot_service.get_agent_by_email(
         email=user.email if user else None,
         user_name=user.nome if user else None,
