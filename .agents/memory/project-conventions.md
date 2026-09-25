@@ -18,3 +18,8 @@ updated: 2026-05-25
 ## Frontend & UI
 - **Alertas Personalizados (Obrigatório):** O uso do `alert()` nativo do navegador é estritamente proibido. Toda e qualquer notificação na interface deve utilizar o sistema global de Toast através da função padronizada `showToast(title, message, type)`.
   - Tipos disponíveis: `'success'`, `'error'`, `'warning'`, `'info'`.
+
+## 🧪 Testes Automatizados & Performance
+- **Mocking Total de Chamadas Externas (Obrigatório):** Todo teste que acessar serviços externos (ex: Chatwoot, Meta Cloud API, GCP, e-mails) DEVE obrigatoriamente mockar 100% dos métodos de comunicação. É proibida qualquer chamada HTTP real para fora do ambiente de teste.
+- **Validação de Duração de Teste:** Cada teste novo ou modificado deve ser validado com `pytest --durations=10`. Nenhum teste individual pode exceder o tempo de **0.50s (500ms)**.
+

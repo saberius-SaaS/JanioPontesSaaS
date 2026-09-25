@@ -47,3 +47,8 @@ Fluxo: `deploy.ps1` -> testes locais -> git push -> `gcloud run deploy --source 
 ## 🛑 EVITAR POLLING E ESPERA ATIVA (TOKEN SAVER)
 - **Não agende timers para esperar**: É proibido realizar loops de espera com `schedule` ou chamadas repetidas de `status` para aguardar tarefas em background (como `pytest` ou `pip install`).
 - **Retorno Imediato**: Assim que lançar um comando demorado, se não houver outras tarefas pendentes, encerre o turno e deixe o sistema notificar de forma passiva quando o processo for finalizado. Isso economiza context window e tokens.
+
+## 🧪 VALIDAÇÃO OBRIGATÓRIA DE TESTES E PERFORMANCE
+- **Mocking Obrigatório de Serviços Externos**: Todo novo teste unitário/integração deve mockar 100% de chamadas externas (Chatwoot, Meta API, GCP, E-mail). Zero chamadas HTTP reais.
+- **Auditoria de Tempo de Execução**: Validar novos testes com `pytest --durations=10`. Limite máximo por teste individual: **0.50s (500ms)**.
+
