@@ -321,20 +321,69 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
         },
 
+        applyWindowExpiredState(isExpired, isPrivate = false) {
+            const banner = document.getElementById('banner-window-expired');
+            const messageInput = document.getElementById('chat-message-input');
+            const btnSendMessage = document.getElementById('btn-send-message');
+            const btnFileSelect = document.getElementById('btn-trigger-file-select');
+            const btnQuickPopover = document.getElementById('btn-quick-replies-popover');
+
+            if (isExpired && !isPrivate) {
+                if (banner) banner.classList.remove('hidden');
+                if (messageInput) {
+                    messageInput.disabled = true;
+                    messageInput.placeholder = '⚠️ Janela de 24h expirada. Clique no botão de Template Meta acima para responder...';
+                    messageInput.classList.add('bg-amber-50/50', 'border-amber-300', 'cursor-not-allowed');
+                }
+                if (btnSendMessage) {
+                    btnSendMessage.disabled = true;
+                    btnSendMessage.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                }
+                if (btnFileSelect) {
+                    btnFileSelect.disabled = true;
+                    btnFileSelect.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                }
+                if (btnQuickPopover) {
+                    btnQuickPopover.disabled = true;
+                    btnQuickPopover.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                }
+            } else {
+                if (banner) banner.classList.add('hidden');
+                if (messageInput) {
+                    messageInput.disabled = false;
+                    messageInput.placeholder = isPrivate 
+                        ? 'Digite uma NOTA PRIVADA visível apenas para a equipe...' 
+                        : 'Digite sua resposta pública para o cliente (WhatsApp)...';
+                    messageInput.classList.remove('bg-amber-50/50', 'border-amber-300', 'cursor-not-allowed');
+                }
+                if (btnSendMessage) {
+                    btnSendMessage.disabled = false;
+                    btnSendMessage.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                }
+                if (btnFileSelect) {
+                    btnFileSelect.disabled = false;
+                    btnFileSelect.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                }
+                if (btnQuickPopover) {
+                    btnQuickPopover.disabled = false;
+                    btnQuickPopover.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                }
+            }
+        },
+
         setComposerMode(isPrivate) {
             CA.state.isPrivateNote = isPrivate;
             const composerModePrivateBtn = document.getElementById('composer-mode-private');
             const composerModePublicBtn = document.getElementById('composer-mode-public');
-            const messageInput = document.getElementById('chat-message-input');
 
             if (isPrivate) {
                 if (composerModePrivateBtn) composerModePrivateBtn.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-amber-600 text-white transition flex items-center gap-1';
                 if (composerModePublicBtn) composerModePublicBtn.className = 'px-3 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition flex items-center gap-1';
-                if (messageInput) messageInput.placeholder = 'Digite uma NOTA PRIVADA visível apenas para a equipe...';
+                this.applyWindowExpiredState(CA.state.windowExpired, true);
             } else {
                 if (composerModePublicBtn) composerModePublicBtn.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-emerald-600 text-white transition flex items-center gap-1';
                 if (composerModePrivateBtn) composerModePrivateBtn.className = 'px-3 py-1 text-xs font-medium rounded-md text-slate-400 hover:text-slate-200 transition flex items-center gap-1';
-                if (messageInput) messageInput.placeholder = 'Digite sua resposta pública para o cliente (WhatsApp)...';
+                this.applyWindowExpiredState(CA.state.windowExpired, false);
             }
         },
 

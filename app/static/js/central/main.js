@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalMetaTemplates = document.getElementById('modal-meta-templates');
     const btnOpenTemplates = document.getElementById('btn-open-templates');
     const btnCloseTemplatesModal = document.getElementById('btn-close-templates-modal');
+    const btnMetaExpired = document.getElementById('btn-trigger-meta-templates-expired');
 
     // MODAIS - CONTATOS UNIFICADOS
     const btnManageContacts = document.getElementById('btn-manage-contacts');
@@ -216,6 +217,9 @@ document.addEventListener('DOMContentLoaded', () => {
         // Modal de templates Meta
         if (btnOpenTemplates && CA.modals) {
             btnOpenTemplates.addEventListener('click', () => CA.modals.openMetaTemplatesModal());
+        }
+        if (btnMetaExpired && CA.modals) {
+            btnMetaExpired.addEventListener('click', () => CA.modals.openMetaTemplatesModal());
         }
         if (btnCloseTemplatesModal) {
             btnCloseTemplatesModal.addEventListener('click', () => {

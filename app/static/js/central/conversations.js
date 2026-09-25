@@ -364,6 +364,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
 
             if (CA.chat) {
+                CA.state.windowExpired = (conv.can_reply === false);
+                CA.chat.applyWindowExpiredState(CA.state.windowExpired, CA.state.isPrivateNote || false);
                 CA.chat.loadMessages(conv.account_id, conv.id);
                 CA.chat.loadClientRaioX(conv.client_phone);
                 CA.chat.loadAccountAgents(conv.account_id);
