@@ -31,6 +31,7 @@
         </p>
         <ul class="space-y-2 text-sm text-slate-600 ml-5 list-disc">
             <li><strong>URL do Sistema:</strong> <a href="https://app.janiopontes.com.br" target="_blank" class="text-indigo-600 hover:underline">app.janiopontes.com.br</a></li>
+            <li><strong>Central de Atendimento Nativa (SaaS):</strong> <a href="/atendimento" class="text-indigo-600 hover:underline font-semibold">/atendimento</a> (Interface Headless em 3 colunas)</li>
             <li><strong>URL do Chatwoot (WhatsApp):</strong> <a href="https://chat.janiopontes.com.br" target="_blank" class="text-indigo-600 hover:underline">chat.janiopontes.com.br</a></li>
         </ul>
     </div>
@@ -51,12 +52,12 @@
                 <span class="text-sm text-slate-700 font-semibold">PostgreSQL (SQLAlchemy / Alembic)</span>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Frontend</span>
-                <span class="text-sm text-slate-700 font-semibold">HTML (Jinja2), Tailwind CSS v4, HTMX</span>
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Frontend & Central Headless</span>
+                <span class="text-sm text-slate-700 font-semibold">HTML (Jinja2), Tailwind CSS v4, Vanilla JS / Polling Live</span>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Automação IA</span>
-                <span class="text-sm text-slate-700 font-semibold">Estruturado em IA Agent (Pasta .agents)</span>
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Automação IA & Chatwoot</span>
+                <span class="text-sm text-slate-700 font-semibold">Estruturado em IA Agent (Pasta .agents) e Multi-Account Chatwoot API</span>
             </div>
         </div>
     </div>
@@ -143,6 +144,69 @@
                         <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">docker exec -i janiopontes-postgres pg_restore -U postgres -d janiopontes < /tmp/chatwoot_db_*.dump</code>
                     </li>
                 </ol>
+            </div>
+        </div>
+    </div>
+
+    <!-- Central de Atendimento & Multi-Conta WhatsApp -->
+    <div class="card-premium p-6">
+        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+            <i class="fa-solid fa-headset text-indigo-500"></i> 6. Central de Atendimento Nativa & Roteamento Multi-Conta WhatsApp
+        </h3>
+        <p class="text-sm text-slate-600 mb-4">
+            A central de atendimento evoluiu de um iFrame simples para uma <strong>interface Headless nativa em 3 colunas</strong> integrando a API REST do Chatwoot e webhooks bidirecionais em tempo real.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-sitemap text-indigo-500 mr-1"></i> Arquitetura Multi-Conta (1 Número Meta API)</h4>
+                <p class="text-xs text-slate-600 mb-2">
+                    Opera com <strong>1 linha oficial física WhatsApp Cloud API (+553433186219)</strong> conectada à Conta Principal (Conta 1 - Triagem e Typebot Bot) e distribui os atendimentos para 5 contas setorizadas e isoladas no Chatwoot:
+                </p>
+                <ul class="space-y-1 text-xs text-slate-600 ml-4 list-disc">
+                    <li><strong>Conta 1 (Principal/Triagem):</strong> Linha Física WhatsApp + Bot Typebot (Inbox 1)</li>
+                    <li><strong>Conta 2 (Diretoria):</strong> Inbox 13 (+5534331862192)</li>
+                    <li><strong>Conta 3 (Societário):</strong> Inbox 14 (+5534331862193)</li>
+                    <li><strong>Conta 4 (Pessoal):</strong> Inbox 15 (+5534331862194)</li>
+                    <li><strong>Conta 5 (Fiscal):</strong> Inbox 16 (+5534331862195)</li>
+                    <li><strong>Conta 6 (Contábil):</strong> Inbox 17 (+5534331862196)</li>
+                </ul>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-bolt text-indigo-500 mr-1"></i> Injeção de Meta Webhook (Janela 24h)</h4>
+                <p class="text-xs text-slate-600 mb-2">
+                    Para permitir o envio de <strong>Templates Oficiais da Meta</strong> e liberação da caixa de resposta nos departamentos sem bloquear o Chatwoot:
+                </p>
+                <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
+                    <li><strong>Mecanismo Webhook Injection:</strong> O backend FastAPI dispara um payload no formato oficial do Meta Webhook para o endpoint interno <code>/webhooks/whatsapp/{inbox_phone}</code>.</li>
+                    <li><strong>Janela 24h Habilitada:</strong> O Chatwoot reconhece a mensagem como nativa de cliente (<code>can_reply: True</code>), liberando o envio de mensagens e de Modelos/Templates Meta.</li>
+                    <li><strong>Gestão Anti-Loop:</strong> A conversa de origem na Conta 1 permanece aberta com etiqueta <code>sistema/proativo</code> para desativar o bot sem re-exibir o menu inicial ao cliente.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-right-left text-indigo-500 mr-1"></i> Atalhos de Transferência & Encerramento</h4>
+                <p class="text-xs text-slate-600 mb-2">Atendentes podem transferir conversas instantaneamente digitando comandos no chat:</p>
+                <ul class="space-y-1 text-xs text-slate-600 ml-4 list-disc mb-2">
+                    <li><code>#f</code> ou <code>#fiscal</code> → Setor Fiscal</li>
+                    <li><code>#p</code> ou <code>#pessoal</code> → Setor Pessoal</li>
+                    <li><code>#s</code> ou <code>#societario</code> → Setor Societário</li>
+                    <li><code>#c</code> ou <code>#contabil</code> → Setor Contábil</li>
+                    <li><code>#d</code> ou <code>#diretoria</code> → Diretoria</li>
+                </ul>
+                <p class="text-xs text-slate-600">O sistema realiza migração do atendimento, transfere histórico em Nota Privada e sincroniza o encerramento bidirecional quando o atendimento é marcado como "Resolvido".</p>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-desktop text-indigo-500 mr-1"></i> Interface Nativa 3 Colunas & Respostas Rápidas</h4>
+                <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
+                    <li><strong>Painel 3 Colunas:</strong> Lista filtrada por perfil/equipe (RBAC), composer centralizado com alternador mensagem/nota privada e Raio-X do cliente (coluna da direita).</li>
+                    <li><strong>Respostas Rápidas com RLS:</strong> Tabela <code>respostas_rapidas</code> com isolamento por usuário no PostgreSQL. Atendentes cadastram e editam seus próprios atalhos com acionamento por botão rápido (⚡).</li>
+                    <li><strong>Relé de Eventos:</strong> Endpoint <code>/webhook/chatwoot</code> processa trocas de status, etiquetas e novas mensagens sem travamentos de sincronia.</li>
+                </ul>
             </div>
         </div>
     </div>
