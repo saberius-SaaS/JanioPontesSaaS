@@ -14,18 +14,20 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const container = document.getElementById('container-agents-items');
             if (!container) return;
 
+            container.innerHTML = '<div class="px-3 py-2 text-xs text-slate-400 italic">Carregando agentes...</div>';
+
             try {
                 const data = await CA.api.fetchAccountAgents(accountId);
-                if (data.status === 'success' && data.agents) {
+                if (data.status === 'success' && data.agents && data.agents.length > 0) {
                     let html = `
-                        <button data-agent-id="0" class="btn-assign-agent-item w-full text-left px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 font-medium transition flex items-center gap-1.5">
+                        <button type="button" data-agent-id="0" class="btn-assign-agent-item w-full text-left px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 font-medium transition flex items-center gap-1.5">
                             <span>👤 Deixar Livre (Desatribuir)</span>
                         </button>
                     `;
                     data.agents.forEach(ag => {
                         const isCurrent = CA.state.activeConversation && CA.state.activeConversation.assignee && (CA.state.activeConversation.assignee.id === ag.id || CA.state.activeConversation.assignee.name === ag.name);
                         html += `
-                            <button data-agent-id="${ag.id}" class="btn-assign-agent-item w-full text-left px-3 py-1.5 text-xs text-slate-800 hover:bg-indigo-50 font-medium transition flex items-center justify-between group ${isCurrent ? 'bg-indigo-50/80 text-indigo-700 font-bold' : ''}">
+                            <button type="button" data-agent-id="${ag.id}" class="btn-assign-agent-item w-full text-left px-3 py-1.5 text-xs text-slate-800 hover:bg-indigo-50 font-medium transition flex items-center justify-between group/item ${isCurrent ? 'bg-indigo-50/80 text-indigo-700 font-bold' : ''}">
                                 <span class="truncate">👤 ${CA.escapeHtml(ag.name)}</span>
                                 ${isCurrent ? '<span class="text-[10px] text-emerald-600 font-bold">✓</span>' : ''}
                             </button>
@@ -35,14 +37,30 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                     container.querySelectorAll('.btn-assign-agent-item').forEach(btn => {
                         btn.addEventListener('click', (e) => {
-                            const agId = parseInt(e.currentTarget.getAttribute('data-agent-id'));
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const agId = parseInt(btn.getAttribute('data-agent-id'));
                             this.handleAssignAgent(agId > 0 ? agId : null);
+                        });
+                    });
+                } else {
+                    container.innerHTML = `
+                        <button type="button" data-agent-id="0" class="btn-assign-agent-item w-full text-left px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 font-medium transition flex items-center gap-1.5">
+                            <span>👤 Deixar Livre (Desatribuir)</span>
+                        </button>
+                        <div class="px-3 py-1.5 text-[11px] text-slate-400 italic">Nenhum agente cadastrado nesta conta.</div>
+                    `;
+                    container.querySelectorAll('.btn-assign-agent-item').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            this.handleAssignAgent(null);
                         });
                     });
                 }
             } catch (err) {
                 console.error('Erro ao carregar agentes da conta:', err);
-                container.innerHTML = '<div class="px-3 py-2 text-xs text-slate-400 italic">Erro ao carregar agentes.</div>';
+                container.innerHTML = '<div class="px-3 py-2 text-xs text-red-500 italic">Erro ao carregar agentes.</div>';
             }
         },
 
@@ -54,7 +72,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     await CA.conversations.loadConversations();
                     if (CA.state.activeConversation) {
                         const updated = (CA.state.currentConversationsList || []).find(c => c.id === CA.state.activeConversation.id && c.account_id === CA.state.activeConversation.account_id);
-                        if (updated) CA.conversations.selectConversation(updated);
+                        if (updated) {
+                            CA.conversations.selectConversation(updated);
+                        } else {
+                            CA.chat.loadAccountAgents(CA.state.activeConversation.account_id);
+                        }
                     }
                 }
             } catch (err) {

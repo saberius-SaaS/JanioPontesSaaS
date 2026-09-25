@@ -176,8 +176,12 @@ async def listar_agentes_da_conta(account_id: int):
     """
     Retorna a lista de agentes cadastrados na conta especificada do Chatwoot.
     """
-    agents = await chatwoot_service._request("GET", "agents", account_id=account_id)
-    if not agents or not isinstance(agents, list):
+    res = await chatwoot_service._request("GET", "agents", account_id=account_id)
+    if not res:
+        return {"status": "success", "agents": []}
+
+    agents_raw = res.get("payload", res) if isinstance(res, dict) else res
+    if not isinstance(agents_raw, list):
         return {"status": "success", "agents": []}
 
     formatted = [
@@ -187,7 +191,7 @@ async def listar_agentes_da_conta(account_id: int):
             "email": a.get("email") or "",
             "role": a.get("role") or "agent"
         }
-        for a in agents
+        for a in agents_raw if isinstance(a, dict)
     ]
     return {"status": "success", "agents": formatted}
 

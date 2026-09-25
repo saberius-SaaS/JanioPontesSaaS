@@ -135,6 +135,21 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
+        // Dropdown de Atribuição de Agentes (Toggle no click + fechar fora)
+        const btnAgentTransferDropdown = document.getElementById('btn-agent-transfer-dropdown');
+        const dropdownAgentTransfer = document.getElementById('dropdown-agent-transfer');
+        if (btnAgentTransferDropdown && dropdownAgentTransfer) {
+            btnAgentTransferDropdown.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdownAgentTransfer.classList.toggle('hidden');
+            });
+        }
+        document.addEventListener('click', (e) => {
+            if (dropdownAgentTransfer && !dropdownAgentTransfer.contains(e.target) && e.target !== btnAgentTransferDropdown) {
+                dropdownAgentTransfer.classList.add('hidden');
+            }
+        });
+
         // Popover de respostas rápidas no composer
         if (btnQuickPopover) {
             btnQuickPopover.addEventListener('click', (e) => {

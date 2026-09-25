@@ -576,12 +576,18 @@ class ChatwootService:
         Atribui a conversa diretamente a um ID de agente específico (User) ou desatribui se agent_id for None/0.
         """
         logger.info(f"Atribuindo conversa {conversation_id} ao agente ID {agent_id} (Conta {account_id})")
+        target_agent_id = agent_id if (agent_id and agent_id > 0) else None
         payload = {
-            "assignee_id": agent_id if agent_id else None,
-            "status": "open"
+            "assignee_id": target_agent_id
         }
-        result = await self._request("PUT", f"conversations/{conversation_id}", payload, account_id=account_id)
-        return bool(result and result.get("id"))
+        # Tenta endpoint oficial de assignments do Chatwoot (POST /conversations/{id}/assignments)
+        result = await self._request("POST", f"conversations/{conversation_id}/assignments", payload, account_id=account_id)
+        if not result:
+            # Fallback para o endpoint PUT /conversations/{id}
+            payload["status"] = "open"
+            result = await self._request("PUT", f"conversations/{conversation_id}", payload, account_id=account_id)
+            
+        return bool(result and (isinstance(result, dict) or isinstance(result, list)))
 
     async def inject_incoming_whatsapp_message(
         self,
