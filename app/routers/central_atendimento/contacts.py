@@ -394,10 +394,10 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
     area_key = data.area.upper()
     if area_key not in contas:
         target_account = list(contas.values())[0] if contas else settings.CHATWOOT_ACCOUNT_ID
-        target_inbox = settings.CHATWOOT_INBOX_ID
     else:
         target_account = contas[area_key]
-        target_inbox = settings.CHATWOOT_AREA_INBOXES.get(area_key, settings.CHATWOOT_INBOX_ID)
+
+    target_inbox = settings.CHATWOOT_AREA_INBOXES.get(area_key) or settings.CHATWOOT_INBOX_ID
 
     nome_target = data.nome or "Cliente/Contato"
     phone_target = data.telefone

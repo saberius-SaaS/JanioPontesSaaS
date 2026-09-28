@@ -241,15 +241,23 @@ class ChatwootService:
         conversations = await self._request("GET", f"contacts/{contact_id}/conversations", account_id=target_account)
         if conversations:
             payload_convs = []
-            if "payload" in conversations:
-                payload_convs = conversations["payload"]
-            elif "data" in conversations and "payload" in conversations["data"]:
-                payload_convs = conversations["data"]["payload"]
+            if isinstance(conversations, list):
+                payload_convs = conversations
+            elif isinstance(conversations, dict):
+                if "payload" in conversations and isinstance(conversations["payload"], list):
+                    payload_convs = conversations["payload"]
+                elif "data" in conversations:
+                    if isinstance(conversations["data"], list):
+                        payload_convs = conversations["data"]
+                    elif isinstance(conversations["data"], dict) and "payload" in conversations["data"] and isinstance(conversations["data"]["payload"], list):
+                        payload_convs = conversations["data"]["payload"]
                 
             if payload_convs:
                 # Retorna a conversa que pertence ao inbox correto daquela conta
                 for conv in payload_convs:
-                    if conv.get("inbox_id") == target_inbox and conv.get("status") != "resolved":
+                    conv_inbox = conv.get("inbox_id")
+                    conv_status = conv.get("status")
+                    if conv_inbox is not None and str(conv_inbox) == str(target_inbox) and conv_status != "resolved":
                         return conv.get("id")
 
         # Criar nova conversa no inbox correto da conta
@@ -259,9 +267,20 @@ class ChatwootService:
             "status": "open"
         }
         new_conv = await self._request("POST", "conversations", conv_data, account_id=target_account)
-        if new_conv and new_conv.get("id"):
-            return new_conv.get("id")
-            
+        if new_conv and isinstance(new_conv, dict):
+            conv_id = (
+                new_conv.get("id") or
+                (new_conv.get("payload") if isinstance(new_conv.get("payload"), dict) else {}).get("id") or
+                (new_conv.get("data") if isinstance(new_conv.get("data"), dict) else {}).get("id")
+            )
+            if not conv_id and isinstance(new_conv.get("payload"), dict):
+                sub = new_conv["payload"].get("conversation")
+                if isinstance(sub, dict):
+                    conv_id = sub.get("id")
+            if conv_id:
+                return conv_id
+
+        logger.error(f"[CHATWOOT SERVICE] Falha ao obter/criar conversa para contact_id={contact_id}, account_id={target_account}, inbox_id={target_inbox}. Resposta: {new_conv}")
         return None
 
 
