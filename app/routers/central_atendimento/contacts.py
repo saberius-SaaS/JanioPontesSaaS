@@ -434,6 +434,10 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
     if not conversation_id:
         raise HTTPException(status_code=500, detail="Falha ao abrir nova conversa no canal de atendimento.")
 
+    # Atribuir conversa ao atendente (ou agente padrão) e marcar etiquetas para desativar o bot do Typebot
+    await chatwoot_service.assign_to_default_agent(conversation_id, agent_email=user.email if user else None, account_id=target_account)
+    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=target_account)
+
     if target_account != settings.CHATWOOT_ACCOUNT_ID:
         try:
             main_contact_id = await chatwoot_service.get_or_create_contact(

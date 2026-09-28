@@ -525,13 +525,12 @@ class ChatwootService:
         if agent_id:
             msg_data["user_id"] = agent_id
         
-        result = await self._request("POST", f"conversations/{conversation_id}/messages", msg_data, account_id=target_account)
-        if result and result.get("id"):
-            await self.assign_to_default_agent(conversation_id, agent_email=agent_email, account_id=target_account)
-            await self.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=target_account)
+        result = await self._request("POST", f"conversations/{conv_id}/messages", msg_data, account_id=target_account)
+        await self.assign_to_default_agent(conv_id, agent_email=agent_email, account_id=target_account)
+        await self.add_conversation_labels(conv_id, ["sistema", "proativo"], account_id=target_account)
         logger.warning(f"[CHATWOOT TEMPLATE] Payload enviado: {msg_data}")
         logger.warning(f"[CHATWOOT TEMPLATE] Resposta da API: {result}")
-        return bool(result and result.get("id"))
+        return bool(result and (isinstance(result, dict) and result.get("id")))
 
     async def get_agent_by_email(self, email: Optional[str] = None, user_name: Optional[str] = None, account_id: Optional[int] = None) -> Optional[int]:
         """
