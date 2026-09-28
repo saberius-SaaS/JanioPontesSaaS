@@ -59,7 +59,49 @@ def extract_conversations_payload(resp: Any) -> list:
             return resp["payload"]
         if "data" in resp and isinstance(resp["data"], list):
             return resp["data"]
-    return []
+def extract_phone_from_contact_info(c_info: Any) -> Optional[str]:
+    """Extrai telefone de um objeto/resposta de contato do Chatwoot independentemente da estrutura JSON."""
+    if not c_info or not isinstance(c_info, dict):
+        return None
+    if c_info.get("phone_number"):
+        return c_info.get("phone_number")
+    payload = c_info.get("payload")
+    if isinstance(payload, dict):
+        if payload.get("phone_number"):
+            return payload.get("phone_number")
+        contact = payload.get("contact")
+        if isinstance(contact, dict) and contact.get("phone_number"):
+            return contact.get("phone_number")
+    elif isinstance(payload, list) and len(payload) > 0 and isinstance(payload[0], dict):
+        if payload[0].get("phone_number"):
+            return payload[0].get("phone_number")
+    data = c_info.get("data")
+    if isinstance(data, dict):
+        if data.get("phone_number"):
+            return data.get("phone_number")
+        payload2 = data.get("payload")
+        if isinstance(payload2, dict):
+            if payload2.get("phone_number"):
+                return payload2.get("phone_number")
+            contact2 = payload2.get("contact")
+            if isinstance(contact2, dict) and contact2.get("phone_number"):
+                return contact2.get("phone_number")
+    return None
+
+
+def extract_phone_from_conversation(conv: Any) -> Optional[str]:
+    """Extrai telefone de uma conversa do Chatwoot (via meta.sender, contact ou contact_inbox)."""
+    if not conv or not isinstance(conv, dict):
+        return None
+    meta = conv.get("meta", {})
+    if isinstance(meta, dict):
+        sender = meta.get("sender", {})
+        if isinstance(sender, dict) and sender.get("phone_number"):
+            return sender.get("phone_number")
+    contact = conv.get("contact", {})
+    if isinstance(contact, dict) and contact.get("phone_number"):
+        return contact.get("phone_number")
+    return None
 
 
 class ChatwootService:

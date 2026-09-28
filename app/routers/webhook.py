@@ -3,7 +3,13 @@ from sqlalchemy.orm import Session
 import logging
 
 from app.database import get_db
-from app.core.chatwoot_service import chatwoot_service, _phones_match, extract_conversations_payload
+from app.core.chatwoot_service import (
+    chatwoot_service,
+    _phones_match,
+    extract_conversations_payload,
+    extract_phone_from_contact_info,
+    extract_phone_from_conversation
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -349,8 +355,7 @@ async def processar_evento_chatwoot(payload: dict):
                 try:
                     c_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=account_id)
                     if c_info:
-                        c_data = c_info.get("payload", c_info)
-                        phone_number = c_data.get("phone_number")
+                        phone_number = extract_phone_from_contact_info(c_info)
                 except Exception as e:
                     logger.error(f"[ROTEAMENTO MENSAGEM] Erro ao buscar telefone do contato #{c_id}: {e}")
 
@@ -361,11 +366,11 @@ async def processar_evento_chatwoot(payload: dict):
                     if conv_info:
                         c_meta = (conv_info.get("payload") or conv_info).get("meta", {})
                         phone_number = c_meta.get("sender", {}).get("phone_number")
-                        if not phone_number and c_meta.get("sender", {}).get("id"):
-                            c_id2 = c_meta.get("sender", {}).get("id")
-                            c_info2 = await chatwoot_service._request("GET", f"contacts/{c_id2}", account_id=account_id)
-                            if c_info2:
-                                phone_number = (c_info2.get("payload") or c_info2).get("phone_number")
+                        if not phone_number:
+                            c_id2 = c_meta.get("sender", {}).get("id") or (conv_info.get("payload") or conv_info).get("contact_inbox", {}).get("contact_id")
+                            if c_id2:
+                                c_info2 = await chatwoot_service._request("GET", f"contacts/{c_id2}", account_id=account_id)
+                                phone_number = extract_phone_from_contact_info(c_info2)
                 except Exception as e:
                     logger.error(f"[ROTEAMENTO MENSAGEM] Erro ao buscar detalhes da conversa #{conversation_id}: {e}")
 
@@ -403,50 +408,50 @@ async def processar_evento_chatwoot(payload: dict):
                             if d_status not in ("open", "pending", "bot", "snoozed"):
                                 continue
 
-                            d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
+                            d_sender_phone = extract_phone_from_conversation(d_conv)
                             if not d_sender_phone:
                                 d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
                                 if d_c_id:
                                     try:
                                         d_c_info = await chatwoot_service._request("GET", f"contacts/{d_c_id}", account_id=dept_acc)
                                         if d_c_info:
-                                            d_sender_phone = (d_c_info.get("payload") or d_c_info).get("phone_number")
+                                            d_sender_phone = extract_phone_from_contact_info(d_c_info)
                                     except Exception:
                                         pass
 
                             logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
 
                             if d_sender_phone and _phones_match(d_sender_phone, phone_number):
-                                    d_conv_id = d_conv.get("id")
-                                    logger.info(f"[ROTEAMENTO REABERTURA SUCESSO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
-                                    
-                                    # Descobrir a chave da área pelo ID da conta
-                                    dept_area_key = "DIRETORIA"
-                                    for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
-                                        if v == dept_acc:
-                                            dept_area_key = k
-                                            break
-                                    
-                                    dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
-                                    customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
-                                    
-                                    # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para manter a janela de 24h aberta
-                                    await chatwoot_service.inject_incoming_whatsapp_message(
-                                        inbox_phone_number=dept_inbox_phone,
-                                        customer_phone=phone_number,
-                                        customer_name=customer_name,
-                                        content=content
-                                    )
-                                    
-                                    # Se a conversa no departamento já estava em andamento (open/pending), mantemos o mesmo ID aberto
-                                    if d_conv.get("status") in ("open", "pending", "bot"):
-                                        await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
-                                    
-                                    # Desativar o Typebot na Conta 1 (Principal) marcando como open e atribuindo etiquetas de controle
-                                    if conversation_id:
-                                        await chatwoot_service.assign_to_default_agent(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
-                                        await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
-                                    return
+                                d_conv_id = d_conv.get("id")
+                                logger.info(f"[ROTEAMENTO REABERTURA SUCESSO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
+                                
+                                # Descobrir a chave da área pelo ID da conta
+                                dept_area_key = "DIRETORIA"
+                                for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
+                                    if v == dept_acc:
+                                        dept_area_key = k
+                                        break
+                                
+                                dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
+                                customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
+                                
+                                # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para manter a janela de 24h aberta
+                                await chatwoot_service.inject_incoming_whatsapp_message(
+                                    inbox_phone_number=dept_inbox_phone,
+                                    customer_phone=phone_number,
+                                    customer_name=customer_name,
+                                    content=content
+                                )
+                                
+                                # Se a conversa no departamento já estava em andamento (open/pending), mantemos o mesmo ID aberto
+                                if d_conv.get("status") in ("open", "pending", "bot"):
+                                    await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
+                                
+                                # Desativar o Typebot na Conta 1 (Principal) marcando como open e atribuindo etiquetas de controle
+                                if conversation_id:
+                                    await chatwoot_service.assign_to_default_agent(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                return
                     except Exception as e:
                         logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")
 
@@ -454,11 +459,13 @@ async def processar_evento_chatwoot(payload: dict):
             diretoria_account_id = settings.CHATWOOT_AREA_ACCOUNTS.get("DIRETORIA", 2)
             if account_id in (settings.CHATWOOT_ACCOUNT_ID, diretoria_account_id):
                 labels = conversation.get("labels") or []
-                # Se a conversa na Conta 1 não possui atendente humano atribuído, limpar etiquetas legadas para reativar o Typebot
-                if not conversation.get("assignee_id") and ("proativo" in labels or "sistema" in labels):
-                    logger.info(f"[ROUTER BOT] Conversa {conversation_id} sem atendente humano mas com etiquetas legadas. Limpando etiquetas para o Typebot responder.")
-                    await chatwoot_service.add_conversation_labels(conversation_id, [], account_id=account_id)
-                    labels = []
+                
+                # Se a conversa possui etiquetas proativo/sistema, bloquear intervenção do Typebot
+                if "proativo" in labels or "sistema" in labels:
+                    logger.info(f"[ROUTER BOT] Conversa {conversation_id} possui etiquetas proativo/sistema. Ignorando Typebot.")
+                    if not conversation.get("assignee_id"):
+                        await chatwoot_service.assign_to_default_agent(conversation_id, account_id=account_id)
+                    return
 
                 if "proativo" not in labels and "sistema" not in labels:
                     # Se o texto for apenas 'Depto Fiscal', 'Depto Pessoal' etc., ignorar pois é eco/confirmação do fluxo inicial do Typebot
