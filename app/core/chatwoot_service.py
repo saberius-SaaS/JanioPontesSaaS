@@ -43,7 +43,24 @@ def _phones_match(a: Optional[str], b: Optional[str]) -> bool:
             ddd_b = db[:-9][-2:] if len(db) >= 11 else db[:-8][-2:]
             if ddd_a and ddd_b and ddd_a == ddd_b:
                 return True
-    return False
+def extract_conversations_payload(resp: Any) -> list:
+    """Extrai lista de conversas independentemente do encapsulamento JSON retornado pelo Chatwoot (payload, data.payload, list)."""
+    if not resp:
+        return []
+    if isinstance(resp, list):
+        return resp
+    if isinstance(resp, dict):
+        if "data" in resp and isinstance(resp["data"], dict):
+            if "payload" in resp["data"] and isinstance(resp["data"]["payload"], list):
+                return resp["data"]["payload"]
+            elif "data" in resp["data"] and isinstance(resp["data"]["data"], list):
+                return resp["data"]["data"]
+        if "payload" in resp and isinstance(resp["payload"], list):
+            return resp["payload"]
+        if "data" in resp and isinstance(resp["data"], list):
+            return resp["data"]
+    return []
+
 
 class ChatwootService:
     def __init__(self):

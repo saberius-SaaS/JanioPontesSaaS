@@ -4,7 +4,7 @@ from typing import Optional
 import logging
 
 from app.core.config import settings
-from app.core.chatwoot_service import chatwoot_service
+from app.core.chatwoot_service import chatwoot_service, extract_conversations_payload
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chatwoot", tags=["Chatwoot Routing"])
@@ -76,8 +76,9 @@ async def rotear_area(payload: RouteAreaRequest):
         logger.warning(f"[ROTEAMENTO FALLBACK] Telefone ausente ou inválido no payload ('{payload.telefone}'). Buscando conversa recente na Conta 1...")
         try:
             main_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=settings.CHATWOOT_ACCOUNT_ID)
-            if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
-                first_conv = main_convs["data"]["payload"][0]
+            payload_convs = extract_conversations_payload(main_convs)
+            if payload_convs:
+                first_conv = payload_convs[0]
                 old_conv_id_to_resolve = first_conv.get("id")
                 meta_sender = first_conv.get("meta", {}).get("sender", {})
                 recovered_phone = meta_sender.get("phone_number")
@@ -90,13 +91,13 @@ async def rotear_area(payload: RouteAreaRequest):
         # Se veio telefone no payload, também buscar conversa ativa na Conta 1 para resolver
         try:
             main_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=settings.CHATWOOT_ACCOUNT_ID)
-            if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
-                for conv in main_convs["data"]["payload"]:
-                    sender_phone = conv.get("meta", {}).get("sender", {}).get("phone_number")
-                    if sender_phone and (sender_phone == phone or sender_phone.endswith(phone[-8:])):
-                        if conv.get("status") in ("open", "pending", "bot"):
-                            old_conv_id_to_resolve = conv.get("id")
-                            break
+            payload_convs = extract_conversations_payload(main_convs)
+            for conv in payload_convs:
+                sender_phone = conv.get("meta", {}).get("sender", {}).get("phone_number")
+                if sender_phone and (sender_phone == phone or sender_phone.endswith(phone[-8:])):
+                    if conv.get("status") in ("open", "pending", "bot"):
+                        old_conv_id_to_resolve = conv.get("id")
+                        break
         except Exception:
             pass
 

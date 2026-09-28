@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 import logging
 
 from app.database import get_db
-from app.core.chatwoot_service import chatwoot_service, _phones_match
+from app.core.chatwoot_service import chatwoot_service, _phones_match, extract_conversations_payload
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -227,15 +227,15 @@ async def sincronizar_encerramento_de_conversa(payload: dict):
             logger.info(f"[ENCERRAMENTO DEPARTAMENTO] Conversa {conversation.get('id')} na Conta {account_id} foi resolvida. Buscando conversa aberta na Conta 1 para encerrar...")
             try:
                 main_convs = await chatwoot_service._request("GET", "conversations?status=all", account_id=main_account)
-                if main_convs and "data" in main_convs and main_convs["data"].get("payload"):
-                    for m_conv in main_convs["data"]["payload"]:
-                        if m_conv.get("status") in ("open", "pending", "bot"):
-                            m_phone = m_conv.get("meta", {}).get("sender", {}).get("phone_number")
-                            if m_phone and _phones_match(m_phone, phone_number):
-                                m_id = m_conv.get("id")
-                                logger.info(f"[ENCERRAMENTO SUCESSO] Resolvendo conversa #{m_id} na Conta 1...")
-                                await chatwoot_service.toggle_conversation_status(m_id, status="resolved", account_id=main_account)
-                                await chatwoot_service.add_conversation_labels(m_id, [], account_id=main_account)
+                payload_convs = extract_conversations_payload(main_convs)
+                for m_conv in payload_convs:
+                    if isinstance(m_conv, dict) and m_conv.get("status") in ("open", "pending", "bot"):
+                        m_phone = m_conv.get("meta", {}).get("sender", {}).get("phone_number")
+                        if m_phone and _phones_match(m_phone, phone_number):
+                            m_id = m_conv.get("id")
+                            logger.info(f"[ENCERRAMENTO SUCESSO] Resolvendo conversa #{m_id} na Conta 1...")
+                            await chatwoot_service.toggle_conversation_status(m_id, status="resolved", account_id=main_account)
+                            await chatwoot_service.add_conversation_labels(m_id, [], account_id=main_account)
             except Exception as e:
                 logger.error(f"[ENCERRAMENTO ERRO] Falha ao encerrar conversa na Conta 1: {e}")
 
@@ -391,26 +391,32 @@ async def processar_evento_chatwoot(payload: dict):
                 for dept_acc in department_accounts:
                     try:
                         dept_convs = await chatwoot_service._request("GET", "conversations?status=open", account_id=dept_acc)
-                        if dept_convs and "data" in dept_convs and dept_convs["data"].get("payload"):
-                            for d_conv in dept_convs["data"]["payload"]:
-                                d_status = d_conv.get("status")
-                                if d_status not in ("open", "pending", "bot"):
-                                    continue
+                        payload_convs = extract_conversations_payload(dept_convs)
+                        if not payload_convs:
+                            dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
+                            payload_convs = extract_conversations_payload(dept_convs_all)
 
-                                d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
-                                if not d_sender_phone:
-                                    d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
-                                    if d_c_id:
-                                        try:
-                                            d_c_info = await chatwoot_service._request("GET", f"contacts/{d_c_id}", account_id=dept_acc)
-                                            if d_c_info:
-                                                d_sender_phone = (d_c_info.get("payload") or d_c_info).get("phone_number")
-                                        except Exception:
-                                            pass
+                        for d_conv in payload_convs:
+                            if not isinstance(d_conv, dict):
+                                continue
+                            d_status = d_conv.get("status")
+                            if d_status not in ("open", "pending", "bot", "snoozed"):
+                                continue
 
-                                logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
+                            d_sender_phone = d_conv.get("meta", {}).get("sender", {}).get("phone_number")
+                            if not d_sender_phone:
+                                d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
+                                if d_c_id:
+                                    try:
+                                        d_c_info = await chatwoot_service._request("GET", f"contacts/{d_c_id}", account_id=dept_acc)
+                                        if d_c_info:
+                                            d_sender_phone = (d_c_info.get("payload") or d_c_info).get("phone_number")
+                                    except Exception:
+                                        pass
 
-                                if d_sender_phone and _phones_match(d_sender_phone, phone_number):
+                            logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
+
+                            if d_sender_phone and _phones_match(d_sender_phone, phone_number):
                                     d_conv_id = d_conv.get("id")
                                     logger.info(f"[ROTEAMENTO REABERTURA SUCESSO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
                                     
