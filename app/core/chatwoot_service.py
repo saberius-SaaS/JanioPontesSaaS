@@ -32,17 +32,38 @@ def _phones_match(a: Optional[str], b: Optional[str]) -> bool:
         return False
     if da == db:
         return True
-    if da.startswith('55') and da[2:] == db:
+    
+    # Remover código do país 55 se ambos ou um possuir
+    core_a = da[2:] if da.startswith('55') and len(da) in (12, 13) else da
+    core_b = db[2:] if db.startswith('55') and len(db) in (12, 13) else db
+
+    if core_a == core_b:
         return True
-    if db.startswith('55') and db[2:] == da:
-        return True
-    # Comparar números móveis brasileiros com/sem 9º dígito (ex: 5534999721001 vs 553499721001)
+
+    # Se ambos têm DDD + número (10 ou 11 dígitos no core, ex: 34999721001 vs 3499721001)
+    if len(core_a) in (10, 11) and len(core_b) in (10, 11):
+        ddd_a = core_a[:2]
+        ddd_b = core_b[:2]
+        if ddd_a == ddd_b:
+            num_a = core_a[2:]
+            num_b = core_b[2:]
+            if num_a == num_b:
+                return True
+            # Tratar 9º dígito no início do número móvel
+            clean_num_a = num_a[1:] if len(num_a) == 9 and num_a.startswith('9') else num_a
+            clean_num_b = num_b[1:] if len(num_b) == 9 and num_b.startswith('9') else num_b
+            if clean_num_a == clean_num_b:
+                return True
+
+    # Comparação fallback nos últimos 8 dígitos + DDD
     if len(da) >= 10 and len(db) >= 10:
         if da[-8:] == db[-8:]:
-            ddd_a = da[:-9][-2:] if len(da) >= 11 else da[:-8][-2:]
-            ddd_b = db[:-9][-2:] if len(db) >= 11 else db[:-8][-2:]
-            if ddd_a and ddd_b and ddd_a == ddd_b:
+            ddd1 = da[2:4] if da.startswith('55') and len(da) >= 12 else da[:2]
+            ddd2 = db[2:4] if db.startswith('55') and len(db) >= 12 else db[:2]
+            if ddd1 == ddd2:
                 return True
+
+    return False
 def extract_conversations_payload(resp: Any) -> list:
     """Extrai lista de conversas independentemente do encapsulamento JSON retornado pelo Chatwoot (payload, data.payload, list)."""
     if not resp:
