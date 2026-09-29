@@ -8,20 +8,30 @@ window.CentralAtendimento = window.CentralAtendimento || {};
     'use strict';
 
     CA.stream = {
+        isPollingBusy: false,
+
         startPolling() {
             if (CA.state.pollingTimer) {
                 clearInterval(CA.state.pollingTimer);
             }
             CA.state.pollingTimer = setInterval(async () => {
-                if (CA.conversations) {
-                    await CA.conversations.loadConversations(true); // isSilent = true
-                }
-                if (CA.state.activeConversation && CA.chat) {
-                    await CA.chat.loadMessages(
-                        CA.state.activeConversation.account_id,
-                        CA.state.activeConversation.id,
-                        true // isSilent
-                    );
+                if (this.isPollingBusy) return;
+                this.isPollingBusy = true;
+                try {
+                    if (CA.conversations) {
+                        await CA.conversations.loadConversations(true); // isSilent = true
+                    }
+                    if (CA.state.activeConversation && CA.chat) {
+                        await CA.chat.loadMessages(
+                            CA.state.activeConversation.account_id,
+                            CA.state.activeConversation.id,
+                            true // isSilent
+                        );
+                    }
+                } catch (err) {
+                    console.error('Erro durante o polling:', err);
+                } finally {
+                    this.isPollingBusy = false;
                 }
             }, 4000);
         },
@@ -31,6 +41,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 clearInterval(CA.state.pollingTimer);
                 CA.state.pollingTimer = null;
             }
+            this.isPollingBusy = false;
         }
     };
 

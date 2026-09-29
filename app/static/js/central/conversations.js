@@ -145,12 +145,21 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             dashboardCardsGrid.querySelectorAll('.dashboard-card').forEach(card => {
                 card.addEventListener('click', () => {
-                    const convId = parseInt(card.getAttribute('data-id'));
-                    const accId = parseInt(card.getAttribute('data-acc'));
-                    const convObj = conversations.find(c => c.id === convId && c.account_id === accId);
+                    const convId = card.getAttribute('data-id');
+                    const accId = card.getAttribute('data-acc');
+                    const convObj = conversations.find(c => String(c.id) === String(convId) && String(c.account_id) === String(accId));
                     if (convObj) this.selectConversation(convObj);
                 });
             });
+        },
+
+        buildConversationsSignature(data) {
+            if (!data || !data.conversations) return '';
+            const convSig = (data.conversations || []).map(c => 
+                `${c.account_id}:${c.id}:${c.status}:${c.unread_count}:${c.last_activity_at || 0}:${(c.assignee && c.assignee.name) || ''}:${(c.last_message || '').substring(0, 30)}`
+            ).join('|');
+            const areaSig = (data.areas_permitidas || []).map(a => `${a.key}:${a.count || 0}`).join('|');
+            return `${CA.state.currentArea}_${CA.state.currentStatus}_${CA.state.searchQuery}_${areaSig}_${convSig}`;
         },
 
         lastConversationsSignature: null,
@@ -159,13 +168,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             try {
                 const data = await CA.api.fetchConversations(CA.state.currentArea, CA.state.currentStatus, CA.state.searchQuery);
                 if (data && data.status === 'success') {
-                    const newSignature = JSON.stringify({
-                        convs: data.conversations,
-                        areas: data.areas_permitidas,
-                        currentArea: CA.state.currentArea,
-                        currentStatus: CA.state.currentStatus,
-                        search: CA.state.searchQuery
-                    });
+                    const newSignature = this.buildConversationsSignature(data);
 
                     if (isSilent && this.lastConversationsSignature === newSignature) {
                         return;
@@ -180,10 +183,21 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                     CA.state.userAllowedAreas = data.areas_permitidas || [];
                     CA.state.currentConversationsList = data.conversations || [];
+                    
+                    if (CA.state.activeConversation) {
+                        const freshActive = CA.state.currentConversationsList.find(c =>
+                            String(c.id) === String(CA.state.activeConversation.id) &&
+                            String(c.account_id) === String(CA.state.activeConversation.account_id)
+                        );
+                        if (freshActive) {
+                            CA.state.activeConversation = freshActive;
+                        }
+                    }
+
                     this.renderDepartmentTabs();
                     this.renderConversationsList(CA.state.currentConversationsList);
 
-                    if (!CA.state.activeConversation || CA.state.isDashboardView) {
+                    if (CA.state.isDashboardView) {
                         this.renderDashboardGrid(CA.state.currentConversationsList);
                     }
                 } else if (!isSilent) {
@@ -281,7 +295,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             let html = '';
             conversations.forEach(c => {
-                const isActive = CA.state.activeConversation && CA.state.activeConversation.id === c.id && CA.state.activeConversation.account_id === c.account_id;
+                const isActive = CA.state.activeConversation && 
+                    String(CA.state.activeConversation.id) === String(c.id) && 
+                    String(CA.state.activeConversation.account_id) === String(c.account_id);
                 const timeAgo = CA.formatTimeAgo(c.last_activity_at);
                 const initial = (c.client_name || '?').charAt(0).toUpperCase();
 
@@ -336,9 +352,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             convListContainer.querySelectorAll('.conv-card').forEach(card => {
                 card.addEventListener('click', () => {
-                    const convId = parseInt(card.getAttribute('data-id'));
-                    const accId = parseInt(card.getAttribute('data-acc'));
-                    const convObj = conversations.find(c => c.id === convId && c.account_id === accId);
+                    const convId = card.getAttribute('data-id');
+                    const accId = card.getAttribute('data-acc');
+                    const convObj = conversations.find(c => String(c.id) === String(convId) && String(c.account_id) === String(accId));
                     if (convObj) this.selectConversation(convObj);
                 });
             });
