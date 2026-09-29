@@ -337,10 +337,11 @@ async def processar_evento_chatwoot(payload: dict):
                 await processar_transferencia_entre_contas(payload_mock)
                 return
 
+            # Sempre marcar conversas com envio proativo/template com etiquetas de controle para evitar intervenção do Typebot
+            logger.info(f"[CHATWOOT PROATIVO] Mensagem de saída ({message_type}) na conversa {conversation_id} (Conta {account_id}). Atribuindo etiquetas proativo/sistema.")
+            await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
             if not assignee_id and is_user and sender_id:
-                logger.info(f"[CHATWOOT PROATIVO] Agente {sender.get('name')} iniciou a conversa {conversation_id}. Atribuindo a ele preventivamente.")
                 await chatwoot_service.assign_to_agent_id(conversation_id, sender_id, account_id=account_id)
-                await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
 
         # 2. Lógica para mensagens enviadas pelo cliente (incoming)
         if message_type == "incoming" and conversation_id:
@@ -387,19 +388,18 @@ async def processar_evento_chatwoot(payload: dict):
                     logger.info(f"[ROTEAMENTO DEPARTAMENTO] Mensagem recebida diretamente na Conta {account_id}. Garantindo status 'open' na conversa {conversation_id}.")
                     if conversation_id:
                         await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
+                        await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
                     return
 
-                # Se a mensagem chegou na Conta 1 (Principal), verificar se o cliente possui atendimento (aberto ou resolvido recentemente) em algum departamento
+                # Se a mensagem chegou na Conta 1 (Principal), verificar se o cliente possui atendimento (qualquer status) em algum departamento
                 department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
                 logger.info(f"[ROTEAMENTO CHECK] Procurando conversa no departamento para phone={phone_number} (veio na Conta 1) nos departamentos: {department_accounts}")
                 
                 for dept_acc in department_accounts:
                     try:
-                        dept_convs = await chatwoot_service._request("GET", "conversations?status=open", account_id=dept_acc)
-                        payload_convs = extract_conversations_payload(dept_convs)
-                        if not payload_convs:
-                            dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
-                            payload_convs = extract_conversations_payload(dept_convs_all)
+                        # Buscar todas as conversas da conta de área para não perder conversas em status pending/snoozed/bot
+                        dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
+                        payload_convs = extract_conversations_payload(dept_convs_all)
 
                         for d_conv in payload_convs:
                             if not isinstance(d_conv, dict):
@@ -435,7 +435,7 @@ async def processar_evento_chatwoot(payload: dict):
                                 dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
                                 customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
                                 
-                                # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para manter a janela de 24h aberta
+                                # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para ativar a janela de 24h (can_reply: True)
                                 await chatwoot_service.inject_incoming_whatsapp_message(
                                     inbox_phone_number=dept_inbox_phone,
                                     customer_phone=phone_number,
@@ -443,9 +443,9 @@ async def processar_evento_chatwoot(payload: dict):
                                     content=content
                                 )
                                 
-                                # Se a conversa no departamento já estava em andamento (open/pending), mantemos o mesmo ID aberto
-                                if d_conv.get("status") in ("open", "pending", "bot"):
-                                    await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
+                                # Garantir que a conversa no departamento fique em status 'open' e rotulada proativa
+                                await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
+                                await chatwoot_service.add_conversation_labels(d_conv_id, ["sistema", "proativo"], account_id=dept_acc)
                                 
                                 # Desativar o Typebot na Conta 1 (Principal) marcando como open e atribuindo etiquetas de controle
                                 if conversation_id:
@@ -455,45 +455,52 @@ async def processar_evento_chatwoot(payload: dict):
                     except Exception as e:
                         logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")
 
-            # Se for a conta principal (Account ID 1 ou Diretoria Account ID 2), aplicar Roteamento Automático
+            # Se for a conta principal (Account ID 1 ou Diretoria Account ID 2), verificar se a conversa é proativa antes de passar ao Typebot
             diretoria_account_id = settings.CHATWOOT_AREA_ACCOUNTS.get("DIRETORIA", 2)
             if account_id in (settings.CHATWOOT_ACCOUNT_ID, diretoria_account_id):
                 labels = conversation.get("labels") or []
                 
-                # Se a conversa possui etiquetas proativo/sistema, bloquear intervenção do Typebot
+                # 1. Se a conversa já possui etiquetas proativo/sistema, bloquear Typebot e garantir status open
                 if "proativo" in labels or "sistema" in labels:
-                    logger.info(f"[ROUTER BOT] Conversa {conversation_id} possui etiquetas proativo/sistema. Ignorando Typebot.")
+                    logger.info(f"[ROUTER BOT] Conversa {conversation_id} possui etiquetas proativo/sistema. Ignorando Typebot e abrindo a conversa.")
+                    await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
                     if not conversation.get("assignee_id"):
                         await chatwoot_service.assign_to_default_agent(conversation_id, account_id=account_id)
                     return
 
-                if "proativo" not in labels and "sistema" not in labels:
-                    # Se o texto for apenas 'Depto Fiscal', 'Depto Pessoal' etc., ignorar pois é eco/confirmação do fluxo inicial do Typebot
-                    content_clean_test = (content or "").strip().lower()
-                    if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria / outros"):
-                        logger.info(f"[ROUTER BOT] Ignorando mensagem de eco de botão de modelo: '{content}'")
-                        return
+                # 2. Se não tem etiquetas, verificar no histórico se a conversa foi iniciada por mensagem de saída/template do atendente
+                is_proactive = False
+                try:
+                    history = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
+                    if history:
+                        messages_list = history if isinstance(history, list) else history.get("payload", [])
+                        if isinstance(messages_list, list) and messages_list:
+                            sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))
+                            for m in sorted_msgs:
+                                m_type = m.get("message_type")
+                                if m_type in (1, 3, "outgoing", "template"):
+                                    is_proactive = True
+                                    break
+                except Exception as e:
+                    logger.error(f"[CHECK HISTORICO ERRO] Erro ao buscar mensagens da conversa {conversation_id}: {e}")
 
-                    # Se o Typebot já gerencia o menu e o direcionamento, o backend não deve interceptar palavras-chave nem reinjetar respostas automáticas.
-                    logger.info(f"[ROUTER BOT] Mensagem recebida na conta principal. Typebot gerencia o fluxo inicial para a conversa {conversation_id}.")
-                    return
+                content_clean_test = (content or "").strip().lower()
+                is_acceptance = content_clean_test in ("ok", "ok!", "sim", "confirmado", "pode ser", "aceito", "certo", "beleza")
 
-            # Fallback histórico para mensagens ativas
-            history = await chatwoot_service.get_conversation_messages(conversation_id)
-            is_proactive = False
-            
-            if history:
-                messages_list = history if isinstance(history, list) else history.get("payload", [])
-                if isinstance(messages_list, list) and messages_list:
-                    sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))
-                    first_msg_type = sorted_msgs[0].get("message_type")
-                    is_proactive = first_msg_type in ("outgoing", "template")
-            
-            if is_proactive:
-                if not conversation.get("assignee_id"):
-                    logger.info(f"[CHATWOOT BYPASS] Conversa {conversation_id} foi iniciada por um agente. Atribuindo agente e marcando etiquetas para desativar bot.")
+                if is_proactive or is_acceptance:
+                    logger.info(f"[CHATWOOT BYPASS] Conversa {conversation_id} é proativa ou recebeu aceitação ('{content}'). Atribuindo agente, desativando Typebot e abrindo a conversa.")
+                    await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
                     await chatwoot_service.assign_to_default_agent(conversation_id, account_id=account_id)
                     await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
+                    return
+
+                # 3. Se o texto for apenas eco de botão do Typebot/modelo, ignorar
+                if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria / outros"):
+                    logger.info(f"[ROUTER BOT] Ignorando mensagem de eco de botão de modelo: '{content}'")
+                    return
+
+                logger.info(f"[ROUTER BOT] Mensagem recebida na conta principal de novo atendimento. Typebot gerencia o fluxo inicial para a conversa {conversation_id}.")
+                return
 
 
 @router.post("/chatwoot")

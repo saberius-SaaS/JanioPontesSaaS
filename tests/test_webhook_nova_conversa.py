@@ -1,0 +1,102 @@
+import pytest
+from unittest.mock import AsyncMock, patch
+from fastapi.testclient import TestClient
+
+def test_webhook_nova_conversa_outgoing_aplica_etiquetas(client):
+    """
+    Testa se ao enviar mensagem outgoing/template, as etiquetas proativo/sistema são aplicadas.
+    """
+    payload = {
+        "event": "message_created",
+        "message_type": "template",
+        "content": "Olá, digite OK para aceitar",
+        "account": {"id": 1},
+        "sender": {"id": 10, "type": "User", "name": "Atendente Teste"},
+        "conversation": {
+            "id": 500,
+            "account_id": 1,
+            "assignee_id": 10,
+            "labels": []
+        }
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+        mock_labels.return_value = True
+
+        res = client.post("/webhook/chatwoot", json=payload)
+        assert res.status_code == 200
+        assert res.json()["status"] == "success"
+        mock_labels.assert_called_with(500, ["sistema", "proativo"], account_id=1)
+
+
+def test_webhook_cliente_responde_ok_proativo(client):
+    """
+    Testa quando o cliente responde 'OK' a uma mensagem proativa.
+    Deve abrir a conversa (status=open), atribuir agente e ignorar Typebot.
+    """
+    payload = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "OK",
+        "account": {"id": 1},
+        "sender": {"id": 99, "type": "Contact", "name": "Cliente Teste", "phone_number": "+5534999721001"},
+        "conversation": {
+            "id": 501,
+            "account_id": 1,
+            "labels": ["proativo", "sistema"]
+        }
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req:
+
+        mock_toggle.return_value = True
+        mock_assign.return_value = True
+        mock_req.return_value = []
+
+        res = client.post("/webhook/chatwoot", json=payload)
+        assert res.status_code == 200
+        assert res.json()["status"] == "success"
+
+        mock_toggle.assert_called_with(501, status="open", account_id=1)
+
+
+def test_webhook_cliente_responde_ok_sem_etiqueta_mas_historico_proativo(client):
+    """
+    Testa cliente digitando 'OK' em conversa sem etiqueta prévia, mas com histórico de mensagem enviada por atendente.
+    """
+    payload = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "OK",
+        "account": {"id": 1},
+        "sender": {"id": 99, "type": "Contact", "name": "Cliente Teste", "phone_number": "+5534999721001"},
+        "conversation": {
+            "id": 502,
+            "account_id": 1,
+            "labels": []
+        }
+    }
+
+    mock_history = [
+        {"id": 1, "content": "Olá, digite OK", "message_type": "template", "sender": {"type": "User"}}
+    ]
+
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock) as mock_hist, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        mock_req.return_value = []
+        mock_hist.return_value = mock_history
+        mock_toggle.return_value = True
+        mock_assign.return_value = True
+        mock_labels.return_value = True
+
+        res = client.post("/webhook/chatwoot", json=payload)
+        assert res.status_code == 200
+
+        mock_toggle.assert_called_with(502, status="open", account_id=1)
+        mock_labels.assert_called_with(502, ["sistema", "proativo"], account_id=1)
