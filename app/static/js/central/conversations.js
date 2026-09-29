@@ -156,7 +156,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         buildConversationsSignature(data) {
             if (!data || !data.conversations) return '';
             const convSig = (data.conversations || []).map(c => 
-                `${c.account_id}:${c.id}:${c.status}:${c.unread_count}:${c.last_activity_at || 0}:${(c.assignee && c.assignee.name) || ''}:${(c.last_message || '').substring(0, 30)}`
+                `${c.account_id}:${c.id}:${c.status}:${c.unread_count}:${c.can_reply}:${c.last_activity_at || 0}:${(c.assignee && c.assignee.name) || ''}:${(c.last_message || '').substring(0, 30)}`
             ).join('|');
             const areaSig = (data.areas_permitidas || []).map(a => `${a.key}:${a.count || 0}`).join('|');
             return `${CA.state.currentArea}_${CA.state.currentStatus}_${CA.state.searchQuery}_${areaSig}_${convSig}`;
@@ -191,6 +191,19 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         );
                         if (freshActive) {
                             CA.state.activeConversation = freshActive;
+                            if (CA.chat) {
+                                const isExpired = (freshActive.can_reply === false);
+                                CA.state.windowExpired = isExpired;
+                                CA.chat.applyWindowExpiredState(isExpired, CA.state.isPrivateNote || false);
+
+                                const toggleResolveBtn = document.getElementById('btn-toggle-resolve');
+                                if (toggleResolveBtn) {
+                                    toggleResolveBtn.innerText = freshActive.status === 'resolved' ? '🔄 Reabrir' : '✅ Encerrar';
+                                    toggleResolveBtn.className = freshActive.status === 'resolved'
+                                        ? 'px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition'
+                                        : 'px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition';
+                                }
+                            }
                         }
                     }
 
