@@ -397,15 +397,12 @@ async def processar_evento_chatwoot(payload: dict):
                 
                 for dept_acc in department_accounts:
                     try:
-                        # Buscar todas as conversas da conta de área para não perder conversas em status pending/snoozed/bot
+                        # Buscar todas as conversas da conta de área
                         dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
                         payload_convs = extract_conversations_payload(dept_convs_all)
 
                         for d_conv in payload_convs:
                             if not isinstance(d_conv, dict):
-                                continue
-                            d_status = d_conv.get("status")
-                            if d_status not in ("open", "pending", "bot", "snoozed"):
                                 continue
 
                             d_sender_phone = extract_phone_from_conversation(d_conv)
@@ -419,7 +416,7 @@ async def processar_evento_chatwoot(payload: dict):
                                     except Exception:
                                         pass
 
-                            logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_status} | Phone {d_sender_phone} vs {phone_number}")
+                            logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_conv.get('status')} | Phone {d_sender_phone} vs {phone_number}")
 
                             if d_sender_phone and _phones_match(d_sender_phone, phone_number):
                                 d_conv_id = d_conv.get("id")
@@ -447,9 +444,9 @@ async def processar_evento_chatwoot(payload: dict):
                                 await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
                                 await chatwoot_service.add_conversation_labels(d_conv_id, ["sistema", "proativo"], account_id=dept_acc)
                                 
-                                # Desativar o Typebot na Conta 1 (Principal) marcando como open e atribuindo etiquetas de controle
+                                # Encerrar a conversa sombra duplicada na Conta 1 (Principal) marcando como resolved para não manter duplicata em Main
                                 if conversation_id:
-                                    await chatwoot_service.assign_to_default_agent(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                    await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
                                     await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
                                 return
                     except Exception as e:

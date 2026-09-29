@@ -119,9 +119,17 @@ def extract_phone_from_conversation(conv: Any) -> Optional[str]:
         sender = meta.get("sender", {})
         if isinstance(sender, dict) and sender.get("phone_number"):
             return sender.get("phone_number")
+        phone_attr = meta.get("phone_number")
+        if phone_attr:
+            return phone_attr
     contact = conv.get("contact", {})
     if isinstance(contact, dict) and contact.get("phone_number"):
         return contact.get("phone_number")
+    contact_inbox = conv.get("contact_inbox", {})
+    if isinstance(contact_inbox, dict):
+        c_sub = contact_inbox.get("contact", {})
+        if isinstance(c_sub, dict) and c_sub.get("phone_number"):
+            return c_sub.get("phone_number")
     return None
 
 

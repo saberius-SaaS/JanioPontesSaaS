@@ -60,9 +60,7 @@ def _obter_contas_permitidas_usuario(user: Optional[Usuario], db: Session) -> Di
         return {}
 
     if (user.nivel or "").upper() in ("ADMIN", "MASTER"):
-        contas = dict(settings.CHATWOOT_AREA_ACCOUNTS)
-        contas["MAIN"] = settings.CHATWOOT_ACCOUNT_ID
-        return contas
+        return dict(settings.CHATWOOT_AREA_ACCOUNTS)
 
     equipes_user = db.query(Equipe.departamento).join(
         UsuarioEquipe, UsuarioEquipe.equipe_id == Equipe.id
@@ -85,7 +83,11 @@ def _validar_permissao_conta(user: Optional[Usuario], account_id: int, db: Sessi
     Levanta HTTPException 403 se o acesso for negado.
     """
     contas_permitidas = _obter_contas_permitidas_usuario(user, db)
-    if account_id not in contas_permitidas.values():
+    allowed_ids = set(contas_permitidas.values())
+    if (user and (user.nivel or "").upper() in ("ADMIN", "MASTER")) or account_id == settings.CHATWOOT_ACCOUNT_ID:
+        allowed_ids.add(settings.CHATWOOT_ACCOUNT_ID)
+
+    if account_id not in allowed_ids:
         user_name = user.nome if user else "Desconhecido"
         logger.warning(f"[ACESSO NEGADO] Usuário '{user_name}' tentou acessar a conta {account_id} sem permissão de departamento.")
         raise HTTPException(
