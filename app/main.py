@@ -85,14 +85,48 @@ from sqlalchemy import func, case, or_
 
 templates = Jinja2Templates(directory="app/templates")
 
+# Health check endpoint (leve, sem DB — usado pelo Cloud Run startup probe)
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
+
 # Evento de startup para migrações incrementais de schema
+# Usa file lock para garantir que apenas 1 worker execute as migrações
 @app.on_event("startup")
 def ensure_schema_updates():
-    """Garante que colunas novas existam no banco (migrações leves)."""
+    """Garante que colunas novas existam no banco (migrações leves).
+    Protegido por file lock para evitar execução duplicada em múltiplos workers.
+    """
+    import logging
+    import tempfile
+    import fcntl
+    logger = logging.getLogger(__name__)
+
+    lock_path = os.path.join(tempfile.gettempdir(), "jp_saas_schema_lock")
+    try:
+        lock_fd = open(lock_path, "w")
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (IOError, OSError):
+        logger.info("[SCHEMA] Outro worker já está executando migrações. Pulando.")
+        return
+
+    try:
+        _run_schema_migrations(logger)
+    finally:
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            lock_fd.close()
+            os.unlink(lock_path)
+        except OSError:
+            pass
+
+
+def _run_schema_migrations(logger):
+    """Executa todas as migrações de schema em uma única transação."""
     from app.database import engine
     from sqlalchemy import text, inspect
-    import logging
-    logger = logging.getLogger(__name__)
+
     try:
         insp = inspect(engine)
         colunas = [c["name"] for c in insp.get_columns("clientes")]

@@ -128,14 +128,26 @@ $ENV_VARS = @(
     "GEMINI_API_KEY=AIzaSyClCSG3PSmE_nQR6FtQ2IG31ZR59cMW5Zg"
 ) -join ","
 
+$IMAGE_URI = "us-east1-docker.pkg.dev/$GCP_PROJECT/cloud-run-source-deploy/$CLOUDRUN_SVC:latest"
+
+Write-Host "Gerando imagem Docker via Cloud Build..." -ForegroundColor Yellow
+gcloud builds submit --tag $IMAGE_URI --region $CLOUDRUN_REGION .
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Falha no Cloud Build. Deploy cancelado." -ForegroundColor Red
+    exit 1
+}
+
+Write-Host "`nPublicando nova imagem no Cloud Run..." -ForegroundColor Yellow
 gcloud run deploy $CLOUDRUN_SVC `
-    --source . `
+    --image $IMAGE_URI `
     --region $CLOUDRUN_REGION `
     --allow-unauthenticated `
     --max-instances=10 `
     --set-env-vars="$ENV_VARS" `
     --set-secrets="DB_PASSWORD=JPSAAS_DB_PASSWORD:latest,SECRET_KEY=JPSAAS_SECRET_KEY:latest,GOOGLE_CLIENT_SECRET=JPSAAS_GOOGLE_CLIENT_SECRET:latest,/secrets/credentials.json=JPSAAS_GCP_CREDENTIALS:latest" `
     --add-cloudsql-instances="jp-saas-producao:us-east1:jpsaas-db-us" `
+    --cpu-boost `
+    --startup-cpu-boost `
     --quiet
 
 if ($LASTEXITCODE -eq 0) {
