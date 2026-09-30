@@ -26,16 +26,20 @@ async def listar_conversas(
     """
     user = _obter_usuario_atual(request, db)
     contas_permitidas = _obter_contas_permitidas_usuario(user, db)
+    user_name = user.nome if user else "Atendente"
+    user_is_admin = (user.nivel in ("ADMIN", "MASTER")) if user else False
+    # Libera imediatamente a conexão do PostgreSQL antes de iniciar o I/O assíncrono com o Chatwoot
+    db.close()
 
     if not contas_permitidas:
         return {
             "status": "success",
-            "user_name": user.nome if user else "Atendente",
+            "user_name": user_name,
             "conversations": [],
             "areas_permitidas": [],
             "counts_per_area": {"ALL": 0},
             "unassigned_count": 0,
-            "is_admin": user.nivel in ("ADMIN", "MASTER") if user else False
+            "is_admin": user_is_admin
         }
 
     if area and area.upper() != "ALL":
@@ -182,8 +186,8 @@ async def listar_conversas(
         "conversations": all_conversations,
         "areas_permitidas": areas_permitidas,
         "counts_per_area": counts_per_area,
-        "user_name": user.nome if user else "Atendente",
-        "is_admin": user.nivel in ("ADMIN", "MASTER") if user else True
+        "user_name": user_name,
+        "is_admin": user_is_admin
     }
 
 
@@ -194,6 +198,7 @@ async def listar_agentes_da_conta(account_id: int, request: Request, db: Session
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
+    db.close()
 
     res = await chatwoot_service._request("GET", "agents", account_id=account_id)
     if not res:
@@ -222,6 +227,7 @@ async def atribuir_agente_conversa(account_id: int, conversation_id: int, payloa
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
+    db.close()
 
     sucesso = await chatwoot_service.assign_to_agent_id(conversation_id, payload.agent_id, account_id=account_id)
     if sucesso:
@@ -236,6 +242,7 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
+    db.close()
 
     sucesso = await chatwoot_service.toggle_conversation_status(conversation_id, status=payload.status, account_id=account_id)
     if sucesso:
@@ -264,6 +271,7 @@ async def transferir_conversa(account_id: int, conversation_id: int, payload: Tr
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
+    db.close()
 
     target_area = payload.target_area.upper().strip()
     if target_area not in settings.CHATWOOT_AREA_ACCOUNTS:

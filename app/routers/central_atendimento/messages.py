@@ -17,6 +17,8 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int, reques
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
+    # Libera imediatamente a conexão do PostgreSQL antes de buscar mensagens no Chatwoot
+    db.close()
 
     resp = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
     if not resp:
@@ -122,17 +124,21 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
 
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
+    user_email = user.email if user else None
+    user_nome = user.nome if user else None
+    # Libera imediatamente a conexão do PostgreSQL antes de disparar o envio no Chatwoot
+    db.close()
 
     if not content and not files_payload:
         raise HTTPException(status_code=400, detail="A mensagem deve conter texto ou pelo menos um arquivo/imagem anexado")
 
     agent_id = await chatwoot_service.get_agent_by_email(
-        email=user.email if user else None,
-        user_name=user.nome if user else None,
+        email=user_email,
+        user_name=user_nome,
         account_id=account_id
     )
 
-    sender_name = user.nome if user else "Atendente"
+    sender_name = user_nome or "Atendente"
 
     result = await chatwoot_service.send_message_with_attachments(
         conversation_id=conversation_id,

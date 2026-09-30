@@ -35,14 +35,15 @@ if os.getenv("TESTING") == "true":
         connect_args={"options": "-c timezone=America/Sao_Paulo"}
     )
 else:
-    pool_size = int(os.getenv("DB_POOL_SIZE", "5"))
-    max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "5"))
+    pool_size = int(os.getenv("DB_POOL_SIZE", "3"))
+    max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "2"))
     engine = create_engine(
         DATABASE_URL,
         echo=False,
         pool_pre_ping=True,
         pool_size=pool_size,
         max_overflow=max_overflow,
+        pool_timeout=15,
         pool_recycle=1800,
         connect_args={"options": "-c timezone=America/Sao_Paulo"}
     )

@@ -9,13 +9,16 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
     CA.stream = {
         isPollingBusy: false,
+        visibilityHandlerAttached: false,
 
         startPolling() {
             if (CA.state.pollingTimer) {
                 clearInterval(CA.state.pollingTimer);
             }
-            CA.state.pollingTimer = setInterval(async () => {
-                if (this.isPollingBusy) return;
+
+            const pollAction = async () => {
+                // Se a aba estiver em segundo plano ou se já houver requisição em andamento, pula
+                if (document.hidden || this.isPollingBusy) return;
                 this.isPollingBusy = true;
                 try {
                     if (CA.conversations) {
@@ -33,7 +36,20 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 } finally {
                     this.isPollingBusy = false;
                 }
-            }, 4000);
+            };
+
+            // Polling com intervalo balanceado de 6 segundos
+            CA.state.pollingTimer = setInterval(pollAction, 6000);
+
+            // Quando o usuário volta para a aba, dispara uma sincronização imediata
+            if (!this.visibilityHandlerAttached) {
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden && CA.state.pollingTimer) {
+                        pollAction();
+                    }
+                });
+                this.visibilityHandlerAttached = true;
+            }
         },
 
         stopPolling() {
