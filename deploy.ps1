@@ -34,7 +34,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Corrija os erros acima antes de tentar novamente." -ForegroundColor Red
     exit 1
 }
-Write-Host "Todos os 49 testes passaram com sucesso!" -ForegroundColor Green
+Write-Host "Todos os 50 testes passaram com sucesso!" -ForegroundColor Green
 
 # ─────────────────────────────────────────
 # [3/5] Git commit e push
@@ -128,8 +128,8 @@ $ENV_VARS = @(
 
 $IMAGE_URI = "us-east1-docker.pkg.dev/${GCP_PROJECT}/cloud-run-source-deploy/${CLOUDRUN_SVC}:latest"
 
-Write-Host "1. Enviando codigo e construindo imagem via Cloud Build..." -ForegroundColor Yellow
-gcloud builds submit --tag $IMAGE_URI --region $CLOUDRUN_REGION .
+Write-Host "1. Enviando codigo e construindo imagem via Cloud Build (High-CPU 8 vCPUs)..." -ForegroundColor Yellow
+gcloud builds submit --tag $IMAGE_URI --region $CLOUDRUN_REGION --machine-type=e2-highcpu-8 .
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Falha no Cloud Build. Deploy cancelado." -ForegroundColor Red
     exit 1
@@ -141,6 +141,8 @@ gcloud run deploy ${CLOUDRUN_SVC} `
     --region $CLOUDRUN_REGION `
     --allow-unauthenticated `
     --max-instances=10 `
+    --startup-probe="" `
+    --clear-secrets `
     --set-env-vars="$ENV_VARS" `
     --set-secrets="DB_PASSWORD=JPSAAS_DB_PASSWORD:latest,SECRET_KEY=JPSAAS_SECRET_KEY:latest,GOOGLE_CLIENT_SECRET=JPSAAS_GOOGLE_CLIENT_SECRET:latest,/secrets/credentials.json=JPSAAS_GCP_CREDENTIALS:latest" `
     --add-cloudsql-instances="jp-saas-producao:us-east1:jpsaas-db-us" `
