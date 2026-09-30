@@ -147,7 +147,6 @@ gcloud run deploy $CLOUDRUN_SVC `
     --set-secrets="DB_PASSWORD=JPSAAS_DB_PASSWORD:latest,SECRET_KEY=JPSAAS_SECRET_KEY:latest,GOOGLE_CLIENT_SECRET=JPSAAS_GOOGLE_CLIENT_SECRET:latest,/secrets/credentials.json=JPSAAS_GCP_CREDENTIALS:latest" `
     --add-cloudsql-instances="jp-saas-producao:us-east1:jpsaas-db-us" `
     --cpu-boost `
-    --startup-cpu-boost `
     --quiet
 
 if ($LASTEXITCODE -eq 0) {
