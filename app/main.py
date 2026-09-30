@@ -91,35 +91,43 @@ async def health_check():
     return {"status": "ok"}
 
 
-# Evento de startup para migrações incrementais de schema
-# Usa file lock para garantir que apenas 1 worker execute as migrações
+# Evento de startup para migrações incrementais de schema em segundo plano
 @app.on_event("startup")
 def ensure_schema_updates():
-    """Garante que colunas novas existam no banco (migrações leves).
-    Protegido por file lock para evitar execução duplicada em múltiplos workers.
+    """Garante que colunas novas existam no banco em segundo plano,
+    sem bloquear a inicialização do Uvicorn nem o startup probe do Cloud Run.
     """
+    import threading
     import logging
-    import tempfile
-    import fcntl
+
     logger = logging.getLogger(__name__)
 
-    lock_path = os.path.join(tempfile.gettempdir(), "jp_saas_schema_lock")
-    try:
-        lock_fd = open(lock_path, "w")
-        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except (IOError, OSError):
-        logger.info("[SCHEMA] Outro worker já está executando migrações. Pulando.")
-        return
+    def _async_migration_task():
+        import tempfile
+        import fcntl
 
-    try:
-        _run_schema_migrations(logger)
-    finally:
+        lock_path = os.path.join(tempfile.gettempdir(), "jp_saas_schema_lock")
         try:
-            fcntl.flock(lock_fd, fcntl.LOCK_UN)
-            lock_fd.close()
-            os.unlink(lock_path)
-        except OSError:
-            pass
+            lock_fd = open(lock_path, "w")
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (IOError, OSError):
+            logger.info("[SCHEMA] Outro worker já está executando migrações. Pulando.")
+            return
+
+        try:
+            _run_schema_migrations(logger)
+        finally:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                lock_fd.close()
+                if os.path.exists(lock_path):
+                    os.unlink(lock_path)
+            except OSError:
+                pass
+
+    # Executa a verificação de schema em thread separada para inicialização instantânea
+    thread = threading.Thread(target=_async_migration_task, daemon=True)
+    thread.start()
 
 
 def _run_schema_migrations(logger):

@@ -226,6 +226,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return html;
         },
 
+        formatMessageText(text) {
+            if (!text) return '';
+            const escaped = CA.escapeHtml(text);
+            return escaped.replace(/(https?:\/\/[^\s<>"]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline font-bold hover:text-indigo-800 break-all">$1</a>');
+        },
+
         renderMessages(messages) {
             const messagesContainer = document.getElementById('chat-messages-container');
             if (!messagesContainer) return;
@@ -251,7 +257,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <span>🔒 NOTA PRIVADA (Equipe) — ${CA.escapeHtml(senderName)}</span>
                                     <span class="font-mono text-amber-700/80">${createdTime}</span>
                                 </div>
-                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>` : ''}
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                 ${attHtml}
                             </div>
                         </div>
@@ -264,7 +270,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                 <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
                                     <span>👤 ${CA.escapeHtml(senderName)}</span>
                                 </div>
-                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>` : ''}
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                 ${attHtml}
                                 <div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>
                             </div>
@@ -276,7 +282,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         <div class="flex justify-start my-1.5">
                             <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
                                 <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${CA.escapeHtml(senderName)}</div>
-                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${CA.escapeHtml(m.content)}</div>` : ''}
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                 ${attHtml}
                                 <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
                             </div>

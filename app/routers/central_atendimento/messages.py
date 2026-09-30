@@ -71,6 +71,40 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int, reques
                     "file_size": att.get("file_size"),
                     "extension": ext
                 })
+
+            # Se houver URLs de arquivos no texto da mensagem, extrair para formatted_attachments se não estiverem presentes
+            msg_text = msg.get("content") or ""
+            existing_urls = {a.get("data_url") for a in formatted_attachments if a.get("data_url")}
+            found_urls = re.findall(r"https?://[^\s<>\"']+", msg_text)
+
+            for raw_url in found_urls:
+                clean_url = raw_url.rstrip(".,;!)]")
+                if clean_url not in existing_urls:
+                    if clean_url.startswith("http://"):
+                        clean_url = clean_url.replace("http://", "https://", 1)
+                    if "chatwoot-server-us" in clean_url or "localhost" in clean_url or "127.0.0.1" in clean_url:
+                        clean_url = re.sub(r"https?://[^/]+", chatwoot_base, clean_url)
+                        
+                    ext_match = re.search(r"\.([a-z0-9]{3,4})(\?.*)?$", clean_url, re.I)
+                    ext_str = ext_match.group(1).lower() if ext_match else ""
+                    
+                    f_type = "file"
+                    if ext_str in ("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg") or re.search(r"\.(png|jpe?g|gif|webp|bmp|svg)", clean_url, re.I) or "active_storage" in clean_url or "uploads" in clean_url:
+                        f_type = "image"
+                    elif ext_str in ("mp3", "ogg", "wav", "m4a") or re.search(r"\.(mp3|ogg|wav|m4a)", clean_url, re.I):
+                        f_type = "audio"
+                    elif ext_str in ("mp4", "webm", "mov") or re.search(r"\.(mp4|webm|mov)", clean_url, re.I):
+                        f_type = "video"
+                        
+                    formatted_attachments.append({
+                        "id": None,
+                        "file_type": f_type,
+                        "data_url": clean_url,
+                        "thumb_url": clean_url,
+                        "file_size": None,
+                        "extension": ext_str
+                    })
+                    existing_urls.add(clean_url)
             
             formatted_messages.append({
                 "id": msg.get("id"),
@@ -151,8 +185,11 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
     )
 
     if result and result.get("id"):
-        if not is_private and agent_id:
-            await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
+        if not is_private:
+            await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
+            await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
+            if agent_id:
+                await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
         return {"status": "success", "message_id": result.get("id"), "private": is_private}
     
     raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot")

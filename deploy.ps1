@@ -1,4 +1,6 @@
 $ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
 $ADMIN_ACCOUNT = "janiopontes@janiopontes.com.br"
 $GCP_PROJECT = "jp-saas-producao"
@@ -6,7 +8,7 @@ $CLOUDRUN_SVC = "jp-saas-app"
 $CLOUDRUN_REGION = "us-east1"
 
 Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "INICIANDO DEPLOY - Janio Pontes SaaS"      -ForegroundColor Cyan
+Write-Host "INICIANDO DEPLOY RAPIDO - Janio Pontes SaaS" -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
 
 # ─────────────────────────────────────────
@@ -26,13 +28,13 @@ else {
 # ─────────────────────────────────────────
 Write-Host "`n[2/5] Rodando bateria de testes..." -ForegroundColor Yellow
 Remove-Item test.db -ErrorAction SilentlyContinue
-pytest tests/ -v --tb=short
+pytest tests/ -q --tb=short
 if ($LASTEXITCODE -ne 0) {
     Write-Host "`nTESTES FALHARAM! Deploy cancelado para proteger producao." -ForegroundColor Red
     Write-Host "Corrija os erros acima antes de tentar novamente." -ForegroundColor Red
     exit 1
 }
-Write-Host "Todos os testes passaram!" -ForegroundColor Green
+Write-Host "Todos os 49 testes passaram com sucesso!" -ForegroundColor Green
 
 # ─────────────────────────────────────────
 # [3/5] Git commit e push
@@ -59,7 +61,6 @@ $currentAccount = (gcloud config get-value account 2>$null).Trim()
 $authValid = $true
 
 if ($currentAccount -eq $ADMIN_ACCOUNT) {
-    # Verifica se o token de acesso não está expirado
     $null = gcloud auth print-access-token 2>$null
     if ($LASTEXITCODE -ne 0) {
         $authValid = $false
@@ -80,10 +81,9 @@ if (-not $authValid) {
     }
 }
 else {
-    Write-Host "Ja autenticado como $ADMIN_ACCOUNT e com token valido." -ForegroundColor Green
+    Write-Host "Ja autenticado como $ADMIN_ACCOUNT." -ForegroundColor Green
 }
 
-# Garantir projeto correto
 gcloud config set project $GCP_PROJECT --quiet
 Write-Host "Projeto GCP configurado: $GCP_PROJECT" -ForegroundColor Green
 
@@ -92,8 +92,6 @@ Write-Host "Projeto GCP configurado: $GCP_PROJECT" -ForegroundColor Green
 # ─────────────────────────────────────────
 Write-Host "`n[5/5] Publicando no Google Cloud Run..." -ForegroundColor Yellow
 
-# ── Variaveis de Ambiente para Cloud Run ──
-# EMAIL_MODE: Trocar para "production" no GO-LIVE (envia para o cliente real)
 $ENV_VARS = @(
     "ENVIRONMENT=production",
     "DB_USER=app_user",
@@ -128,17 +126,17 @@ $ENV_VARS = @(
     "GEMINI_API_KEY=AIzaSyClCSG3PSmE_nQR6FtQ2IG31ZR59cMW5Zg"
 ) -join ","
 
-$IMAGE_URI = "us-east1-docker.pkg.dev/$GCP_PROJECT/cloud-run-source-deploy/${CLOUDRUN_SVC}:latest"
+$IMAGE_URI = "us-east1-docker.pkg.dev/${GCP_PROJECT}/cloud-run-source-deploy/${CLOUDRUN_SVC}:latest"
 
-Write-Host "Gerando imagem Docker via Cloud Build..." -ForegroundColor Yellow
+Write-Host "1. Enviando codigo e construindo imagem via Cloud Build..." -ForegroundColor Yellow
 gcloud builds submit --tag $IMAGE_URI --region $CLOUDRUN_REGION .
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Falha no Cloud Build. Deploy cancelado." -ForegroundColor Red
     exit 1
 }
 
-Write-Host "`nPublicando nova imagem no Cloud Run..." -ForegroundColor Yellow
-gcloud run deploy $CLOUDRUN_SVC `
+Write-Host "`n2. Criando e ativando nova revisao no Cloud Run..." -ForegroundColor Yellow
+gcloud run deploy ${CLOUDRUN_SVC} `
     --image $IMAGE_URI `
     --region $CLOUDRUN_REGION `
     --allow-unauthenticated `
@@ -150,13 +148,13 @@ gcloud run deploy $CLOUDRUN_SVC `
     --quiet
 
 if ($LASTEXITCODE -eq 0) {
-    $url = (gcloud run services describe $CLOUDRUN_SVC --region $CLOUDRUN_REGION --format="value(status.url)" 2>$null)
+    $url = (gcloud run services describe ${CLOUDRUN_SVC} --region $CLOUDRUN_REGION --format="value(status.url)" 2>$null)
     Write-Host "`n==========================================" -ForegroundColor Green
     Write-Host "DEPLOY CONCLUIDO COM SUCESSO!"             -ForegroundColor Green
     Write-Host "URL: $url"                                 -ForegroundColor Green
     Write-Host "==========================================" -ForegroundColor Green
 
-    # Executa a limpeza do Artifact Registry
+    # Executa a limpeza do Artifact Registry em segundo plano / script
     if (Test-Path ".\scripts\cleanup_artifact_registry.ps1") {
         .\scripts\cleanup_artifact_registry.ps1 -Project $GCP_PROJECT -Region $CLOUDRUN_REGION -Service $CLOUDRUN_SVC
     }

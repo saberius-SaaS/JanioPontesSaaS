@@ -432,7 +432,28 @@ async def processar_evento_chatwoot(payload: dict):
                                 dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
                                 customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
                                 msg_content = content
-                                if not msg_content and payload.get("attachments"):
+                                
+                                attachments_list = payload.get("attachments") or conversation.get("attachments") or []
+                                att_urls = []
+                                for att in attachments_list:
+                                    if isinstance(att, dict):
+                                        url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
+                                        if url:
+                                            if url.startswith("/"):
+                                                url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
+                                            elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
+                                                url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
+                                            elif url.startswith("http://"):
+                                                url = url.replace("http://", "https://", 1)
+                                            att_urls.append(url)
+
+                                if att_urls:
+                                    links_str = "\n".join([f"🔗 {u}" for u in att_urls])
+                                    if not msg_content:
+                                        msg_content = f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
+                                    else:
+                                        msg_content = f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
+                                elif not msg_content and payload.get("attachments"):
                                     msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
                                 
                                 # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para ativar a janela de 24h (can_reply: True)
@@ -460,10 +481,12 @@ async def processar_evento_chatwoot(payload: dict):
             if account_id in (settings.CHATWOOT_ACCOUNT_ID, diretoria_account_id):
                 labels = conversation.get("labels") or []
                 
-                # 1. Se a conversa já possui etiquetas proativo/sistema, bloquear Typebot e garantir status open
-                if "proativo" in labels or "sistema" in labels:
-                    logger.info(f"[ROUTER BOT] Conversa {conversation_id} possui etiquetas proativo/sistema. Ignorando Typebot e abrindo a conversa.")
+                # 1. Se a conversa já possui etiquetas proativo/sistema ou status 'open', bloquear Typebot e garantir etiquetas/status
+                conv_status = conversation.get("status")
+                if "proativo" in labels or "sistema" in labels or conv_status == "open":
+                    logger.info(f"[ROUTER BOT] Conversa {conversation_id} possui etiquetas proativo/sistema ou status 'open'. Ignorando Typebot e abrindo a conversa.")
                     await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
+                    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
                     if not conversation.get("assignee_id"):
                         await chatwoot_service.assign_to_default_agent(conversation_id, account_id=account_id)
                     return

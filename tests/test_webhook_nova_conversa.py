@@ -100,3 +100,41 @@ def test_webhook_cliente_responde_ok_sem_etiqueta_mas_historico_proativo(client)
 
         mock_toggle.assert_called_with(502, status="open", account_id=1)
         mock_labels.assert_called_with(502, ["sistema", "proativo"], account_id=1)
+
+
+def test_webhook_conversa_reaberta_status_open_bloqueia_typebot(client):
+    """
+    Testa conversa reaberta (status='open') sem etiquetas previas.
+    Deve ignorar o Typebot, reaplicar etiquetas proativo/sistema e manter a conversa aberta.
+    """
+    payload = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Olá, preciso tirar uma duvida",
+        "account": {"id": 1},
+        "sender": {"id": 99, "type": "Contact", "name": "Janio Pontes", "phone_number": "+5534999721001"},
+        "conversation": {
+            "id": 503,
+            "account_id": 1,
+            "status": "open",
+            "labels": []
+        }
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        mock_req.return_value = []
+        mock_toggle.return_value = True
+        mock_assign.return_value = True
+        mock_labels.return_value = True
+
+        res = client.post("/webhook/chatwoot", json=payload)
+        assert res.status_code == 200
+        assert res.json()["status"] == "success"
+
+        mock_toggle.assert_called_with(503, status="open", account_id=1)
+        mock_labels.assert_called_with(503, ["sistema", "proativo"], account_id=1)
+

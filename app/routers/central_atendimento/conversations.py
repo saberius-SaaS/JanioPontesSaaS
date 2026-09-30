@@ -259,6 +259,8 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
                         "status": "resolved"
                     }
                     await sincronizar_encerramento_de_conversa(mock_payload)
+        elif payload.status == "open":
+            await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
         return {"status": "success", "new_status": payload.status}
         
     raise HTTPException(status_code=500, detail="Falha ao alterar status da conversa no Chatwoot")
