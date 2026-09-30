@@ -128,7 +128,7 @@ $ENV_VARS = @(
     "GEMINI_API_KEY=AIzaSyClCSG3PSmE_nQR6FtQ2IG31ZR59cMW5Zg"
 ) -join ","
 
-$IMAGE_URI = "us-east1-docker.pkg.dev/$GCP_PROJECT/cloud-run-source-deploy/$CLOUDRUN_SVC:latest"
+$IMAGE_URI = "us-east1-docker.pkg.dev/$GCP_PROJECT/cloud-run-source-deploy/${CLOUDRUN_SVC}:latest"
 
 Write-Host "Gerando imagem Docker via Cloud Build..." -ForegroundColor Yellow
 gcloud builds submit --tag $IMAGE_URI --region $CLOUDRUN_REGION .
