@@ -166,23 +166,46 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         renderAttachmentsHTML(attachments) {
             if (!attachments || !Array.isArray(attachments) || attachments.length === 0) return '';
             let html = '<div class="mt-2 space-y-1.5 border-t border-slate-200/50 pt-1.5">';
-            attachments.forEach(att => {
-                const fileUrl = att.data_url || att.thumb_url || '';
-                const fileType = att.file_type || '';
+            const chatwootBase = 'https://chat.janiopontes.com.br';
 
-                if (fileType === 'image' || /\.(png|jpe?g|gif|webp|bmp|svg)/i.test(fileUrl)) {
+            attachments.forEach(att => {
+                let fileUrl = att.data_url || att.thumb_url || att.file_url || att.url || '';
+                if (fileUrl.startsWith('/')) {
+                    fileUrl = `${chatwootBase}${fileUrl}`;
+                } else if (fileUrl.includes('chatwoot-server-us') || fileUrl.includes('localhost') || fileUrl.includes('127.0.0.1')) {
+                    fileUrl = fileUrl.replace(/^https?:\/\/[^\/]+/, chatwootBase);
+                } else if (fileUrl.startsWith('http://')) {
+                    fileUrl = fileUrl.replace('http://', 'https://');
+                }
+
+                const fileType = (att.file_type || '').toLowerCase();
+                const ext = (att.extension || '').toLowerCase();
+
+                const isImage = fileType === 'image' || fileType.startsWith('image/') ||
+                                /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(fileUrl) ||
+                                ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext);
+
+                const isAudio = fileType === 'audio' || fileType.startsWith('audio/') ||
+                                /\.(mp3|ogg|wav|m4a)(\?.*)?$/i.test(fileUrl) ||
+                                ['mp3', 'ogg', 'wav', 'm4a'].includes(ext);
+
+                const isVideo = fileType === 'video' || fileType.startsWith('video/') ||
+                                /\.(mp4|webm|mov)(\?.*)?$/i.test(fileUrl) ||
+                                ['mp4', 'webm', 'mov'].includes(ext);
+
+                if (isImage) {
                     html += `
                         <a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-slate-200/80 max-w-xs transition hover:opacity-95 my-1">
-                            <img src="${fileUrl}" alt="Imagem em anexo" class="max-h-56 w-full object-cover rounded-xl" />
+                            <img src="${fileUrl}" alt="Imagem em anexo" class="max-h-56 w-full object-cover rounded-xl" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-xs text-rose-500 font-semibold\\'>⚠️ Erro ao carregar imagem</span>';" />
                         </a>
                     `;
-                } else if (fileType === 'audio' || /\.(mp3|ogg|wav|m4a)/i.test(fileUrl)) {
+                } else if (isAudio) {
                     html += `
                         <div class="my-1">
                             <audio controls class="w-full h-8 text-xs" src="${fileUrl}"></audio>
                         </div>
                     `;
-                } else if (fileType === 'video' || /\.(mp4|webm|mov)/i.test(fileUrl)) {
+                } else if (isVideo) {
                     html += `
                         <div class="my-1 overflow-hidden rounded-xl max-w-xs">
                             <video controls class="max-h-56 w-full rounded-xl" src="${fileUrl}"></video>

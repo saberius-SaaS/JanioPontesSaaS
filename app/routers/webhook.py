@@ -431,13 +431,16 @@ async def processar_evento_chatwoot(payload: dict):
                                 
                                 dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
                                 customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
+                                msg_content = content
+                                if not msg_content and payload.get("attachments"):
+                                    msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
                                 
                                 # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para ativar a janela de 24h (can_reply: True)
                                 await chatwoot_service.inject_incoming_whatsapp_message(
                                     inbox_phone_number=dept_inbox_phone,
                                     customer_phone=phone_number,
                                     customer_name=customer_name,
-                                    content=content
+                                    content=msg_content or "Atendimento iniciado / Mensagem do cliente"
                                 )
                                 
                                 # Garantir que a conversa no departamento fique em status 'open' e rotulada proativa

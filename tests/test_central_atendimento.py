@@ -200,3 +200,51 @@ def test_vedacao_mensagens_conta_nao_autorizada(mock_get_msgs, mock_user, client
     assert "Acesso negado" in resp.json()["detail"]
     assert not mock_get_msgs.called
 
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_normalizacao_anexos_mensagens(mock_get_msgs, mock_perm, mock_user, client):
+    """Garante que URLs relativas e do servidor interno de anexos são convertidas para HTTPS Chatwoot oficial."""
+    mock_get_msgs.return_value = [
+        {
+            "id": 501,
+            "content": "Segue a foto",
+            "message_type": 0,
+            "private": False,
+            "created_at": 1600000000,
+            "attachments": [
+                {
+                    "id": 10,
+                    "data_url": "/rails/active_storage/blobs/redirect/foto_1.png",
+                    "file_type": None,
+                    "extension": "png"
+                },
+                {
+                    "id": 11,
+                    "data_url": "http://chatwoot-server-us:3000/rails/active_storage/foto_2.jpg",
+                    "file_type": "file"
+                }
+            ]
+        }
+    ]
+
+    response = client.get("/api/central/conversas/1/101/mensagens")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    
+    msgs = data["payload"]
+    assert len(msgs) == 1
+    atts = msgs[0]["attachments"]
+    assert len(atts) == 2
+
+    # Verifica URL 1 (Relativa -> HTTPS Oficial)
+    assert atts[0]["data_url"].startswith("https://chat.janiopontes.com.br/rails/active_storage/")
+    assert atts[0]["file_type"] == "image"
+
+    # Verifica URL 2 (Interna HTTP -> HTTPS Oficial)
+    assert atts[1]["data_url"].startswith("https://chat.janiopontes.com.br/rails/active_storage/")
+    assert atts[1]["file_type"] == "image"
+
+

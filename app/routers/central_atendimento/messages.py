@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.core.chatwoot_service import chatwoot_service
+from app.core.config import settings
 from .schemas import ResponderRequest
 from .helpers import _obter_usuario_atual, _validar_permissao_conta
 
@@ -24,12 +25,50 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int, reques
     messages_list = resp if isinstance(resp, list) else resp.get("payload", [])
     
     formatted_messages = []
+    chatwoot_base = settings.CHATWOOT_BASE_URL.rstrip("/")
+    import re
+
     if isinstance(messages_list, list):
         for msg in sorted(messages_list, key=lambda m: m.get("id", 0)):
             sender_info = msg.get("sender") or {}
             sender_type = msg.get("sender_type") or ("User" if msg.get("message_type") == 1 else "Contact")
             content_attrs = msg.get("content_attributes") or {}
             custom_sender_name = content_attrs.get("sender_name")
+            
+            raw_attachments = msg.get("attachments") or []
+            formatted_attachments = []
+            for att in raw_attachments:
+                if not isinstance(att, dict):
+                    continue
+                file_url = att.get("data_url") or att.get("thumb_url") or att.get("file_url") or att.get("url") or ""
+                if file_url:
+                    if file_url.startswith("/"):
+                        file_url = f"{chatwoot_base}{file_url}"
+                    elif "chatwoot-server-us" in file_url or "localhost" in file_url or "127.0.0.1" in file_url:
+                        file_url = re.sub(r"https?://[^/]+", chatwoot_base, file_url)
+                    elif file_url.startswith("http://"):
+                        file_url = file_url.replace("http://", "https://", 1)
+
+                file_type = (att.get("file_type") or "").lower()
+                content_type = (att.get("content_type") or "").lower()
+                ext = (att.get("extension") or "").lower()
+
+                if not file_type or file_type in ("file", "fallback", "location"):
+                    if ext in ("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg") or "image" in content_type or re.search(r"\.(png|jpe?g|gif|webp|bmp|svg)", file_url, re.I):
+                        file_type = "image"
+                    elif ext in ("mp3", "ogg", "wav", "m4a") or "audio" in content_type or re.search(r"\.(mp3|ogg|wav|m4a)", file_url, re.I):
+                        file_type = "audio"
+                    elif ext in ("mp4", "webm", "mov") or "video" in content_type or re.search(r"\.(mp4|webm|mov)", file_url, re.I):
+                        file_type = "video"
+
+                formatted_attachments.append({
+                    "id": att.get("id"),
+                    "file_type": file_type,
+                    "data_url": file_url,
+                    "thumb_url": file_url,
+                    "file_size": att.get("file_size"),
+                    "extension": ext
+                })
             
             formatted_messages.append({
                 "id": msg.get("id"),
@@ -39,7 +78,7 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int, reques
                 "created_at": msg.get("created_at"),
                 "status": msg.get("status"),
                 "content_attributes": content_attrs,
-                "attachments": msg.get("attachments") or [],
+                "attachments": formatted_attachments,
                 "sender": {
                     "id": sender_info.get("id"),
                     "name": custom_sender_name or sender_info.get("name") or ("Atendente" if msg.get("message_type") == 1 else "Cliente"),
