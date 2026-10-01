@@ -64,6 +64,73 @@ def _phones_match(a: Optional[str], b: Optional[str]) -> bool:
                 return True
 
     return False
+
+
+def _get_phone_search_variants(phone_number: str) -> list[str]:
+    """Retorna uma lista ordenada de variações de telefone para busca exaustiva no Chatwoot."""
+    if not phone_number:
+        return []
+    digits = re.sub(r'[^0-9]', '', str(phone_number))
+    if not digits:
+        return []
+    variants = []
+    
+    # 1. Normalizado E.164 (+5534...)
+    norm = _normalize_phone(phone_number)
+    if norm:
+        variants.append(norm)
+    
+    # 2. Dígitos puros
+    variants.append(digits)
+    
+    # 3. String original limpa
+    raw_clean = str(phone_number).strip()
+    if raw_clean not in variants:
+        variants.append(raw_clean)
+        
+    # 4. Formatações com/sem 55 e com/sem 9
+    if digits.startswith("55") and len(digits) >= 12:
+        without_55 = digits[2:]
+        variants.append(without_55)
+        variants.append(f"+55{without_55}")
+        if len(digits) == 13 and len(without_55) == 11 and without_55[2] == '9':
+            without_9 = without_55[:2] + without_55[3:]
+            variants.append(without_9)
+            variants.append(f"55{without_9}")
+            variants.append(f"+55{without_9}")
+        elif len(digits) == 12 and len(without_55) == 10:
+            with_9 = without_55[:2] + '9' + without_55[2:]
+            variants.append(with_9)
+            variants.append(f"55{with_9}")
+            variants.append(f"+55{with_9}")
+    elif len(digits) in (10, 11):
+        variants.append(f"55{digits}")
+        variants.append(f"+55{digits}")
+        if len(digits) == 11 and digits[2] == '9':
+            without_9 = digits[:2] + digits[3:]
+            variants.append(without_9)
+            variants.append(f"55{without_9}")
+            variants.append(f"+55{without_9}")
+        elif len(digits) == 10:
+            with_9 = digits[:2] + '9' + digits[2:]
+            variants.append(with_9)
+            variants.append(f"55{with_9}")
+            variants.append(f"+55{with_9}")
+
+    # 5. Sufixos para busca em bancos legados
+    if len(digits) >= 9:
+        variants.append(digits[-9:])
+    if len(digits) >= 8:
+        variants.append(digits[-8:])
+
+    # Deduplicar preservando a ordem de prioridade
+    seen = set()
+    dedup = []
+    for v in variants:
+        if v and v not in seen:
+            seen.add(v)
+            dedup.append(v)
+    return dedup
 def extract_conversations_payload(resp: Any) -> list:
     """Extrai lista de conversas independentemente do encapsulamento JSON retornado pelo Chatwoot (payload, data.payload, list)."""
     if not resp:
@@ -233,34 +300,25 @@ class ChatwootService:
 
     async def get_or_create_contact(self, name: str, email: str, phone_number: Optional[str] = None, account_id: Optional[int] = None, inbox_id: Optional[int] = None) -> Optional[int]:
         """
-        Busca um contato por telefone no Chatwoot (em uma conta específica) e retorna seu ID.
-        Valida que o telefone do contato encontrado corresponde ao esperado.
-        Se não existir ou o telefone não bater, cria/atualiza o contato.
+        Busca um contato por telefone no Chatwoot (em uma conta específica) usando múltiplas variações e retorna seu ID.
+        Se não existir ou o telefone não bater, cria o contato com número normalizado.
         """
         normalized_phone = _normalize_phone(phone_number) if phone_number else None
         target_account = account_id or self.account_id
         
-        # 1. Buscar por telefone (prioridade) ou email
-        search_query = normalized_phone or phone_number or email
-        if search_query:
+        # 1. Buscar exaustivamente por todas as variações de telefone ou e-mail
+        search_queries = _get_phone_search_variants(phone_number) if phone_number else ([email] if email else [])
+        for search_query in search_queries:
             safe_query = search_query.replace('+', '%2B') if search_query.startswith('+') else search_query
             search_result = await self._request("GET", f"contacts/search?q={safe_query}", account_id=target_account)
-            if search_result and "payload" in search_result and search_result["payload"]:
-                # Validação estrita: o contato encontrado DEVE ter o telefone correto
-                for contact in search_result["payload"]:
-                    contact_phone = contact.get("phone_number", "")
-                    if normalized_phone and _phones_match(contact_phone, normalized_phone):
-                        logger.info(f"Contato encontrado com telefone correto na conta {target_account}: {contact.get('name')} (ID: {contact.get('id')})")
-                        return contact.get("id")
-                
-                # Se encontrou por nome/email mas telefone não bate, avisar
-                if normalized_phone:
-                    first_contact = search_result["payload"][0]
-                    first_phone = first_contact.get("phone_number", "")
-                    logger.warning(
-                        f"Contato '{first_contact.get('name')}' encontrado mas telefone diverge na conta {target_account}: "
-                        f"esperado={normalized_phone}, encontrado={first_phone}. Criando novo contato."
-                    )
+            payload = extract_conversations_payload(search_result)
+            if payload and isinstance(payload, list):
+                for contact in payload:
+                    if isinstance(contact, dict):
+                        contact_phone = contact.get("phone_number", "")
+                        if (not normalized_phone) or _phones_match(contact_phone, phone_number):
+                            logger.info(f"Contato encontrado na conta {target_account}: {contact.get('name')} (ID: {contact.get('id')})")
+                            return contact.get("id")
 
         # 2. Criar novo contato com telefone normalizado
         contact_data = {
@@ -373,23 +431,28 @@ class ChatwootService:
 
     async def find_conversation_by_phone(self, phone_number: str, account_id: int) -> Optional[int]:
         """
-        Busca uma conversa existente (priorizando status open/pending) para um determinado telefone em uma conta do Chatwoot.
+        Busca uma conversa existente (priorizando status open/pending) para um determinado telefone em uma conta do Chatwoot,
+        testando todas as variações possíveis de telefone.
         """
         if not phone_number:
             return None
         try:
-            search_query = phone_number.replace('+', '%2B') if phone_number.startswith('+') else phone_number
-            res = await self._request("GET", f"contacts/search?q={search_query}", account_id=account_id)
-            payload = extract_conversations_payload(res)
-            contact_id = None
-            if payload and isinstance(payload, list):
-                for c in payload:
-                    if isinstance(c, dict):
-                        c_phone = c.get("phone_number")
-                        if c_phone and _phones_match(c_phone, phone_number):
-                            contact_id = c.get("id")
-                            break
-            if contact_id:
+            search_queries = _get_phone_search_variants(phone_number)
+            found_contact_ids = set()
+            for query in search_queries:
+                safe_query = query.replace('+', '%2B') if query.startswith('+') else query
+                res = await self._request("GET", f"contacts/search?q={safe_query}", account_id=account_id)
+                payload = extract_conversations_payload(res)
+                if payload and isinstance(payload, list):
+                    for c in payload:
+                        if isinstance(c, dict):
+                            c_phone = c.get("phone_number")
+                            if not c_phone or _phones_match(c_phone, phone_number):
+                                found_contact_ids.add(c.get("id"))
+                if found_contact_ids:
+                    break
+
+            for contact_id in found_contact_ids:
                 c_convs = await self._request("GET", f"contacts/{contact_id}/conversations", account_id=account_id)
                 convs_list = extract_conversations_payload(c_convs)
                 if convs_list and isinstance(convs_list, list):
@@ -404,60 +467,80 @@ class ChatwootService:
 
     async def ensure_main_account_bot_lock(self, phone_number: str, customer_name: Optional[str] = None) -> Optional[int]:
         """
-        Garante que exista uma conversa ABERTA (status="open") na Conta 1 (Principal) com agente atribuído
-        e etiquetas ['sistema', 'proativo']. Isso desativa o Agent Bot (Typebot) na Conta 1,
-        impedindo que o cliente receba o menu do bot enquanto é atendido.
+        Garante que TODAS as conversas do contato na Conta 1 (Principal) estejam ABERTAS (status="open")
+        com agente humano atribuído e etiquetas ['sistema', 'proativo'].
+        Isso desativa o Agent Bot (Typebot) no Chatwoot de forma definitiva para esse número.
         """
         if not phone_number:
             return None
         try:
             main_acc = settings.CHATWOOT_ACCOUNT_ID
             main_inbox = settings.CHATWOOT_INBOX_ID
-            clean_digits = re.sub(r'[^0-9]', '', phone_number)
-            email_fallback = f"contato_{clean_digits}@janiopontes.com.br"
+            variants = _get_phone_search_variants(phone_number)
 
-            c_id = await self.get_or_create_contact(
-                name=customer_name or "Cliente WhatsApp",
-                email=email_fallback,
-                phone_number=phone_number,
-                account_id=main_acc,
-                inbox_id=main_inbox
-            )
-            if not c_id:
+            # 1. Encontrar todos os IDs de contato na Conta 1 que batem com esse telefone
+            found_contact_ids = set()
+            for query in variants:
+                safe_q = query.replace('+', '%2B') if query.startswith('+') else query
+                res = await self._request("GET", f"contacts/search?q={safe_q}", account_id=main_acc)
+                payload = extract_conversations_payload(res)
+                if payload and isinstance(payload, list):
+                    for c in payload:
+                        if isinstance(c, dict):
+                            c_phone = c.get("phone_number")
+                            if not c_phone or _phones_match(c_phone, phone_number):
+                                found_contact_ids.add(c.get("id"))
+                if len(found_contact_ids) >= 3:
+                    break
+
+            # Se não encontrou nenhum contato, cria ou obtém via get_or_create_contact
+            if not found_contact_ids:
+                clean_digits = re.sub(r'[^0-9]', '', phone_number)
+                email_fallback = f"contato_{clean_digits}@janiopontes.com.br"
+                c_id = await self.get_or_create_contact(
+                    name=customer_name or "Cliente WhatsApp",
+                    email=email_fallback,
+                    phone_number=phone_number,
+                    account_id=main_acc,
+                    inbox_id=main_inbox
+                )
+                if c_id:
+                    found_contact_ids.add(c_id)
+
+            if not found_contact_ids:
                 return None
 
-            conversations = await self._request("GET", f"contacts/{c_id}/conversations", account_id=main_acc)
-            payload_convs = extract_conversations_payload(conversations) if conversations else []
             target_conv_id = None
 
-            if payload_convs and isinstance(payload_convs, list):
-                inbox_convs = [c for c in payload_convs if isinstance(c, dict) and str(c.get("inbox_id")) == str(main_inbox)]
-                if inbox_convs:
-                    # 1. Prioriza conversa que já esteja ativa (open, pending, bot)
-                    active_convs = [c for c in inbox_convs if c.get("status") in ("open", "pending", "bot")]
-                    if active_convs:
-                        active_convs.sort(key=lambda x: x.get("id", 0), reverse=True)
-                        target_conv_id = active_convs[0].get("id")
-                        # Garante que qualquer outra conversa duplicada aberta anterior seja resolvida
-                        for extra_conv in active_convs[1:]:
-                            extra_id = extra_conv.get("id")
-                            if extra_id:
-                                await self.toggle_conversation_status(extra_id, status="resolved", account_id=main_acc)
-                    else:
-                        # Se todas estiverem resolved, reabre APENAS a conversa mais recente
+            # 2. Para cada contato encontrado na Conta 1, travar todas as conversas na inbox principal
+            for c_id in found_contact_ids:
+                conversations = await self._request("GET", f"contacts/{c_id}/conversations", account_id=main_acc)
+                payload_convs = extract_conversations_payload(conversations) if conversations else []
+
+                if payload_convs and isinstance(payload_convs, list):
+                    inbox_convs = [c for c in payload_convs if isinstance(c, dict) and str(c.get("inbox_id")) == str(main_inbox)]
+                    if inbox_convs:
                         inbox_convs.sort(key=lambda x: x.get("id", 0), reverse=True)
-                        target_conv_id = inbox_convs[0].get("id")
+                        for conv in inbox_convs:
+                            cid = conv.get("id")
+                            if cid:
+                                if not target_conv_id:
+                                    target_conv_id = cid
+                                # Força status 'open', atribui agente humano e adiciona etiquetas
+                                await self.toggle_conversation_status(cid, status="open", account_id=main_acc)
+                                await self.assign_to_default_agent(cid, account_id=main_acc)
+                                await self.add_conversation_labels(cid, ["sistema", "proativo"], account_id=main_acc)
+                else:
+                    # Se não tem conversas para esse contact_id, cria uma nova aberta
+                    new_cid = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
+                    if new_cid:
+                        if not target_conv_id:
+                            target_conv_id = new_cid
+                        await self.toggle_conversation_status(new_cid, status="open", account_id=main_acc)
+                        await self.assign_to_default_agent(new_cid, account_id=main_acc)
+                        await self.add_conversation_labels(new_cid, ["sistema", "proativo"], account_id=main_acc)
 
-            if not target_conv_id:
-                target_conv_id = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
-
-            if target_conv_id:
-                await self.toggle_conversation_status(target_conv_id, status="open", account_id=main_acc)
-                await self.assign_to_default_agent(target_conv_id, account_id=main_acc)
-                await self.add_conversation_labels(target_conv_id, ["sistema", "proativo"], account_id=main_acc)
-                return target_conv_id
-
-            return None
+            return target_conv_id
         except Exception as e:
             logger.error(f"[BOT LOCK ERROR] Erro ao travar Typebot na Conta 1 para {phone_number}: {e}")
         return None

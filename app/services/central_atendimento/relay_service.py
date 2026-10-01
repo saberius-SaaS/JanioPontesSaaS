@@ -22,14 +22,9 @@ class MessageRelayService:
 
     async def sincronizar_contato_entre_contas(self, payload: dict):
         """
-        Sincroniza contatos criados ou atualizados na Conta Principal para as demais contas setoriais.
+        Sincroniza contatos criados ou atualizados entre a Conta Principal e as contas setoriais.
         """
         account_id = payload.get("account", {}).get("id") or payload.get("account_id")
-        main_account = settings.CHATWOOT_ACCOUNT_ID
-
-        if not account_id or account_id != main_account:
-            return
-
         name = payload.get("name")
         email = payload.get("email")
         phone = payload.get("phone_number")
@@ -37,8 +32,8 @@ class MessageRelayService:
         if not name and not phone and not email:
             return
 
-        all_accounts = list(set(settings.CHATWOOT_AREA_ACCOUNTS.values()))
-        target_accounts = [acc for acc in all_accounts if acc != main_account]
+        all_accounts = list(set([settings.CHATWOOT_ACCOUNT_ID] + list(settings.CHATWOOT_AREA_ACCOUNTS.values())))
+        target_accounts = [acc for acc in all_accounts if acc != account_id]
 
         for target_acc in target_accounts:
             try:

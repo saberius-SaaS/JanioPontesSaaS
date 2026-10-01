@@ -247,7 +247,13 @@ async def enviar_template_conversa(
 
     inbox_id = c_dict.get("inbox_id") or settings.CHATWOOT_INBOX_ID
 
-    # 2. Disparar template oficial via Meta WhatsApp API
+    # 2. Pré-trava o Typebot na Conta 1 para garantir que respostas não caiam no bot
+    try:
+        await lifecycle_service.travar_bot_conta_principal(phone, customer_name=contact_name)
+    except Exception as e:
+        logger.warning(f"[SEND TEMPLATE] Erro na pré-trava do bot na Conta 1 para {phone}: {e}")
+
+    # 3. Disparar template oficial via Meta WhatsApp API
     clean_digits = re.sub(r'[^0-9]', '', phone)
     email_fallback = contact_email or f"contato_{clean_digits}@janiopontes.com.br"
 
@@ -268,13 +274,12 @@ async def enviar_template_conversa(
     if not enviado:
         raise HTTPException(status_code=500, detail="Falha ao enviar o template oficial pelo WhatsApp Meta.")
 
-    # 3. Trava o Typebot na Conta 1 para não interceptar
+    # 4. Confirma trava anti-Typebot na Conta 1 e atualiza status na conta de departamento
     try:
-        await lifecycle_service.travar_bot_conta_principal(phone)
+        await lifecycle_service.travar_bot_conta_principal(phone, customer_name=contact_name)
     except Exception as e:
-        logger.warning(f"[SEND TEMPLATE] Erro ao travar bot na Conta 1 para {phone}: {e}")
+        logger.warning(f"[SEND TEMPLATE] Erro ao confirmar trava do bot na Conta 1 para {phone}: {e}")
 
-    # 4. Garante status 'open' e etiquetas
     try:
         await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
         await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
