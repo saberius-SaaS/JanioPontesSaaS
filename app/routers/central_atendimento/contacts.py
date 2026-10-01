@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.chatwoot_service import chatwoot_service
 from app.models.cliente import Cliente
 from app.models.contato import Contato
-from app.services.central_atendimento import outbound_service
+from app.services.central_atendimento.outbound_service import outbound_service
 from .schemas import ContatoSchema, IniciarConversaSchema
 from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario
 

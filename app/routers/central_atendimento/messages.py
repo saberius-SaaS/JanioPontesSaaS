@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.chatwoot_service import chatwoot_service, extract_phone_from_conversation
+from app.core.chatwoot_service import chatwoot_service
 from app.core.config import settings
+from app.services.central_atendimento.messaging_service import messaging_service
 from .schemas import ResponderRequest
 from .helpers import _obter_usuario_atual, _validar_permissao_conta
 
@@ -158,54 +159,16 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
 
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
-    user_email = user.email if user else None
-    user_nome = user.nome if user else None
-    # Libera imediatamente a conexão do PostgreSQL antes de disparar o envio no Chatwoot
     db.close()
 
-    if not content and not files_payload:
-        raise HTTPException(status_code=400, detail="A mensagem deve conter texto ou pelo menos um arquivo/imagem anexado")
-
-    agent_id = await chatwoot_service.get_agent_by_email(
-        email=user_email,
-        user_name=user_nome,
-        account_id=account_id
-    )
-
-    sender_name = user_nome or "Atendente"
-
-    result = await chatwoot_service.send_message_with_attachments(
+    return await messaging_service.enviar_mensagem_central(
         conversation_id=conversation_id,
+        account_id=account_id,
+        user=user,
         content=content,
         is_private=is_private,
-        agent_id=agent_id,
-        account_id=account_id,
-        sender_name=sender_name,
-        files=files_payload
+        files_payload=files_payload
     )
-
-    if result and result.get("id"):
-        if not is_private:
-            await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
-            await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
-            if agent_id:
-                await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
-            
-            # Se a mensagem foi enviada em conta de departamento, garantir a trava do bot na Conta 1 (Principal)
-            if account_id != settings.CHATWOOT_ACCOUNT_ID:
-                try:
-                    conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
-                    if conv_info:
-                        c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else conv_info
-                        phone_dest = extract_phone_from_conversation(c_dict)
-                        if phone_dest:
-                            await chatwoot_service.ensure_main_account_bot_lock(phone_dest)
-                except Exception:
-                    pass
-
-        return {"status": "success", "message_id": result.get("id"), "private": is_private}
-    
-    raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot")
 
 
 @router.get("/templates/{account_id}")

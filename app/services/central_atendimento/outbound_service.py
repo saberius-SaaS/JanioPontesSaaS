@@ -8,8 +8,8 @@ from app.core.config import settings
 from app.core.chatwoot_service import chatwoot_service
 from app.models.contato import Contato
 from app.models.usuario import Usuario
-from app.routers.central_atendimento.schemas import IniciarConversaSchema
-from app.routers.central_atendimento.helpers import _obter_contas_permitidas_usuario
+from app.schemas.central_atendimento import IniciarConversaSchema
+from .helpers import _obter_contas_permitidas_usuario
 from .lifecycle import lifecycle_service
 
 logger = logging.getLogger(__name__)

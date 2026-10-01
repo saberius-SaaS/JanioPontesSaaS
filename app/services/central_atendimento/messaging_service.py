@@ -1,0 +1,84 @@
+import logging
+from typing import Optional, List, Tuple, Dict, Any
+from fastapi import HTTPException
+
+from app.core.config import settings
+from app.core.chatwoot_service import chatwoot_service, extract_phone_from_conversation
+from app.models.usuario import Usuario
+from .lifecycle import lifecycle_service
+
+logger = logging.getLogger(__name__)
+
+
+class MessagingService:
+    """
+    Serviço para envio de mensagens públicas, notas privadas e arquivos/anexos
+    através da Central de Atendimento.
+    """
+
+    async def enviar_mensagem_central(
+        self,
+        conversation_id: int,
+        account_id: int,
+        user: Optional[Usuario],
+        content: str = "",
+        is_private: bool = False,
+        files_payload: Optional[List[Tuple[str, bytes, str]]] = None
+    ) -> Dict[str, Any]:
+        """
+        Envia mensagem pública ou nota privada no Chatwoot, com suporte a múltiplos anexos,
+        garantindo status 'open' e trava anti-Typebot na Conta 1.
+        """
+        if not content and not files_payload:
+            raise HTTPException(status_code=400, detail="A mensagem deve conter texto ou pelo menos um arquivo/imagem anexado.")
+
+        user_email = user.email if user else None
+        user_nome = user.nome if user else "Atendente"
+
+        agent_id = await chatwoot_service.get_agent_by_email(
+            email=user_email,
+            user_name=user_nome,
+            account_id=account_id
+        )
+
+        result = await chatwoot_service.send_message_with_attachments(
+            conversation_id=conversation_id,
+            content=content,
+            is_private=is_private,
+            agent_id=agent_id,
+            account_id=account_id,
+            sender_name=user_nome,
+            files=files_payload
+        )
+
+        if not result or not result.get("id"):
+            raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot.")
+
+        # Se for mensagem pública, manter conversa aberta e travar o Typebot na Conta 1
+        if not is_private:
+            await lifecycle_service.garantir_conversa_aberta(
+                conversation_id=conversation_id,
+                account_id=account_id,
+                agent_id=agent_id,
+                agent_email=user_email
+            )
+
+            if account_id != settings.CHATWOOT_ACCOUNT_ID:
+                try:
+                    conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                    if conv_info:
+                        c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else conv_info
+                        phone_dest = extract_phone_from_conversation(c_dict)
+                        if phone_dest:
+                            await lifecycle_service.travar_bot_conta_principal(phone_dest)
+                except Exception as e:
+                    logger.warning(f"[MESSAGING] Falha ao sincronizar trava na Conta 1: {e}")
+
+        return {
+            "status": "success",
+            "message_id": result.get("id"),
+            "private": is_private
+        }
+
+
+messaging_service = MessagingService()

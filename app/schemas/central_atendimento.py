@@ -1,0 +1,45 @@
+from pydantic import BaseModel
+from typing import Optional, List
+
+
+class ResponderRequest(BaseModel):
+    content: str
+    is_private: bool = False
+    template_name: Optional[str] = None
+
+
+class StatusRequest(BaseModel):
+    status: str  # "open", "resolved", "pending"
+
+
+class TransferirRequest(BaseModel):
+    target_area: str  # DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL
+
+
+class RespostaRapidaSchema(BaseModel):
+    atalho: str
+    titulo: str
+    conteudo: str
+
+
+class ContatoSchema(BaseModel):
+    nome: str
+    telefone: str
+    email: Optional[str] = None
+    cargo_funcao: Optional[str] = None
+    tipo: Optional[str] = "CLIENTE_VINCULADO"
+    cliente_id: Optional[str] = None
+    observacoes: Optional[str] = None
+
+
+class IniciarConversaSchema(BaseModel):
+    area: str  # ex: "COMERCIAL", "SOCIETARIO", "PESSOAL", "FISCAL", "CONTABIL", "DIRETORIA"
+    contato_id: Optional[str] = None
+    telefone: Optional[str] = None
+    nome: Optional[str] = None
+    template_name: str
+    template_params: Optional[List[str]] = []
+
+
+class AtribuirAgenteRequest(BaseModel):
+    agent_id: Optional[int] = None

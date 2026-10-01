@@ -6,6 +6,8 @@ import logging
 from app.database import get_db
 from app.core.config import settings
 from app.core.chatwoot_service import chatwoot_service
+from app.services.central_atendimento.lifecycle import lifecycle_service
+from app.services.central_atendimento.command_service import command_service
 from .schemas import StatusRequest, TransferirRequest, AtribuirAgenteRequest
 from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario, _validar_permissao_conta, MAPA_NOMES_AREAS
 
@@ -238,7 +240,7 @@ async def atribuir_agente_conversa(account_id: int, conversation_id: int, payloa
 @router.post("/conversas/{account_id}/{conversation_id}/status")
 async def alterar_status_conversa(account_id: int, conversation_id: int, payload: StatusRequest, request: Request, db: Session = Depends(get_db)):
     """
-    Altera o status da conversa (open, resolved, pending).
+    Altera o status da conversa (open, resolved, pending) com sincronização do ciclo de vida.
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
@@ -249,18 +251,21 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
         if payload.status == "resolved":
             await chatwoot_service.add_conversation_labels(conversation_id, [], account_id=account_id)
             if account_id != settings.CHATWOOT_ACCOUNT_ID:
-                from app.routers.webhook import sincronizar_encerramento_de_conversa
                 conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
                 if conv_details:
-                    mock_payload = {
-                        "event": "conversation_status_changed",
-                        "account": {"id": account_id},
-                        "conversation": conv_details.get("payload", conv_details),
-                        "status": "resolved"
-                    }
-                    await sincronizar_encerramento_de_conversa(mock_payload)
+                    meta_sender = (conv_details.get("payload", conv_details)).get("meta", {}).get("sender", {})
+                    phone = meta_sender.get("phone_number")
+                    if phone:
+                        await lifecycle_service.sincronizar_encerramento_conta_principal(phone, origin_account_id=account_id)
         elif payload.status == "open":
-            await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
+            await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
+            if account_id != settings.CHATWOOT_ACCOUNT_ID:
+                conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                if conv_details:
+                    meta_sender = (conv_details.get("payload", conv_details)).get("meta", {}).get("sender", {})
+                    phone = meta_sender.get("phone_number")
+                    if phone:
+                        await lifecycle_service.travar_bot_conta_principal(phone)
         return {"status": "success", "new_status": payload.status}
         
     raise HTTPException(status_code=500, detail="Falha ao alterar status da conversa no Chatwoot")
@@ -282,7 +287,6 @@ async def transferir_conversa(account_id: int, conversation_id: int, payload: Tr
     tag = f"transferir_{target_area.lower()}"
     await chatwoot_service.add_conversation_labels(conversation_id, [tag], account_id=account_id)
     
-    from app.routers.webhook import processar_transferencia_entre_contas
     conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
     if conv_details:
         c_data = conv_details.get("payload", conv_details)
@@ -292,7 +296,7 @@ async def transferir_conversa(account_id: int, conversation_id: int, payload: Tr
             "account": {"id": account_id},
             "conversation": c_data
         }
-        await processar_transferencia_entre_contas(mock_payload)
+        await command_service.processar_transferencia_por_etiqueta(mock_payload)
         return {"status": "success", "target_area": target_area}
 
     raise HTTPException(status_code=500, detail="Falha ao processar transferência")

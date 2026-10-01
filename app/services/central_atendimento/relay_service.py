@@ -1,0 +1,230 @@
+import re
+import logging
+from typing import Optional
+from app.core.config import settings
+from app.core.chatwoot_service import (
+    chatwoot_service,
+    _phones_match,
+    extract_conversations_payload,
+    extract_phone_from_contact_info,
+    extract_phone_from_conversation
+)
+from .lifecycle import lifecycle_service
+
+logger = logging.getLogger(__name__)
+
+
+class MessageRelayService:
+    """
+    Serviço central de roteamento inteligente e relay de mensagens entre a Conta 1 (Principal)
+    e as Contas Setoriais (Contas 2 a 6) do Chatwoot.
+    """
+
+    async def sincronizar_contato_entre_contas(self, payload: dict):
+        """
+        Sincroniza contatos criados ou atualizados na Conta Principal para as demais contas setoriais.
+        """
+        account_id = payload.get("account", {}).get("id") or payload.get("account_id")
+        main_account = settings.CHATWOOT_ACCOUNT_ID
+
+        if not account_id or account_id != main_account:
+            return
+
+        name = payload.get("name")
+        email = payload.get("email")
+        phone = payload.get("phone_number")
+
+        if not name and not phone and not email:
+            return
+
+        all_accounts = list(set(settings.CHATWOOT_AREA_ACCOUNTS.values()))
+        target_accounts = [acc for acc in all_accounts if acc != main_account]
+
+        for target_acc in target_accounts:
+            try:
+                await chatwoot_service.get_or_create_contact(
+                    name=name or "Contato Sem Nome",
+                    email=email or "",
+                    phone_number=phone,
+                    account_id=target_acc
+                )
+            except Exception as e:
+                logger.error(f"[RELAY SYNC ERRO] Falha ao replicar contato para Conta #{target_acc}: {e}")
+
+    async def processar_mensagem_incoming(self, payload: dict) -> bool:
+        """
+        Processa mensagens recebidas de clientes (incoming WhatsApp), executando o roteamento
+        correto entre a Conta 1 e as contas de departamento com injeção Meta Webhook.
+        """
+        content = payload.get("content")
+        sender = payload.get("sender") or {}
+        conversation = payload.get("conversation") or {}
+        conversation_id = conversation.get("id")
+        account_id = payload.get("account", {}).get("id") or conversation.get("account_id")
+
+        if not conversation_id:
+            return False
+
+        logger.info(f"[RELAY] Processando mensagem de {sender.get('name')}: '{content}' na conversa #{conversation_id} (Conta {account_id})")
+
+        phone_number = sender.get("phone_number") or conversation.get("meta", {}).get("sender", {}).get("phone_number")
+
+        # Fallback 1: Buscar telefone do contato via API se ausente no payload
+        if not phone_number and (sender.get("id") or conversation.get("contact_inbox", {}).get("contact_id")):
+            c_id = sender.get("id") or conversation.get("contact_inbox", {}).get("contact_id")
+            try:
+                c_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=account_id)
+                if c_info:
+                    phone_number = extract_phone_from_contact_info(c_info)
+            except Exception as e:
+                logger.error(f"[RELAY ERRO] Erro ao buscar telefone do contato #{c_id}: {e}")
+
+        # Fallback 2: Buscar detalhes da conversa via API
+        if not phone_number and conversation_id:
+            try:
+                conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                if conv_info:
+                    c_meta = (conv_info.get("payload") or conv_info).get("meta", {})
+                    phone_number = c_meta.get("sender", {}).get("phone_number")
+                    if not phone_number:
+                        c_id2 = c_meta.get("sender", {}).get("id") or (conv_info.get("payload") or conv_info).get("contact_inbox", {}).get("contact_id")
+                        if c_id2:
+                            c_info2 = await chatwoot_service._request("GET", f"contacts/{c_id2}", account_id=account_id)
+                            phone_number = extract_phone_from_contact_info(c_info2)
+            except Exception as e:
+                logger.error(f"[RELAY ERRO] Erro ao buscar detalhes da conversa #{conversation_id}: {e}")
+
+        if not phone_number:
+            logger.warning(f"[RELAY AVISO] Telefone não identificado para a conversa #{conversation_id}.")
+            return False
+
+        content_clean_test = (content or "").strip().lower()
+        if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria", "diretoria / outros", "diretoria / outros assuntos"):
+            logger.info(f"[RELAY] Ignorando eco de botão de template: '{content}'")
+            return True
+
+        # 1. Se a mensagem já chegou em uma conta de departamento (Contas 2 a 6):
+        if account_id != settings.CHATWOOT_ACCOUNT_ID:
+            logger.info(f"[RELAY DEPARTAMENTO] Mensagem recebida diretamente na Conta {account_id}. Garantindo status 'open' na conversa #{conversation_id}.")
+            await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
+            return True
+
+        # 2. Se a mensagem chegou na Conta 1 (Principal):
+        department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
+
+        for dept_acc in department_accounts:
+            try:
+                d_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc)
+
+                if not d_conv_id:
+                    dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
+                    payload_convs = extract_conversations_payload(dept_convs_all)
+                    for d_conv in payload_convs:
+                        if not isinstance(d_conv, dict):
+                            continue
+                        d_sender_phone = extract_phone_from_conversation(d_conv)
+                        if not d_sender_phone:
+                            d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
+                            if d_c_id:
+                                try:
+                                    d_c_info = await chatwoot_service._request("GET", f"contacts/{d_c_id}", account_id=dept_acc)
+                                    if d_c_info:
+                                        d_sender_phone = extract_phone_from_contact_info(d_c_info)
+                                except Exception:
+                                    pass
+                        if d_sender_phone and _phones_match(d_sender_phone, phone_number):
+                            d_conv_id = d_conv.get("id")
+                            break
+
+                if d_conv_id:
+                    logger.info(f"[RELAY ENCAMINHAMENTO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
+
+                    dept_area_key = "DIRETORIA"
+                    for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
+                        if v == dept_acc:
+                            dept_area_key = k
+                            break
+
+                    dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
+                    customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
+                    msg_content = content
+
+                    # Tratar anexos
+                    attachments_list = payload.get("attachments") or conversation.get("attachments") or []
+                    att_urls = []
+                    for att in attachments_list:
+                        if isinstance(att, dict):
+                            url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
+                            if url:
+                                if url.startswith("/"):
+                                    url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
+                                elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
+                                    url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
+                                elif url.startswith("http://"):
+                                    url = url.replace("http://", "https://", 1)
+                                att_urls.append(url)
+
+                    if att_urls:
+                        links_str = "\n".join([f"🔗 {u}" for u in att_urls])
+                        if not msg_content:
+                            msg_content = f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
+                        else:
+                            msg_content = f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
+                    elif not msg_content and payload.get("attachments"):
+                        msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
+
+                    # Injetar mensagem nativa no departamento para ativar a janela de 24h
+                    await chatwoot_service.inject_incoming_whatsapp_message(
+                        inbox_phone_number=dept_inbox_phone,
+                        customer_phone=phone_number,
+                        customer_name=customer_name,
+                        content=msg_content or "Atendimento iniciado / Mensagem do cliente"
+                    )
+
+                    # Garantir que a conversa no departamento fique ABERTA e rotulada
+                    await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc)
+
+                    # Manter a conversa na Conta 1 ABERTA para desativar o Typebot
+                    if conversation_id:
+                        await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+
+                    return True
+            except Exception as e:
+                logger.error(f"[RELAY ERRO] Falha ao verificar departamento #{dept_acc}: {e}")
+
+        # 3. Se não possui atendimento ativo em nenhum departamento:
+        labels = conversation.get("labels") or []
+        conv_status = conversation.get("status")
+
+        if "proativo" in labels or "sistema" in labels or conv_status == "open":
+            logger.info(f"[RELAY BYPASS] Conversa #{conversation_id} já possui etiquetas proativo/sistema ou status 'open'. Mantendo aberta.")
+            await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
+            return True
+
+        # Verificar histórico proativo
+        is_proactive = False
+        try:
+            history = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
+            if history:
+                messages_list = history if isinstance(history, list) else history.get("payload", [])
+                if isinstance(messages_list, list) and messages_list:
+                    sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))
+                    for m in sorted_msgs:
+                        if m.get("message_type") in (1, 3, "outgoing", "template"):
+                            is_proactive = True
+                            break
+        except Exception as e:
+            logger.error(f"[RELAY ERRO] Erro ao buscar histórico da conversa #{conversation_id}: {e}")
+
+        is_acceptance = content_clean_test in ("ok", "ok!", "sim", "confirmado", "pode ser", "aceito", "certo", "beleza")
+
+        if is_proactive or is_acceptance:
+            logger.info(f"[RELAY BYPASS] Conversa #{conversation_id} é proativa ou recebeu aceitação ('{content}'). Abrindo conversa.")
+            await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
+            return True
+
+        logger.info(f"[RELAY TYPEBOT] Mensagem de novo atendimento recebida na Conta 1. Typebot gerencia o fluxo inicial para a conversa #{conversation_id}.")
+        return False
+
+
+relay_service = MessageRelayService()

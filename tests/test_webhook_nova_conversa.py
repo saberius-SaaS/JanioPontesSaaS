@@ -20,13 +20,24 @@ def test_webhook_nova_conversa_outgoing_aplica_etiquetas(client):
         }
     }
 
-    with patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_agent_id", new_callable=AsyncMock) as mock_assign_id, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign_def, \
+         patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        mock_req.return_value = []
+        mock_toggle.return_value = True
+        mock_assign_id.return_value = True
+        mock_assign_def.return_value = True
         mock_labels.return_value = True
 
         res = client.post("/webhook/chatwoot", json=payload)
         assert res.status_code == 200
         assert res.json()["status"] == "success"
         mock_labels.assert_called_with(500, ["sistema", "proativo"], account_id=1)
+        mock_toggle.assert_called_with(500, status="open", account_id=1)
+
 
 
 def test_webhook_cliente_responde_ok_proativo(client):
