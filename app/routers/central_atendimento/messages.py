@@ -1,13 +1,21 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+import logging
+import re
 
 from app.database import get_db
-from app.core.chatwoot_service import chatwoot_service
+from app.core.chatwoot_service import (
+    chatwoot_service,
+    extract_phone_from_conversation,
+    extract_phone_from_contact_info
+)
 from app.core.config import settings
 from app.services.central_atendimento.messaging_service import messaging_service
-from .schemas import ResponderRequest
+from app.services.central_atendimento.lifecycle import lifecycle_service
+from .schemas import ResponderRequest, EnviarTemplateConversaRequest
 from .helpers import _obter_usuario_atual, _validar_permissao_conta
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -107,9 +115,20 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int, reques
                     })
                     existing_urls.add(clean_url)
             
+            # Limpa o texto da mensagem quando há anexos extraídos para não duplicar texto de link com o card visual
+            clean_content = msg_text
+            if formatted_attachments:
+                for raw_url in found_urls:
+                    clean_content = clean_content.replace(raw_url, "")
+                clean_content = re.sub(r"📎\s*\[(?:Arquivo\s*\/\s*Foto|Anexo)\s*enviad[ao]\s*pelo\s*cliente\]:?", "", clean_content, flags=re.I)
+                clean_content = re.sub(r"🔗\s*", "", clean_content)
+                clean_content = re.sub(r"\[https?://[^\]]+\]\(https?://[^\)]+\)", "", clean_content)
+                clean_content = re.sub(r"https?://[^\s<>\"']+", "", clean_content)
+                clean_content = clean_content.strip()
+
             formatted_messages.append({
                 "id": msg.get("id"),
-                "content": msg.get("content") or "",
+                "content": clean_content,
                 "message_type": msg.get("message_type"),  # 0=incoming, 1=outgoing, 2=activity, 3=template
                 "private": msg.get("private", False),
                 "created_at": msg.get("created_at"),
@@ -169,6 +188,106 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
         is_private=is_private,
         files_payload=files_payload
     )
+
+
+@router.post("/conversas/{account_id}/{conversation_id}/enviar-template")
+async def enviar_template_conversa(
+    account_id: int,
+    conversation_id: int,
+    payload: EnviarTemplateConversaRequest,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Dispara um template oficial aprovado da Meta para o WhatsApp do cliente de uma conversa existente
+    (ideal para reabertura de conversas fora da janela de 24 horas).
+    """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+    db.close()
+
+    if not payload.template_name:
+        raise HTTPException(status_code=400, detail="Nome do template é obrigatório.")
+
+    # 1. Obter detalhes da conversa no Chatwoot
+    conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+    if not conv_details:
+        raise HTTPException(status_code=404, detail="Conversa não encontrada no Chatwoot.")
+
+    c_dict = conv_details.get("payload") if isinstance(conv_details, dict) and "payload" in conv_details else conv_details
+    phone = extract_phone_from_conversation(c_dict)
+    contact_name = "Cliente"
+    contact_email = None
+    contact_id = None
+
+    meta_sender = c_dict.get("meta", {}).get("sender") or {}
+    if meta_sender:
+        contact_name = meta_sender.get("name") or contact_name
+        contact_email = meta_sender.get("email")
+        contact_id = meta_sender.get("id")
+        if not phone and meta_sender.get("phone_number"):
+            phone = meta_sender.get("phone_number")
+
+    if not phone and contact_id:
+        c_info = await chatwoot_service._request("GET", f"contacts/{contact_id}", account_id=account_id)
+        if c_info:
+            c_info_payload = c_info.get("payload", c_info) if isinstance(c_info, dict) else c_info
+            phone = extract_phone_from_contact_info(c_info_payload)
+            if isinstance(c_info_payload, dict):
+                contact_name = c_info_payload.get("name") or contact_name
+                contact_email = c_info_payload.get("email") or contact_email
+
+    if not phone:
+        raise HTTPException(status_code=400, detail="Não foi possível identificar o número de WhatsApp do cliente para envio do template.")
+
+    params = list(payload.template_params or [])
+    if not params and payload.template_name == "primeiro_contato":
+        first_name = (contact_name.split()[0] if contact_name else "Cliente").title()
+        params = [first_name]
+
+    inbox_id = c_dict.get("inbox_id") or settings.CHATWOOT_INBOX_ID
+
+    # 2. Disparar template oficial via Meta WhatsApp API
+    clean_digits = re.sub(r'[^0-9]', '', phone)
+    email_fallback = contact_email or f"contato_{clean_digits}@janiopontes.com.br"
+
+    enviado = await chatwoot_service.send_template_notification(
+        name=contact_name,
+        email=email_fallback,
+        template_name=payload.template_name,
+        phone_number=phone,
+        template_params=params,
+        agent_email=user.email if user else None,
+        agent_name=user.nome if user else None,
+        account_id=account_id,
+        inbox_id=inbox_id,
+        contact_id=contact_id,
+        conversation_id=conversation_id
+    )
+
+    if not enviado:
+        raise HTTPException(status_code=500, detail="Falha ao enviar o template oficial pelo WhatsApp Meta.")
+
+    # 3. Trava o Typebot na Conta 1 para não interceptar
+    try:
+        await lifecycle_service.travar_bot_conta_principal(phone)
+    except Exception as e:
+        logger.warning(f"[SEND TEMPLATE] Erro ao travar bot na Conta 1 para {phone}: {e}")
+
+    # 4. Garante status 'open' e etiquetas
+    try:
+        await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
+        await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
+        if user and user.email:
+            await chatwoot_service.assign_to_default_agent(conversation_id, agent_email=user.email, account_id=account_id)
+    except Exception as e:
+        logger.warning(f"[SEND TEMPLATE] Erro ao reabrir conversa #{conversation_id}: {e}")
+
+    return {
+        "status": "success",
+        "message": f"Template '{payload.template_name}' enviado com sucesso via WhatsApp.",
+        "phone": phone
+    }
 
 
 @router.get("/templates/{account_id}")

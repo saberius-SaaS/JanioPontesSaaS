@@ -197,9 +197,17 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                 if (isImage) {
                     html += `
-                        <a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-slate-200/80 max-w-xs transition hover:opacity-95 my-1">
-                            <img src="${fileUrl}" alt="Imagem em anexo" class="max-h-56 w-full object-cover rounded-xl" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-xs text-rose-500 font-semibold\\'>⚠️ Erro ao carregar imagem</span>';" />
-                        </a>
+                        <div class="my-1 max-w-xs overflow-hidden rounded-xl border border-slate-200/90 shadow-2xs bg-slate-100">
+                            <a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="block">
+                                <img src="${fileUrl}" alt="Foto / Imagem" class="max-h-60 w-full object-cover rounded-t-xl transition hover:opacity-95" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-xs text-rose-500 font-semibold p-2.5 block\\'>⚠️ Erro ao carregar imagem</span>';" />
+                            </a>
+                            <div class="p-1.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between text-[10px]">
+                                <span class="text-slate-500 font-medium">📷 Foto / Imagem</span>
+                                <a href="${fileUrl}" target="_blank" download class="font-bold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-1">
+                                    <i class="fa-solid fa-download"></i> Baixar Imagem
+                                </a>
+                            </div>
+                        </div>
                     `;
                 } else if (isAudio) {
                     html += `
@@ -209,17 +217,17 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     `;
                 } else if (isVideo) {
                     html += `
-                        <div class="my-1 overflow-hidden rounded-xl max-w-xs">
+                        <div class="my-1 overflow-hidden rounded-xl max-w-xs border border-slate-200">
                             <video controls class="max-h-56 w-full rounded-xl" src="${fileUrl}"></video>
                         </div>
                     `;
                 } else {
                     const fileName = att.file_size ? `${Math.round(att.file_size / 1024)} KB` : 'Download';
                     html += `
-                        <a href="${fileUrl}" target="_blank" download rel="noopener noreferrer" class="flex items-center gap-2 p-2 bg-slate-100/90 hover:bg-slate-200 text-slate-800 rounded-xl my-1 border border-slate-200/80 transition text-xs group">
+                        <a href="${fileUrl}" target="_blank" download rel="noopener noreferrer" class="flex items-center gap-2 p-2.5 bg-slate-100/90 hover:bg-slate-200 text-slate-800 rounded-xl my-1 border border-slate-200/80 transition text-xs group">
                             <i class="fa-solid fa-file-arrow-down text-base text-indigo-600 shrink-0"></i>
-                            <span class="truncate font-semibold flex-1">Documento / Anexo</span>
-                            <span class="text-[10px] text-indigo-600 font-bold group-hover:underline">${fileName} <i class="fa-solid fa-arrow-up-right-from-square text-[9px] ml-0.5"></i></span>
+                            <span class="truncate font-semibold flex-1">Documento / Arquivo</span>
+                            <span class="text-[10px] text-indigo-600 font-bold group-hover:underline flex items-center gap-1">${fileName} <i class="fa-solid fa-download text-[9px]"></i></span>
                         </a>
                     `;
                 }
@@ -230,7 +238,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         formatMessageText(text) {
             if (!text) return '';
-            const escaped = CA.escapeHtml(text);
+            let cleaned = text
+                .replace(/📎\s*\[(?:Arquivo\s*\/\s*Foto|Anexo)\s*enviad[ao]\s*pelo\s*cliente\]:?/gi, '')
+                .replace(/🔗\s*https?:\/\/[^\s<>"]+/gi, '')
+                .replace(/\[https?:\/\/[^\]]+\]\(https?:\/\/[^\)]+\)/gi, '')
+                .trim();
+            if (!cleaned) return '';
+            const escaped = CA.escapeHtml(cleaned);
             return escaped.replace(/(https?:\/\/[^\s<>"]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline font-bold hover:text-indigo-800 break-all">$1</a>');
         },
 

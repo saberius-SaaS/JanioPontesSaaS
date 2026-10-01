@@ -153,6 +153,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 body: JSON.stringify(payload)
             });
             return await res.json();
+        },
+
+        async sendConversationTemplate(accId, convId, payload) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/enviar-template`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
         }
     };
 

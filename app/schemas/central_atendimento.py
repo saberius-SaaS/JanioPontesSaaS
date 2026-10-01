@@ -43,3 +43,9 @@ class IniciarConversaSchema(BaseModel):
 
 class AtribuirAgenteRequest(BaseModel):
     agent_id: Optional[int] = None
+
+
+class EnviarTemplateConversaRequest(BaseModel):
+    template_name: str
+    template_params: Optional[List[str]] = []
+

@@ -257,3 +257,50 @@ def test_normalizacao_anexos_mensagens(mock_get_msgs, mock_perm, mock_user, clie
     assert atts[1]["file_type"] == "image"
 
 
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.send_template_notification", new_callable=AsyncMock)
+@patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock)
+def test_enviar_template_conversa_existente(
+    mock_labels,
+    mock_toggle,
+    mock_travar,
+    mock_send_template,
+    mock_req,
+    mock_perm,
+    mock_user,
+    client
+):
+    """Garante o disparo de template oficial com preenchimento de parâmetros para conversa existente fora da janela 24h."""
+    mock_send_template.return_value = True
+    mock_req.return_value = {
+        "id": 101,
+        "inbox_id": 1,
+        "meta": {
+            "sender": {
+                "id": 55,
+                "name": "João da Silva",
+                "phone_number": "+5534999998888"
+            }
+        }
+    }
+
+    payload = {
+        "template_name": "primeiro_contato",
+        "template_params": ["João"]
+    }
+
+    response = client.post("/api/central/conversas/1/101/enviar-template", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert "primeiro_contato" in data["message"]
+
+    assert mock_send_template.called
+    assert mock_travar.called
+
+
+
