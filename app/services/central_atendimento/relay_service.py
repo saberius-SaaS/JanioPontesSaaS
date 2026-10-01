@@ -107,7 +107,10 @@ class MessageRelayService:
         if account_id != settings.CHATWOOT_ACCOUNT_ID:
             logger.info(f"[RELAY DEPARTAMENTO] Mensagem recebida diretamente na Conta {account_id}. Garantindo status 'open' na conversa #{conversation_id}.")
             await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
+            if phone_number:
+                await lifecycle_service.travar_bot_conta_principal(phone_number)
             return True
+
 
         # 2. Se a mensagem chegou na Conta 1 (Principal):
         department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]

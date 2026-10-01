@@ -3,7 +3,11 @@ from typing import Optional, List, Tuple, Dict, Any
 from fastapi import HTTPException
 
 from app.core.config import settings
-from app.core.chatwoot_service import chatwoot_service, extract_phone_from_conversation
+from app.core.chatwoot_service import (
+    chatwoot_service,
+    extract_phone_from_conversation,
+    extract_phone_from_contact_info
+)
 from app.models.usuario import Usuario
 from .lifecycle import lifecycle_service
 
@@ -63,16 +67,26 @@ class MessagingService:
                 agent_email=user_email
             )
 
-            if account_id != settings.CHATWOOT_ACCOUNT_ID:
-                try:
-                    conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
-                    if conv_info:
-                        c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else conv_info
-                        phone_dest = extract_phone_from_conversation(c_dict)
-                        if phone_dest:
-                            await lifecycle_service.travar_bot_conta_principal(phone_dest)
-                except Exception as e:
-                    logger.warning(f"[MESSAGING] Falha ao sincronizar trava na Conta 1: {e}")
+            try:
+                conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                phone_dest = None
+                if conv_info:
+                    c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else conv_info
+                    phone_dest = extract_phone_from_conversation(c_dict)
+                    if not phone_dest:
+                        c_id = (c_dict.get("meta", {}).get("sender", {}).get("id") or 
+                                c_dict.get("contact_inbox", {}).get("contact_id") or 
+                                c_dict.get("contact", {}).get("id"))
+                        if c_id:
+                            c_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=account_id)
+                            if c_info:
+                                phone_dest = extract_phone_from_contact_info(c_info)
+
+                if phone_dest:
+                    await lifecycle_service.travar_bot_conta_principal(phone_dest)
+            except Exception as e:
+                logger.warning(f"[MESSAGING] Falha ao sincronizar trava na Conta 1: {e}")
+
 
         return {
             "status": "success",

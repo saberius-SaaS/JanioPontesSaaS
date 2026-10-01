@@ -426,23 +426,27 @@ class ChatwootService:
             if not c_id:
                 return None
 
-            conv_id = None
             conversations = await self._request("GET", f"contacts/{c_id}/conversations", account_id=main_acc)
             payload_convs = extract_conversations_payload(conversations) if conversations else []
+            locked_conv_id = None
             if payload_convs and isinstance(payload_convs, list):
                 for conv in payload_convs:
                     if isinstance(conv, dict) and str(conv.get("inbox_id")) == str(main_inbox):
-                        conv_id = conv.get("id")
-                        break
+                        c_item_id = conv.get("id")
+                        if c_item_id:
+                            await self.toggle_conversation_status(c_item_id, status="open", account_id=main_acc)
+                            await self.assign_to_default_agent(c_item_id, account_id=main_acc)
+                            await self.add_conversation_labels(c_item_id, ["sistema", "proativo"], account_id=main_acc)
+                            locked_conv_id = c_item_id
 
-            if not conv_id:
-                conv_id = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
+            if not locked_conv_id:
+                locked_conv_id = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
+                if locked_conv_id:
+                    await self.toggle_conversation_status(locked_conv_id, status="open", account_id=main_acc)
+                    await self.assign_to_default_agent(locked_conv_id, account_id=main_acc)
+                    await self.add_conversation_labels(locked_conv_id, ["sistema", "proativo"], account_id=main_acc)
 
-            if conv_id:
-                await self.toggle_conversation_status(conv_id, status="open", account_id=main_acc)
-                await self.assign_to_default_agent(conv_id, account_id=main_acc)
-                await self.add_conversation_labels(conv_id, ["sistema", "proativo"], account_id=main_acc)
-                return conv_id
+            return locked_conv_id
         except Exception as e:
             logger.error(f"[BOT LOCK ERROR] Erro ao travar Typebot na Conta 1 para {phone_number}: {e}")
         return None

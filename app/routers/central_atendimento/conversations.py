@@ -5,7 +5,11 @@ import logging
 
 from app.database import get_db
 from app.core.config import settings
-from app.core.chatwoot_service import chatwoot_service
+from app.core.chatwoot_service import (
+    chatwoot_service,
+    extract_phone_from_conversation,
+    extract_phone_from_contact_info
+)
 from app.services.central_atendimento.lifecycle import lifecycle_service
 from app.services.central_atendimento.command_service import command_service
 from .schemas import StatusRequest, TransferirRequest, AtribuirAgenteRequest
@@ -244,6 +248,7 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
+    user_email = user.email if user else None
     db.close()
 
     sucesso = await chatwoot_service.toggle_conversation_status(conversation_id, status=payload.status, account_id=account_id)
@@ -253,22 +258,34 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
             if account_id != settings.CHATWOOT_ACCOUNT_ID:
                 conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
                 if conv_details:
-                    meta_sender = (conv_details.get("payload", conv_details)).get("meta", {}).get("sender", {})
-                    phone = meta_sender.get("phone_number")
+                    c_dict = conv_details.get("payload") if isinstance(conv_details, dict) and "payload" in conv_details else conv_details
+                    phone = extract_phone_from_conversation(c_dict)
                     if phone:
                         await lifecycle_service.sincronizar_encerramento_conta_principal(phone, origin_account_id=account_id)
         elif payload.status == "open":
-            await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
-            if account_id != settings.CHATWOOT_ACCOUNT_ID:
-                conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
-                if conv_details:
-                    meta_sender = (conv_details.get("payload", conv_details)).get("meta", {}).get("sender", {})
-                    phone = meta_sender.get("phone_number")
-                    if phone:
-                        await lifecycle_service.travar_bot_conta_principal(phone)
+            await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id, agent_email=user_email)
+            
+            # Trava o bot na Conta 1 buscando o telefone de forma robusta
+            conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+            phone = None
+            if conv_details:
+                c_dict = conv_details.get("payload") if isinstance(conv_details, dict) and "payload" in conv_details else conv_details
+                phone = extract_phone_from_conversation(c_dict)
+                if not phone:
+                    c_id = (c_dict.get("meta", {}).get("sender", {}).get("id") or 
+                            c_dict.get("contact_inbox", {}).get("contact_id") or 
+                            c_dict.get("contact", {}).get("id"))
+                    if c_id:
+                        c_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=account_id)
+                        if c_info:
+                            phone = extract_phone_from_contact_info(c_info)
+
+            if phone:
+                await lifecycle_service.travar_bot_conta_principal(phone)
         return {"status": "success", "new_status": payload.status}
         
     raise HTTPException(status_code=500, detail="Falha ao alterar status da conversa no Chatwoot")
+
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/transferir")
