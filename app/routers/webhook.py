@@ -397,82 +397,86 @@ async def processar_evento_chatwoot(payload: dict):
                 
                 for dept_acc in department_accounts:
                     try:
-                        # Buscar todas as conversas da conta de área
-                        dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
-                        payload_convs = extract_conversations_payload(dept_convs_all)
+                        # 1. Busca direta da conversa do cliente no departamento por telefone
+                        d_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc)
+                        
+                        # Fallback: Se não encontrou por contato, varrer payload de conversas da área
+                        if not d_conv_id:
+                            dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
+                            payload_convs = extract_conversations_payload(dept_convs_all)
+                            for d_conv in payload_convs:
+                                if not isinstance(d_conv, dict):
+                                    continue
+                                d_sender_phone = extract_phone_from_conversation(d_conv)
+                                if not d_sender_phone:
+                                    d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
+                                    if d_c_id:
+                                        try:
+                                            d_c_info = await chatwoot_service._request("GET", f"contacts/{d_c_id}", account_id=dept_acc)
+                                            if d_c_info:
+                                                d_sender_phone = extract_phone_from_contact_info(d_c_info)
+                                        except Exception:
+                                            pass
+                                if d_sender_phone and _phones_match(d_sender_phone, phone_number):
+                                    d_conv_id = d_conv.get("id")
+                                    break
 
-                        for d_conv in payload_convs:
-                            if not isinstance(d_conv, dict):
-                                continue
+                        if d_conv_id:
+                            logger.info(f"[ROTEAMENTO REABERTURA SUCESSO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
+                            
+                            # Descobrir a chave da área pelo ID da conta
+                            dept_area_key = "DIRETORIA"
+                            for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
+                                if v == dept_acc:
+                                    dept_area_key = k
+                                    break
+                            
+                            dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
+                            customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
+                            msg_content = content
+                            
+                            attachments_list = payload.get("attachments") or conversation.get("attachments") or []
+                            att_urls = []
+                            for att in attachments_list:
+                                if isinstance(att, dict):
+                                    url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
+                                    if url:
+                                        if url.startswith("/"):
+                                            url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
+                                        elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
+                                            url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
+                                        elif url.startswith("http://"):
+                                            url = url.replace("http://", "https://", 1)
+                                        att_urls.append(url)
 
-                            d_sender_phone = extract_phone_from_conversation(d_conv)
-                            if not d_sender_phone:
-                                d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
-                                if d_c_id:
-                                    try:
-                                        d_c_info = await chatwoot_service._request("GET", f"contacts/{d_c_id}", account_id=dept_acc)
-                                        if d_c_info:
-                                            d_sender_phone = extract_phone_from_contact_info(d_c_info)
-                                    except Exception:
-                                        pass
-
-                            logger.info(f"[ROTEAMENTO CHECK] Conta {dept_acc} | Conv #{d_conv.get('id')} | Status {d_conv.get('status')} | Phone {d_sender_phone} vs {phone_number}")
-
-                            if d_sender_phone and _phones_match(d_sender_phone, phone_number):
-                                d_conv_id = d_conv.get("id")
-                                logger.info(f"[ROTEAMENTO REABERTURA SUCESSO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
-                                
-                                # Descobrir a chave da área pelo ID da conta
-                                dept_area_key = "DIRETORIA"
-                                for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
-                                    if v == dept_acc:
-                                        dept_area_key = k
-                                        break
-                                
-                                dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
-                                customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
-                                msg_content = content
-                                
-                                attachments_list = payload.get("attachments") or conversation.get("attachments") or []
-                                att_urls = []
-                                for att in attachments_list:
-                                    if isinstance(att, dict):
-                                        url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
-                                        if url:
-                                            if url.startswith("/"):
-                                                url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
-                                            elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
-                                                url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
-                                            elif url.startswith("http://"):
-                                                url = url.replace("http://", "https://", 1)
-                                            att_urls.append(url)
-
-                                if att_urls:
-                                    links_str = "\n".join([f"🔗 {u}" for u in att_urls])
-                                    if not msg_content:
-                                        msg_content = f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
-                                    else:
-                                        msg_content = f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
-                                elif not msg_content and payload.get("attachments"):
-                                    msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
-                                
-                                # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para ativar a janela de 24h (can_reply: True)
-                                await chatwoot_service.inject_incoming_whatsapp_message(
-                                    inbox_phone_number=dept_inbox_phone,
-                                    customer_phone=phone_number,
-                                    customer_name=customer_name,
-                                    content=msg_content or "Atendimento iniciado / Mensagem do cliente"
-                                )
-                                
-                                # Garantir que a conversa no departamento fique em status 'open' e rotulada proativa
-                                await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
-                                await chatwoot_service.add_conversation_labels(d_conv_id, ["sistema", "proativo"], account_id=dept_acc)
-                                
-                                # Encerrar a conversa sombra duplicada na Conta 1 (Principal) marcando como resolved para não manter duplicata em Main
-                                if conversation_id:
-                                    await chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID)
-                                    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
-                                return
+                            if att_urls:
+                                links_str = "\n".join([f"🔗 {u}" for u in att_urls])
+                                if not msg_content:
+                                    msg_content = f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
+                                else:
+                                    msg_content = f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
+                            elif not msg_content and payload.get("attachments"):
+                                msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
+                            
+                            # Injetar a mensagem nativa de WhatsApp no inbox da conta de destino para ativar a janela de 24h (can_reply: True)
+                            await chatwoot_service.inject_incoming_whatsapp_message(
+                                inbox_phone_number=dept_inbox_phone,
+                                customer_phone=phone_number,
+                                customer_name=customer_name,
+                                content=msg_content or "Atendimento iniciado / Mensagem do cliente"
+                            )
+                            
+                            # Garantir que a conversa no departamento fique em status 'open' e rotulada proativa
+                            await chatwoot_service.toggle_conversation_status(d_conv_id, status="open", account_id=dept_acc)
+                            await chatwoot_service.add_conversation_labels(d_conv_id, ["sistema", "proativo"], account_id=dept_acc)
+                            
+                            # Manter a conversa na Conta 1 (Principal) ABERTA com agente atribuído e etiquetas proativo/sistema
+                            # Isso DESATIVA o Agent Bot (Typebot) no Chatwoot para novas respostas do cliente
+                            if conversation_id:
+                                await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                await chatwoot_service.assign_to_default_agent(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+                                await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=settings.CHATWOOT_ACCOUNT_ID)
+                            return
                     except Exception as e:
                         logger.error(f"[ROTEAMENTO MENSAGEM ERRO] Erro ao verificar conta #{dept_acc}: {e}")
 

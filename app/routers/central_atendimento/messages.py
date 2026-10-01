@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.chatwoot_service import chatwoot_service
+from app.core.chatwoot_service import chatwoot_service, extract_phone_from_conversation
 from app.core.config import settings
 from .schemas import ResponderRequest
 from .helpers import _obter_usuario_atual, _validar_permissao_conta
@@ -190,6 +190,19 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
             await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
             if agent_id:
                 await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
+            
+            # Se a mensagem foi enviada em conta de departamento, garantir a trava do bot na Conta 1 (Principal)
+            if account_id != settings.CHATWOOT_ACCOUNT_ID:
+                try:
+                    conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
+                    if conv_info:
+                        c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else conv_info
+                        phone_dest = extract_phone_from_conversation(c_dict)
+                        if phone_dest:
+                            await chatwoot_service.ensure_main_account_bot_lock(phone_dest)
+                except Exception:
+                    pass
+
         return {"status": "success", "message_id": result.get("id"), "private": is_private}
     
     raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot")

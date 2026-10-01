@@ -371,6 +371,82 @@ class ChatwootService:
         logger.error(f"[CHATWOOT SERVICE] Falha ao obter/criar conversa para contact_id={contact_id}, account_id={target_account}, inbox_id={target_inbox}. Resposta: {new_conv}")
         return None
 
+    async def find_conversation_by_phone(self, phone_number: str, account_id: int) -> Optional[int]:
+        """
+        Busca uma conversa existente (priorizando status open/pending) para um determinado telefone em uma conta do Chatwoot.
+        """
+        if not phone_number:
+            return None
+        try:
+            search_query = phone_number.replace('+', '%2B') if phone_number.startswith('+') else phone_number
+            res = await self._request("GET", f"contacts/search?q={search_query}", account_id=account_id)
+            payload = extract_conversations_payload(res)
+            contact_id = None
+            if payload and isinstance(payload, list):
+                for c in payload:
+                    if isinstance(c, dict):
+                        c_phone = c.get("phone_number")
+                        if c_phone and _phones_match(c_phone, phone_number):
+                            contact_id = c.get("id")
+                            break
+            if contact_id:
+                c_convs = await self._request("GET", f"contacts/{contact_id}/conversations", account_id=account_id)
+                convs_list = extract_conversations_payload(c_convs)
+                if convs_list and isinstance(convs_list, list):
+                    for conv in convs_list:
+                        if isinstance(conv, dict) and conv.get("status") in ("open", "pending"):
+                            return conv.get("id")
+                    if len(convs_list) > 0 and isinstance(convs_list[0], dict):
+                        return convs_list[0].get("id")
+        except Exception as e:
+            logger.error(f"[FIND CONV ERROR] Erro ao buscar conversa para {phone_number} na conta {account_id}: {e}")
+        return None
+
+    async def ensure_main_account_bot_lock(self, phone_number: str, customer_name: Optional[str] = None) -> Optional[int]:
+        """
+        Garante que exista uma conversa ABERTA (status="open") na Conta 1 (Principal) com agente atribuído
+        e etiquetas ['sistema', 'proativo']. Isso desativa o Agent Bot (Typebot) na Conta 1,
+        impedindo que o cliente receba o menu do bot enquanto é atendido.
+        """
+        if not phone_number:
+            return None
+        try:
+            main_acc = settings.CHATWOOT_ACCOUNT_ID
+            main_inbox = settings.CHATWOOT_INBOX_ID
+            clean_digits = re.sub(r'[^0-9]', '', phone_number)
+            email_fallback = f"contato_{clean_digits}@janiopontes.com.br"
+
+            c_id = await self.get_or_create_contact(
+                name=customer_name or "Cliente WhatsApp",
+                email=email_fallback,
+                phone_number=phone_number,
+                account_id=main_acc,
+                inbox_id=main_inbox
+            )
+            if not c_id:
+                return None
+
+            conv_id = None
+            conversations = await self._request("GET", f"contacts/{c_id}/conversations", account_id=main_acc)
+            payload_convs = extract_conversations_payload(conversations) if conversations else []
+            if payload_convs and isinstance(payload_convs, list):
+                for conv in payload_convs:
+                    if isinstance(conv, dict) and str(conv.get("inbox_id")) == str(main_inbox):
+                        conv_id = conv.get("id")
+                        break
+
+            if not conv_id:
+                conv_id = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
+
+            if conv_id:
+                await self.toggle_conversation_status(conv_id, status="open", account_id=main_acc)
+                await self.assign_to_default_agent(conv_id, account_id=main_acc)
+                await self.add_conversation_labels(conv_id, ["sistema", "proativo"], account_id=main_acc)
+                return conv_id
+        except Exception as e:
+            logger.error(f"[BOT LOCK ERROR] Erro ao travar Typebot na Conta 1 para {phone_number}: {e}")
+        return None
+
 
     async def send_message(self, conversation_id: int, content: str, agent_email: Optional[str] = None) -> bool:
         """
