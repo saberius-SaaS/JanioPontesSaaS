@@ -329,6 +329,10 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             if (!content && filesToSend.length === 0) return;
 
+            // Limpa o campo de texto e arquivos imediatamente (Optimistic UI)
+            messageInput.value = '';
+            this.clearFiles();
+
             CA.state.activeConversation.assignee = { name: CA.state.userName };
             CA.state.activeConversation.auto_assigned = true;
             if (activeAssigneeBadge) {
@@ -346,16 +350,21 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 );
 
                 if (data.status === 'success') {
-                    messageInput.value = '';
-                    this.clearFiles();
                     this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
                 } else {
+                    // Restaura o texto caso haja erro na requisição
+                    messageInput.value = content;
                     if (typeof showToast === 'function') {
                         showToast('Erro ao enviar', data.detail || 'Falha no servidor', 'error');
                     }
                 }
             } catch (err) {
                 console.error('Erro ao enviar resposta:', err);
+                // Restaura o texto caso haja exceção
+                messageInput.value = content;
+                if (typeof showToast === 'function') {
+                    showToast('Erro de Conexão', 'Não foi possível enviar a mensagem. Verifique a conexão.', 'error');
+                }
             }
         },
 
@@ -433,9 +442,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 const data = await CA.api.toggleStatus(CA.state.activeConversation.account_id, CA.state.activeConversation.id, newStatus);
                 if (data.status === 'success') {
                     CA.state.activeConversation.status = newStatus;
-                    CA.conversations.selectConversation(CA.state.activeConversation);
+                    if (newStatus === 'resolved') {
+                        // Fecha automaticamente a visualização do chat e retorna à grade do Painel
+                        CA.conversations.showDashboardView();
+                    } else {
+                        CA.conversations.selectConversation(CA.state.activeConversation);
+                    }
+                    await CA.conversations.loadConversations();
                     if (typeof showToast === 'function') {
-                        showToast('Status Atualizado', newStatus === 'resolved' ? 'Atendimento encerrado.' : 'Atendimento reaberto.', 'info');
+                        showToast('Status Atualizado', newStatus === 'resolved' ? 'Atendimento encerrado com sucesso.' : 'Atendimento reaberto.', 'info');
                     }
                 }
             } catch (err) {
@@ -451,7 +466,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     if (typeof showToast === 'function') {
                         showToast('Transferência Realizada', `Conversa transferida para o setor ${targetArea}.`, 'success');
                     }
-                    CA.conversations.loadConversations();
+                    // Fecha a visualização do chat atual e volta ao painel geral
+                    CA.conversations.showDashboardView();
+                    await CA.conversations.loadConversations();
                 }
             } catch (err) {
                 console.error('Erro ao transferir:', err);
