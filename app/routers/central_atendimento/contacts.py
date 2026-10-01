@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.chatwoot_service import chatwoot_service
 from app.models.cliente import Cliente
 from app.models.contato import Contato
+from app.services.central_atendimento import outbound_service
 from .schemas import ContatoSchema, IniciarConversaSchema
 from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario
 
@@ -389,82 +390,4 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
     Inicia ativamente uma nova conversa (outbound) no Chatwoot enviando obrigatoriamente um template aprovado.
     """
     user = _obter_usuario_atual(request, db)
-    contas = _obter_contas_permitidas_usuario(user, db)
-
-    area_key = data.area.upper()
-    if area_key not in contas:
-        target_account = list(contas.values())[0] if contas else settings.CHATWOOT_ACCOUNT_ID
-    else:
-        target_account = contas[area_key]
-
-    target_inbox = settings.CHATWOOT_AREA_INBOXES.get(area_key) or settings.CHATWOOT_INBOX_ID
-
-    nome_target = data.nome or "Cliente/Contato"
-    phone_target = data.telefone
-    email_target = None
-
-    if data.contato_id:
-        ct = db.query(Contato).filter(Contato.id == data.contato_id).first()
-        if ct:
-            nome_target = ct.nome
-            phone_target = ct.telefone
-            email_target = ct.email
-
-    if not phone_target:
-        raise HTTPException(status_code=400, detail="É necessário informar um número de telefone ou selecionar um contato válido.")
-
-    if not data.template_name:
-        raise HTTPException(status_code=400, detail="A mensagem inicial deve ser obrigatoriamente um template aprovado do WhatsApp.")
-
-    contact_id = await chatwoot_service.get_or_create_contact(
-        name=nome_target,
-        email=email_target or f"contato_{re.sub(r'[^0-9]', '', phone_target)}@janiopontes.com.br",
-        phone_number=phone_target,
-        account_id=target_account,
-        inbox_id=target_inbox
-    )
-    if not contact_id:
-        raise HTTPException(status_code=500, detail="Falha ao sincronizar/criar contato na conta de atendimento.")
-
-    conversation_id = await chatwoot_service.get_or_create_conversation(
-        contact_id=contact_id,
-        account_id=target_account,
-        inbox_id=target_inbox
-    )
-    if not conversation_id:
-        raise HTTPException(status_code=500, detail="Falha ao abrir nova conversa no canal de atendimento.")
-
-    # Garantir expressamente que a conversa está ABERTA, atribuída e rotulada com proativo/sistema
-    await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=target_account)
-    await chatwoot_service.assign_to_default_agent(conversation_id, agent_email=user.email if user else None, account_id=target_account)
-    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=target_account)
-
-    # Travar o Typebot na Conta 1 (Principal) para este cliente, evitando que respostas acionem o bot
-    await chatwoot_service.ensure_main_account_bot_lock(phone_target, customer_name=nome_target)
-
-    params_envio = data.template_params or []
-    if not params_envio or not any(str(p).strip() for p in params_envio):
-        params_envio = [nome_target]
-
-    enviado = await chatwoot_service.send_template_notification(
-        name=nome_target,
-        email=email_target or f"contato_{re.sub(r'[^0-9]', '', phone_target)}@janiopontes.com.br",
-        template_name=data.template_name,
-        phone_number=phone_target,
-        template_params=params_envio,
-        agent_email=user.email if user else None,
-        agent_name=user.nome if user else None,
-        account_id=target_account,
-        inbox_id=target_inbox
-    )
-
-    if not enviado:
-        logger.warning(f"O template '{data.template_name}' pode ter falhado no envio, mas a conversa {conversation_id} foi iniciada.")
-
-    return {
-        "status": "success",
-        "message": f"Conversa iniciada com sucesso via template '{data.template_name}'.",
-        "conversation_id": conversation_id,
-        "account_id": target_account,
-        "contact_id": contact_id
-    }
+    return await outbound_service.iniciar_conversa_outbound(data=data, user=user, db=db)
