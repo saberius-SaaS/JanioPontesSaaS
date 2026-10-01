@@ -12,11 +12,16 @@ from app.core.chatwoot_service import (
 )
 from app.services.central_atendimento.lifecycle import lifecycle_service
 from app.services.central_atendimento.command_service import command_service
+import time
 from .schemas import StatusRequest, TransferirRequest, AtribuirAgenteRequest
 from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario, _validar_permissao_conta, MAPA_NOMES_AREAS
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# Cache em memória para evitar rajadas repetidas no Chatwoot (TTL = 4 segundos)
+_CONVERSAS_CACHE = {}
+_CACHE_TTL = 4.0
 
 
 @router.get("/conversas")
@@ -29,12 +34,13 @@ async def listar_conversas(
 ):
     """
     Lista conversas filtradas respeitando estritamente as permissões do departamento do usuário logado.
+    Utiliza cache inteligente de curta duração (4s) para evitar sobrecarga no servidor Chatwoot.
     """
     user = _obter_usuario_atual(request, db)
     contas_permitidas = _obter_contas_permitidas_usuario(user, db)
     user_name = user.nome if user else "Atendente"
     user_is_admin = (user.nivel in ("ADMIN", "MASTER")) if user else False
-    # Libera imediatamente a conexão do PostgreSQL antes de iniciar o I/O assíncrono com o Chatwoot
+    user_id_str = str(user.id) if user else "anon"
     db.close()
 
     if not contas_permitidas:
@@ -48,135 +54,120 @@ async def listar_conversas(
             "is_admin": user_is_admin
         }
 
-    if area and area.upper() != "ALL":
-        area_upper = area.upper().strip()
-        if area_upper not in contas_permitidas:
-            user_name = user.nome if user else "Desconhecido"
-            logger.warning(f"[ACESSO NEGADO] Usuário '{user_name}' tentou listar a área restrita '{area_upper}'.")
-            raise HTTPException(status_code=403, detail=f"Acesso negado: Você não possui permissão para acessar a pasta/área '{area_upper}'.")
-        target_accounts = {area_upper: contas_permitidas[area_upper]}
+    area_norm = (area or "ALL").upper().strip()
+    st_norm = status_filter or "open"
+    q_norm = (query or "").strip().lower()
+    cache_key = f"{user_id_str}:{area_norm}:{st_norm}:{q_norm}"
+
+    now = time.time()
+    if cache_key in _CONVERSAS_CACHE:
+        cached_time, cached_data = _CONVERSAS_CACHE[cache_key]
+        if now - cached_time < _CACHE_TTL:
+            return cached_data
+
+    if area_norm != "ALL":
+        if area_norm not in contas_permitidas:
+            raise HTTPException(status_code=403, detail=f"Acesso negado: Você não possui permissão para acessar a pasta/área '{area_norm}'.")
+        target_accounts = {area_norm: contas_permitidas[area_norm]}
     else:
         target_accounts = contas_permitidas
 
     all_conversations = []
-    statuses_to_fetch = [status_filter] if status_filter not in ("open", "all") else (["open", "pending"] if status_filter == "open" else ["all"])
+    statuses_to_fetch = [st_norm] if st_norm not in ("open", "all") else (["open", "pending"] if st_norm == "open" else ["all"])
+    counts_per_area = {k: 0 for k in contas_permitidas.keys()}
+    counts_per_area["ALL"] = 0
 
     import asyncio
 
+    sem = asyncio.Semaphore(4)
+
     async def _fetch_account_convs(area_key: str, acc_id: int):
-        convs = []
-        seen_ids = set()
-        for st_param in statuses_to_fetch:
-            try:
-                resp = await chatwoot_service._request("GET", f"conversations?status={st_param}", account_id=acc_id)
-                if not resp:
-                    continue
+        async with sem:
+            convs = []
+            seen_ids = set()
+            for st_param in statuses_to_fetch:
+                try:
+                    resp = await chatwoot_service._request("GET", f"conversations?status={st_param}", account_id=acc_id)
+                    if not resp:
+                        continue
 
-                if isinstance(resp, dict):
-                    if "data" in resp and isinstance(resp["data"], dict):
-                        payload_convs = resp["data"].get("payload") or []
+                    if isinstance(resp, dict):
+                        if "data" in resp and isinstance(resp["data"], dict):
+                            payload_convs = resp["data"].get("payload") or []
+                        else:
+                            payload_convs = resp.get("payload") or []
+                    elif isinstance(resp, list):
+                        payload_convs = resp
                     else:
-                        payload_convs = resp.get("payload") or []
-                elif isinstance(resp, list):
-                    payload_convs = resp
-                else:
-                    payload_convs = []
+                        payload_convs = []
 
-                for conv in payload_convs:
-                    if not isinstance(conv, dict):
-                        continue
-                    conv_id = conv.get("id")
-                    if not conv_id or conv_id in seen_ids:
-                        continue
-                    seen_ids.add(conv_id)
+                    for conv in payload_convs:
+                        if not isinstance(conv, dict):
+                            continue
+                        conv_id = conv.get("id")
+                        if not conv_id or conv_id in seen_ids:
+                            continue
+                        seen_ids.add(conv_id)
 
-                    c_status = conv.get("status")
-                    if status_filter == "open" and c_status not in ("open", "pending"):
-                        continue
-                    elif status_filter != "all" and status_filter != "open" and c_status != status_filter:
-                        continue
-
-                    meta = conv.get("meta", {})
-                    sender = meta.get("sender", {})
-                    sender_name = sender.get("name") or "Cliente WhatsApp"
-                    sender_phone = sender.get("phone_number") or ""
-                    
-                    if query and query.strip():
-                        q = query.strip().lower()
-                        n = sender_name.lower()
-                        p = sender_phone.lower()
-                        if q not in n and q not in p:
+                        c_status = conv.get("status")
+                        if st_norm == "open" and c_status not in ("open", "pending"):
+                            continue
+                        elif st_norm != "all" and st_norm != "open" and c_status != st_norm:
                             continue
 
-                    last_msg_content = ""
-                    last_msg_time = conv.get("last_activity_at") or conv.get("timestamp") or 0
-                    messages = conv.get("messages", [])
-                    if messages:
-                        last_m = messages[-1]
-                        last_msg_content = last_m.get("content") or ""
+                        meta = conv.get("meta", {})
+                        sender = meta.get("sender", {})
+                        sender_name = sender.get("name") or "Cliente WhatsApp"
+                        sender_phone = sender.get("phone_number") or ""
+                        
+                        if q_norm:
+                            n = sender_name.lower()
+                            p = sender_phone.lower()
+                            if q_norm not in n and q_norm not in p:
+                                continue
 
-                    convs.append({
-                        "id": conv.get("id"),
-                        "uuid": conv.get("uuid"),
-                        "account_id": acc_id,
-                        "inbox_id": conv.get("inbox_id"),
-                        "area_key": area_key,
-                        "area_nome": MAPA_NOMES_AREAS.get(area_key, area_key.capitalize()),
-                        "status": c_status,
-                        "unread_count": conv.get("unread_count", 0),
-                        "can_reply": conv.get("can_reply", True),
-                        "created_at": conv.get("created_at"),
-                        "last_activity_at": last_msg_time,
-                        "client_name": sender_name,
-                        "client_phone": sender_phone,
-                        "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
-                        "client_email": sender.get("email"),
-                        "contact_id": sender.get("id"),
-                        "last_message": last_msg_content,
-                        "labels": conv.get("labels", []),
-                        "assignee": conv.get("meta", {}).get("assignee") or conv.get("assignee")
-                    })
-            except Exception as e:
-                logger.error(f"[CENTRAL API] Erro ao carregar conversas conta {acc_id} ({area_key}): {e}")
-        return area_key, convs
+                        last_msg_content = ""
+                        last_msg_time = conv.get("last_activity_at") or conv.get("timestamp") or 0
+                        messages = conv.get("messages", [])
+                        if messages:
+                            last_m = messages[-1]
+                            last_msg_content = last_m.get("content") or ""
 
-    async def _fetch_account_count(area_key: str, acc_id: int):
-        try:
-            resp_c = await chatwoot_service._request("GET", "conversations?status=open", account_id=acc_id)
-            if not resp_c:
-                return area_key, 0
-            if isinstance(resp_c, dict):
-                if "data" in resp_c and isinstance(resp_c["data"], dict):
-                    payload = resp_c["data"].get("payload") or []
-                else:
-                    payload = resp_c.get("payload") or []
-            elif isinstance(resp_c, list):
-                payload = resp_c
-            else:
-                payload = []
-            return area_key, len(payload)
-        except Exception:
-            return area_key, 0
+                        convs.append({
+                            "id": conv.get("id"),
+                            "uuid": conv.get("uuid"),
+                            "account_id": acc_id,
+                            "inbox_id": conv.get("inbox_id"),
+                            "area_key": area_key,
+                            "area_nome": MAPA_NOMES_AREAS.get(area_key, area_key.capitalize()),
+                            "status": c_status,
+                            "unread_count": conv.get("unread_count", 0),
+                            "can_reply": conv.get("can_reply", True),
+                            "created_at": conv.get("created_at"),
+                            "last_activity_at": last_msg_time,
+                            "client_name": sender_name,
+                            "client_phone": sender_phone,
+                            "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
+                            "client_email": sender.get("email"),
+                            "contact_id": sender.get("id"),
+                            "last_message": last_msg_content,
+                            "labels": conv.get("labels", []),
+                            "assignee": conv.get("meta", {}).get("assignee") or conv.get("assignee")
+                        })
+                except Exception as e:
+                    logger.error(f"[CENTRAL API] Erro ao carregar conversas conta {acc_id} ({area_key}): {e}")
+            return area_key, convs
 
-    # Busca em paralelo para performance máxima
     conv_results = await asyncio.gather(
         *[_fetch_account_convs(area_key, acc_id) for area_key, acc_id in target_accounts.items()]
     )
-    for _, convs in conv_results:
+    for area_key, convs in conv_results:
         all_conversations.extend(convs)
+        counts_per_area[area_key] = len(convs) if st_norm == "open" else counts_per_area.get(area_key, 0)
 
+    counts_per_area["ALL"] = sum(counts_per_area.values())
     all_conversations.sort(key=lambda x: x.get("last_activity_at") or 0, reverse=True)
 
-    counts_per_area = {"ALL": 0}
-    for k in contas_permitidas.keys():
-        counts_per_area[k] = 0
-
-    count_results = await asyncio.gather(
-        *[_fetch_account_count(area_key, acc_id) for area_key, acc_id in contas_permitidas.items()]
-    )
-    for area_key, count in count_results:
-        counts_per_area[area_key] = count
-        counts_per_area["ALL"] += count
 
     areas_permitidas = [
         {
@@ -187,7 +178,7 @@ async def listar_conversas(
         for k in contas_permitidas.keys()
     ]
 
-    return {
+    res_data = {
         "status": "success",
         "conversations": all_conversations,
         "areas_permitidas": areas_permitidas,
@@ -195,6 +186,9 @@ async def listar_conversas(
         "user_name": user_name,
         "is_admin": user_is_admin
     }
+    _CONVERSAS_CACHE[cache_key] = (now, res_data)
+    return res_data
+
 
 
 @router.get("/agentes/{account_id}")

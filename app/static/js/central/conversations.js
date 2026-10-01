@@ -168,6 +168,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             try {
                 const data = await CA.api.fetchConversations(CA.state.currentArea, CA.state.currentStatus, CA.state.searchQuery);
                 if (data && data.status === 'success') {
+                    // Se for polling silencioso e a API retornou vazia por falha temporária do Chatwoot, não apaga o que já está na tela
+                    if (isSilent && (!data.conversations || data.conversations.length === 0) && (CA.state.currentConversationsList && CA.state.currentConversationsList.length > 0)) {
+                        return;
+                    }
+
                     const newSignature = this.buildConversationsSignature(data);
 
                     if (isSilent && this.lastConversationsSignature === newSignature) {
@@ -223,6 +228,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 }
             }
         },
+
 
         renderConversationsError(msg) {
             const convListContainer = document.getElementById('conversations-list-container');

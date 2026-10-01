@@ -5,7 +5,9 @@
 
 ## Arquiteturas e Convenções Ativas (P0)
 - [chatwoot] Arquitetura e Roteamento Multi-Conta Chatwoot, Meta Webhook Injection e Atalhos de Transferência → chatwoot-multiaccount.md
+- [central] Arquitetura Modular dos Serviços e Routers da Central de Atendimento (app/services/central_atendimento & app/routers/central_atendimento) → chatwoot-multiaccount.md
 - [project] Always create a new dedicated branch for major code changes → project-conventions.md
+
 
 ## Histórico de Conclusões (Arquivado)
 - [2026-09-23] Liberação da Janela de 24h & Templates Meta nas 5 contas secundárias do Chatwoot (100% Operacional)

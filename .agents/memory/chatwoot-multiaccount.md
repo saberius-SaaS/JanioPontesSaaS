@@ -94,15 +94,26 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** (`+553433
 ---
 
 ## 5. Arquivos de Código Envolvidos
+ 
+ ### Camada de Serviços Core (`app/services/central_atendimento/`)
+ * [`lifecycle.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/lifecycle.py): `lifecycle_service` (Status, Trava Anti-Bot Conta 1, Rótulos `["sistema", "proativo"]`).
+ * [`outbound_service.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/outbound_service.py): `outbound_service` (Abertura ativa com templates Meta aprovados e auto-lock).
+ * [`relay_service.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/relay_service.py): `relay_service` (Roteamento Conta 1 -> Departamentos via Meta Webhook Injection).
+ * [`command_service.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/command_service.py): `command_service` (Atalhos `#f`, `#p`, `#s`, `#c`, `#d` e transferências por etiqueta).
+ * [`messaging_service.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/messaging_service.py): `messaging_service` (Envio de mensagens públicas, privadas e anexos).
+ * [`helpers.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/helpers.py): Validação de permissões RBAC e normalização de departamentos.
 
-* [app/routers/webhook.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/webhook.py): Webhook do Chatwoot, relé de mensagens, comandos de transferência e encerramento sincronizado.
-* [app/routers/chatwoot_router.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/chatwoot_router.py): Endpoint de roteamento chamado pelo Typebot.
-* [app/core/config.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/config.py): Mapeamento de IDs de contas, inboxes e telefones de inboxes do Chatwoot.
-* [app/core/chatwoot_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/chatwoot_service.py): Métodos de comunicação com a API REST do Chatwoot e injeção do Meta Webhook (`inject_incoming_whatsapp_message`).
-* [app/routers/central_atendimento.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento.py): API Proxy para a Central Nativa Headless (mensagens, status, transferências, respostas rápidas por usuário).
-* [app/models/resposta_rapida.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/models/resposta_rapida.py): Modelo SQLAlchemy de respostas rápidas com isolamento por usuário e tenant.
-* [app/templates/atendimento.html](file:///g:/Meu%20Drive/JanioPontesSaas/app/templates/atendimento.html): Dashboard nativo 3 colunas (sem iFrame).
-* [app/static/js/central_atendimento.js](file:///g:/Meu%20Drive/JanioPontesSaas/app/static/js/central_atendimento.js): Gerenciador de estado, streaming ao vivo (4s polling), popover de atalhos e modais.
+### Camada de Routers HTTP (`app/routers/central_atendimento/` e `app/routers/`)
+ * [`app/routers/webhook.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/webhook.py): Dispatcher enxuto (< 70 linhas) que delega eventos para os serviços.
+ * [`conversations.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/conversations.py): Listagem e status de conversas.
+ * [`messages.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/messages.py): Envio e leitura de mensagens.
+ * [`contacts.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/contacts.py): CRUD e importação de contatos.
+ * [`app/schemas/central_atendimento.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/schemas/central_atendimento.py): Schemas Pydantic puros (elimina ciclos de importação).
+
+### Interface & Cliente
+ * [`app/models/resposta_rapida.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/models/resposta_rapida.py): Modelo SQLAlchemy de respostas rápidas com isolamento por usuário e tenant.
+ * [`app/templates/atendimento.html`](file:///g:/Meu%20Drive/JanioPontesSaas/app/templates/atendimento.html): Dashboard nativo 3 colunas (sem iFrame).
+ * [`app/static/js/central/`](file:///g:/Meu%20Drive/JanioPontesSaas/app/static/js/central/): Módulos JavaScript frontend (`api.js`, `chat.js`, `conversations.js`, `modals.js`, `state.js`, `main.js`).
 
 ---
 
@@ -120,6 +131,7 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** (`+553433
 ### B. Controle de Acesso por Departamento/Caixa (RBAC)
 - Usuários comuns (`USER`) operam exclusivamente as caixas dos setores dos quais fazem parte (`UsuarioEquipe`).
 - Usuários `ADMIN` e `MASTER` possuem visão e controle total sobre todas as contas do escritório.
+
 
 ### C. Cadastro de Respostas Rápidas por Usuário
 - Tabela `respostas_rapidas` no PostgreSQL com isolamento RLS e colunas `usuario_id`, `atalho`, `titulo`, `conteudo`.

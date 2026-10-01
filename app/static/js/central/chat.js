@@ -94,8 +94,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 }
 
                 const data = await CA.api.fetchMessages(accId, convId);
-                if (data.status === 'success') {
+                if (data && data.status === 'success') {
                     const msgs = data.payload || [];
+                    if (isSilent && msgs.length === 0 && lastRenderedMessagesCount > 0) return;
                     if (isSilent && msgs.length === lastRenderedMessagesCount) return;
                     lastRenderedMessagesCount = msgs.length;
                     this.renderMessages(msgs);
@@ -103,6 +104,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             } catch (err) {
                 console.error('Erro ao carregar mensagens:', err);
             }
+
         },
 
         stagedFiles: [],

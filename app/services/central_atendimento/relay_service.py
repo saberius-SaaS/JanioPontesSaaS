@@ -190,8 +190,11 @@ class MessageRelayService:
                     # Manter a conversa na Conta 1 ABERTA para desativar o Typebot
                     if conversation_id:
                         await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+                    if phone_number:
+                        await lifecycle_service.travar_bot_conta_principal(phone_number)
 
                     return True
+
             except Exception as e:
                 logger.error(f"[RELAY ERRO] Falha ao verificar departamento #{dept_acc}: {e}")
 
