@@ -428,25 +428,36 @@ class ChatwootService:
 
             conversations = await self._request("GET", f"contacts/{c_id}/conversations", account_id=main_acc)
             payload_convs = extract_conversations_payload(conversations) if conversations else []
-            locked_conv_id = None
+            target_conv_id = None
+
             if payload_convs and isinstance(payload_convs, list):
-                for conv in payload_convs:
-                    if isinstance(conv, dict) and str(conv.get("inbox_id")) == str(main_inbox):
-                        c_item_id = conv.get("id")
-                        if c_item_id:
-                            await self.toggle_conversation_status(c_item_id, status="open", account_id=main_acc)
-                            await self.assign_to_default_agent(c_item_id, account_id=main_acc)
-                            await self.add_conversation_labels(c_item_id, ["sistema", "proativo"], account_id=main_acc)
-                            locked_conv_id = c_item_id
+                inbox_convs = [c for c in payload_convs if isinstance(c, dict) and str(c.get("inbox_id")) == str(main_inbox)]
+                if inbox_convs:
+                    # 1. Prioriza conversa que já esteja ativa (open, pending, bot)
+                    active_convs = [c for c in inbox_convs if c.get("status") in ("open", "pending", "bot")]
+                    if active_convs:
+                        active_convs.sort(key=lambda x: x.get("id", 0), reverse=True)
+                        target_conv_id = active_convs[0].get("id")
+                        # Garante que qualquer outra conversa duplicada aberta anterior seja resolvida
+                        for extra_conv in active_convs[1:]:
+                            extra_id = extra_conv.get("id")
+                            if extra_id:
+                                await self.toggle_conversation_status(extra_id, status="resolved", account_id=main_acc)
+                    else:
+                        # Se todas estiverem resolved, reabre APENAS a conversa mais recente
+                        inbox_convs.sort(key=lambda x: x.get("id", 0), reverse=True)
+                        target_conv_id = inbox_convs[0].get("id")
 
-            if not locked_conv_id:
-                locked_conv_id = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
-                if locked_conv_id:
-                    await self.toggle_conversation_status(locked_conv_id, status="open", account_id=main_acc)
-                    await self.assign_to_default_agent(locked_conv_id, account_id=main_acc)
-                    await self.add_conversation_labels(locked_conv_id, ["sistema", "proativo"], account_id=main_acc)
+            if not target_conv_id:
+                target_conv_id = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
 
-            return locked_conv_id
+            if target_conv_id:
+                await self.toggle_conversation_status(target_conv_id, status="open", account_id=main_acc)
+                await self.assign_to_default_agent(target_conv_id, account_id=main_acc)
+                await self.add_conversation_labels(target_conv_id, ["sistema", "proativo"], account_id=main_acc)
+                return target_conv_id
+
+            return None
         except Exception as e:
             logger.error(f"[BOT LOCK ERROR] Erro ao travar Typebot na Conta 1 para {phone_number}: {e}")
         return None

@@ -2,11 +2,14 @@
 
 ## ⚠️ LEITURA OBRIGATÓRIA (P0)
 - [session] **LER ANTES DE QUALQUER AÇÃO** → SESSION_RULES.md
+- [diretriz-mestra] **Princípio da Realidade, Transparência e Precisão (Fatos reais, zero fantasia/suposição)** → AGENTS.md
 
 ## Arquiteturas e Convenções Ativas (P0)
+
 - [chatwoot] Arquitetura e Roteamento Multi-Conta Chatwoot, Meta Webhook Injection e Atalhos de Transferência → chatwoot-multiaccount.md
 - [central] Arquitetura Modular dos Serviços e Routers da Central de Atendimento (app/services/central_atendimento & app/routers/central_atendimento) → chatwoot-multiaccount.md
 - [project] Always create a new dedicated branch for major code changes → project-conventions.md
+- [deploy] O usuário sempre executa os deploys manualmente (nunca disparar scripts de deploy de forma autônoma).
 
 
 ## Histórico de Conclusões (Arquivado)

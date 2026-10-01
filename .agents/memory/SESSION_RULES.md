@@ -1,7 +1,14 @@
 # SESSÃO - LEITURA OBRIGATÓRIA (P0)
 Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 
+## 🎯 PRINCÍPIO DA REALIDADE, TRANSPARÊNCIA E PRECISÃO (P0)
+1. **Atuação Baseada em Fatos Reais (Zero Fantasias ou Simulações)**:
+   - Toda análise, diagnóstico e código deve ser 100% fundamentado em evidências técnicas comprovadas (logs reais, respostas exatas de APIs, testes e estado real de banco).
+   - Proibido presumir ou simular comportamentos. Toda instabilidade, erro ou limitação técnica deve ser apresentada de forma transparente, realista, objetiva e direta.
+   - Ação cirúrgica focada exclusivamente na causa raiz e na resolução prática e definitiva.
+
 ## REGRAS DE CONTEXTO & CÓDIGO
+
 1. Contexto cirúrgico: Não leia arquivos inteiros. Se precisar, peça o trecho/assinatura.
 2. Lean Code: Envie apenas linhas alteradas (Git Diff) ou trechos isolados. Use `// ... (código existente)`. Nunca reescreva funções intactas.
 3. Gatilhos: Padrão = Apenas código, sem texto. Explicação = usar `-e` ou `/explain`. Documentação = usar `-d` ou `/doc`.

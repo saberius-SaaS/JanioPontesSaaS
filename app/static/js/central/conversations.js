@@ -115,7 +115,10 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                         ${initial}
                                     </div>
                                     <div class="min-w-0">
-                                        <h4 class="text-xs font-bold text-slate-800 truncate group-hover:text-indigo-600 transition-colors">${CA.escapeHtml(c.client_name)}</h4>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <h4 class="text-xs font-bold text-slate-800 truncate group-hover:text-indigo-600 transition-colors">${CA.escapeHtml(c.client_name)}</h4>
+                                            <span class="px-1.5 py-0.5 text-[9px] font-mono font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">#${c.id}</span>
+                                        </div>
                                         <span class="text-[10px] text-slate-400 font-mono">${CA.escapeHtml(c.client_phone || '--')}</span>
                                     </div>
                                 </div>
@@ -348,8 +351,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between">
-                                    <h4 class="text-xs font-bold text-slate-800 truncate">${CA.escapeHtml(c.client_name)}</h4>
-                                    <span class="text-[10px] text-teal-500/70 font-mono">${timeAgo}</span>
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <h4 class="text-xs font-bold text-slate-800 truncate">${CA.escapeHtml(c.client_name)}</h4>
+                                        <span class="px-1 py-0.2 text-[8.5px] font-mono font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">#${c.id}</span>
+                                    </div>
+                                    <span class="text-[10px] text-teal-500/70 font-mono shrink-0">${timeAgo}</span>
                                 </div>
                                 <p class="text-[11px] text-slate-500 truncate mt-0.5">${CA.escapeHtml(c.last_message || 'Sem mensagens')}</p>
                                 <div class="flex items-center space-x-1.5 mt-1.5 flex-wrap gap-y-1">
@@ -386,6 +392,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const avatarEl = document.getElementById('active-client-avatar');
             const nameEl = document.getElementById('active-client-name');
             const phoneEl = document.getElementById('active-client-phone');
+            const convIdEl = document.getElementById('active-conv-id-badge');
             const areaBadgeEl = document.getElementById('active-area-badge');
             const activeAssigneeBadge = document.getElementById('active-assignee-badge');
             const chatActionsEl = document.getElementById('active-chat-actions');
@@ -395,6 +402,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             if (avatarEl) avatarEl.innerText = (conv.client_name || '?').charAt(0).toUpperCase();
             if (nameEl) nameEl.innerText = conv.client_name;
             if (phoneEl) phoneEl.innerText = conv.client_phone || '--';
+            if (convIdEl) convIdEl.innerText = `#${conv.id} (Conta ${conv.account_id})`;
             if (areaBadgeEl) areaBadgeEl.innerText = conv.area_nome;
 
             if (activeAssigneeBadge) {
