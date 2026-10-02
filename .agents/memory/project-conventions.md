@@ -19,7 +19,8 @@ updated: 2026-05-25
 - **Alertas Personalizados (Obrigatório):** O uso do `alert()` nativo do navegador é estritamente proibido. Toda e qualquer notificação na interface deve utilizar o sistema global de Toast através da função padronizada `showToast(title, message, type)`.
   - Tipos disponíveis: `'success'`, `'error'`, `'warning'`, `'info'`.
 
-## 🧪 Testes Automatizados & Performance
-- **Mocking Total de Chamadas Externas (Obrigatório):** Todo teste que acessar serviços externos (ex: Chatwoot, Meta Cloud API, GCP, e-mails) DEVE obrigatoriamente mockar 100% dos métodos de comunicação. É proibida qualquer chamada HTTP real para fora do ambiente de teste.
+## 🧪 Testes Automatizados & Performance (P0)
+- **PROIBIÇÃO TOTAL DE REQUISIÇÕES HTTP REAIS (ZERO NETWORK CALLS - Obrigatório):** Todo teste que acessar serviços externos (Chatwoot, Meta Cloud API, GCP, e-mails) DEVE obrigatoriamente mockar 100% dos métodos de comunicação assíncronos e clientes HTTP (`chatwoot_service._request`, etc.). É proibida qualquer chamada HTTP real para fora do ambiente de teste. O guardião global em `tests/conftest.py` intercepta chamadas não mockadas para evitar timeouts de 10s.
 - **Validação de Duração de Teste:** Cada teste novo ou modificado deve ser validado com `pytest --durations=10`. Nenhum teste individual pode exceder o tempo de **0.50s (500ms)**.
+
 

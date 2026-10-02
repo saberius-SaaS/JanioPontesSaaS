@@ -171,7 +171,11 @@ class MessageRelayService:
                     elif not msg_content and payload.get("attachments"):
                         msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
 
-                    # Injetar mensagem nativa no departamento para ativar a janela de 24h
+                    # 1. Garantir status 'open' e unicidade ANTES da injeção no Meta Webhook
+                    # (Impede que o Chatwoot crie uma conversa duplicada #70 se a #67 estiver 'resolved')
+                    await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
+
+                    # 2. Injetar mensagem nativa no departamento para ativar a janela de 24h
                     await chatwoot_service.inject_incoming_whatsapp_message(
                         inbox_phone_number=dept_inbox_phone,
                         customer_phone=phone_number,
@@ -179,12 +183,10 @@ class MessageRelayService:
                         content=msg_content or "Atendimento iniciado / Mensagem do cliente"
                     )
 
-                    # Garantir que a conversa no departamento fique ABERTA e rotulada
-                    await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc)
+                    # 3. Reconfirmar que a conversa no departamento permanece como a ÚNICA ABERTA
+                    await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
 
-                    # Manter a conversa na Conta 1 ABERTA para desativar o Typebot
-                    if conversation_id:
-                        await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=settings.CHATWOOT_ACCOUNT_ID)
+                    # 4. Travar Typebot na Conta 1 apenas na conversa mais recente (encerrando históricas antigas)
                     if phone_number:
                         await lifecycle_service.travar_bot_conta_principal(phone_number)
 

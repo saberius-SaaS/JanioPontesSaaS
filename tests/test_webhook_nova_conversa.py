@@ -177,7 +177,16 @@ def test_webhook_encaminhamento_departamento_mantem_conta1_aberta_e_proativa(cli
          patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
          patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
 
-        mock_req.return_value = []
+        async def mock_req_handler(method, endpoint, *args, **kwargs):
+            if "contacts/search" in endpoint:
+                return {"payload": [{"id": 10, "phone_number": "+5534999721001"}]}
+            if "contacts/10/conversations" in endpoint:
+                return {"payload": [{"id": 601, "inbox_id": 1, "status": "open"}]}
+            if "conversations/777" in endpoint:
+                return {"payload": {"id": 777, "meta": {"sender": {"phone_number": "+5534999721001"}}}}
+            return {"payload": []}
+
+        mock_req.side_effect = mock_req_handler
         # Simula que encontrou a conversa #777 na Conta 4 (Pessoal)
         async def side_effect_find(phone, acc_id):
             if acc_id == 4:

@@ -97,14 +97,17 @@ def test_iniciar_conversa_outbound(client, db_session_mock):
     assert response_no_template.status_code == 400
 
     # Testar início de conversa com template válido
-    with patch("app.core.chatwoot_service.chatwoot_service.get_or_create_contact", new_callable=AsyncMock) as mock_ct, \
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.get_or_create_contact", new_callable=AsyncMock) as mock_ct, \
          patch("app.core.chatwoot_service.chatwoot_service.get_or_create_conversation", new_callable=AsyncMock) as mock_conv, \
          patch("app.core.chatwoot_service.chatwoot_service.send_template_notification", new_callable=AsyncMock) as mock_send, \
          patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
          patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels, \
          patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
-         patch("app.core.chatwoot_service.chatwoot_service.ensure_main_account_bot_lock", new_callable=AsyncMock) as mock_lock:
+         patch("app.core.chatwoot_service.chatwoot_service.ensure_main_account_bot_lock", new_callable=AsyncMock) as mock_lock, \
+         patch("app.core.chatwoot_service.chatwoot_service.resolve_other_conversations_for_phone", new_callable=AsyncMock) as mock_unisync:
 
+        mock_req.return_value = {"payload": []}
         mock_ct.return_value = 1234
         mock_conv.return_value = 5678
         mock_send.return_value = True
@@ -112,6 +115,7 @@ def test_iniciar_conversa_outbound(client, db_session_mock):
         mock_labels.return_value = True
         mock_toggle.return_value = True
         mock_lock.return_value = 999
+        mock_unisync.return_value = 0
 
         payload = {
             "area": "COMERCIAL",

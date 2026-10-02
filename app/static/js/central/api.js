@@ -162,6 +162,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 body: JSON.stringify(payload)
             });
             return await res.json();
+        },
+
+        async cleanExpiredConversations() {
+            const res = await fetch('/api/central/conversas/limpar-expiradas', { method: 'POST' });
+            return await res.json();
         }
     };
 

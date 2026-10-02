@@ -450,56 +450,18 @@ async def auto_resolve_conversas_expiradas(
     automaticamente aquelas com inatividade do cliente superior a 24 horas.
     Protegida por X-Scheduler-Key header. Chamada pelo Cloud Scheduler.
     """
-    from datetime import datetime, timezone
-    from app.core.config import settings
-    from app.core.chatwoot_service import chatwoot_service
+    from app.services.central_atendimento.lifecycle import lifecycle_service
 
     try:
         db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
     except Exception:
         pass
 
-    contas = [
-        settings.CHATWOOT_ACCOUNT_ID,
-        settings.CHATWOOT_ACCOUNT_DIRETORIA,
-        settings.CHATWOOT_ACCOUNT_SOCIETARIO,
-        settings.CHATWOOT_ACCOUNT_PESSOAL,
-        settings.CHATWOOT_ACCOUNT_FISCAL,
-        settings.CHATWOOT_ACCOUNT_CONTABIL
-    ]
-
-    total_resolvidas = 0
-    agora_ts = datetime.now(timezone.utc).timestamp()
-    limite_24h_seg = 24 * 3600
-
-    for acc_id in contas:
-        try:
-            resp = await chatwoot_service._request("GET", "conversations?status=open", account_id=acc_id)
-            if not resp:
-                continue
-            conversas = resp.get("data", {}).get("payload", [])
-            for conv in conversas:
-                conv_id = conv.get("id")
-                can_reply = conv.get("can_reply", True)
-                last_activity = conv.get("last_activity_at") or 0
-
-                is_expired = (can_reply is False)
-                if not is_expired and last_activity > 0:
-                    is_expired = (agora_ts - last_activity) > limite_24h_seg
-
-                if is_expired and conv_id:
-                    res_status = await chatwoot_service._request(
-                        "POST", 
-                        f"conversations/{conv_id}/toggle_status", 
-                        data={"status": "resolved"},
-                        account_id=acc_id
-                    )
-                    if res_status:
-                        total_resolvidas += 1
-                        logger.info(f"[AUTO-RESOLVE] Conversa {conv_id} da Conta {acc_id} encerrada por inatividade (>24h).")
-        except Exception as e:
-            logger.error(f"[AUTO-RESOLVE] Erro ao processar conta {acc_id}: {e}")
-
-    return {"status": "success", "conversas_auto_encerradas": total_resolvidas}
+    resultado = await lifecycle_service.executar_limpeza_conversas_expiradas(max_idle_hours=24)
+    return {
+        "status": "success",
+        "conversas_auto_encerradas": resultado.get("total_encerradas", 0),
+        "detalhes": resultado.get("detalhes_por_conta", {})
+    }
 
 

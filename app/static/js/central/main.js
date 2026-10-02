@@ -96,6 +96,38 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Botão Limpar Conversas Expiradas (+24h)
+        const btnCleanExpired = document.getElementById('btn-clean-expired');
+        if (btnCleanExpired) {
+            btnCleanExpired.addEventListener('click', async () => {
+                if (btnCleanExpired.disabled) return;
+                btnCleanExpired.disabled = true;
+                const originalHtml = btnCleanExpired.innerHTML;
+                btnCleanExpired.innerHTML = '<span>⏳</span> Limpando...';
+                try {
+                    const res = await CA.api.cleanExpiredConversations();
+                    if (res && res.status === 'success') {
+                        if (typeof showToast === 'function') {
+                            showToast('Limpeza Concluída', res.message || `${res.total_encerradas} conversas encerradas.`, 'success');
+                        }
+                        if (CA.conversations) CA.conversations.loadConversations();
+                    } else {
+                        if (typeof showToast === 'function') {
+                            showToast('Erro na Limpeza', res?.detail || 'Não foi possível completar a limpeza.', 'error');
+                        }
+                    }
+                } catch (err) {
+                    console.error('Erro ao limpar expiradas:', err);
+                    if (typeof showToast === 'function') {
+                        showToast('Erro na Limpeza', 'Falha na conexão com o servidor.', 'error');
+                    }
+                } finally {
+                    btnCleanExpired.disabled = false;
+                    btnCleanExpired.innerHTML = originalHtml;
+                }
+            });
+        }
+
         // Alternar modo de mensagens (Público vs Nota Privada)
         if (composerModePublicBtn) {
             composerModePublicBtn.addEventListener('click', () => CA.chat.setComposerMode(false));

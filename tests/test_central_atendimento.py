@@ -303,4 +303,25 @@ def test_enviar_template_conversa_existente(
     assert mock_travar.called
 
 
+@patch("app.routers.central_atendimento.conversations._obter_usuario_atual")
+@patch("app.services.central_atendimento.lifecycle.lifecycle_service.executar_limpeza_conversas_expiradas", new_callable=AsyncMock)
+def test_limpar_conversas_expiradas_on_demand(mock_limpar, mock_user, client):
+    """Testa a rota de limpeza sob demanda de conversas expiradas (+24h)."""
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Admin Teste", nivel="ADMIN", ativo=True)
+    mock_limpar.return_value = {
+        "status": "success",
+        "total_encerradas": 5,
+        "detalhes_por_conta": {"1": 2, "2": 3}
+    }
+
+    response = client.post("/api/central/conversas/limpar-expiradas")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["total_encerradas"] == 5
+    assert "5 conversas inativas" in data["message"]
+    assert mock_limpar.called
+
+
+
 

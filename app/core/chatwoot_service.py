@@ -467,9 +467,9 @@ class ChatwootService:
 
     async def ensure_main_account_bot_lock(self, phone_number: str, customer_name: Optional[str] = None) -> Optional[int]:
         """
-        Garante que TODAS as conversas do contato na Conta 1 (Principal) estejam ABERTAS (status="open")
-        com agente humano atribuído e etiquetas ['sistema', 'proativo'].
-        Isso desativa o Agent Bot (Typebot) no Chatwoot de forma definitiva para esse número.
+        Garante que apenas a conversa mais recente do contato na Conta 1 (Principal) esteja ABERTA (status="open")
+        com agente humano atribuído e etiquetas ['sistema', 'proativo'], encerrando (resolved) quaisquer conversas
+        antigas/históricas do contato na Conta 1. Isso desativa o Agent Bot (Typebot) sem inflar a caixa de entrada.
         """
         if not phone_number:
             return None
@@ -511,39 +511,100 @@ class ChatwootService:
                 return None
 
             target_conv_id = None
+            all_inbox_convs = []
 
-            # 2. Para cada contato encontrado na Conta 1, travar todas as conversas na inbox principal
+            # 2. Coletar todas as conversas do contato na inbox da Conta 1
             for c_id in found_contact_ids:
                 conversations = await self._request("GET", f"contacts/{c_id}/conversations", account_id=main_acc)
                 payload_convs = extract_conversations_payload(conversations) if conversations else []
 
                 if payload_convs and isinstance(payload_convs, list):
-                    inbox_convs = [c for c in payload_convs if isinstance(c, dict) and str(c.get("inbox_id")) == str(main_inbox)]
-                    if inbox_convs:
-                        inbox_convs.sort(key=lambda x: x.get("id", 0), reverse=True)
-                        for conv in inbox_convs:
-                            cid = conv.get("id")
-                            if cid:
-                                if not target_conv_id:
-                                    target_conv_id = cid
-                                # Força status 'open', atribui agente humano e adiciona etiquetas
-                                await self.toggle_conversation_status(cid, status="open", account_id=main_acc)
-                                await self.assign_to_default_agent(cid, account_id=main_acc)
-                                await self.add_conversation_labels(cid, ["sistema", "proativo"], account_id=main_acc)
-                else:
-                    # Se não tem conversas para esse contact_id, cria uma nova aberta
+                    for c in payload_convs:
+                        if isinstance(c, dict) and str(c.get("inbox_id")) == str(main_inbox):
+                            all_inbox_convs.append(c)
+
+            if all_inbox_convs:
+                # Ordena da mais recente para a mais antiga pelo ID
+                all_inbox_convs.sort(key=lambda x: x.get("id", 0), reverse=True)
+                most_recent = all_inbox_convs[0]
+                target_conv_id = most_recent.get("id")
+
+                # Mantém APENAS a mais recente ABERTA com agente e etiqueta
+                if target_conv_id:
+                    await self.toggle_conversation_status(target_conv_id, status="open", account_id=main_acc)
+                    await self.assign_to_default_agent(target_conv_id, account_id=main_acc)
+                    await self.add_conversation_labels(target_conv_id, ["sistema", "proativo"], account_id=main_acc)
+
+                # Encerra (resolved) TODAS as outras conversas anteriores/duplicadas na Conta 1
+                for old_conv in all_inbox_convs[1:]:
+                    old_cid = old_conv.get("id")
+                    if old_cid and old_conv.get("status") in ("open", "pending", "bot"):
+                        logger.info(f"[BOT LOCK CLEANUP] Encerrando conversa antiga #{old_cid} na Conta 1 para {phone_number}")
+                        await self.toggle_conversation_status(old_cid, status="resolved", account_id=main_acc)
+                        await self.add_conversation_labels(old_cid, [], account_id=main_acc)
+
+            else:
+                # Se não tem conversas para esse contact_id, cria exatamente uma aberta
+                for c_id in found_contact_ids:
                     new_cid = await self.get_or_create_conversation(c_id, account_id=main_acc, inbox_id=main_inbox)
                     if new_cid:
-                        if not target_conv_id:
-                            target_conv_id = new_cid
+                        target_conv_id = new_cid
                         await self.toggle_conversation_status(new_cid, status="open", account_id=main_acc)
                         await self.assign_to_default_agent(new_cid, account_id=main_acc)
                         await self.add_conversation_labels(new_cid, ["sistema", "proativo"], account_id=main_acc)
+                        break
 
             return target_conv_id
         except Exception as e:
             logger.error(f"[BOT LOCK ERROR] Erro ao travar Typebot na Conta 1 para {phone_number}: {e}")
         return None
+
+    async def resolve_other_conversations_for_phone(
+        self,
+        phone_number: str,
+        keep_conversation_id: int,
+        account_id: int
+    ) -> int:
+        """
+        Encerra (status='resolved') todas as outras conversas abertas ou pendentes do mesmo número de telefone
+        na conta especificada, garantindo a regra de unicidade estrita (apenas 1 atendimento ativo por contato).
+        """
+        if not phone_number or not keep_conversation_id:
+            return 0
+
+        closed_count = 0
+        try:
+            search_queries = _get_phone_search_variants(phone_number)
+            found_contact_ids = set()
+            for query in search_queries:
+                safe_query = query.replace('+', '%2B') if query.startswith('+') else query
+                res = await self._request("GET", f"contacts/search?q={safe_query}", account_id=account_id)
+                payload = extract_conversations_payload(res)
+                if payload and isinstance(payload, list):
+                    for c in payload:
+                        if isinstance(c, dict):
+                            c_phone = c.get("phone_number")
+                            if not c_phone or _phones_match(c_phone, phone_number):
+                                found_contact_ids.add(c.get("id"))
+                if found_contact_ids:
+                    break
+
+            for c_id in found_contact_ids:
+                c_convs = await self._request("GET", f"contacts/{c_id}/conversations", account_id=account_id)
+                convs_list = extract_conversations_payload(c_convs)
+                if convs_list and isinstance(convs_list, list):
+                    for conv in convs_list:
+                        if isinstance(conv, dict):
+                            c_id_num = conv.get("id")
+                            if c_id_num and c_id_num != keep_conversation_id and conv.get("status") in ("open", "pending", "bot"):
+                                logger.info(f"[UNISYNC] Encerrando conversa duplicada #{c_id_num} (Conta {account_id}) mantendo #{keep_conversation_id} ativa.")
+                                await self.toggle_conversation_status(c_id_num, status="resolved", account_id=account_id)
+                                await self.add_conversation_labels(c_id_num, [], account_id=account_id)
+                                closed_count += 1
+        except Exception as e:
+            logger.error(f"[UNISYNC ERRO] Erro ao encerrar conversas duplicadas na Conta {account_id}: {e}")
+
+        return closed_count
 
 
     async def send_message(self, conversation_id: int, content: str, agent_email: Optional[str] = None) -> bool:

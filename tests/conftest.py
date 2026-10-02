@@ -26,11 +26,24 @@ engine = create_engine(
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+from unittest.mock import AsyncMock, patch
+
 @pytest.fixture(scope="session", autouse=True)
 def setup_database():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+
+@pytest.fixture(autouse=True)
+def guardiao_bloqueio_requisicoes_http_reais():
+    """
+    GUARDIÃO GLOBAL DE REDE (P0):
+    Proíbe e intercepta por padrão chamadas de rede HTTP externas para o Chatwoot/Meta API
+    durante a execução de qualquer teste automatizado, prevenindo timeouts de rede e garantindo <500ms.
+    """
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as default_req:
+        default_req.return_value = {"payload": []}
+        yield default_req
 
 @pytest.fixture
 def db():

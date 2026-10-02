@@ -78,6 +78,70 @@ def test_relay_service_mensagem_recebida_na_conta1_encaminha_para_depto():
 
         assert sucesso is True
         mock_inject.assert_called_once()
-        mock_open.assert_any_call(705, account_id=5)
-        mock_open.assert_any_call(100, account_id=1)
+        mock_open.assert_any_call(705, account_id=5, phone_number="+5534999991234")
+
+
+def test_ensure_main_account_bot_lock_fecha_conversas_antigas():
+    from app.core.chatwoot_service import chatwoot_service
+    
+    with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+         patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch.object(chatwoot_service, "assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch.object(chatwoot_service, "add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        async def mock_req_handler(method, endpoint, *args, **kwargs):
+            if "contacts/search" in endpoint:
+                return {"payload": [{"id": 10, "phone_number": "+5534999991234"}]}
+            if "contacts/10/conversations" in endpoint:
+                return {"payload": [
+                    {"id": 100, "inbox_id": 1, "status": "resolved"},
+                    {"id": 105, "inbox_id": 1, "status": "open"},
+                    {"id": 110, "inbox_id": 1, "status": "open"},
+                ]}
+            return {"payload": []}
+
+        mock_req.side_effect = mock_req_handler
+        mock_toggle.return_value = True
+        mock_assign.return_value = True
+        mock_labels.return_value = True
+
+        conv_id = asyncio.run(chatwoot_service.ensure_main_account_bot_lock("+5534999991234"))
+
+        # A conversa mais recente (110) deve ser mantida aberta
+        assert conv_id == 110
+        mock_toggle.assert_any_call(110, status="open", account_id=1)
+        # As anteriores (105) que estavam abertas devem ser encerradas
+        mock_toggle.assert_any_call(105, status="resolved", account_id=1)
+
+
+def test_resolve_other_conversations_for_phone_encerra_duplicadas():
+    from app.core.chatwoot_service import chatwoot_service
+
+    with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+         patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch.object(chatwoot_service, "add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        mock_req.side_effect = [
+            # contacts/search na Conta 2 (Diretoria)
+            {"payload": [{"id": 20, "phone_number": "+5534999991234"}]},
+            # contacts/20/conversations na Conta 2 (Diretoria) com conversas 67 e 70
+            {"payload": [
+                {"id": 67, "status": "open"},
+                {"id": 70, "status": "open"}
+            ]}
+        ]
+        mock_toggle.return_value = True
+        mock_labels.return_value = True
+
+        # Ao manter a #67 aberta, a #70 deve ser encerrada
+        fechadas = asyncio.run(chatwoot_service.resolve_other_conversations_for_phone(
+            phone_number="+5534999991234",
+            keep_conversation_id=67,
+            account_id=2
+        ))
+
+        assert fechadas == 1
+        mock_toggle.assert_called_once_with(70, status="resolved", account_id=2)
+        mock_labels.assert_called_once_with(70, [], account_id=2)
+
 

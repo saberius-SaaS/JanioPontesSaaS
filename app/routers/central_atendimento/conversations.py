@@ -311,3 +311,23 @@ async def transferir_conversa(account_id: int, conversation_id: int, payload: Tr
         return {"status": "success", "target_area": target_area}
 
     raise HTTPException(status_code=500, detail="Falha ao processar transferência")
+
+
+@router.post("/conversas/limpar-expiradas")
+async def limpar_conversas_expiradas_on_demand(request: Request, db: Session = Depends(get_db)):
+    """
+    Executa sob demanda a varredura e encerramento automático de conversas
+    com inatividade superior a 24 horas em todas as contas da Central de Atendimento.
+    Disponível para administradores e operadores da Central.
+    """
+    user = _obter_usuario_atual(request, db)
+    db.close()
+
+    resultado = await lifecycle_service.executar_limpeza_conversas_expiradas(max_idle_hours=24)
+    return {
+        "status": "success",
+        "message": f"Limpeza concluída: {resultado.get('total_encerradas', 0)} conversas inativas (+24h) foram encerradas.",
+        "total_encerradas": resultado.get("total_encerradas", 0),
+        "detalhes": resultado.get("detalhes_por_conta", {})
+    }
+

@@ -85,11 +85,12 @@ class OutboundService:
         if not conversation_id:
             raise HTTPException(status_code=500, detail="Falha ao abrir nova conversa no canal de atendimento.")
 
-        # 3. Garantir status 'open', atribuição e etiquetas anti-bot na conta de destino
+        # 3. Garantir status 'open', atribuição e etiquetas anti-bot na conta de destino (encerrando conversas anteriores)
         await lifecycle_service.garantir_conversa_aberta(
             conversation_id=conversation_id,
             account_id=target_account,
-            agent_email=user.email if user else None
+            agent_email=user.email if user else None,
+            phone_number=phone_target
         )
 
         # 4. Travar o Typebot na Conta 1 (Principal) para impedir que respostas acionem o bot

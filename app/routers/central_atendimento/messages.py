@@ -281,10 +281,12 @@ async def enviar_template_conversa(
         logger.warning(f"[SEND TEMPLATE] Erro ao confirmar trava do bot na Conta 1 para {phone}: {e}")
 
     try:
-        await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
-        await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
-        if user and user.email:
-            await chatwoot_service.assign_to_default_agent(conversation_id, agent_email=user.email, account_id=account_id)
+        await lifecycle_service.garantir_conversa_aberta(
+            conversation_id=conversation_id,
+            account_id=account_id,
+            agent_email=user.email if user else None,
+            phone_number=phone
+        )
     except Exception as e:
         logger.warning(f"[SEND TEMPLATE] Erro ao reabrir conversa #{conversation_id}: {e}")
 

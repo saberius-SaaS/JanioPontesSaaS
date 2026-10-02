@@ -5,6 +5,7 @@ from app.core.chatwoot_service import (
     chatwoot_service,
     extract_phone_from_contact_info
 )
+from .lifecycle import lifecycle_service
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +198,10 @@ class CommandService:
             account_id=meta_account_id
         )
 
-        # 4. Injetar no Meta Webhook para ativar janela 24h na conta de destino
+        # 4. Garantir que a nova conversa está ABERTA e rotulada ANTES da injeção
+        await lifecycle_service.garantir_conversa_aberta(new_conv_id, account_id=meta_account_id, phone_number=phone_number)
+
+        # 5. Injetar no Meta Webhook para ativar janela 24h na conta de destino
         target_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(target_area, "+553433186219")
         msg_transferencia = f"Atendimento transferido de {nome_area_origem} para o setor {nome_area_destino}."
         await chatwoot_service.inject_incoming_whatsapp_message(
@@ -207,11 +211,10 @@ class CommandService:
             content=msg_transferencia
         )
 
-        # 5. Garantir que a nova conversa está ABERTA e rotulada
-        await chatwoot_service.toggle_conversation_status(new_conv_id, status="open", account_id=meta_account_id)
-        await chatwoot_service.add_conversation_labels(new_conv_id, ["sistema", "proativo"], account_id=meta_account_id)
+        # 6. Reconfirmar que a nova conversa é a ÚNICA aberta na conta de destino
+        await lifecycle_service.garantir_conversa_aberta(new_conv_id, account_id=meta_account_id, phone_number=phone_number)
 
-        # 6. Encerrar conversa na conta de origem
+        # 7. Encerrar conversa na conta de origem
         if current_account_id and old_conv_id:
             await chatwoot_service.toggle_conversation_status(old_conv_id, status="resolved", account_id=current_account_id)
 
