@@ -623,8 +623,18 @@ class ChatwootService:
             await self.assign_to_default_agent(conversation_id, agent_email=agent_email)
             await self.add_conversation_labels(conversation_id, ["sistema", "proativo"])
             return True
-        return False
-        
+    async def mark_conversation_as_read(self, conversation_id: int, account_id: Optional[int] = None) -> bool:
+        """
+        Marca as mensagens da conversa como lidas no Chatwoot (update_last_seen), zerando o unread_count.
+        """
+        try:
+            import time
+            res = await self._request("POST", f"conversations/{conversation_id}/update_last_seen", data={"agent_last_seen_at": int(time.time())}, account_id=account_id)
+            return bool(res)
+        except Exception as e:
+            logger.warning(f"Erro ao marcar conversa #{conversation_id} como lida: {e}")
+            return False
+
     async def send_notification(self, name: str, email: str, message: str, phone_number: Optional[str] = None, agent_email: Optional[str] = None) -> bool:
         """
         Método de alto nível: Busca/cria contato, busca/cria conversa e envia a mensagem.

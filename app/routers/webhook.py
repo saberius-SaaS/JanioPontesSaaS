@@ -55,7 +55,15 @@ async def processar_evento_chatwoot(payload: dict):
             # Verificar se é comando de atalho (#f, #p, etc.)
             executou_atalho = await command_service.verificar_e_executar_atalho_chat(payload)
             if not executou_atalho:
+                content = (payload.get("content") or "").strip().lower()
                 conversation = payload.get("conversation") or {}
+                conv_status = conversation.get("status")
+
+                # Se for mensagem de encerramento ou a conversa estiver resolvida, NÃO reabrir
+                if "concluído" in content or "finalizado" in content or conv_status == "resolved":
+                    logger.info(f"[WEBHOOK] Mensagem outgoing de encerramento ou conversa #{conversation.get('id')} resolvida. Ignorando reabertura automática.")
+                    return
+
                 conversation_id = conversation.get("id")
                 account_id = payload.get("account", {}).get("id") or conversation.get("account_id")
                 if conversation_id and account_id:

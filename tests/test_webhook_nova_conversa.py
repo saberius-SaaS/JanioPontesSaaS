@@ -39,6 +39,37 @@ def test_webhook_nova_conversa_outgoing_aplica_etiquetas(client):
         mock_toggle.assert_called_with(500, status="open", account_id=1)
 
 
+def test_webhook_outgoing_mensagem_encerramento_ignora_reabertura(client):
+    """
+    Testa se ao enviar a mensagem padrão de encerramento, o webhook NÃO tenta reabrir a conversa.
+    """
+    payload = {
+        "event": "message_created",
+        "message_type": "outgoing",
+        "content": "Seu atendimento foi concluído! Agradecemos o contato.",
+        "account": {"id": 2},
+        "sender": {"id": 10, "type": "User", "name": "Atendente Teste"},
+        "conversation": {
+            "id": 500,
+            "account_id": 2,
+            "status": "resolved",
+            "labels": []
+        }
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.garantir_conversa_aberta", new_callable=AsyncMock) as mock_garantir:
+
+        mock_req.return_value = []
+        mock_toggle.return_value = True
+
+        res = client.post("/webhook/chatwoot", json=payload)
+        assert res.status_code == 200
+        assert res.json()["status"] == "success"
+        assert not mock_garantir.called
+        assert not mock_toggle.called
+
 
 def test_webhook_cliente_responde_ok_proativo(client):
     """

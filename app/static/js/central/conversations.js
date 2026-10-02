@@ -93,6 +93,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             let html = '';
             conversations.forEach(c => {
+                if (CA.state.activeConversation && String(CA.state.activeConversation.id) === String(c.id) && String(CA.state.activeConversation.account_id) === String(c.account_id)) {
+                    c.unread_count = 0;
+                }
                 const timeAgo = CA.formatTimeAgo(c.last_activity_at);
                 const initial = (c.client_name || '?').charAt(0).toUpperCase();
                 const deptStyle = CA.DEPT_STYLE_MAP[c.area_key] || 'bg-slate-100 text-slate-700 border border-slate-200';
@@ -317,6 +320,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             let html = '';
             conversations.forEach(c => {
+                if (CA.state.activeConversation && 
+                    String(CA.state.activeConversation.id) === String(c.id) && 
+                    String(CA.state.activeConversation.account_id) === String(c.account_id)) {
+                    c.unread_count = 0;
+                }
                 const isActive = CA.state.activeConversation && 
                     String(CA.state.activeConversation.id) === String(c.id) && 
                     String(CA.state.activeConversation.account_id) === String(c.account_id);
@@ -386,6 +394,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         },
 
         selectConversation(conv) {
+            conv.unread_count = 0;
             CA.state.activeConversation = conv;
             this.showChatView();
             
