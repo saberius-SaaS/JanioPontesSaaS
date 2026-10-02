@@ -323,5 +323,59 @@ def test_limpar_conversas_expiradas_on_demand(mock_limpar, mock_user, client):
     assert mock_limpar.called
 
 
+@patch("app.routers.central_atendimento.conversations._obter_usuario_atual")
+@patch("app.routers.central_atendimento.conversations._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+@patch("app.services.central_atendimento.lifecycle.lifecycle_service.sincronizar_encerramento_conta_principal", new_callable=AsyncMock)
+def test_alterar_status_conversa_encerrar_envia_mensagem_padrao(
+    mock_sync,
+    mock_req,
+    mock_labels,
+    mock_toggle,
+    mock_send_msg,
+    mock_get_agent,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que ao encerrar a conversa via botão 'Encerrar', a mensagem padrão de despedida é disparada ao cliente."""
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente Silva", email="silva@empresa.com", nivel="ADMIN", ativo=True)
+    mock_get_agent.return_value = 42
+    mock_send_msg.return_value = {"id": 1001, "content": "Seu atendimento foi concluído!"}
+    mock_toggle.return_value = True
+    mock_labels.return_value = True
+    mock_req.return_value = {"id": 77, "meta": {"sender": {"phone_number": "+5534988887777"}}}
+    mock_sync.return_value = True
+
+    payload = {
+        "status": "resolved",
+        "enviar_mensagem_encerramento": True
+    }
+
+    response = client.post("/api/central/conversas/2/77/status", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["new_status"] == "resolved"
+
+    # Valida envio da mensagem padrão de encerramento
+    assert mock_send_msg.called
+    call_kwargs = mock_send_msg.call_args.kwargs
+    assert call_kwargs["conversation_id"] == 77
+    assert "Seu atendimento foi concluído!" in call_kwargs["content"]
+    assert call_kwargs["is_private"] is False
+    assert call_kwargs["sender_name"] == "Atendente Silva"
+
+    # Valida alteração de status e sincronização
+    assert mock_toggle.called
+    assert mock_toggle.call_args.kwargs["status"] == "resolved"
+    assert mock_sync.called
+
+
+
 
 

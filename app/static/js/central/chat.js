@@ -467,7 +467,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     }
                     await CA.conversations.loadConversations();
                     if (typeof showToast === 'function') {
-                        showToast('Status Atualizado', newStatus === 'resolved' ? 'Atendimento encerrado com sucesso.' : 'Atendimento reaberto.', 'info');
+                        showToast(
+                            newStatus === 'resolved' ? 'Atendimento Finalizado' : 'Atendimento Reaberto',
+                            newStatus === 'resolved' ? 'Conversa encerrada e mensagem de encerramento enviada ao cliente.' : 'Conversa reaberta para atendimento.',
+                            newStatus === 'resolved' ? 'success' : 'info'
+                        );
                     }
                 }
             } catch (err) {

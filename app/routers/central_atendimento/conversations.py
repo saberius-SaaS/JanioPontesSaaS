@@ -235,15 +235,42 @@ async def atribuir_agente_conversa(account_id: int, conversation_id: int, payloa
     raise HTTPException(status_code=500, detail="Falha ao reatribuir agente no Chatwoot")
 
 
+MENSAGEM_PADRAO_ENCERRAMENTO = (
+    "Seu atendimento foi concluído! Agradecemos o contato. "
+    "Caso precise de mais algum suporte ou tenha novas dúvidas, basta nos enviar uma mensagem por aqui."
+)
+
+
 @router.post("/conversas/{account_id}/{conversation_id}/status")
 async def alterar_status_conversa(account_id: int, conversation_id: int, payload: StatusRequest, request: Request, db: Session = Depends(get_db)):
     """
     Altera o status da conversa (open, resolved, pending) com sincronização do ciclo de vida.
+    Ao encerrar manualmente (status='resolved'), envia automaticamente a mensagem padrão de despedida ao cliente.
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
     user_email = user.email if user else None
+    user_nome = user.nome if user else "Atendente"
     db.close()
+
+    # Envia mensagem padrão de encerramento antes de fechar a conversa (se solicitado)
+    if payload.status == "resolved" and payload.enviar_mensagem_encerramento:
+        try:
+            agent_id = await chatwoot_service.get_agent_by_email(
+                email=user_email,
+                user_name=user_nome,
+                account_id=account_id
+            )
+            await chatwoot_service.send_message_with_attachments(
+                conversation_id=conversation_id,
+                content=MENSAGEM_PADRAO_ENCERRAMENTO,
+                is_private=False,
+                agent_id=agent_id,
+                account_id=account_id,
+                sender_name=user_nome
+            )
+        except Exception as e:
+            logger.warning(f"Não foi possível enviar mensagem padrão de encerramento na conversa {conversation_id}: {e}")
 
     sucesso = await chatwoot_service.toggle_conversation_status(conversation_id, status=payload.status, account_id=account_id)
     if sucesso:

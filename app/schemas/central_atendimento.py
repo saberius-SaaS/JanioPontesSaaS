@@ -10,6 +10,7 @@ class ResponderRequest(BaseModel):
 
 class StatusRequest(BaseModel):
     status: str  # "open", "resolved", "pending"
+    enviar_mensagem_encerramento: Optional[bool] = True
 
 
 class TransferirRequest(BaseModel):
