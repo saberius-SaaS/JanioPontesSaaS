@@ -8,44 +8,61 @@ window.CentralAtendimento = window.CentralAtendimento || {};
     'use strict';
 
     CA.stream = {
-        isPollingBusy: false,
+        isConversationsBusy: false,
+        isMessagesBusy: false,
         visibilityHandlerAttached: false,
+        tickCount: 0,
 
         startPolling() {
             if (CA.state.pollingTimer) {
                 clearInterval(CA.state.pollingTimer);
             }
 
-            const pollAction = async () => {
-                // Se a aba estiver em segundo plano ou se já houver requisição em andamento, pula
-                if (document.hidden || this.isPollingBusy) return;
-                this.isPollingBusy = true;
-                try {
-                    if (CA.conversations) {
-                        await CA.conversations.loadConversations(true); // isSilent = true
-                    }
-                    if (CA.state.activeConversation && CA.chat) {
+            const pollTick = async () => {
+                // Se a aba estiver em segundo plano, não gasta recursos
+                if (document.hidden) return;
+
+                this.tickCount++;
+
+                // 1. Polling de Mensagens da Conversa Ativa (a cada 2.5s = todo tick)
+                if (CA.state.activeConversation && CA.chat && !this.isMessagesBusy) {
+                    this.isMessagesBusy = true;
+                    try {
                         await CA.chat.loadMessages(
                             CA.state.activeConversation.account_id,
                             CA.state.activeConversation.id,
                             true // isSilent
                         );
+                    } catch (err) {
+                        console.error('Erro no polling de mensagens:', err);
+                    } finally {
+                        this.isMessagesBusy = false;
                     }
-                } catch (err) {
-                    console.error('Erro durante o polling:', err);
-                } finally {
-                    this.isPollingBusy = false;
+                }
+
+                // 2. Polling da Lista de Conversas (a cada 5.0s = a cada 2 ticks)
+                if (this.tickCount % 2 === 0 || !CA.state.activeConversation) {
+                    if (CA.conversations && !this.isConversationsBusy) {
+                        this.isConversationsBusy = true;
+                        try {
+                            await CA.conversations.loadConversations(true); // isSilent
+                        } catch (err) {
+                            console.error('Erro no polling de conversas:', err);
+                        } finally {
+                            this.isConversationsBusy = false;
+                        }
+                    }
                 }
             };
 
-            // Polling com intervalo balanceado de 6 segundos
-            CA.state.pollingTimer = setInterval(pollAction, 6000);
+            // Polling rápido a cada 2500ms (2.5 segundos)
+            CA.state.pollingTimer = setInterval(pollTick, 2500);
 
             // Quando o usuário volta para a aba, dispara uma sincronização imediata
             if (!this.visibilityHandlerAttached) {
                 document.addEventListener('visibilitychange', () => {
                     if (!document.hidden && CA.state.pollingTimer) {
-                        pollAction();
+                        pollTick();
                     }
                 });
                 this.visibilityHandlerAttached = true;
@@ -57,7 +74,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 clearInterval(CA.state.pollingTimer);
                 CA.state.pollingTimer = null;
             }
-            this.isPollingBusy = false;
+            this.isConversationsBusy = false;
+            this.isMessagesBusy = false;
+            this.tickCount = 0;
         }
     };
 

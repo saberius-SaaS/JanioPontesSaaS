@@ -8,6 +8,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
     'use strict';
 
     let lastRenderedMessagesCount = 0;
+    let lastRenderedLastMsgId = null;
 
     CA.chat = {
         async loadAccountAgents(accountId) {
@@ -90,21 +91,23 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 if (convKey !== CA.state.lastLoadedConvKey) {
                     CA.state.lastLoadedConvKey = convKey;
                     lastRenderedMessagesCount = -1;
+                    lastRenderedLastMsgId = null;
                     isSilent = false;
                 }
 
                 const data = await CA.api.fetchMessages(accId, convId);
                 if (data && data.status === 'success') {
                     const msgs = data.payload || [];
+                    const currentLastId = msgs.length > 0 ? msgs[msgs.length - 1].id : null;
                     if (isSilent && msgs.length === 0 && lastRenderedMessagesCount > 0) return;
-                    if (isSilent && msgs.length === lastRenderedMessagesCount) return;
+                    if (isSilent && msgs.length === lastRenderedMessagesCount && String(currentLastId) === String(lastRenderedLastMsgId)) return;
                     lastRenderedMessagesCount = msgs.length;
+                    lastRenderedLastMsgId = currentLastId;
                     this.renderMessages(msgs);
                 }
             } catch (err) {
                 console.error('Erro ao carregar mensagens:', err);
             }
-
         },
 
         stagedFiles: [],
