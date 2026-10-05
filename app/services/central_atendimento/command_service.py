@@ -214,9 +214,25 @@ class CommandService:
         # 6. Reconfirmar que a nova conversa é a ÚNICA aberta na conta de destino
         await lifecycle_service.garantir_conversa_aberta(new_conv_id, account_id=meta_account_id, phone_number=phone_number)
 
-        # 7. Encerrar conversa na conta de origem
+        # 7. Encerrar conversa na conta de origem e limpar etiquetas
         if current_account_id and old_conv_id:
             await chatwoot_service.toggle_conversation_status(old_conv_id, status="resolved", account_id=current_account_id)
+            await chatwoot_service.add_conversation_labels(old_conv_id, [], account_id=current_account_id)
+
+        # 8. Encerrar preventivamente qualquer conversa residual aberta deste contato nos outros departamentos
+        other_departments = [
+            acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values()
+            if acc not in (meta_account_id, settings.CHATWOOT_ACCOUNT_ID)
+        ]
+        for other_acc in other_departments:
+            try:
+                await chatwoot_service.resolve_other_conversations_for_phone(
+                    phone_number=phone_number,
+                    keep_conversation_id=0,
+                    account_id=other_acc
+                )
+            except Exception as e:
+                logger.warning(f"[COMMAND] Aviso ao limpar outras contas (#{other_acc}) na transferência: {e}")
 
         logger.info(f"[COMMAND SUCESSO] Conversa #{new_conv_id} aberta na Conta {meta_account_id} ({target_area}).")
         return True

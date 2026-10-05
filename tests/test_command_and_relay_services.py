@@ -65,7 +65,7 @@ def test_relay_service_mensagem_recebida_na_conta1_encaminha_para_depto():
          patch("app.services.central_atendimento.lifecycle.lifecycle_service.garantir_conversa_aberta", new_callable=AsyncMock) as mock_open:
 
         mock_req.return_value = []
-        async def side_effect_find(phone, acc_id):
+        async def side_effect_find(phone, acc_id, *args, **kwargs):
             if acc_id == 5:  # Fiscal
                 return 705
             return None

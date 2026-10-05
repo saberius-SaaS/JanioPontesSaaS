@@ -354,6 +354,7 @@ async def transferir_conversa(account_id: int, conversation_id: int, payload: Tr
             "conversation": c_data
         }
         await command_service.processar_transferencia_por_etiqueta(mock_payload)
+        _CONVERSAS_CACHE.clear()
         return {"status": "success", "target_area": target_area}
 
     raise HTTPException(status_code=500, detail="Falha ao processar transferência")

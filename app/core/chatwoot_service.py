@@ -429,10 +429,11 @@ class ChatwootService:
         logger.error(f"[CHATWOOT SERVICE] Falha ao obter/criar conversa para contact_id={contact_id}, account_id={target_account}, inbox_id={target_inbox}. Resposta: {new_conv}")
         return None
 
-    async def find_conversation_by_phone(self, phone_number: str, account_id: int) -> Optional[int]:
+    async def find_conversation_by_phone(self, phone_number: str, account_id: int, only_open: bool = False) -> Optional[int]:
         """
         Busca uma conversa existente (priorizando status open/pending) para um determinado telefone em uma conta do Chatwoot,
         testando todas as variações possíveis de telefone.
+        Se only_open=True, retorna estritamente uma conversa aberta/pendente.
         """
         if not phone_number:
             return None
@@ -459,7 +460,7 @@ class ChatwootService:
                     for conv in convs_list:
                         if isinstance(conv, dict) and conv.get("status") in ("open", "pending"):
                             return conv.get("id")
-                    if len(convs_list) > 0 and isinstance(convs_list[0], dict):
+                    if not only_open and len(convs_list) > 0 and isinstance(convs_list[0], dict):
                         return convs_list[0].get("id")
         except Exception as e:
             logger.error(f"[FIND CONV ERROR] Erro ao buscar conversa para {phone_number} na conta {account_id}: {e}")

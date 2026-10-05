@@ -110,90 +110,122 @@ class MessageRelayService:
         # 2. Se a mensagem chegou na Conta 1 (Principal):
         department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
 
+        active_target_acc = None
+        active_target_conv_id = None
+        open_candidates = []
+
+        # Prioridade 1: Buscar departamentos com conversas ABERTAS ou PENDENTES e comparar atividade mais recente
         for dept_acc in department_accounts:
             try:
-                d_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc)
+                open_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc, only_open=True)
+                if open_conv_id:
+                    conv_info = await chatwoot_service._request("GET", f"conversations/{open_conv_id}", account_id=dept_acc)
+                    c_dict = conv_info.get("payload", conv_info) if isinstance(conv_info, dict) else {}
+                    activity_time = c_dict.get("last_activity_at") or c_dict.get("timestamp") or open_conv_id
+                    open_candidates.append({
+                        "account_id": dept_acc,
+                        "conversation_id": open_conv_id,
+                        "activity_time": activity_time
+                    })
+            except Exception as e:
+                logger.error(f"[RELAY ERRO] Falha ao verificar conversa ativa no depto #{dept_acc}: {e}")
 
-                if not d_conv_id:
-                    dept_convs_all = await chatwoot_service._request("GET", "conversations?status=all", account_id=dept_acc)
-                    payload_convs = extract_conversations_payload(dept_convs_all)
-                    for d_conv in payload_convs:
-                        if not isinstance(d_conv, dict):
-                            continue
-                        d_sender_phone = extract_phone_from_conversation(d_conv)
-                        if not d_sender_phone:
-                            d_c_id = d_conv.get("meta", {}).get("sender", {}).get("id") or d_conv.get("contact_inbox", {}).get("contact_id")
-                            if d_c_id:
-                                try:
-                                    d_c_info = await chatwoot_service._request("GET", f"contacts/{d_c_id}", account_id=dept_acc)
-                                    if d_c_info:
-                                        d_sender_phone = extract_phone_from_contact_info(d_c_info)
-                                except Exception:
-                                    pass
-                        if d_sender_phone and _phones_match(d_sender_phone, phone_number):
-                            d_conv_id = d_conv.get("id")
-                            break
+        if open_candidates:
+            # Ordenar candidatos abertos pelo timestamp mais recente
+            open_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
+            active_target_acc = open_candidates[0]["account_id"]
+            active_target_conv_id = open_candidates[0]["conversation_id"]
 
-                if d_conv_id:
-                    logger.info(f"[RELAY ENCAMINHAMENTO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
+            # Encerrar conversas remanescentes em departamentos secundários para garantir unicidade
+            for leftover in open_candidates[1:]:
+                l_acc = leftover["account_id"]
+                l_conv = leftover["conversation_id"]
+                try:
+                    logger.info(f"[RELAY UNICIDADE] Encerrando conversa residual #{l_conv} no depto #{l_acc} em favor da ativa #{active_target_conv_id} no depto #{active_target_acc}.")
+                    await chatwoot_service.toggle_conversation_status(l_conv, status="resolved", account_id=l_acc)
+                    await chatwoot_service.add_conversation_labels(l_conv, [], account_id=l_acc)
+                except Exception as e:
+                    logger.warning(f"[RELAY UNICIDADE] Erro ao encerrar residual #{l_conv} no depto #{l_acc}: {e}")
 
-                    dept_area_key = "DIRETORIA"
-                    for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
-                        if v == dept_acc:
-                            dept_area_key = k
-                            break
+        # Prioridade 2: Se nenhum departamento possui conversa aberta, buscar a conversa mais recente no tempo
+        if not active_target_conv_id:
+            most_recent_time = -1
+            for dept_acc in department_accounts:
+                try:
+                    d_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc, only_open=False)
+                    if d_conv_id:
+                        conv_info = await chatwoot_service._request("GET", f"conversations/{d_conv_id}", account_id=dept_acc)
+                        c_dict = conv_info.get("payload", conv_info) if isinstance(conv_info, dict) else {}
+                        activity_time = c_dict.get("last_activity_at") or c_dict.get("timestamp") or d_conv_id
+                        if activity_time > most_recent_time:
+                            most_recent_time = activity_time
+                            active_target_acc = dept_acc
+                            active_target_conv_id = d_conv_id
+                except Exception as e:
+                    logger.error(f"[RELAY ERRO] Falha ao verificar depto #{dept_acc}: {e}")
 
-                    dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
-                    customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
-                    msg_content = content
+        if active_target_conv_id and active_target_acc:
+            dept_acc = active_target_acc
+            d_conv_id = active_target_conv_id
+            try:
+                logger.info(f"[RELAY ENCAMINHAMENTO] Encaminhando '{content}' da Conta 1 -> Conta {dept_acc} (Conversa #{d_conv_id})")
 
-                    # Tratar anexos
-                    attachments_list = payload.get("attachments") or conversation.get("attachments") or []
-                    att_urls = []
-                    for att in attachments_list:
-                        if isinstance(att, dict):
-                            url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
-                            if url:
-                                if url.startswith("/"):
-                                    url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
-                                elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
-                                    url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
-                                elif url.startswith("http://"):
-                                    url = url.replace("http://", "https://", 1)
-                                att_urls.append(url)
+                dept_area_key = "DIRETORIA"
+                for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
+                    if v == dept_acc:
+                        dept_area_key = k
+                        break
 
-                    if att_urls:
-                        links_str = "\n".join([f"🔗 {u}" for u in att_urls])
-                        if not msg_content:
-                            msg_content = f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
-                        else:
-                            msg_content = f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
-                    elif not msg_content and payload.get("attachments"):
-                        msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
+                dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
+                customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
+                msg_content = content
 
-                    # 1. Garantir status 'open' e unicidade ANTES da injeção no Meta Webhook
-                    # (Impede que o Chatwoot crie uma conversa duplicada #70 se a #67 estiver 'resolved')
-                    await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
+                # Tratar anexos
+                attachments_list = payload.get("attachments") or conversation.get("attachments") or []
+                att_urls = []
+                for att in attachments_list:
+                    if isinstance(att, dict):
+                        url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
+                        if url:
+                            if url.startswith("/"):
+                                url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
+                            elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
+                                url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
+                            elif url.startswith("http://"):
+                                url = url.replace("http://", "https://", 1)
+                            att_urls.append(url)
 
-                    # 2. Injetar mensagem nativa no departamento para ativar a janela de 24h
-                    await chatwoot_service.inject_incoming_whatsapp_message(
-                        inbox_phone_number=dept_inbox_phone,
-                        customer_phone=phone_number,
-                        customer_name=customer_name,
-                        content=msg_content or "Atendimento iniciado / Mensagem do cliente"
-                    )
+                if att_urls:
+                    links_str = "\n".join([f"🔗 {u}" for u in att_urls])
+                    if not msg_content:
+                        msg_content = f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
+                    else:
+                        msg_content = f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
+                elif not msg_content and payload.get("attachments"):
+                    msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
 
-                    # 3. Reconfirmar que a conversa no departamento permanece como a ÚNICA ABERTA
-                    await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
+                # 1. Garantir status 'open' e unicidade ANTES da injeção no Meta Webhook
+                await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
 
-                    # 4. Travar Typebot na Conta 1 apenas na conversa mais recente (encerrando históricas antigas)
-                    if phone_number:
-                        await lifecycle_service.travar_bot_conta_principal(phone_number)
+                # 2. Injetar mensagem nativa no departamento para ativar a janela de 24h
+                await chatwoot_service.inject_incoming_whatsapp_message(
+                    inbox_phone_number=dept_inbox_phone,
+                    customer_phone=phone_number,
+                    customer_name=customer_name,
+                    content=msg_content or "Atendimento iniciado / Mensagem do cliente"
+                )
 
-                    return True
+                # 3. Reconfirmar que a conversa no departamento permanece como a ÚNICA ABERTA
+                await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
+
+                # 4. Travar Typebot na Conta 1 apenas na conversa mais recente (encerrando históricas antigas)
+                if phone_number:
+                    await lifecycle_service.travar_bot_conta_principal(phone_number)
+
+                return True
 
             except Exception as e:
-                logger.error(f"[RELAY ERRO] Falha ao verificar departamento #{dept_acc}: {e}")
+                logger.error(f"[RELAY ERRO] Falha ao processar encaminhamento para Conta #{dept_acc}: {e}")
 
         # 3. Se não possui atendimento ativo em nenhum departamento:
         labels = conversation.get("labels") or []

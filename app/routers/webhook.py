@@ -59,9 +59,9 @@ async def processar_evento_chatwoot(payload: dict):
                 conversation = payload.get("conversation") or {}
                 conv_status = conversation.get("status")
 
-                # Se for mensagem de encerramento ou a conversa estiver resolvida, NÃO reabrir
-                if "concluído" in content or "finalizado" in content or conv_status == "resolved":
-                    logger.info(f"[WEBHOOK] Mensagem outgoing de encerramento ou conversa #{conversation.get('id')} resolvida. Ignorando reabertura automática.")
+                # Se for mensagem de encerramento, transferência ou a conversa estiver resolvida, NÃO reabrir
+                if "concluído" in content or "finalizado" in content or "transferindo" in content or "transferir" in content or conv_status == "resolved":
+                    logger.info(f"[WEBHOOK] Mensagem outgoing de encerramento/transferência ou conversa #{conversation.get('id')} resolvida. Ignorando reabertura automática.")
                     return
 
                 conversation_id = conversation.get("id")

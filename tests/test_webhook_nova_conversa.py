@@ -219,7 +219,7 @@ def test_webhook_encaminhamento_departamento_mantem_conta1_aberta_e_proativa(cli
 
         mock_req.side_effect = mock_req_handler
         # Simula que encontrou a conversa #777 na Conta 4 (Pessoal)
-        async def side_effect_find(phone, acc_id):
+        async def side_effect_find(phone, acc_id, *args, **kwargs):
             if acc_id == 4:
                 return 777
             return None
