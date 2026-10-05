@@ -67,10 +67,13 @@ class MessagingService:
                 conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
                 c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else (conv_info if isinstance(conv_info, dict) else {})
                 
-                # Se a conversa não tiver atendente atribuído, atribui ao operador que está respondendo
+                # Se a conversa estiver desatribuída ou atribuída ao Sistema SaaS (ID 12 / tecnologia@janiopontes.com.br),
+                # atribui para o primeiro operador humano que responder
                 curr_assignee = (c_dict.get("meta", {}).get("assignee", {}).get("id") or 
                                  c_dict.get("assignee_id"))
-                if not curr_assignee and agent_id:
+                curr_assignee_email = (c_dict.get("meta", {}).get("assignee", {}).get("email") or "").strip().lower()
+                
+                if agent_id and (not curr_assignee or curr_assignee == 12 or curr_assignee_email == "tecnologia@janiopontes.com.br"):
                     await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
 
                 phone_dest = extract_phone_from_conversation(c_dict)

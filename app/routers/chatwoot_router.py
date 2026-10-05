@@ -143,6 +143,15 @@ async def rotear_area(payload: RouteAreaRequest):
     # Garantir expressamente que o status da conversa na conta de destino está ABERTO
     await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
 
+    # Atribuir inicialmente a conversa ao Sistema SaaS (tecnologia@janiopontes.com.br / ID 12)
+    sistema_agent_id = await chatwoot_service.get_agent_by_email(
+        email="tecnologia@janiopontes.com.br",
+        account_id=account_id
+    )
+    if sistema_agent_id:
+        await chatwoot_service.assign_to_agent_id(conversation_id, sistema_agent_id, account_id=account_id)
+    await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
+
     # 3. Enviar a mensagem inicial do cliente no endpoint do Meta Webhook para a inbox da área
     # Isso abre a janela de 24 horas (can_reply: True) na caixa de entrada do departamento!
     conteudo_msg = payload.mensagem_inicial or f"Menu de atendimento acessado / Escolha efetuada: Setor {area_key.capitalize()}"
