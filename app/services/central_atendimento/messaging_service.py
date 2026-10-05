@@ -83,7 +83,16 @@ class MessagingService:
                                 phone_dest = extract_phone_from_contact_info(c_info)
 
                 if phone_dest:
-                    await lifecycle_service.travar_bot_conta_principal(phone_dest)
+                    agent_id_conta1 = await chatwoot_service.get_agent_by_email(
+                        email=user_email,
+                        user_name=user_nome,
+                        account_id=settings.CHATWOOT_ACCOUNT_ID
+                    )
+                    await lifecycle_service.travar_bot_conta_principal(
+                        phone_dest,
+                        agent_id=agent_id_conta1,
+                        agent_email=user_email
+                    )
             except Exception as e:
                 logger.warning(f"[MESSAGING] Falha ao sincronizar trava na Conta 1: {e}")
 

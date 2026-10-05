@@ -133,8 +133,11 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** (`+553433
 - Usuários `ADMIN` e `MASTER` possuem visão e controle total sobre todas as contas do escritório.
 
 
-### C. Cadastro de Respostas Rápidas por Usuário
-- Tabela `respostas_rapidas` no PostgreSQL com isolamento RLS e colunas `usuario_id`, `atalho`, `titulo`, `conteudo`.
-- Gerenciamento completo (Criar/Editar/Excluir) diretamente pelo modal na interface da Central.
+### D. Conta de Serviço e Atribuição de Atendentes (2026-10-05)
+- **Usuário de Serviço/Automação**: `Sistema SaaS` (`tecnologia@janiopontes.com.br`, User ID 12).
+- **Token de API (`CHATWOOT_API_TOKEN`)**: `9S8RDe522bi2dHkcyT3s497Z`.
+- **Comportamento das Atividades**: Ações automáticas de infraestrutura (etiquetas `["sistema", "proativo"]`, sincronização de encerramento, rotas e travas anti-bot) são registradas no Chatwoot sob o nome de "Sistema SaaS".
+- **Atribuição das Conversas**: Ao iniciar conversas, reabrir ou responder pela Central de Atendimento, o sistema busca e atribui estritamente o `agent_id` do operador conectado (via e-mail `@janiopontes.com.br`), eliminando fallbacks arbitrários.
+
 
 

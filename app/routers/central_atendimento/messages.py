@@ -248,9 +248,28 @@ async def enviar_template_conversa(
 
     inbox_id = c_dict.get("inbox_id") or settings.CHATWOOT_INBOX_ID
 
+    user_email = user.email if user else None
+    user_nome = user.nome if user else "Atendente"
+
+    agent_id_conta = await chatwoot_service.get_agent_by_email(
+        email=user_email,
+        user_name=user_nome,
+        account_id=account_id
+    )
+    agent_id_conta1 = await chatwoot_service.get_agent_by_email(
+        email=user_email,
+        user_name=user_nome,
+        account_id=settings.CHATWOOT_ACCOUNT_ID
+    )
+
     # 2. Pré-trava o Typebot na Conta 1 para garantir que respostas não caiam no bot
     try:
-        await lifecycle_service.travar_bot_conta_principal(phone, customer_name=contact_name)
+        await lifecycle_service.travar_bot_conta_principal(
+            phone,
+            customer_name=contact_name,
+            agent_id=agent_id_conta1,
+            agent_email=user_email
+        )
     except Exception as e:
         logger.warning(f"[SEND TEMPLATE] Erro na pré-trava do bot na Conta 1 para {phone}: {e}")
 
@@ -264,8 +283,9 @@ async def enviar_template_conversa(
         template_name=payload.template_name,
         phone_number=phone,
         template_params=params,
-        agent_email=user.email if user else None,
-        agent_name=user.nome if user else None,
+        agent_id=agent_id_conta,
+        agent_email=user_email,
+        agent_name=user_nome,
         account_id=account_id,
         inbox_id=inbox_id,
         contact_id=contact_id,
@@ -277,7 +297,12 @@ async def enviar_template_conversa(
 
     # 4. Confirma trava anti-Typebot na Conta 1 e atualiza status na conta de departamento
     try:
-        await lifecycle_service.travar_bot_conta_principal(phone, customer_name=contact_name)
+        await lifecycle_service.travar_bot_conta_principal(
+            phone,
+            customer_name=contact_name,
+            agent_id=agent_id_conta1,
+            agent_email=user_email
+        )
     except Exception as e:
         logger.warning(f"[SEND TEMPLATE] Erro ao confirmar trava do bot na Conta 1 para {phone}: {e}")
 
@@ -285,7 +310,8 @@ async def enviar_template_conversa(
         await lifecycle_service.garantir_conversa_aberta(
             conversation_id=conversation_id,
             account_id=account_id,
-            agent_email=user.email if user else None,
+            agent_id=agent_id_conta,
+            agent_email=user_email,
             phone_number=phone
         )
     except Exception as e:

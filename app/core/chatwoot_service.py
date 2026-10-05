@@ -465,7 +465,13 @@ class ChatwootService:
             logger.error(f"[FIND CONV ERROR] Erro ao buscar conversa para {phone_number} na conta {account_id}: {e}")
         return None
 
-    async def ensure_main_account_bot_lock(self, phone_number: str, customer_name: Optional[str] = None) -> Optional[int]:
+    async def ensure_main_account_bot_lock(
+        self,
+        phone_number: str,
+        customer_name: Optional[str] = None,
+        agent_email: Optional[str] = None,
+        agent_id: Optional[int] = None
+    ) -> Optional[int]:
         """
         Garante que apenas a conversa mais recente do contato na Conta 1 (Principal) esteja ABERTA (status="open")
         com agente humano atribuído e etiquetas ['sistema', 'proativo'], encerrando (resolved) quaisquer conversas
@@ -532,7 +538,10 @@ class ChatwootService:
                 # Mantém APENAS a mais recente ABERTA com agente e etiqueta
                 if target_conv_id:
                     await self.toggle_conversation_status(target_conv_id, status="open", account_id=main_acc)
-                    await self.assign_to_default_agent(target_conv_id, account_id=main_acc)
+                    if agent_id:
+                        await self.assign_to_agent_id(target_conv_id, agent_id, account_id=main_acc)
+                    elif agent_email:
+                        await self.assign_to_default_agent(target_conv_id, agent_email=agent_email, account_id=main_acc)
                     await self.add_conversation_labels(target_conv_id, ["sistema", "proativo"], account_id=main_acc)
 
                 # Encerra (resolved) TODAS as outras conversas anteriores/duplicadas na Conta 1
@@ -550,7 +559,10 @@ class ChatwootService:
                     if new_cid:
                         target_conv_id = new_cid
                         await self.toggle_conversation_status(new_cid, status="open", account_id=main_acc)
-                        await self.assign_to_default_agent(new_cid, account_id=main_acc)
+                        if agent_id:
+                            await self.assign_to_agent_id(new_cid, agent_id, account_id=main_acc)
+                        elif agent_email:
+                            await self.assign_to_default_agent(new_cid, agent_email=agent_email, account_id=main_acc)
                         await self.add_conversation_labels(new_cid, ["sistema", "proativo"], account_id=main_acc)
                         break
 
@@ -868,7 +880,7 @@ class ChatwootService:
     async def get_agent_by_email(self, email: Optional[str] = None, user_name: Optional[str] = None, account_id: Optional[int] = None) -> Optional[int]:
         """
         Lista agentes da conta e encontra o ID correspondente ao e-mail ou nome (case-insensitive).
-        Fallback para o primeiro agente da conta para garantir atribuição.
+        Retorna None caso o usuário não seja encontrado na conta especificada.
         """
         res = await self._request("GET", "agents", account_id=account_id)
         if not res:
@@ -899,10 +911,6 @@ class ChatwootService:
                     return agent.get("id")
                 if email_prefix and (email_prefix in a_name or email_prefix in a_email):
                     return agent.get("id")
-
-        # 3. Fallback: Retorna o primeiro agente cadastrado na conta
-        if len(agents) > 0 and isinstance(agents[0], dict):
-            return agents[0].get("id")
 
         return None
 
@@ -947,41 +955,13 @@ class ChatwootService:
 
     async def assign_to_default_agent(self, conversation_id: int, agent_email: Optional[str] = None, account_id: Optional[int] = None) -> bool:
         """
-        Busca o agente solicitado por e-mail/nome, ou o principal (janiopontes@janiopontes.com.br),
-        ou o primeiro agente disponível e atribui a conversa.
-        Isso move a conversa para 'open' e impede o Agent Bot de interceptá-la.
+        Busca o agente solicitado por e-mail na conta informada do Chatwoot e atribui a conversa.
+        Caso nenhum agente específico seja encontrado, apenas move a conversa para 'open' sem forçar atribuições espúrias.
         """
-        res = await self._request("GET", "agents", account_id=account_id)
-        if not res:
-            logger.warning("Nenhum agente encontrado para atribuição.")
+        if not agent_email:
             return await self.toggle_conversation_status(conversation_id, "open", account_id=account_id)
 
-        agents = res.get("payload", res) if isinstance(res, dict) else res
-        if not isinstance(agents, list):
-            return await self.toggle_conversation_status(conversation_id, "open", account_id=account_id)
-
-        emails_to_try = []
-        if agent_email:
-            emails_to_try.append(agent_email)
-        emails_to_try.append("janiopontes@janiopontes.com.br")
-
-        agent_id = None
-        for email in emails_to_try:
-            target_email = email.strip().lower()
-            target_name = target_email.split('@')[0]
-            for agent in agents:
-                if isinstance(agent, dict):
-                    a_email = (agent.get("email") or "").strip().lower()
-                    a_name = (agent.get("name") or "").strip().lower()
-                    if a_email == target_email or target_name in a_name or a_name in target_name:
-                        agent_id = agent.get("id")
-                        break
-            if agent_id:
-                break
-
-        if not agent_id and len(agents) > 0 and isinstance(agents[0], dict):
-            agent_id = agents[0].get("id")
-
+        agent_id = await self.get_agent_by_email(email=agent_email, account_id=account_id)
         if agent_id:
             return await self.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
 

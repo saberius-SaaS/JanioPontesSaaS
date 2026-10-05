@@ -72,8 +72,14 @@ def test_outbound_service_fluxo_completo_sucesso(db):
         mock_open.assert_called_once_with(
             conversation_id=992,
             account_id=4,
+            agent_id=None,
             agent_email="teste@janiopontes.com.br",
             phone_number="+5534999991234"
         )
-        mock_lock.assert_called_once_with(phone_number="+5534999991234", customer_name="Cliente Teste Silva")
+        mock_lock.assert_called_once_with(
+            phone_number="+5534999991234",
+            customer_name="Cliente Teste Silva",
+            agent_id=None,
+            agent_email="teste@janiopontes.com.br"
+        )
         mock_send.assert_called_once()

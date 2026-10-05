@@ -71,13 +71,20 @@ class ConversationLifecycleService:
     async def travar_bot_conta_principal(
         self,
         phone_number: str,
-        customer_name: Optional[str] = None
+        customer_name: Optional[str] = None,
+        agent_email: Optional[str] = None,
+        agent_id: Optional[int] = None
     ) -> Optional[int]:
         """
         Garante que a conversa correspondente na Conta 1 (Principal) esteja ABERTA com etiquetas
         proativo/sistema e agente atribuído, desativando o Agent Bot (Typebot) no Chatwoot.
         """
-        return await chatwoot_service.ensure_main_account_bot_lock(phone_number, customer_name=customer_name)
+        return await chatwoot_service.ensure_main_account_bot_lock(
+            phone_number=phone_number,
+            customer_name=customer_name,
+            agent_email=agent_email,
+            agent_id=agent_id
+        )
 
     async def sincronizar_encerramento_conta_principal(
         self,

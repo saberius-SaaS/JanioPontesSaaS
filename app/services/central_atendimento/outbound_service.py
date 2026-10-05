@@ -85,18 +85,35 @@ class OutboundService:
         if not conversation_id:
             raise HTTPException(status_code=500, detail="Falha ao abrir nova conversa no canal de atendimento.")
 
+        user_email = user.email if user else None
+        user_nome = user.nome if user else "Atendente"
+
+        agent_id_destino = await chatwoot_service.get_agent_by_email(
+            email=user_email,
+            user_name=user_nome,
+            account_id=target_account
+        )
+        agent_id_conta1 = await chatwoot_service.get_agent_by_email(
+            email=user_email,
+            user_name=user_nome,
+            account_id=settings.CHATWOOT_ACCOUNT_ID
+        )
+
         # 3. Garantir status 'open', atribuição e etiquetas anti-bot na conta de destino (encerrando conversas anteriores)
         await lifecycle_service.garantir_conversa_aberta(
             conversation_id=conversation_id,
             account_id=target_account,
-            agent_email=user.email if user else None,
+            agent_id=agent_id_destino,
+            agent_email=user_email,
             phone_number=phone_target
         )
 
         # 4. Travar o Typebot na Conta 1 (Principal) para impedir que respostas acionem o bot
         await lifecycle_service.travar_bot_conta_principal(
             phone_number=phone_target,
-            customer_name=nome_target
+            customer_name=nome_target,
+            agent_id=agent_id_conta1,
+            agent_email=user_email
         )
 
         # 5. Enviar template do WhatsApp
@@ -110,8 +127,9 @@ class OutboundService:
             template_name=data.template_name,
             phone_number=phone_target,
             template_params=params_envio,
-            agent_email=user.email if user else None,
-            agent_name=user.nome if user else None,
+            agent_id=agent_id_destino,
+            agent_email=user_email,
+            agent_name=user_nome,
             account_id=target_account,
             inbox_id=target_inbox
         )

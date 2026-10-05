@@ -284,7 +284,22 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
                     if phone:
                         await lifecycle_service.sincronizar_encerramento_conta_principal(phone, origin_account_id=account_id)
         elif payload.status == "open":
-            await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id, agent_email=user_email)
+            agent_id_conta = await chatwoot_service.get_agent_by_email(
+                email=user_email,
+                user_name=user_nome,
+                account_id=account_id
+            )
+            agent_id_conta1 = await chatwoot_service.get_agent_by_email(
+                email=user_email,
+                user_name=user_nome,
+                account_id=settings.CHATWOOT_ACCOUNT_ID
+            )
+            await lifecycle_service.garantir_conversa_aberta(
+                conversation_id,
+                account_id=account_id,
+                agent_id=agent_id_conta,
+                agent_email=user_email
+            )
             
             # Trava o bot na Conta 1 buscando o telefone de forma robusta
             conv_details = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
@@ -302,7 +317,11 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
                             phone = extract_phone_from_contact_info(c_info)
 
             if phone:
-                await lifecycle_service.travar_bot_conta_principal(phone)
+                await lifecycle_service.travar_bot_conta_principal(
+                    phone,
+                    agent_id=agent_id_conta1,
+                    agent_email=user_email
+                )
         return {"status": "success", "new_status": payload.status}
         
     raise HTTPException(status_code=500, detail="Falha ao alterar status da conversa no Chatwoot")
