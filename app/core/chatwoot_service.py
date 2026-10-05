@@ -1068,4 +1068,22 @@ class ChatwootService:
                 logger.error(f"[META INJECTION EXCEÇÃO] Erro ao injetar webhook Meta: {e}")
                 return False
 
+    # Cache em memória para contornar restrições de permissão na Conta 1
+    _recent_conversations_cache: Dict[int, Dict[str, Any]] = {}
+    _last_account_1_conversation: Optional[Dict[str, Any]] = None
+
+    def registrar_conversa_cache(self, conv_id: int, data: dict) -> None:
+        if conv_id and data:
+            self._recent_conversations_cache[conv_id] = data
+
+    def obter_conversa_cache(self, conv_id: int) -> Optional[dict]:
+        return self._recent_conversations_cache.get(conv_id)
+
+    def registrar_ultima_conta_1(self, data: dict) -> None:
+        if data:
+            self._last_account_1_conversation = data
+
+    def obter_ultima_conta_1(self) -> Optional[dict]:
+        return self._last_account_1_conversation
+
 chatwoot_service = ChatwootService()

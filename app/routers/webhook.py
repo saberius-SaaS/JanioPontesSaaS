@@ -28,6 +28,24 @@ async def processar_evento_chatwoot(payload: dict):
     """
     event_type = payload.get("event")
 
+    # 0. Registro contínuo de dados de contato e conversa no cache em memória
+    conversation = payload.get("conversation", {})
+    sender = payload.get("sender") or conversation.get("meta", {}).get("sender", {})
+    phone = extract_phone_from_conversation(conversation) or (extract_phone_from_contact_info(sender) if isinstance(sender, dict) else None)
+    conv_id = conversation.get("id")
+    acc_id = payload.get("account", {}).get("id") or conversation.get("account_id")
+    if phone:
+        data_entry = {
+            "conversation_id": conv_id,
+            "account_id": acc_id,
+            "phone_number": phone,
+            "name": (sender.get("name") if isinstance(sender, dict) else None) or "Cliente WhatsApp"
+        }
+        if conv_id:
+            chatwoot_service.registrar_conversa_cache(conv_id, data_entry)
+        if acc_id == 1:
+            chatwoot_service.registrar_ultima_conta_1(data_entry)
+
     # 1. Sincronização de contatos
     if event_type in ("contact_created", "contact_updated"):
         await relay_service.sincronizar_contato_entre_contas(payload)

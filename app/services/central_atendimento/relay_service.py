@@ -147,22 +147,6 @@ class MessageRelayService:
                 except Exception as e:
                     logger.warning(f"[RELAY UNICIDADE] Erro ao encerrar residual #{l_conv} no depto #{l_acc}: {e}")
 
-        # Prioridade 2: Se nenhum departamento possui conversa aberta, buscar a conversa mais recente no tempo
-        if not active_target_conv_id:
-            most_recent_time = -1
-            for dept_acc in department_accounts:
-                try:
-                    d_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc, only_open=False)
-                    if d_conv_id:
-                        conv_info = await chatwoot_service._request("GET", f"conversations/{d_conv_id}", account_id=dept_acc)
-                        c_dict = conv_info.get("payload", conv_info) if isinstance(conv_info, dict) else {}
-                        activity_time = c_dict.get("last_activity_at") or c_dict.get("timestamp") or d_conv_id
-                        if activity_time > most_recent_time:
-                            most_recent_time = activity_time
-                            active_target_acc = dept_acc
-                            active_target_conv_id = d_conv_id
-                except Exception as e:
-                    logger.error(f"[RELAY ERRO] Falha ao verificar depto #{dept_acc}: {e}")
 
         if active_target_conv_id and active_target_acc:
             dept_acc = active_target_acc

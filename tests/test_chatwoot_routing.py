@@ -118,3 +118,50 @@ def test_rotear_area_sem_telefone_fallback(mock_request, mock_get_conv, mock_get
     assert data["area"] == "CONTABIL"
     mock_toggle_status.assert_called()
     mock_inject_msg.assert_called_once()
+
+
+@patch("app.routers.chatwoot_router.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service.get_or_create_contact", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service.get_or_create_conversation", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service.resolve_other_conversations_for_phone", new_callable=AsyncMock)
+@patch("app.routers.chatwoot_router.chatwoot_service._request", new_callable=AsyncMock)
+def test_rotear_area_com_acento_e_numero_opcao(mock_request, mock_resolve_other, mock_get_conv, mock_get_contact, mock_toggle_status, mock_inject_msg):
+    """Testa se o roteamento aceita 'Contábil' com acento e opção numérica '4'."""
+    from app.core.chatwoot_service import chatwoot_service
+    chatwoot_service.registrar_ultima_conta_1({
+        "conversation_id": 462,
+        "phone_number": "+5534999991234",
+        "name": "Cliente Contabil Teste"
+    })
+
+    mock_get_contact.return_value = 104
+    mock_get_conv.return_value = 504
+    mock_toggle_status.return_value = True
+    mock_inject_msg.return_value = True
+    mock_resolve_other.return_value = True
+
+    # Teste 1: com acento "Contábil"
+    response = client.post(
+        "/api/chatwoot/rotear-area",
+        json={
+            "area": "Contábil",
+            "conversation_id": 462
+        }
+    )
+    assert response.status_code == 200
+    assert response.json()["area"] == "CONTABIL"
+    assert response.json()["account_id"] == 6
+
+    # Teste 2: com número "4"
+    response2 = client.post(
+        "/api/chatwoot/rotear-area",
+        json={
+            "area": "4",
+            "conversation_id": 462
+        }
+    )
+    assert response2.status_code == 200
+    assert response2.json()["area"] == "CONTABIL"
+    assert response2.json()["account_id"] == 6
+
