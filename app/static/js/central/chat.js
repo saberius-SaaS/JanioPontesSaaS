@@ -248,6 +248,49 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return escaped.replace(/(https?:\/\/[^\s<>"]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline font-bold hover:text-indigo-800 break-all">$1</a>');
         },
 
+        /**
+         * Determina se uma mensagem é "ruído de sistema" (atividades automáticas do Chatwoot)
+         * que devem ser ocultadas da timeline do usuário.
+         */
+        _isSystemNoise(m) {
+            // activity messages (type 2) are always system noise
+            if (m.message_type === 2) return true;
+            // content-based noise detection
+            const c = (m.content || '').toLowerCase();
+            const noisePatterns = [
+                'adicionou', 'removeu', 'atribuiu a si mesmo',
+                'atribuído a', 'assigned to', 'added label',
+                'removed label', 'added system', 'changed status',
+                'resolved the conversation', 'reopened the conversation',
+                'marked the conversation', 'sistema saas adicionou',
+                'sistema saas removeu', 'proativo'
+            ];
+            // If the message is outgoing+private with no real human content (just system tags), hide it
+            if (m.message_type === 1 && !m.private) {
+                // Only filter outgoing public messages that match noise
+                for (const p of noisePatterns) {
+                    if (c.includes(p) && c.length < 120) return true;
+                }
+            }
+            // Filter incoming activity-like messages
+            if (m.content_type === 'activity' || m.content_attributes?.activity_type) return true;
+            return false;
+        },
+
+        /**
+         * Determina se uma nota privada foi escrita por um humano (e não pelo sistema).
+         */
+        _isHumanPrivateNote(m) {
+            if (!m.private) return false;
+            const sender = m.sender || {};
+            const name = (sender.name || '').toLowerCase();
+            // System-generated notes to filter out of the "human notes" panel
+            if (name === 'sistema saas' || name === 'system' || name === '') return false;
+            const c = (m.content || '').trim();
+            if (!c) return false;
+            return true;
+        },
+
         renderMessages(messages) {
             const messagesContainer = document.getElementById('chat-messages-container');
             if (!messagesContainer) return;
@@ -257,76 +300,134 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 return;
             }
 
-            let html = '';
+            // Classify messages into categories
+            const transferNotes = [];
+            const humanPrivateNotes = [];
+            const timelineMessages = [];
+
             messages.forEach(m => {
-                const isPrivate = m.private;
-                const isOutgoing = m.message_type === 1; // 1 = outgoing
-                const createdTime = CA.formatTime(m.created_at);
-                const attHtml = this.renderAttachmentsHTML(m.attachments);
+                // Skip system noise entirely
+                if (this._isSystemNoise(m)) return;
 
-                if (isPrivate) {
-                    const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
-                    const contentStr = m.content || '';
+                const contentStr = (m.content || '').trim();
+
+                if (m.private) {
                     const isTransferNote = contentStr.includes('[Atendimento Transferido]') || contentStr.includes('NOTAS PRIVADAS DA EQUIPE ANTERIOR');
-
                     if (isTransferNote) {
+                        transferNotes.push(m);
+                    } else if (this._isHumanPrivateNote(m)) {
+                        humanPrivateNotes.push(m);
+                    }
+                    // System-generated private notes are silently dropped
+                    return;
+                }
+
+                // Public messages go to the timeline
+                timelineMessages.push(m);
+            });
+
+            let html = '';
+
+            // ─── SECTION 1: Transfer Notes (if any) ───
+            if (transferNotes.length > 0) {
+                transferNotes.forEach(m => {
+                    const createdTime = CA.formatTime(m.created_at);
+                    const contentStr = m.content || '';
+                    const attHtml = this.renderAttachmentsHTML(m.attachments);
+                    html += `
+                        <div class="flex justify-center my-3">
+                            <div class="max-w-lg w-full bg-gradient-to-br from-amber-50 to-orange-50/80 border-2 border-amber-300 rounded-2xl p-4 text-amber-950 text-xs shadow-md shadow-amber-500/10">
+                                <div class="flex items-center justify-between mb-2 text-[11px] text-amber-900 font-extrabold border-b border-amber-200/80 pb-1.5">
+                                    <span class="flex items-center gap-1.5">
+                                        <span class="text-base">🔄</span>
+                                        <span>TRANSFERÊNCIA DE SETOR & OBSERVAÇÕES DA EQUIPE</span>
+                                    </span>
+                                    <span class="font-mono text-[10px] text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full font-bold">${createdTime}</span>
+                                </div>
+                                <div class="whitespace-pre-wrap leading-relaxed font-medium">${this.formatMessageText(contentStr)}</div>
+                                ${attHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            // ─── SECTION 2: Human Private Notes Panel (highlighted) ───
+            if (humanPrivateNotes.length > 0) {
+                html += `
+                    <div class="mx-2 mb-4 mt-2 rounded-2xl border-2 border-amber-400/60 bg-gradient-to-br from-amber-50/90 via-yellow-50/60 to-orange-50/50 shadow-lg shadow-amber-200/20 overflow-hidden">
+                        <div class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-white">
+                            <span class="text-sm">📝</span>
+                            <span class="text-[11px] font-extrabold tracking-wide uppercase">Notas Privadas da Equipe</span>
+                            <span class="ml-auto text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-bold">${humanPrivateNotes.length}</span>
+                        </div>
+                        <div class="divide-y divide-amber-200/50 max-h-48 overflow-y-auto">
+                `;
+                humanPrivateNotes.forEach(m => {
+                    const senderName = m.sender && m.sender.name ? m.sender.name : 'Atendente';
+                    const createdTime = CA.formatTime(m.created_at);
+                    const contentStr = m.content || '';
+                    const attHtml = this.renderAttachmentsHTML(m.attachments);
+                    html += `
+                            <div class="px-4 py-2.5 hover:bg-amber-100/40 transition">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-[10px] font-bold text-amber-800 flex items-center gap-1">
+                                        <span class="w-5 h-5 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center shrink-0">${(senderName.charAt(0) || 'A').toUpperCase()}</span>
+                                        ${CA.escapeHtml(senderName)}
+                                    </span>
+                                    <span class="text-[9px] font-mono text-amber-600/70">${createdTime}</span>
+                                </div>
+                                <div class="text-xs text-amber-950 whitespace-pre-wrap leading-relaxed pl-6">${this.formatMessageText(contentStr)}</div>
+                                ${attHtml ? `<div class="pl-6">${attHtml}</div>` : ''}
+                            </div>
+                    `;
+                });
+                html += `
+                        </div>
+                    </div>
+                `;
+            }
+
+            // ─── SECTION 3: Public Timeline (clean) ───
+            if (timelineMessages.length > 0) {
+                timelineMessages.forEach(m => {
+                    const isOutgoing = m.message_type === 1;
+                    const createdTime = CA.formatTime(m.created_at);
+                    const attHtml = this.renderAttachmentsHTML(m.attachments);
+
+                    if (isOutgoing) {
+                        const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
                         html += `
-                            <div class="flex justify-center my-3">
-                                <div class="max-w-lg w-full bg-gradient-to-br from-amber-50 to-orange-50/80 border-2 border-amber-300 rounded-2xl p-4 text-amber-950 text-xs shadow-md shadow-amber-500/10">
-                                    <div class="flex items-center justify-between mb-2 text-[11px] text-amber-900 font-extrabold border-b border-amber-200/80 pb-1.5">
-                                        <span class="flex items-center gap-1.5">
-                                            <span class="text-base">🔄</span>
-                                            <span>TRANSFERÊNCIA DE SETOR & OBSERVAÇÕES DA EQUIPE</span>
-                                        </span>
-                                        <span class="font-mono text-[10px] text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full font-bold">${createdTime}</span>
+                            <div class="flex justify-end my-1.5">
+                                <div class="max-w-sm bg-emerald-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-xs shadow-md shadow-emerald-600/10">
+                                    <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
+                                        <span>👤 ${CA.escapeHtml(senderName)}</span>
                                     </div>
-                                    <div class="whitespace-pre-wrap leading-relaxed font-medium">${this.formatMessageText(contentStr)}</div>
+                                    ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                     ${attHtml}
+                                    <div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>
                                 </div>
                             </div>
                         `;
                     } else {
+                        const senderName = m.sender && m.sender.name ? m.sender.name : 'Cliente';
                         html += `
-                            <div class="flex justify-center my-2">
-                                <div class="max-w-md w-full bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-amber-950 text-xs shadow-sm">
-                                    <div class="flex items-center justify-between mb-1 text-[10px] text-amber-800 font-bold border-b border-amber-200 pb-1">
-                                        <span>🔒 NOTA PRIVADA (Equipe) — ${CA.escapeHtml(senderName)}</span>
-                                        <span class="font-mono text-amber-700/80">${createdTime}</span>
-                                    </div>
-                                    ${contentStr ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(contentStr)}</div>` : ''}
+                            <div class="flex justify-start my-1.5">
+                                <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
+                                    <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${CA.escapeHtml(senderName)}</div>
+                                    ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                     ${attHtml}
+                                    <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
                                 </div>
                             </div>
                         `;
                     }
-                } else if (isOutgoing) {
-                    const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
-                    html += `
-                        <div class="flex justify-end my-1.5">
-                            <div class="max-w-sm bg-emerald-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-xs shadow-md shadow-emerald-600/10">
-                                <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
-                                    <span>👤 ${CA.escapeHtml(senderName)}</span>
-                                </div>
-                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
-                                ${attHtml}
-                                <div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>
-                            </div>
-                        </div>
-                    `;
-                } else {
-                    const senderName = m.sender && m.sender.name ? m.sender.name : 'Cliente';
-                    html += `
-                        <div class="flex justify-start my-1.5">
-                            <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
-                                <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${CA.escapeHtml(senderName)}</div>
-                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
-                                ${attHtml}
-                                <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
-                            </div>
-                        </div>
-                    `;
-                }
-            });
+                });
+            }
+
+            if (!html) {
+                html = '<div class="text-center text-slate-400 text-xs py-8">Nenhuma mensagem pública nesta conversa.</div>';
+            }
 
             messagesContainer.innerHTML = html;
             messagesContainer.scrollTop = messagesContainer.scrollHeight;
