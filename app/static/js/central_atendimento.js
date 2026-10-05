@@ -878,11 +878,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 })
             });
 
+            const wasPrivate = state.isPrivateNote;
+            if (wasPrivate) {
+                setComposerMode(false);
+            }
+
             const data = await res.json();
             if (data.status === 'success') {
                 messageInput.value = '';
                 loadMessages(state.activeConversation.account_id, state.activeConversation.id);
             } else {
+                if (wasPrivate) setComposerMode(true);
                 if (typeof showToast === 'function') {
                     showToast('Erro ao enviar', data.detail || 'Falha no servidor', 'error');
                 }
@@ -922,7 +928,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await res.json();
             if (data.status === 'success') {
                 state.activeConversation.status = newStatus;
-                selectConversation(state.activeConversation);
+                if (newStatus === 'resolved') {
+                    showDashboardView();
+                } else {
+                    selectConversation(state.activeConversation);
+                }
+                loadConversations();
                 if (typeof showToast === 'function') {
                     showToast('Status Atualizado', newStatus === 'resolved' ? 'Atendimento encerrado.' : 'Atendimento reaberto.', 'info');
                 }
@@ -946,6 +957,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (typeof showToast === 'function') {
                     showToast('Transferência Realizada', `Conversa transferida para o setor ${targetArea}.`, 'success');
                 }
+                showDashboardView();
                 loadConversations();
             }
         } catch (err) {

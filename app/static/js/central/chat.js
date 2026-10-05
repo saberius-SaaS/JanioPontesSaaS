@@ -70,15 +70,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             try {
                 const data = await CA.api.assignAgent(CA.state.activeConversation.account_id, CA.state.activeConversation.id, agentId);
                 if (data.status === 'success') {
-                    await CA.conversations.loadConversations();
-                    if (CA.state.activeConversation) {
-                        const updated = (CA.state.currentConversationsList || []).find(c => c.id === CA.state.activeConversation.id && c.account_id === CA.state.activeConversation.account_id);
-                        if (updated) {
-                            CA.conversations.selectConversation(updated);
-                        } else {
-                            CA.chat.loadAccountAgents(CA.state.activeConversation.account_id);
-                        }
+                    if (typeof showToast === 'function') {
+                        showToast('Atribuição Concluída', agentId ? 'Conversa atribuída ao novo agente.' : 'Conversa desatribuída (livre).', 'success');
                     }
+                    // Fecha automaticamente a visualização do chat e retorna ao painel geral
+                    CA.conversations.showDashboardView();
+                    await CA.conversations.loadConversations();
                 }
             } catch (err) {
                 console.error('Erro ao reatribuir agente:', err);
@@ -269,18 +266,39 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                 if (isPrivate) {
                     const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
-                    html += `
-                        <div class="flex justify-center my-2">
-                            <div class="max-w-md w-full bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-amber-950 text-xs shadow-sm">
-                                <div class="flex items-center justify-between mb-1 text-[10px] text-amber-800 font-bold border-b border-amber-200 pb-1">
-                                    <span>🔒 NOTA PRIVADA (Equipe) — ${CA.escapeHtml(senderName)}</span>
-                                    <span class="font-mono text-amber-700/80">${createdTime}</span>
+                    const contentStr = m.content || '';
+                    const isTransferNote = contentStr.includes('[Atendimento Transferido]') || contentStr.includes('NOTAS PRIVADAS DA EQUIPE ANTERIOR');
+
+                    if (isTransferNote) {
+                        html += `
+                            <div class="flex justify-center my-3">
+                                <div class="max-w-lg w-full bg-gradient-to-br from-amber-50 to-orange-50/80 border-2 border-amber-300 rounded-2xl p-4 text-amber-950 text-xs shadow-md shadow-amber-500/10">
+                                    <div class="flex items-center justify-between mb-2 text-[11px] text-amber-900 font-extrabold border-b border-amber-200/80 pb-1.5">
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="text-base">🔄</span>
+                                            <span>TRANSFERÊNCIA DE SETOR & OBSERVAÇÕES DA EQUIPE</span>
+                                        </span>
+                                        <span class="font-mono text-[10px] text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full font-bold">${createdTime}</span>
+                                    </div>
+                                    <div class="whitespace-pre-wrap leading-relaxed font-medium">${this.formatMessageText(contentStr)}</div>
+                                    ${attHtml}
                                 </div>
-                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
-                                ${attHtml}
                             </div>
-                        </div>
-                    `;
+                        `;
+                    } else {
+                        html += `
+                            <div class="flex justify-center my-2">
+                                <div class="max-w-md w-full bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-amber-950 text-xs shadow-sm">
+                                    <div class="flex items-center justify-between mb-1 text-[10px] text-amber-800 font-bold border-b border-amber-200 pb-1">
+                                        <span>🔒 NOTA PRIVADA (Equipe) — ${CA.escapeHtml(senderName)}</span>
+                                        <span class="font-mono text-amber-700/80">${createdTime}</span>
+                                    </div>
+                                    ${contentStr ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(contentStr)}</div>` : ''}
+                                    ${attHtml}
+                                </div>
+                            </div>
+                        `;
+                    }
                 } else if (isOutgoing) {
                     const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
                     html += `
@@ -343,12 +361,18 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             this.expandQuickRepliesInInput();
             const content = messageInput.value.trim();
             const filesToSend = [...this.stagedFiles];
+            const wasPrivateNote = CA.state.isPrivateNote;
 
             if (!content && filesToSend.length === 0) return;
 
             // Limpa o campo de texto e arquivos imediatamente (Optimistic UI)
             messageInput.value = '';
             this.clearFiles();
+
+            // Se enviou nota privada, reverte automaticamente para o modo público (WhatsApp padrão)
+            if (wasPrivateNote) {
+                this.setComposerMode(false);
+            }
 
             CA.state.activeConversation.assignee = { name: CA.state.userName };
             CA.state.activeConversation.auto_assigned = true;
@@ -357,28 +381,44 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 activeAssigneeBadge.className = "px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200";
             }
 
+            const isTransferShortcut = ['#f', '#fiscal', '#s', '#societario', '#p', '#pessoal', '#c', '#contabil', '#d', '#diretoria'].includes(content.toLowerCase().trim());
+
             try {
                 const data = await CA.api.sendMessage(
                     CA.state.activeConversation.account_id,
                     CA.state.activeConversation.id,
                     content,
-                    CA.state.isPrivateNote,
+                    wasPrivateNote,
                     filesToSend
                 );
 
                 if (data.status === 'success') {
-                    this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
+                    if (isTransferShortcut) {
+                        if (typeof showToast === 'function') {
+                            showToast('Transferência Solicitada', 'Atendimento transferido para o novo setor.', 'success');
+                        }
+                        CA.conversations.showDashboardView();
+                        await CA.conversations.loadConversations();
+                    } else {
+                        this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
+                    }
                 } else {
-                    // Restaura o texto caso haja erro na requisição
+                    // Restaura o texto e o modo caso haja erro na requisição
                     messageInput.value = content;
+                    if (wasPrivateNote) {
+                        this.setComposerMode(true);
+                    }
                     if (typeof showToast === 'function') {
                         showToast('Erro ao enviar', data.detail || 'Falha no servidor', 'error');
                     }
                 }
             } catch (err) {
                 console.error('Erro ao enviar resposta:', err);
-                // Restaura o texto caso haja exceção
+                // Restaura o texto e modo caso haja exceção
                 messageInput.value = content;
+                if (wasPrivateNote) {
+                    this.setComposerMode(true);
+                }
                 if (typeof showToast === 'function') {
                     showToast('Erro de Conexão', 'Não foi possível enviar a mensagem. Verifique a conexão.', 'error');
                 }

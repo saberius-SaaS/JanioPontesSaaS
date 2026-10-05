@@ -159,25 +159,37 @@ class CommandService:
         if not new_conv_id:
             return False
 
-        # 3. Buscar histórico recente da conversa de origem para anexar como Nota Privada
+        # 3. Buscar histórico recente e notas privadas da conversa de origem para anexar como Nota Privada de transferência
         old_conv_id = conversation.get("id")
         historico_texto = ""
+        notas_privadas_texto = ""
         if old_conv_id and current_account_id:
             history_resp = await chatwoot_service.get_conversation_messages(old_conv_id, account_id=current_account_id)
             if history_resp:
                 messages_list = history_resp if isinstance(history_resp, list) else history_resp.get("payload", [])
                 if isinstance(messages_list, list) and messages_list:
-                    sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))[-6:]
-                    linhas_historico = []
+                    sorted_msgs = sorted(messages_list, key=lambda m: m.get("id", 0))
+                    linhas_privadas = []
+                    linhas_publicas = []
                     for msg in sorted_msgs:
-                        m_content = msg.get("content") or ""
-                        if msg.get("private") or m_content.startswith("#"):
+                        m_content = (msg.get("content") or "").strip()
+                        if not m_content or m_content.startswith("#"):
                             continue
                         sender_info = msg.get("sender", {})
                         nome_remetente = sender_info.get("name") or ("Cliente" if msg.get("message_type") == "incoming" else "Atendente")
-                        linhas_historico.append(f"• {nome_remetente}: {m_content}")
-                    if linhas_historico:
-                        historico_texto = "\n" + "\n".join(linhas_historico)
+
+                        if msg.get("private"):
+                            # Ignora cabeçalhos repetidos de transferências prévias se houver
+                            if "Atendimento transferido" in m_content and "NOTAS PRIVADAS" in m_content:
+                                continue
+                            linhas_privadas.append(f"🔒 [{nome_remetente}]: {m_content}")
+                        else:
+                            linhas_publicas.append(f"• {nome_remetente}: {m_content}")
+
+                    if linhas_privadas:
+                        notas_privadas_texto = "\n" + "\n".join(linhas_privadas)
+                    if linhas_publicas:
+                        historico_texto = "\n" + "\n".join(linhas_publicas[-8:])
 
         MAPA_ID_AREAS = {v: k.capitalize() for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items()}
         NOMES_EXIBICAO = {
@@ -187,9 +199,11 @@ class CommandService:
         nome_area_origem = NOMES_EXIBICAO.get(MAPA_ID_AREAS.get(current_account_id, "Diretoria"), "Diretoria")
         nome_area_destino = NOMES_EXIBICAO.get(target_area.capitalize(), target_area.capitalize())
 
-        conteudo_nota = f"🔄 [Atendimento Transferido] - Conversa vinda de {nome_area_origem} e transferida para {nome_area_destino}."
+        conteudo_nota = f"🔄 [Atendimento Transferido] - Conversa transferida de {nome_area_origem} para {nome_area_destino}."
+        if notas_privadas_texto:
+            conteudo_nota += f"\n\n🔒 ⭐ **NOTAS PRIVADAS DA EQUIPE ANTERIOR ({nome_area_origem}):**\n⚠️ *Atenção equipe {nome_area_destino}, verifique as observações internas registradas abaixo:*{notas_privadas_texto}"
         if historico_texto:
-            conteudo_nota += f"\n\n📋 **Histórico Recente:**{historico_texto}"
+            conteudo_nota += f"\n\n📋 **Histórico Recente de Mensagens:**{historico_texto}"
 
         await chatwoot_service._request(
             method="POST",
