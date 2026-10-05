@@ -60,27 +60,28 @@ class MessagingService:
 
         # Se for mensagem pública, manter conversa aberta e travar o Typebot na Conta 1
         if not is_private:
-            await lifecycle_service.garantir_conversa_aberta(
-                conversation_id=conversation_id,
-                account_id=account_id,
-                agent_id=agent_id,
-                agent_email=user_email
-            )
+            await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
+            await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
 
             try:
                 conv_info = await chatwoot_service._request("GET", f"conversations/{conversation_id}", account_id=account_id)
-                phone_dest = None
-                if conv_info:
-                    c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else conv_info
-                    phone_dest = extract_phone_from_conversation(c_dict)
-                    if not phone_dest:
-                        c_id = (c_dict.get("meta", {}).get("sender", {}).get("id") or 
-                                c_dict.get("contact_inbox", {}).get("contact_id") or 
-                                c_dict.get("contact", {}).get("id"))
-                        if c_id:
-                            c_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=account_id)
-                            if c_info:
-                                phone_dest = extract_phone_from_contact_info(c_info)
+                c_dict = conv_info.get("payload") if isinstance(conv_info, dict) and "payload" in conv_info else (conv_info if isinstance(conv_info, dict) else {})
+                
+                # Se a conversa não tiver atendente atribuído, atribui ao operador que está respondendo
+                curr_assignee = (c_dict.get("meta", {}).get("assignee", {}).get("id") or 
+                                 c_dict.get("assignee_id"))
+                if not curr_assignee and agent_id:
+                    await chatwoot_service.assign_to_agent_id(conversation_id, agent_id, account_id=account_id)
+
+                phone_dest = extract_phone_from_conversation(c_dict)
+                if not phone_dest:
+                    c_id = (c_dict.get("meta", {}).get("sender", {}).get("id") or 
+                            c_dict.get("contact_inbox", {}).get("contact_id") or 
+                            c_dict.get("contact", {}).get("id"))
+                    if c_id:
+                        c_info = await chatwoot_service._request("GET", f"contacts/{c_id}", account_id=account_id)
+                        if c_info:
+                            phone_dest = extract_phone_from_contact_info(c_info)
 
                 if phone_dest:
                     agent_id_conta1 = await chatwoot_service.get_agent_by_email(

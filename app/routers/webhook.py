@@ -69,12 +69,21 @@ async def processar_evento_chatwoot(payload: dict):
                 if conversation_id and account_id:
                     sender = payload.get("sender") or {}
                     sender_id = sender.get("id")
+                    sender_email = (sender.get("email") or "").strip().lower()
+                    sender_name = (sender.get("name") or "").strip().lower()
                     is_user = sender.get("type") in ("user", "User") if isinstance(sender, dict) else False
-                    await lifecycle_service.garantir_conversa_aberta(
-                        conversation_id=conversation_id,
-                        account_id=account_id,
-                        agent_id=sender_id if is_user else None
-                    )
+                    is_service_bot = (sender_id == 12 or sender_email == "tecnologia@janiopontes.com.br" or "sistema saas" in sender_name)
+
+                    if is_service_bot:
+                        # Mensagem originada do SaaS via API de serviço: apenas garante status open e etiquetas de controle sem alterar atribuição
+                        await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
+                        await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
+                    else:
+                        await lifecycle_service.garantir_conversa_aberta(
+                            conversation_id=conversation_id,
+                            account_id=account_id,
+                            agent_id=sender_id if is_user else None
+                        )
 
         # Mensagens recebidas de clientes (incoming)
         elif message_type == "incoming":
