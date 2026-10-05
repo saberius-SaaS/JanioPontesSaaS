@@ -231,6 +231,7 @@ async def atribuir_agente_conversa(account_id: int, conversation_id: int, payloa
 
     sucesso = await chatwoot_service.assign_to_agent_id(conversation_id, payload.agent_id, account_id=account_id)
     if sucesso:
+        _CONVERSAS_CACHE.clear()
         return {"status": "success", "agent_id": payload.agent_id}
     raise HTTPException(status_code=500, detail="Falha ao reatribuir agente no Chatwoot")
 
@@ -322,6 +323,7 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
                     agent_id=agent_id_conta1,
                     agent_email=user_email
                 )
+        _CONVERSAS_CACHE.clear()
         return {"status": "success", "new_status": payload.status}
         
     raise HTTPException(status_code=500, detail="Falha ao alterar status da conversa no Chatwoot")

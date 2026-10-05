@@ -593,18 +593,26 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         },
 
         async handleToggleResolve() {
-            if (!CA.state.activeConversation) return;
-            const newStatus = CA.state.activeConversation.status === 'resolved' ? 'open' : 'resolved';
+            if (!CA.state.activeConversation || this._isTogglingResolve) return;
+            this._isTogglingResolve = true;
+
+            const btn = document.getElementById('btn-toggle-resolve');
+            if (btn) btn.disabled = true;
+
+            const conv = CA.state.activeConversation;
+            const newStatus = conv.status === 'resolved' ? 'open' : 'resolved';
+            const accId = conv.account_id;
+            const convId = conv.id;
 
             try {
-                const data = await CA.api.toggleStatus(CA.state.activeConversation.account_id, CA.state.activeConversation.id, newStatus);
-                if (data.status === 'success') {
-                    CA.state.activeConversation.status = newStatus;
+                const data = await CA.api.toggleStatus(accId, convId, newStatus);
+                if (data && data.status === 'success') {
                     if (newStatus === 'resolved') {
                         // Fecha automaticamente a visualização do chat e retorna à grade do Painel
                         CA.conversations.showDashboardView();
                     } else {
-                        CA.conversations.selectConversation(CA.state.activeConversation);
+                        conv.status = newStatus;
+                        CA.conversations.selectConversation(conv);
                     }
                     await CA.conversations.loadConversations();
                     if (typeof showToast === 'function') {
@@ -614,9 +622,19 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             newStatus === 'resolved' ? 'success' : 'info'
                         );
                     }
+                } else {
+                    if (typeof showToast === 'function') {
+                        showToast('Erro ao alterar status', data?.detail || 'Não foi possível alterar o status do atendimento.', 'error');
+                    }
                 }
             } catch (err) {
                 console.error('Erro ao alterar status:', err);
+                if (typeof showToast === 'function') {
+                    showToast('Erro de Conexão', 'Não foi possível alterar o status do atendimento. Tente novamente.', 'error');
+                }
+            } finally {
+                this._isTogglingResolve = false;
+                if (btn) btn.disabled = false;
             }
         },
 

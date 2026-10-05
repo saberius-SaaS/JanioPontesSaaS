@@ -376,6 +376,83 @@ def test_alterar_status_conversa_encerrar_envia_mensagem_padrao(
     assert mock_sync.called
 
 
+def test_chatwoot_service_toggle_conversation_status_formatos():
+    """Valida o parser de respostas do Chatwoot ao alternar status com formatos reais da API."""
+    import asyncio
+    from app.core.chatwoot_service import chatwoot_service
+
+    # Formato real da API Chatwoot v1: {"payload": {"success": true, "current_status": "resolved"}}
+    with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req:
+        mock_req.return_value = {"payload": {"success": True, "current_status": "resolved", "conversation_id": 99}}
+        res = asyncio.run(chatwoot_service.toggle_conversation_status(99, "resolved", account_id=2))
+        assert res is True
+
+    # Formato direto com current_status
+    with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req:
+        mock_req.return_value = {"success": True, "current_status": "open"}
+        res = asyncio.run(chatwoot_service.toggle_conversation_status(99, "open", account_id=2))
+        assert res is True
+
+    # Formato com erro retornado pelo Chatwoot
+    with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req:
+        mock_req.return_value = {"error": "Conversa já finalizada"}
+        res = asyncio.run(chatwoot_service.toggle_conversation_status(99, "resolved", account_id=2))
+        assert res is False
+
+    # Falha de conexão / None
+    with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req:
+        mock_req.return_value = None
+        res = asyncio.run(chatwoot_service.toggle_conversation_status(99, "resolved", account_id=2))
+        assert res is False
+
+
+@patch("app.routers.central_atendimento.conversations._obter_usuario_atual")
+@patch("app.routers.central_atendimento.conversations._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock)
+@patch("app.services.central_atendimento.lifecycle.lifecycle_service.sincronizar_encerramento_conta_principal", new_callable=AsyncMock)
+def test_alterar_status_conversa_com_resposta_real_chatwoot(
+    mock_sync,
+    mock_labels,
+    mock_req,
+    mock_send_msg,
+    mock_get_agent,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que a rota /status processa com sucesso o payload real do Chatwoot (sem mockar toggle_conversation_status)."""
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente Silva", email="silva@empresa.com", nivel="ADMIN", ativo=True)
+    mock_get_agent.return_value = 42
+    mock_send_msg.return_value = {"id": 1001, "content": "Seu atendimento foi concluído!"}
+    mock_labels.return_value = True
+    mock_sync.return_value = True
+
+    # Simula retorno real do Chatwoot no endpoint toggle_status
+    async def fake_request(method, endpoint, data=None, account_id=None):
+        if "toggle_status" in endpoint:
+            return {"payload": {"success": True, "current_status": "resolved", "conversation_id": 88}}
+        if "conversations/88" in endpoint:
+            return {"id": 88, "meta": {"sender": {"phone_number": "+5534988887777"}}}
+        return {"status": "success"}
+
+    mock_req.side_effect = fake_request
+
+    payload = {
+        "status": "resolved",
+        "enviar_mensagem_encerramento": True
+    }
+
+    response = client.post("/api/central/conversas/2/88/status", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["new_status"] == "resolved"
+
+
+
 
 
 

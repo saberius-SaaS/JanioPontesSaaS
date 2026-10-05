@@ -950,9 +950,17 @@ class ChatwootService:
     async def toggle_conversation_status(self, conversation_id: int, status: str = "open", account_id: Optional[int] = None) -> bool:
         """
         Altera o status da conversa (ex: para 'open' ou 'resolved').
+        O Chatwoot retorna {"payload": {"success": true, "current_status": "resolved"}} ou {"current_status": ...}.
         """
         result = await self._request("POST", f"conversations/{conversation_id}/toggle_status", {"status": status}, account_id=account_id)
-        return bool(result and "status" in result)
+        if not result:
+            return False
+        if isinstance(result, dict):
+            if "error" in result or "errors" in result:
+                logger.error(f"Erro do Chatwoot ao alternar status da conversa {conversation_id}: {result}")
+                return False
+            return True
+        return bool(result)
 
     async def assign_to_default_agent(self, conversation_id: int, agent_email: Optional[str] = None, account_id: Optional[int] = None) -> bool:
         """
