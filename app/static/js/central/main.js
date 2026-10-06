@@ -177,6 +177,17 @@ document.addEventListener('DOMContentLoaded', () => {
             messageInput.addEventListener('input', () => {
                 if (CA.chat) CA.chat.expandQuickRepliesInInput();
             });
+
+            messageInput.addEventListener('focus', () => {
+                if (window.innerWidth < 1024) {
+                    setTimeout(() => {
+                        const composer = document.getElementById('chat-composer-container');
+                        if (composer) composer.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                        const messagesContainer = document.getElementById('chat-messages-container');
+                        if (messagesContainer) messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                    }, 250);
+                }
+            });
         }
 
         // Resolução / Reabertura de conversa
