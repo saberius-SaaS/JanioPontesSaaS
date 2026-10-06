@@ -83,3 +83,43 @@ def test_outbound_service_fluxo_completo_sucesso(db):
             agent_email="teste@janiopontes.com.br"
         )
         mock_send.assert_called_once()
+
+
+def test_send_template_notification_signature_compatibility():
+    from app.core.chatwoot_service import chatwoot_service
+
+    with patch.object(chatwoot_service, "send_template_via_meta", new_callable=AsyncMock) as mock_meta, \
+         patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+         patch.object(chatwoot_service, "assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch.object(chatwoot_service, "add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        mock_meta.return_value = True
+        mock_req.return_value = {"id": 123}
+        mock_assign.return_value = True
+        mock_labels.return_value = True
+
+        res = asyncio.run(chatwoot_service.send_template_notification(
+            name="Cliente Teste",
+            email="contato@teste.com",
+            template_name="primeiro_contato",
+            phone_number="+5534999991234",
+            template_params=["Param1"],
+            agent_id=12,
+            agent_email="atendente@janiopontes.com.br",
+            agent_name="Atendente",
+            account_id=5,
+            inbox_id=16,
+            contact_id=100,
+            conversation_id=200
+        ))
+
+        assert res is True
+        mock_meta.assert_called_once_with(
+            phone_number="+5534999991234",
+            template_name="primeiro_contato",
+            language="pt_BR",
+            body_params=["Param1"],
+            button_params=None,
+            inbox_id=16,
+            account_id=5
+        )

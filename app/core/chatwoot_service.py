@@ -769,6 +769,7 @@ class ChatwootService:
         phone_number: Optional[str] = None, 
         template_params: list = None, 
         button_params: list = None, 
+        agent_id: Optional[int] = None,
         agent_email: Optional[str] = None,
         agent_name: Optional[str] = None,
         account_id: Optional[int] = None,
@@ -784,9 +785,8 @@ class ChatwootService:
         target_account = account_id or self.account_id
         target_inbox = inbox_id or settings.CHATWOOT_INBOX_ID
 
-        # Tentar obter agent_id pelo email do remetente
-        agent_id = None
-        if agent_email:
+        # Tentar obter agent_id pelo email do remetente caso não tenha sido informado diretamente
+        if not agent_id and agent_email:
             agent_id = await self.get_agent_by_email(agent_email, account_id=target_account)
 
         sender_display_name = agent_name or (agent_email.split("@")[0].title() if agent_email else "Atendente")

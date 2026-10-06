@@ -131,7 +131,9 @@ class OutboundService:
             agent_email=user_email,
             agent_name=user_nome,
             account_id=target_account,
-            inbox_id=target_inbox
+            inbox_id=target_inbox,
+            contact_id=contact_id,
+            conversation_id=conversation_id
         )
 
         if not enviado:
