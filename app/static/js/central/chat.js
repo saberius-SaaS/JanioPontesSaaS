@@ -666,7 +666,17 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         renderClientRaioX(data, currentPhone) {
             const raioxContainer = document.getElementById('client-raiox-container');
+            const raioxBackdrop = document.getElementById('mobile-raiox-backdrop');
             if (!raioxContainer) return;
+
+            const mobileHeaderHtml = `
+                <div class="lg:hidden flex items-center justify-between pb-2 mb-2 border-b border-amber-200/50">
+                    <span class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                        <span>📋</span> Ficha / Raio-X do Cliente
+                    </span>
+                    <button id="btn-close-raiox-mobile" type="button" class="text-slate-400 hover:text-slate-700 p-1 font-bold text-lg">&times;</button>
+                </div>
+            `;
 
             if (!data || data.status === 'not_found' || (!data.cliente && !data.contato)) {
                 const availableClients = data.clientes_disponiveis || [];
@@ -676,6 +686,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 });
 
                 raioxContainer.innerHTML = `
+                    ${mobileHeaderHtml}
                     <div class="space-y-4 text-xs">
                         <div class="raiox-card rounded-2xl p-4 text-center shadow-xs">
                             <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-50 border border-amber-200/50 text-amber-500 flex items-center justify-center mx-auto mb-2 text-lg font-bold">⚠️</div>
@@ -691,6 +702,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         </div>
                     </div>
                 `;
+
+                const btnClose = document.getElementById('btn-close-raiox-mobile');
+                if (btnClose) {
+                    btnClose.addEventListener('click', () => {
+                        raioxContainer.classList.add('hidden');
+                        raioxContainer.classList.remove('flex');
+                        if (raioxBackdrop) raioxBackdrop.classList.add('hidden');
+                    });
+                }
 
                 const btnQuickCreate = document.getElementById('btn-quick-create-contact');
                 if (btnQuickCreate) {
@@ -710,7 +730,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const ct = data.contato;
             const c = data.cliente;
 
-            let html = '<div class="space-y-4 text-xs">';
+            let html = `${mobileHeaderHtml}<div class="space-y-4 text-xs">`;
 
             if (ct) {
                 const tipoBadges = {
@@ -810,6 +830,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             html += '</div>';
             raioxContainer.innerHTML = html;
+
+            const btnCloseMobile = document.getElementById('btn-close-raiox-mobile');
+            if (btnCloseMobile) {
+                btnCloseMobile.addEventListener('click', () => {
+                    raioxContainer.classList.add('hidden');
+                    raioxContainer.classList.remove('flex');
+                    if (raioxBackdrop) raioxBackdrop.classList.add('hidden');
+                });
+            }
 
             const btnEditCurrentCt = document.getElementById('btn-edit-current-contact');
             if (btnEditCurrentCt && ct && CA.modals) {

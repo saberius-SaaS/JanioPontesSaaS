@@ -337,5 +337,80 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btnMinimizeChat && CA.conversations) {
             btnMinimizeChat.addEventListener('click', () => CA.conversations.showDashboardView());
         }
+
+        // Mobile: Botão Voltar (do chat para a lista de conversas)
+        const btnMobileBack = document.getElementById('btn-mobile-back');
+        if (btnMobileBack && CA.conversations) {
+            btnMobileBack.addEventListener('click', () => CA.conversations.showDashboardView());
+        }
+
+        // Mobile: Toggle Drawer do Raio-X
+        const btnToggleRaioxMobile = document.getElementById('btn-toggle-raiox-mobile');
+        const clientRaioxContainer = document.getElementById('client-raiox-container');
+        const mobileRaioxBackdrop = document.getElementById('mobile-raiox-backdrop');
+
+        if (btnToggleRaioxMobile && clientRaioxContainer) {
+            btnToggleRaioxMobile.addEventListener('click', () => {
+                const isHidden = clientRaioxContainer.classList.contains('hidden');
+                if (isHidden) {
+                    clientRaioxContainer.classList.remove('hidden');
+                    clientRaioxContainer.classList.add('flex');
+                    if (mobileRaioxBackdrop) mobileRaioxBackdrop.classList.remove('hidden');
+                } else {
+                    clientRaioxContainer.classList.add('hidden');
+                    clientRaioxContainer.classList.remove('flex');
+                    if (mobileRaioxBackdrop) mobileRaioxBackdrop.classList.add('hidden');
+                }
+            });
+        }
+
+        if (mobileRaioxBackdrop && clientRaioxContainer) {
+            mobileRaioxBackdrop.addEventListener('click', () => {
+                clientRaioxContainer.classList.add('hidden');
+                clientRaioxContainer.classList.remove('flex');
+                mobileRaioxBackdrop.classList.add('hidden');
+            });
+        }
+
+        // Handler de redimensionamento de janela (Breakpoint lg = 1024px)
+        window.addEventListener('resize', () => {
+            const sidebarLeft = document.getElementById('central-sidebar-left');
+            const panelCenter = document.getElementById('central-panel-center');
+            const raioxContainer = document.getElementById('client-raiox-container');
+            const raioxBackdrop = document.getElementById('mobile-raiox-backdrop');
+
+            if (window.innerWidth >= 1024) {
+                if (sidebarLeft) sidebarLeft.classList.remove('hidden');
+                if (panelCenter) {
+                    panelCenter.classList.remove('hidden');
+                    panelCenter.classList.add('flex');
+                }
+                if (raioxContainer) {
+                    raioxContainer.classList.remove('hidden');
+                    raioxContainer.classList.add('flex');
+                }
+                if (raioxBackdrop) raioxBackdrop.classList.add('hidden');
+            } else {
+                if (CA.state.activeConversation) {
+                    if (sidebarLeft) sidebarLeft.classList.add('hidden');
+                    if (panelCenter) {
+                        panelCenter.classList.remove('hidden');
+                        panelCenter.classList.add('flex');
+                    }
+                } else {
+                    if (sidebarLeft) sidebarLeft.classList.remove('hidden');
+                    if (panelCenter) {
+                        panelCenter.classList.add('hidden');
+                        panelCenter.classList.remove('flex');
+                    }
+                }
+                if (raioxContainer && !raioxBackdrop?.classList.contains('hidden')) {
+                    // Mantém aberto se o backdrop estiver ativo
+                } else if (raioxContainer) {
+                    raioxContainer.classList.add('hidden');
+                    raioxContainer.classList.remove('flex');
+                }
+            }
+        });
     }
 });

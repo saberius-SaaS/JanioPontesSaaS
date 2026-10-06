@@ -12,12 +12,32 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             CA.state.isDashboardView = true;
             CA.state.activeConversation = null;
 
+            const sidebarLeft = document.getElementById('central-sidebar-left');
+            const panelCenter = document.getElementById('central-panel-center');
             const dashboardContainer = document.getElementById('chat-dashboard-container');
             const activeHeader = document.getElementById('chat-active-header');
             const messagesContainer = document.getElementById('chat-messages-container');
             const composerContainer = document.getElementById('chat-composer-container');
             const convListContainer = document.getElementById('conversations-list-container');
             const raioxContainer = document.getElementById('client-raiox-container');
+            const raioxBackdrop = document.getElementById('mobile-raiox-backdrop');
+
+            if (sidebarLeft) sidebarLeft.classList.remove('hidden');
+            if (panelCenter) {
+                if (window.innerWidth < 1024) {
+                    panelCenter.classList.add('hidden');
+                    panelCenter.classList.remove('flex');
+                } else {
+                    panelCenter.classList.remove('hidden');
+                    panelCenter.classList.add('flex');
+                }
+            }
+
+            if (raioxContainer && window.innerWidth < 1024) {
+                raioxContainer.classList.add('hidden');
+                raioxContainer.classList.remove('flex');
+            }
+            if (raioxBackdrop) raioxBackdrop.classList.add('hidden');
 
             if (dashboardContainer) dashboardContainer.classList.remove('hidden');
             if (activeHeader) {
@@ -35,6 +55,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             if (raioxContainer) {
                 raioxContainer.innerHTML = `
+                    <div class="lg:hidden flex items-center justify-between pb-3 mb-2 border-b border-amber-200/50">
+                        <span class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                            <span>📋</span> Ficha / Raio-X do Cliente
+                        </span>
+                        <button id="btn-close-raiox-mobile" type="button" class="text-slate-400 hover:text-slate-700 p-1 font-bold text-lg">&times;</button>
+                    </div>
                     <div class="flex flex-col items-center justify-center h-full text-center text-amber-600/50 text-xs p-4">
                         <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-50 border border-amber-200/60 text-amber-400 flex items-center justify-center mx-auto mb-3 shadow-sm text-xl font-bold">
                             📊
@@ -43,6 +69,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         <p class="text-[11px] text-amber-600/50">Selecione um atendimento na grade central ou na lista à esquerda para carregar a Ficha do Cliente.</p>
                     </div>
                 `;
+                const btnClose = document.getElementById('btn-close-raiox-mobile');
+                if (btnClose) {
+                    btnClose.addEventListener('click', () => {
+                        raioxContainer.classList.add('hidden');
+                        raioxContainer.classList.remove('flex');
+                        if (raioxBackdrop) raioxBackdrop.classList.add('hidden');
+                    });
+                }
             }
 
             this.renderDashboardGrid(CA.state.currentConversationsList || []);
@@ -50,10 +84,20 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         showChatView() {
             CA.state.isDashboardView = false;
+            const sidebarLeft = document.getElementById('central-sidebar-left');
+            const panelCenter = document.getElementById('central-panel-center');
             const dashboardContainer = document.getElementById('chat-dashboard-container');
             const activeHeader = document.getElementById('chat-active-header');
             const messagesContainer = document.getElementById('chat-messages-container');
             const composerContainer = document.getElementById('chat-composer-container');
+
+            if (sidebarLeft && window.innerWidth < 1024) {
+                sidebarLeft.classList.add('hidden');
+            }
+            if (panelCenter) {
+                panelCenter.classList.remove('hidden');
+                panelCenter.classList.add('flex');
+            }
 
             if (dashboardContainer) dashboardContainer.classList.add('hidden');
             if (activeHeader) {
