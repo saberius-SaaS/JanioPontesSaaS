@@ -329,14 +329,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                     if (isOutgoing) {
                         const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
-                        const isFailed = (m.status === 'failed');
                         const contentAttrs = m.content_attributes || {};
+                        const isTemplateLog = (m.content && m.content.includes('[WhatsApp Enviado]')) || contentAttrs.is_template_log || m.message_type === 3;
+                        const isFailed = (m.status === 'failed') && !isTemplateLog;
                         const extError = String(contentAttrs.external_error || '');
                         const is24hError = isFailed && (extError.includes('131047') || extError.toLowerCase().includes('re-engagement'));
 
                         let bubbleBg = isFailed
                             ? 'bg-rose-700 border border-rose-500 text-white shadow-md shadow-rose-900/20'
-                            : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/10';
+                            : (isTemplateLog ? 'bg-gradient-to-br from-teal-700 to-emerald-700 text-white border border-teal-500/80 shadow-md shadow-teal-900/10' : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/10');
 
                         let statusBadge = isFailed
                             ? `
@@ -348,13 +349,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                 </div>
                                 ${is24hError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-clipboard-list text-amber-300"></i> Dispare um Template Meta para retomar o contato</div>' : ''}
                             `
-                            : `<div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>`;
+                            : `<div class="text-[9px] ${isTemplateLog ? 'text-teal-200/80' : 'text-emerald-100/80'} text-right mt-1 font-mono">${createdTime}</div>`;
 
                         html += `
                             <div class="flex justify-end my-1.5">
                                 <div class="max-w-sm ${bubbleBg} rounded-2xl rounded-tr-none px-4 py-2.5 text-xs">
-                                    <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
-                                        <span>👤 ${CA.escapeHtml(senderName)}</span>
+                                    <div class="text-[10px] font-bold ${isTemplateLog ? 'text-teal-100' : 'text-emerald-100'} mb-0.5 text-right flex items-center justify-end gap-1">
+                                        <span>${isTemplateLog ? '✨ Template Oficial WhatsApp' : `👤 ${CA.escapeHtml(senderName)}`}</span>
                                     </div>
                                     ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                     ${attHtml}

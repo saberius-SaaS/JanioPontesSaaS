@@ -93,3 +93,112 @@ def _validar_permissao_conta(user: Optional[Usuario], account_id: int, db: Sessi
             status_code=403,
             detail="Acesso negado: Você não possui permissão para visualizar ou interagir com esta pasta/departamento."
         )
+
+
+def _parse_timestamp(val) -> int:
+    """Converte com segurança diferentes formatos de data/timestamp (Unix seg/ms, ISO-8601, string) para Unix timestamp inteiro em segundos."""
+    if not val:
+        return 0
+    if isinstance(val, (int, float)):
+        ts = int(val)
+        if ts > 100_000_000_000:
+            return ts // 1000
+        return ts
+    if isinstance(val, str):
+        val = val.strip()
+        if val.isdigit():
+            ts = int(val)
+            if ts > 100_000_000_000:
+                return ts // 1000
+            return ts
+        try:
+            from datetime import datetime
+            dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
+            return int(dt.timestamp())
+        except Exception:
+            return 0
+    return 0
+
+
+def _calcular_can_reply_conversa(conv_dict: Optional[dict] = None, messages: Optional[list] = None) -> bool:
+    """
+    Calcula se a janela de 24 horas da Meta para WhatsApp está aberta de forma determinística e unificada.
+    
+    Regras:
+    1. Localiza a mensagem INCOMING mais recente (enviada pelo cliente).
+    2. Se não houver mensagem do cliente, verifica se há falhas de envio da Meta ou se o Chatwoot indicou can_reply=False.
+    3. Se houver mensagem incoming, verifica se está dentro do prazo de 24 horas (86400s).
+    4. Verifica se alguma mensagem OUTGOING enviada DEPOIS da última resposta do cliente falhou por erro
+       de re-engagement da Meta (131047 / "failed"). Falhas anteriores à resposta do cliente são ignoradas.
+    5. Notas privadas e logs de templates são ignorados na verificação de falha de envio.
+    """
+    import time
+    conv_dict = conv_dict or {}
+    msg_list = messages
+    if msg_list is None:
+        msg_list = conv_dict.get("messages") or []
+        if not msg_list and conv_dict.get("last_non_activity_message"):
+            msg_list = [conv_dict.get("last_non_activity_message")]
+
+    now_ts = int(time.time())
+
+    # Se não tiver mensagens disponíveis para inspecionar, respeita conv_dict.get("can_reply", True)
+    if not msg_list:
+        if conv_dict.get("can_reply") is False:
+            return False
+        return conv_dict.get("can_reply", True)
+
+    last_incoming_ts = 0
+    last_incoming_idx = -1
+
+    for idx, msg in enumerate(msg_list):
+        if not isinstance(msg, dict):
+            continue
+        m_type = msg.get("message_type")
+        # 0 = incoming, "incoming"
+        if m_type == 0 or m_type == "incoming":
+            ts = _parse_timestamp(msg.get("created_at"))
+            if ts >= last_incoming_ts:
+                last_incoming_ts = ts
+                last_incoming_idx = idx
+
+    # Se nenhuma mensagem do cliente foi encontrada
+    if last_incoming_idx == -1:
+        # Verifica se há mensagem outgoing com falha de entrega Meta
+        for msg in msg_list:
+            if not isinstance(msg, dict):
+                continue
+            m_type = msg.get("message_type")
+            m_status = str(msg.get("status") or "").lower()
+            c_attrs = msg.get("content_attributes") or {}
+            ext_err = str(c_attrs.get("external_error") or "").lower()
+            if m_type == 1 or m_type == "outgoing":
+                if msg.get("private") or c_attrs.get("is_template_log"):
+                    continue
+                if m_status == "failed" or "131047" in ext_err or "re-engagement" in ext_err:
+                    return False
+        if conv_dict.get("can_reply") is False:
+            return False
+        return conv_dict.get("can_reply", False)
+
+    # Verifica se a última mensagem recebida do cliente expirou (mais de 24h)
+    if last_incoming_ts > 0 and (now_ts - last_incoming_ts) > 86400:
+        return False
+
+    # Verifica se POSTERIORMENTE a essa última mensagem do cliente houve falha na entrega da Meta
+    for msg in msg_list[last_incoming_idx + 1:]:
+        if not isinstance(msg, dict):
+            continue
+        m_type = msg.get("message_type")
+        m_status = str(msg.get("status") or "").lower()
+        c_attrs = msg.get("content_attributes") or {}
+        ext_err = str(c_attrs.get("external_error") or "").lower()
+
+        # Apenas mensagens públicas enviadas pela empresa
+        if m_type == 1 or m_type == "outgoing":
+            if msg.get("private") or c_attrs.get("is_template_log"):
+                continue
+            if m_status == "failed" or "131047" in ext_err or "re-engagement" in ext_err:
+                return False
+
+    return True

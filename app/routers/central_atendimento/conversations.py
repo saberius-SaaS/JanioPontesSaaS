@@ -14,7 +14,13 @@ from app.services.central_atendimento.lifecycle import lifecycle_service
 from app.services.central_atendimento.command_service import command_service
 import time
 from .schemas import StatusRequest, TransferirRequest, AtribuirAgenteRequest
-from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario, _validar_permissao_conta, MAPA_NOMES_AREAS
+from .helpers import (
+    _obter_usuario_atual,
+    _obter_contas_permitidas_usuario,
+    _validar_permissao_conta,
+    MAPA_NOMES_AREAS,
+    _calcular_can_reply_conversa
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -132,14 +138,8 @@ async def listar_conversas(
                     if last_m:
                         last_msg_content = last_m.get("content") or ""
 
-                    # Validação precisa da Janela 24h Meta
-                    can_reply_val = conv.get("can_reply", True)
-                    if can_reply_val is not False and last_m:
-                        m_status = str(last_m.get("status") or "").lower()
-                        c_attrs = last_m.get("content_attributes") or {}
-                        ext_err = str(c_attrs.get("external_error") or "").lower()
-                        if m_status == "failed" or "131047" in ext_err or "re-engagement" in ext_err:
-                            can_reply_val = False
+                    # Validação precisa e unificada da Janela 24h Meta
+                    can_reply_val = _calcular_can_reply_conversa(conv_dict=conv, messages=messages)
 
                     convs.append({
                         "id": conv.get("id"),

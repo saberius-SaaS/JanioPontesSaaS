@@ -861,9 +861,10 @@ class ChatwootService:
                     post_msg = {
                         "content": preview,
                         "message_type": "outgoing",
-                        "private": False,
+                        "private": True,
                         "content_attributes": {
-                            "sender_name": sender_display_name
+                            "sender_name": sender_display_name,
+                            "is_template_log": True
                         }
                     }
                     if agent_id:
