@@ -1,4 +1,5 @@
 import httpx
+import asyncio
 import logging
 import re
 from typing import Optional, Dict, Any
@@ -219,18 +220,31 @@ class ChatwootService:
             
         acc_id = account_id or self.account_id
         url = f"{self.base_url}/api/v1/accounts/{acc_id}/{endpoint}"
+        timeout_config = httpx.Timeout(connect=5.0, read=15.0, write=10.0, pool=5.0)
         
-        async with httpx.AsyncClient() as client:
-            try:
-                response = await client.request(method, url, headers=self.headers, json=data, timeout=10.0)
-                response.raise_for_status()
-                return response.json()
-            except httpx.HTTPStatusError as e:
-                logger.error(f"Erro HTTP na API do Chatwoot ({url}): {e.response.status_code} - {e.response.text}")
-                return None
-            except Exception as e:
-                logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
-                return None
+        for attempt in range(1, 3):
+            async with httpx.AsyncClient(timeout=timeout_config) as client:
+                try:
+                    response = await client.request(method, url, headers=self.headers, json=data)
+                    response.raise_for_status()
+                    return response.json()
+                except httpx.HTTPStatusError as e:
+                    status_code = e.response.status_code
+                    if status_code in (502, 503, 504, 429) and attempt < 2:
+                        await asyncio.sleep(0.4)
+                        continue
+                    logger.error(f"Erro HTTP na API do Chatwoot ({url}): {status_code} - {e.response.text}")
+                    return None
+                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError, httpx.NetworkError) as e:
+                    if attempt < 2:
+                        await asyncio.sleep(0.4)
+                        continue
+                    logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
+                    return None
+                except Exception as e:
+                    logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
+                    return None
+        return None
 
     async def send_message_with_attachments(
         self,
@@ -243,7 +257,8 @@ class ChatwootService:
         files: Optional[list] = None
     ) -> Optional[Dict[str, Any]]:
         """
-        Envia mensagem pública ou privada para a conversa no Chatwoot com suporte a uploads de anexos/imagens.
+        Envia mensagem pública ou privada para a conversa no Chatwoot com suporte a uploads de anexos/imagens,
+        incluindo retry automático contra oscilações e quedas temporárias de rede.
         """
         if not self.api_token:
             logger.warning("Chatwoot API Token não configurado. Ignorando chamada.")
@@ -267,36 +282,63 @@ class ChatwootService:
         if sender_name:
             form_data["content_attributes[sender_name]"] = sender_name
 
-        files_payload = []
-        if files:
-            for item in files:
-                # item é tupla: (filename, bytes_content, content_type)
-                files_payload.append(("attachments[]", item))
+        has_files = bool(files)
+        timeout_config = httpx.Timeout(
+            connect=5.0,
+            read=30.0 if has_files else 15.0,
+            write=20.0 if has_files else 10.0,
+            pool=5.0
+        )
 
-        async with httpx.AsyncClient() as client:
-            try:
-                if files_payload:
-                    response = await client.post(url, headers=headers, data=form_data, files=files_payload, timeout=30.0)
-                else:
-                    headers["Content-Type"] = "application/json"
-                    json_data = {
-                        "content": content or "",
-                        "message_type": "outgoing",
-                        "private": is_private,
-                        "content_attributes": {"sender_name": sender_name} if sender_name else {}
-                    }
-                    if agent_id:
-                        json_data["user_id"] = agent_id
-                    response = await client.post(url, headers=headers, json=json_data, timeout=15.0)
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            files_payload = []
+            if files:
+                for item in files:
+                    # item é tupla: (filename, bytes_content, content_type)
+                    files_payload.append(("attachments[]", item))
 
-                response.raise_for_status()
-                return response.json()
-            except httpx.HTTPStatusError as e:
-                logger.error(f"Erro HTTP na API do Chatwoot ao enviar anexo/mensagem ({url}): {e.response.status_code} - {e.response.text}")
-                return None
-            except Exception as e:
-                logger.error(f"Erro na API do Chatwoot ao enviar anexo/mensagem ({url}): {str(e)}")
-                return None
+            async with httpx.AsyncClient(timeout=timeout_config) as client:
+                try:
+                    if files_payload:
+                        response = await client.post(url, headers=headers, data=form_data, files=files_payload)
+                    else:
+                        json_headers = dict(headers)
+                        json_headers["Content-Type"] = "application/json"
+                        json_data = {
+                            "content": content or "",
+                            "message_type": "outgoing",
+                            "private": is_private,
+                            "content_attributes": {"sender_name": sender_name} if sender_name else {}
+                        }
+                        if agent_id:
+                            json_data["user_id"] = agent_id
+                        response = await client.post(url, headers=json_headers, json=json_data)
+
+                    response.raise_for_status()
+                    return response.json()
+                except httpx.HTTPStatusError as e:
+                    status_code = e.response.status_code
+                    if status_code in (502, 503, 504, 429) and attempt < max_attempts:
+                        delay = 0.5 * attempt
+                        logger.warning(f"[CHATWOOT RETRY] Tentativa {attempt}/{max_attempts} falhou com HTTP {status_code} ({url}). Retentando em {delay}s...")
+                        await asyncio.sleep(delay)
+                        continue
+                    logger.error(f"Erro HTTP na API do Chatwoot ao enviar anexo/mensagem ({url}): {status_code} - {e.response.text}")
+                    return None
+                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.WriteTimeout, httpx.PoolTimeout, httpx.RemoteProtocolError, httpx.NetworkError) as e:
+                    if attempt < max_attempts:
+                        delay = 0.5 * attempt
+                        logger.warning(f"[CHATWOOT RETRY] Tentativa {attempt}/{max_attempts} falhou por oscilação de rede ({str(e)}). Retentando em {delay}s...")
+                        await asyncio.sleep(delay)
+                        continue
+                    logger.error(f"Erro de rede persistente na API do Chatwoot após {max_attempts} tentativas ({url}): {str(e)}")
+                    return None
+                except Exception as e:
+                    logger.error(f"Erro inesperado na API do Chatwoot ao enviar anexo/mensagem ({url}): {str(e)}")
+                    return None
+
+        return None
 
     async def get_or_create_contact(self, name: str, email: str, phone_number: Optional[str] = None, account_id: Optional[int] = None, inbox_id: Optional[int] = None) -> Optional[int]:
         """

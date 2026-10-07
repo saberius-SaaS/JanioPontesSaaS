@@ -24,29 +24,59 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         },
 
         async sendMessage(accId, convId, content, isPrivate, files = []) {
-            if (files && files.length > 0) {
-                const formData = new FormData();
-                formData.append('content', content || '');
-                formData.append('is_private', isPrivate ? 'true' : 'false');
-                files.forEach(file => {
-                    formData.append('files', file);
-                });
-                const res = await fetch(`/api/central/conversas/${accId}/${convId}/responder`, {
-                    method: 'POST',
-                    body: formData
-                });
-                return await res.json();
-            } else {
-                const res = await fetch(`/api/central/conversas/${accId}/${convId}/responder`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        content: content,
-                        is_private: isPrivate
-                    })
-                });
-                return await res.json();
+            const endpoint = `/api/central/conversas/${accId}/${convId}/responder`;
+            let lastErr = null;
+
+            for (let attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    let res;
+                    if (files && files.length > 0) {
+                        const formData = new FormData();
+                        formData.append('content', content || '');
+                        formData.append('is_private', isPrivate ? 'true' : 'false');
+                        files.forEach(file => {
+                            formData.append('files', file);
+                        });
+                        res = await fetch(endpoint, {
+                            method: 'POST',
+                            body: formData
+                        });
+                    } else {
+                        res = await fetch(endpoint, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                content: content,
+                                is_private: isPrivate
+                            })
+                        });
+                    }
+
+                    const data = await res.json();
+                    if (!res.ok) {
+                        if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < 2) {
+                            await new Promise(r => setTimeout(r, 600));
+                            continue;
+                        }
+                        return {
+                            status: 'error',
+                            detail: data.detail || `Erro no servidor (${res.status})`
+                        };
+                    }
+                    return data;
+                } catch (err) {
+                    lastErr = err;
+                    if (attempt < 2) {
+                        await new Promise(r => setTimeout(r, 600));
+                        continue;
+                    }
+                }
             }
+
+            return {
+                status: 'error',
+                detail: 'Oscilação temporária de rede. Sua mensagem foi preservada para reenvio.'
+            };
         },
 
         async toggleStatus(accId, convId, status) {

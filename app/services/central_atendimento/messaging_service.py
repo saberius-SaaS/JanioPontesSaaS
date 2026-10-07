@@ -56,7 +56,10 @@ class MessagingService:
         )
 
         if not result or not result.get("id"):
-            raise HTTPException(status_code=500, detail="Falha ao enviar mensagem no Chatwoot.")
+            raise HTTPException(
+                status_code=503,
+                detail="Serviço de atendimento temporariamente indisponível. Por favor, tente novamente em instantes."
+            )
 
         # Se for mensagem pública, manter conversa aberta e travar o Typebot na Conta 1
         if not is_private:

@@ -407,9 +407,10 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         async handleSendMessage(e) {
             if (e) e.preventDefault();
-            if (!CA.state.activeConversation) return;
+            if (!CA.state.activeConversation || this._isSending) return;
 
             const messageInput = document.getElementById('chat-message-input');
+            const btnSendMessage = document.getElementById('btn-send-message');
             const activeAssigneeBadge = document.getElementById('active-assignee-badge');
             if (!messageInput) return;
 
@@ -419,6 +420,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const wasPrivateNote = CA.state.isPrivateNote;
 
             if (!content && filesToSend.length === 0) return;
+
+            this._isSending = true;
+            if (btnSendMessage) {
+                btnSendMessage.disabled = true;
+                btnSendMessage.classList.add('opacity-70', 'cursor-wait');
+                btnSendMessage.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sm"></i>';
+            }
 
             // Limpa o campo de texto e arquivos imediatamente (Optimistic UI)
             messageInput.value = '';
@@ -447,7 +455,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     filesToSend
                 );
 
-                if (data.status === 'success') {
+                if (data && data.status === 'success') {
                     if (isTransferShortcut) {
                         if (typeof showToast === 'function') {
                             showToast('Transferência Solicitada', 'Atendimento transferido para o novo setor.', 'success');
@@ -455,27 +463,40 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         CA.conversations.showDashboardView();
                         await CA.conversations.loadConversations();
                     } else {
-                        this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
+                        await this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
                     }
                 } else {
-                    // Restaura o texto e o modo caso haja erro na requisição
+                    // Restaura o texto, anexos e o modo caso haja erro na requisição
                     messageInput.value = content;
+                    if (filesToSend && filesToSend.length > 0) {
+                        this.addFiles(filesToSend);
+                    }
                     if (wasPrivateNote) {
                         this.setComposerMode(true);
                     }
                     if (typeof showToast === 'function') {
-                        showToast('Erro ao enviar', data.detail || 'Falha no servidor', 'error');
+                        showToast('Aviso de Envio', data?.detail || 'Serviço de mensagens indisponível no momento.', 'warning');
                     }
                 }
             } catch (err) {
                 console.error('Erro ao enviar resposta:', err);
-                // Restaura o texto e modo caso haja exceção
+                // Restaura o texto, anexos e modo caso haja exceção
                 messageInput.value = content;
+                if (filesToSend && filesToSend.length > 0) {
+                    this.addFiles(filesToSend);
+                }
                 if (wasPrivateNote) {
                     this.setComposerMode(true);
                 }
                 if (typeof showToast === 'function') {
-                    showToast('Erro de Conexão', 'Não foi possível enviar a mensagem. Verifique a conexão.', 'error');
+                    showToast('Instabilidade de Rede', 'Oscilação temporária de conexão ao enviar a mensagem. Sua mensagem foi mantida intacta.', 'error');
+                }
+            } finally {
+                this._isSending = false;
+                if (btnSendMessage) {
+                    btnSendMessage.disabled = false;
+                    btnSendMessage.classList.remove('opacity-70', 'cursor-wait');
+                    btnSendMessage.innerHTML = '<i class="fa-solid fa-paper-plane text-sm"></i>';
                 }
             }
         },
