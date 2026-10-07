@@ -223,7 +223,7 @@
       <div id="attendant-badge" class="px-2 sm:px-2.5 py-1 bg-white/10 text-emerald-300 text-[11px] sm:text-xs font-semibold rounded-xl border border-white/15 flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0">
         <span>👤</span> <span id="attendant-name-display" class="truncate max-w-[90px] sm:max-w-[120px]">{{ user.nome if user and user.nome else 'Atendente' }}</span>
       </div>
-      <button id="btn-toggle-audio" class="px-2 sm:px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 text-[11px] sm:text-xs font-bold rounded-xl border border-teal-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0" title="Sons da Central">
+      <button id="btn-toggle-audio" onclick="if(window.CentralAtendimento && window.CentralAtendimento.audio) window.CentralAtendimento.audio.toggleAudio()" class="px-2 sm:px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 text-[11px] sm:text-xs font-bold rounded-xl border border-teal-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0 cursor-pointer" title="Sons da Central: Ativados (Clique para silenciar)">
         <span>🔊</span> <span class="hidden sm:inline">Som</span>
       </button>
       <button id="btn-start-new-chat" class="px-2 sm:px-2.5 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-[11px] sm:text-xs font-bold rounded-xl border border-emerald-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0">
@@ -419,20 +419,20 @@
 {% include "central_atendimento/partials/modal_start_chat.html" %}
 
 <!-- CADEIA JS MODULAR DA CENTRAL DE ATENDIMENTO (HTTPS PROTOCOL-RELATIVE) -->
-<script src="/static/js/central/state.js"></script>
-<script src="/static/js/central/api.js"></script>
-<script src="/static/js/central/audio.js"></script>
-<script src="/static/js/central/media.js"></script>
-<script src="/static/js/central/raiox.js"></script>
-<script src="/static/js/central/conversations.js"></script>
-<script src="/static/js/central/chat.js"></script>
-<script src="/static/js/central/modals.js"></script>
-<script src="/static/js/central/modals_quick_replies.js"></script>
-<script src="/static/js/central/modals_meta_templates.js"></script>
-<script src="/static/js/central/modals_contacts.js"></script>
-<script src="/static/js/central/modals_start_chat.js"></script>
-<script src="/static/js/central/stream.js"></script>
-<script src="/static/js/central/main.js"></script>
+<script src="/static/js/central/state.js?v=20261007_02"></script>
+<script src="/static/js/central/api.js?v=20261007_02"></script>
+<script src="/static/js/central/audio.js?v=20261007_02"></script>
+<script src="/static/js/central/media.js?v=20261007_02"></script>
+<script src="/static/js/central/raiox.js?v=20261007_02"></script>
+<script src="/static/js/central/conversations.js?v=20261007_02"></script>
+<script src="/static/js/central/chat.js?v=20261007_02"></script>
+<script src="/static/js/central/modals.js?v=20261007_02"></script>
+<script src="/static/js/central/modals_quick_replies.js?v=20261007_02"></script>
+<script src="/static/js/central/modals_meta_templates.js?v=20261007_02"></script>
+<script src="/static/js/central/modals_contacts.js?v=20261007_02"></script>
+<script src="/static/js/central/modals_start_chat.js?v=20261007_02"></script>
+<script src="/static/js/central/stream.js?v=20261007_02"></script>
+<script src="/static/js/central/main.js?v=20261007_02"></script>
 {% endblock %}
 
 

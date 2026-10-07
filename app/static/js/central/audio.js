@@ -76,11 +76,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             if (this.enabled) {
                 btn.innerHTML = '<span>🔊</span> <span class="hidden sm:inline">Som</span>';
-                btn.className = 'px-2 sm:px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 text-[11px] sm:text-xs font-bold rounded-xl border border-teal-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0';
+                btn.className = 'px-2 sm:px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 text-[11px] sm:text-xs font-bold rounded-xl border border-teal-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0 cursor-pointer';
                 btn.title = 'Sons da Central: Ativados (Clique para silenciar)';
             } else {
                 btn.innerHTML = '<span>🔇</span> <span class="hidden sm:inline">Mudo</span>';
-                btn.className = 'px-2 sm:px-2.5 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-[11px] sm:text-xs font-bold rounded-xl border border-rose-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0';
+                btn.className = 'px-2 sm:px-2.5 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-[11px] sm:text-xs font-bold rounded-xl border border-rose-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0 cursor-pointer';
                 btn.title = 'Sons da Central: Silenciados (Clique para ativar)';
             }
         },
