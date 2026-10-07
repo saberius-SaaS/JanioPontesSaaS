@@ -122,13 +122,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 return {
                     level: 'critical',
                     pulseClass: 'sla-critical',
-                    badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-extrabold rounded-md bg-rose-50 text-rose-700 border border-rose-300 shrink-0 flex items-center gap-1 shadow-2xs" title="Sem interação há mais de ${waitMins} minutos"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping inline-block"></span>⏱️ ${waitMins}m sem interação</span>`
+                    badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-extrabold rounded-md bg-rose-50 text-rose-700 border border-rose-300 shrink-0 flex items-center gap-1 shadow-2xs" title="Sem interação há mais de ${waitMins} minutos"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping inline-block"></span>⏱️ ${waitMins}m</span>`
                 };
             } else if (waitMins >= 3) {
                 return {
                     level: 'warning',
                     pulseClass: 'sla-warning',
-                    badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 shrink-0 flex items-center gap-0.5 shadow-2xs" title="Sem interação há mais de ${waitMins} minutos">⏱️ ${waitMins}m sem interação</span>`
+                    badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 shrink-0 flex items-center gap-0.5 shadow-2xs" title="Sem interação há mais de ${waitMins} minutos">⏱️ ${waitMins}m</span>`
                 };
             }
 
