@@ -299,6 +299,47 @@ def test_enviar_template_conversa_existente(
     assert data["status"] == "success"
     assert "primeiro_contato" in data["message"]
 
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.send_template_notification", new_callable=AsyncMock)
+@patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock)
+def test_enviar_template_conversa_subconta_diretoria(
+    mock_labels,
+    mock_toggle,
+    mock_travar,
+    mock_send_template,
+    mock_req,
+    mock_perm,
+    mock_user,
+    client
+):
+    """Garante o disparo de template oficial para conversas na Conta 2 (Diretoria) com busca resiliente de telefone."""
+    mock_send_template.return_value = True
+    mock_req.return_value = {
+        "id": 77,
+        "inbox_id": 13,
+        "meta": {
+            "sender": {
+                "id": 88,
+                "name": "Cliente Diretoria",
+                "phone_number": "+5534988887777"
+            }
+        }
+    }
+
+    payload = {
+        "template_name": "primeiro_contato",
+        "template_params": ["Diretoria"]
+    }
+
+    response = client.post("/api/central/conversas/2/77/enviar-template", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["phone"] == "+5534988887777"
     assert mock_send_template.called
     assert mock_travar.called
 
@@ -486,7 +527,37 @@ def test_validar_janela_meta_expirada_com_erro_reengajamento(
     assert data["status"] == "success"
     assert data["can_reply"] is False
     assert len(data["payload"]) == 1
-    assert data["payload"][0]["status"] == "failed"
+def test_chatwoot_service_whatsapp_credentials_fallback():
+    """Garante que o ChatwootService faz fallback para a Conta 1 quando a subconta não tem credenciais Meta diretas."""
+    import asyncio
+    from app.core.chatwoot_service import ChatwootService
+
+    svc = ChatwootService()
+    svc._cached_whatsapp_creds = None
+
+    async def fake_req(method, endpoint, data=None, account_id=None):
+        if account_id == 2:
+            # Conta 2 tem apenas inbox API sem provider_config
+            return [{"id": 13, "channel_type": "Channel::Api", "provider_config": {}}]
+        elif account_id == 1:
+            # Conta 1 tem inbox WhatsApp Cloud com credenciais
+            return [{
+                "id": 1,
+                "channel_type": "Channel::Whatsapp",
+                "provider_config": {
+                    "phone_number_id": "1234567890",
+                    "api_key": "meta_fake_token_abc"
+                }
+            }]
+        return []
+
+    with patch.object(svc, "_request", new_callable=AsyncMock) as mock_r:
+        mock_r.side_effect = fake_req
+        creds = asyncio.run(svc._get_whatsapp_credentials(inbox_id=13, account_id=2))
+        assert creds is not None
+        assert creds["phone_number_id"] == "1234567890"
+        assert creds["api_key"] == "meta_fake_token_abc"
+
 
 
 

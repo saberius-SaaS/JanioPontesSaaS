@@ -64,6 +64,14 @@ window.CentralAtendimento.modals = window.CentralAtendimento.modals || {};
                 modalMetaTemplates.classList.add('flex');
             }
 
+            const btnCloseModal = document.getElementById('btn-close-templates-modal');
+            if (btnCloseModal) {
+                btnCloseModal.onclick = () => {
+                    modalMetaTemplates.classList.add('hidden');
+                    modalMetaTemplates.classList.remove('flex');
+                };
+            }
+
             if (btnCancelModal) {
                 btnCancelModal.onclick = () => {
                     modalMetaTemplates.classList.add('hidden');

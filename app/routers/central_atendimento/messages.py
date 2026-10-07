@@ -267,6 +267,19 @@ async def enviar_template_conversa(
                 contact_email = c_info_payload.get("email") or contact_email
 
     if not phone:
+        msgs_resp = await chatwoot_service._request("GET", f"conversations/{conversation_id}/messages", account_id=account_id)
+        if msgs_resp:
+            msgs_list = msgs_resp.get("payload") if isinstance(msgs_resp, dict) else msgs_resp
+            if isinstance(msgs_list, list):
+                for m in msgs_list:
+                    s = m.get("sender", {})
+                    if isinstance(s, dict) and s.get("phone_number"):
+                        phone = s.get("phone_number")
+                        if not contact_name or contact_name == "Cliente":
+                            contact_name = s.get("name") or contact_name
+                        break
+
+    if not phone:
         raise HTTPException(status_code=400, detail="Não foi possível identificar o número de WhatsApp do cliente para envio do template.")
 
     params = list(payload.template_params or [])

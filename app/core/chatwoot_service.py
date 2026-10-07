@@ -664,11 +664,27 @@ class ChatwootService:
             
         return await self.send_message(conversation_id, message, agent_email=agent_email)
 
+    _cached_whatsapp_creds: Optional[Dict[str, str]] = None
+
+    def _extract_whatsapp_creds_from_inbox(self, ib: dict) -> Optional[Dict[str, str]]:
+        if not ib or not isinstance(ib, dict):
+            return None
+        config = ib.get("provider_config") or (ib.get("channel", {}).get("provider_config")) or {}
+        phone_id = config.get("phone_number_id") or ib.get("phone_number") or ib.get("channel", {}).get("phone_number") or ib.get("channel", {}).get("phone_number_id")
+        api_key = config.get("api_key") or config.get("access_token") or ib.get("channel", {}).get("api_key") or ib.get("channel", {}).get("access_token")
+        if phone_id and api_key:
+            return {"phone_number_id": str(phone_id), "api_key": str(api_key)}
+        return None
+
     async def _get_whatsapp_credentials(self, inbox_id: Optional[int] = None, account_id: Optional[int] = None) -> Optional[Dict[str, str]]:
-        """Busca phone_number_id e api_key do inbox do WhatsApp no Chatwoot."""
+        """Busca phone_number_id e api_key do inbox do WhatsApp no Chatwoot com fallback para Conta 1."""
+        if self._cached_whatsapp_creds:
+            return self._cached_whatsapp_creds
+
         target_inbox = inbox_id or settings.CHATWOOT_INBOX_ID
         target_account = account_id or self.account_id
         
+        # 1. Tentar na conta e inbox informados
         resp = await self._request("GET", "inboxes", account_id=target_account)
         inboxes = []
         if resp:
@@ -677,23 +693,45 @@ class ChatwootService:
             elif isinstance(resp, dict):
                 inboxes = resp.get("payload") or resp.get("data") or []
 
-        target_inbox_obj = None
+        # Primeiro verifica o inbox específico da conta
         for ib in inboxes:
             if ib.get("id") == target_inbox:
-                target_inbox_obj = ib
-                break
-        if not target_inbox_obj and inboxes:
-            target_inbox_obj = inboxes[0]
+                creds = self._extract_whatsapp_creds_from_inbox(ib)
+                if creds:
+                    self._cached_whatsapp_creds = creds
+                    return creds
 
-        if target_inbox_obj:
-            config = target_inbox_obj.get("provider_config") or (target_inbox_obj.get("channel", {}).get("provider_config")) or {}
-            phone_id = config.get("phone_number_id") or target_inbox_obj.get("phone_number") or target_inbox_obj.get("channel", {}).get("phone_number")
-            api_key = config.get("api_key")
-            
-            if phone_id and api_key:
-                return {"phone_number_id": str(phone_id), "api_key": api_key}
+        # Depois verifica todos os inboxes da conta
+        for ib in inboxes:
+            creds = self._extract_whatsapp_creds_from_inbox(ib)
+            if creds:
+                self._cached_whatsapp_creds = creds
+                return creds
+
+        # 2. Fallback: Se não encontrou na conta departamental, busca na Conta 1 (Principal)
+        if target_account != settings.CHATWOOT_ACCOUNT_ID:
+            resp_main = await self._request("GET", "inboxes", account_id=settings.CHATWOOT_ACCOUNT_ID)
+            inboxes_main = []
+            if resp_main:
+                if isinstance(resp_main, list):
+                    inboxes_main = resp_main
+                elif isinstance(resp_main, dict):
+                    inboxes_main = resp_main.get("payload") or resp_main.get("data") or []
+
+            for ib in inboxes_main:
+                if ib.get("id") == settings.CHATWOOT_INBOX_ID:
+                    creds = self._extract_whatsapp_creds_from_inbox(ib)
+                    if creds:
+                        self._cached_whatsapp_creds = creds
+                        return creds
+
+            for ib in inboxes_main:
+                creds = self._extract_whatsapp_creds_from_inbox(ib)
+                if creds:
+                    self._cached_whatsapp_creds = creds
+                    return creds
                 
-        logger.warning(f"[META API] Não foi possível obter credenciais do inbox {target_inbox} na conta {target_account}")
+        logger.warning(f"[META API] Não foi possível obter credenciais do WhatsApp no Chatwoot (conta {target_account} / conta principal {settings.CHATWOOT_ACCOUNT_ID})")
         return None
 
     async def send_template_via_meta(self, phone_number: str, template_name: str, 
