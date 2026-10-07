@@ -124,12 +124,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             if (conversations.length === 0) {
                 dashboardCardsGrid.innerHTML = `
-                    <div class="col-span-full bg-white p-8 rounded-2xl border border-slate-200/90 text-center shadow-2xs space-y-2">
-                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 font-bold text-xl flex items-center justify-center mx-auto mb-1">
+                    <div class="col-span-full bg-white p-6 rounded-2xl border border-slate-200/90 text-center shadow-2xs space-y-1.5">
+                        <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 font-bold text-lg flex items-center justify-center mx-auto mb-1">
                             ✨
                         </div>
-                        <h3 class="text-sm font-bold text-slate-800">Nenhum atendimento pendente neste filtro</h3>
-                        <p class="text-xs text-slate-500">Tudo em dia por aqui! Novas mensagens do WhatsApp aparecerão automaticamente nesta grade.</p>
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800">Nenhum atendimento pendente neste filtro</h3>
+                        <p class="text-[11px] text-slate-500">Tudo em dia por aqui! Novas mensagens aparecerão automaticamente nesta grade.</p>
                     </div>
                 `;
                 return;
@@ -140,51 +140,33 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 if (CA.state.activeConversation && String(CA.state.activeConversation.id) === String(c.id) && String(CA.state.activeConversation.account_id) === String(c.account_id)) {
                     c.unread_count = 0;
                 }
-                const timeAgo = CA.formatTimeAgo(c.last_activity_at);
-                const initial = (c.client_name || '?').charAt(0).toUpperCase();
                 const deptStyle = CA.DEPT_STYLE_MAP[c.area_key] || 'bg-slate-100 text-slate-700 border border-slate-200';
-                
                 const assigneeName = (c.assignee && c.assignee.name) ? c.assignee.name : (c.auto_assigned ? CA.state.userName : null);
                 const assigneeBadge = assigneeName
-                    ? `<span class="px-2 py-0.5 text-[9.5px] font-semibold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">👤 ${CA.escapeHtml(assigneeName)}</span>`
-                    : '<span class="px-2 py-0.5 text-[9.5px] font-semibold rounded-md bg-slate-100 text-slate-600 border border-slate-200">👤 Livre</span>';
+                    ? `<span class="px-1.5 py-0.5 text-[9px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200 truncate max-w-[110px] inline-block align-middle" title="Atribuído a ${CA.escapeHtml(assigneeName)}">👤 ${CA.escapeHtml(assigneeName)}</span>`
+                    : '<span class="px-1.5 py-0.5 text-[9px] font-semibold rounded bg-slate-100 text-slate-600 border border-slate-200 inline-block align-middle">👤 Livre</span>';
 
                 html += `
                     <div 
                         data-id="${c.id}" 
                         data-acc="${c.account_id}" 
-                        class="dashboard-card bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl p-4 cursor-pointer transition-all duration-200 shadow-2xs hover:shadow-md hover:border-indigo-300 flex flex-col justify-between space-y-3 group"
+                        class="dashboard-card bg-white hover:bg-teal-50/20 border border-slate-200/90 hover:border-teal-400 rounded-xl p-2.5 sm:p-3 cursor-pointer transition-all duration-150 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-2 group"
                     >
-                        <div>
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="flex items-center space-x-2.5 min-w-0">
-                                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-teal-500 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-                                        ${initial}
-                                    </div>
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                            <h4 class="text-xs font-bold text-slate-800 truncate group-hover:text-indigo-600 transition-colors">${CA.escapeHtml(c.client_name)}</h4>
-                                            <span class="px-1.5 py-0.5 text-[9px] font-mono font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">#${c.id}</span>
-                                        </div>
-                                        <span class="text-[10px] text-slate-400 font-mono">${CA.escapeHtml(c.client_phone || '--')}</span>
-                                    </div>
-                                </div>
-                                <span class="text-[10px] text-slate-400 font-mono shrink-0">${timeAgo}</span>
+                        <div class="flex items-center justify-between gap-1.5 min-w-0">
+                            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                                <span class="px-1.5 py-0.5 text-[9.5px] font-mono font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">#${c.id}</span>
+                                <h4 class="text-xs font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors" title="${CA.escapeHtml(c.client_name)}">${CA.escapeHtml(c.client_name)}</h4>
                             </div>
-                            <p class="text-xs text-slate-600 line-clamp-2 mt-2 bg-slate-50/90 p-2 rounded-lg border border-slate-200/60 font-medium">
-                                "${CA.escapeHtml(c.last_message || 'Sem mensagens no histórico')}"
-                            </p>
+                            ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                         </div>
 
-                        <div class="flex items-center justify-between border-t border-slate-100 pt-2.5">
-                            <div class="flex items-center space-x-1.5 flex-wrap gap-y-1">
-                                <span class="px-2 py-0.5 text-[9.5px] font-extrabold rounded-md ${deptStyle}">
-                                    ${c.area_nome}
-                                </span>
+                        <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
+                            <span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded ${deptStyle} shrink-0">
+                                ${c.area_nome}
+                            </span>
+                            <div class="min-w-0 truncate text-right">
                                 ${assigneeBadge}
-                                ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
                             </div>
-                            ${c.unread_count > 0 ? `<span class="px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-500 text-white shadow-xs">${c.unread_count} nova${c.unread_count > 1 ? 's' : ''}</span>` : ''}
                         </div>
                     </div>
                 `;

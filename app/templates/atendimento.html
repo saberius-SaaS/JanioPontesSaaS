@@ -272,25 +272,24 @@
     <main id="central-panel-center" class="panel-center flex-1 min-h-0 w-full lg:w-auto flex flex-col relative overflow-hidden h-full hidden lg:flex">
       
       <!-- DASHBOARD CENTRAL EM GRADE (QUANDO SEM CONVERSA ABERTA) -->
-      <div id="chat-dashboard-container" class="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 scroll-center space-y-4">
+      <div id="chat-dashboard-container" class="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 scroll-center space-y-3">
         <!-- HEADER DO DASHBOARD DA ÁREA -->
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-4 shadow-2xs flex items-center justify-between">
-          <div class="flex items-center space-x-3 min-w-0">
-            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-teal-500 text-white font-bold text-base flex items-center justify-center shadow-md shrink-0">
+        <div class="bg-white border border-slate-200/90 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-2xs flex items-center justify-between">
+          <div class="flex items-center space-x-2.5 min-w-0">
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-tr from-teal-600 to-emerald-600 text-white font-bold text-sm flex items-center justify-center shadow-2xs shrink-0">
               📊
             </div>
             <div class="min-w-0">
               <h2 id="dashboard-area-title" class="text-xs sm:text-sm font-bold text-slate-800 truncate">Painel Geral do Departamento</h2>
-              <p id="dashboard-area-subtitle" class="text-[11px] sm:text-xs text-slate-500 truncate">Selecione uma conversa para atender ou clique nos cards abaixo</p>
             </div>
           </div>
-          <div id="dashboard-area-count-badge" class="px-2.5 sm:px-3 py-1 bg-indigo-50 text-indigo-700 font-extrabold text-[11px] sm:text-xs rounded-xl border border-indigo-200 shadow-2xs shrink-0">
+          <div id="dashboard-area-count-badge" class="px-2.5 py-0.5 bg-teal-50 text-teal-700 font-extrabold text-[10.5px] sm:text-xs rounded-lg border border-teal-200 shadow-2xs shrink-0">
             0 Atendimentos
           </div>
         </div>
 
         <!-- GRID DE CARDS DAS CONVERSAS DA ÁREA -->
-        <div id="dashboard-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div id="dashboard-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5">
           <!-- Renderizado via JS -->
         </div>
       </div>
