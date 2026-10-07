@@ -114,20 +114,22 @@ def test_listar_conversas_central(mock_req, client):
     assert "areas_permitidas" in data
 
 
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
 @patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.assign_to_agent_id", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock)
-def test_responder_conversa_com_anexo(mock_get_agent, mock_send, mock_assign, mock_toggle, mock_labels, mock_req, client):
+def test_responder_conversa_com_anexo(mock_get_agent, mock_send, mock_assign, mock_toggle, mock_labels, mock_req, mock_perm, mock_user, client):
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente Teste", email="test@empresa.com", nivel="ADMIN", ativo=True)
     mock_req.return_value = {"id": 101, "meta": {"sender": {"phone_number": "+5534999998888"}}}
     mock_get_agent.return_value = 12
     mock_send.return_value = {"id": 999}
     mock_assign.return_value = True
     mock_toggle.return_value = True
     mock_labels.return_value = True
-
 
     files = [
         ("files", ("comprovante.png", b"fake_png_data", "image/png"))

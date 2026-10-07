@@ -21,7 +21,6 @@ def setup_dummy_user_and_tables(db):
                 db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
             except Exception:
                 pass
-        Base.metadata.create_all(bind=db.get_bind())
 
         user = db.query(Usuario).filter(Usuario.ativo == True).first()
         if not user:

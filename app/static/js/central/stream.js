@@ -41,7 +41,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 }
 
                 // 2. Polling da Lista de Conversas (a cada 5.0s = a cada 2 ticks)
-                if (this.tickCount % 2 === 0 || !CA.state.activeConversation) {
+                if (this.tickCount % 2 === 0) {
                     if (CA.conversations && !this.isConversationsBusy) {
                         this.isConversationsBusy = true;
                         try {
