@@ -308,7 +308,8 @@
 
       <a href="/atendimento" class="nav-btn flex items-center w-full px-4 py-2.5 rounded-lg text-[13px] font-medium transition-all hover:bg-white/10 no-underline text-slate-200 hover:text-white group">
         <i class="fa-solid fa-headset w-5 text-center text-amber-300/80 group-hover:text-amber-300 transition-colors"></i>
-        <span class="ml-2.5">Central de Atendimento</span>
+        <span class="ml-2.5 flex-1">Central de Atendimento</span>
+        <span id="badge-central-atendimento" class="hidden bg-emerald-500 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-sm shadow-black/20"></span>
       </a>
 
       <a href="/tarefas" class="nav-btn flex items-center w-full px-4 py-2.5 rounded-lg text-[13px] font-medium transition-all hover:bg-white/10 no-underline text-slate-200 hover:text-white group">
@@ -968,5 +969,11 @@
     // Atualiza badges a cada 2 minutos
     setInterval(fetchBadges, 120000);
   </script>
+
+  <!-- MOTOR GLOBAL DE SINAIS E ALERTAS DA CENTRAL (Ativo em todo o SaaS) -->
+  {% if user and request.url.path != '/atendimento' %}
+  <script src="/static/js/central/audio.js?v=20261007_02"></script>
+  <script src="/static/js/global_central_alerts.js?v=20261007_02"></script>
+  {% endif %}
 </body>
 </html>
