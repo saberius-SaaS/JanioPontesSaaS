@@ -184,7 +184,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                 ${assigneeBadge}
                                 ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
                             </div>
-                            ${c.unread_count > 0 ? `<span class="px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-500 text-white shadow-xs animate-pulse">${c.unread_count} nova${c.unread_count > 1 ? 's' : ''}</span>` : ''}
+                            ${c.unread_count > 0 ? `<span class="px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-500 text-white shadow-xs">${c.unread_count} nova${c.unread_count > 1 ? 's' : ''}</span>` : ''}
                         </div>
                     </div>
                 `;
@@ -302,12 +302,39 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             let totalCount = 0;
             CA.state.userAllowedAreas.forEach(a => { totalCount += (a.count || 0); });
 
+            // Se as abas já existem no DOM, atualiza in-place para eliminar 100% de piscadas / re-render
+            const existingButtons = deptTabsContainer.querySelectorAll('.dept-tab');
+            if (existingButtons && existingButtons.length > 0) {
+                existingButtons.forEach(btn => {
+                    const areaKey = btn.getAttribute('data-area');
+                    const isAll = (areaKey === 'ALL');
+                    const isActive = isAll ? (CA.state.currentArea === 'ALL') : (CA.state.currentArea === areaKey);
+                    const count = isAll ? totalCount : (CA.state.userAllowedAreas.find(a => a.key === areaKey)?.count || 0);
+
+                    btn.className = `dept-tab px-1.5 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-between truncate ${
+                        isActive 
+                            ? 'bg-gradient-to-r from-teal-600 to-teal-700 text-white border-teal-600 font-bold shadow-sm' 
+                            : 'bg-white/70 text-teal-800 border-teal-200/50 hover:text-teal-700 hover:bg-teal-50/50 backdrop-blur-sm'
+                    }`;
+
+                    const badge = btn.querySelector('.dept-tab-count');
+                    if (badge) {
+                        badge.innerText = count;
+                        const badgeStyle = count > 0 
+                            ? (isActive ? 'bg-white text-teal-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs')
+                            : 'bg-teal-100/50 text-teal-500';
+                        badge.className = `dept-tab-count ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${badgeStyle}`;
+                    }
+                });
+                return;
+            }
+
             const isAllActive = CA.state.currentArea === 'ALL';
             const allBadgeStyle = totalCount > 0 
-                ? (isAllActive ? 'bg-white text-teal-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
+                ? (isAllActive ? 'bg-white text-teal-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs')
                 : 'bg-teal-100/50 text-teal-500';
 
-                    let html = `
+            let html = `
                 <div class="grid grid-cols-3 gap-1.5">
                     <button data-area="ALL" class="dept-tab px-1.5 py-1.5 text-[11px] font-semibold rounded-lg border text-center transition flex items-center justify-between truncate ${
                         isAllActive 
@@ -315,7 +342,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             : 'bg-white/70 text-teal-800 border-teal-200/50 hover:text-teal-700 hover:bg-teal-50/50 backdrop-blur-sm'
                     }">
                         <span class="truncate">Todos</span>
-                        <span class="ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${allBadgeStyle}">${totalCount}</span>
+                        <span class="dept-tab-count ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${allBadgeStyle}">${totalCount}</span>
                     </button>
             `;
 
@@ -323,7 +350,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 const isActive = CA.state.currentArea === area.key;
                 const cCount = area.count || 0;
                 const badgeStyle = cCount > 0
-                    ? (isActive ? 'bg-white text-teal-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs animate-pulse')
+                    ? (isActive ? 'bg-white text-teal-700 font-extrabold' : 'bg-emerald-500 text-white font-extrabold shadow-xs')
                     : 'bg-teal-100/50 text-teal-500';
 
                 html += `
@@ -333,7 +360,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             : 'bg-white/70 text-teal-800 border-teal-200/50 hover:text-teal-700 hover:bg-teal-50/50 backdrop-blur-sm'
                     }">
                         <span class="truncate">${area.nome}</span>
-                        <span class="ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${badgeStyle}">${cCount}</span>
+                        <span class="dept-tab-count ml-1 px-1.5 py-0.5 text-[9.5px] rounded-full shrink-0 ${badgeStyle}">${cCount}</span>
                     </button>
                 `;
             });

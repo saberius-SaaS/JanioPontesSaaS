@@ -168,11 +168,12 @@ async def listar_conversas(
             return area_key, convs
 
     conv_results = await asyncio.gather(
-        *[_fetch_account_convs(area_key, acc_id) for area_key, acc_id in target_accounts.items()]
+        *[_fetch_account_convs(area_key, acc_id) for area_key, acc_id in contas_permitidas.items()]
     )
     for area_key, convs in conv_results:
-        all_conversations.extend(convs)
         counts_per_area[area_key] = len(convs) if st_norm == "open" else counts_per_area.get(area_key, 0)
+        if area_norm == "ALL" or area_key == area_norm:
+            all_conversations.extend(convs)
 
     counts_per_area["ALL"] = sum(counts_per_area.values())
     all_conversations.sort(key=lambda x: x.get("last_activity_at") or 0, reverse=True)
