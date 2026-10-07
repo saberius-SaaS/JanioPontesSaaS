@@ -75,23 +75,55 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Filtros de status (Abertos / Encerrados)
+        // Filtros de status (Abertos / Encerrados) - Sidebar & Painel Geral
         if (statusFilterOpenBtn) {
             statusFilterOpenBtn.addEventListener('click', () => CA.conversations.setStatusFilter('open'));
         }
         if (statusFilterResolvedBtn) {
             statusFilterResolvedBtn.addEventListener('click', () => CA.conversations.setStatusFilter('resolved'));
         }
+        const dashFilterOpenBtn = document.getElementById('dashboard-status-filter-open');
+        const dashFilterResolvedBtn = document.getElementById('dashboard-status-filter-resolved');
+        if (dashFilterOpenBtn) {
+            dashFilterOpenBtn.addEventListener('click', () => CA.conversations.setStatusFilter('open'));
+        }
+        if (dashFilterResolvedBtn) {
+            dashFilterResolvedBtn.addEventListener('click', () => CA.conversations.setStatusFilter('resolved'));
+        }
 
-        // Busca de conversas
+        // Busca de conversas unificada (Sidebar + Painel Geral)
         let searchTimeout;
+        const dashSearchInput = document.getElementById('dashboard-search-input');
+        const clearDashBtn = document.getElementById('btn-clear-dashboard-search');
+
+        const handleSearchInput = (val, source) => {
+            CA.state.searchQuery = val;
+            if (source !== 'sidebar' && searchInput && searchInput.value !== val) {
+                searchInput.value = val;
+            }
+            if (source !== 'dashboard' && dashSearchInput && dashSearchInput.value !== val) {
+                dashSearchInput.value = val;
+            }
+            if (clearDashBtn) {
+                if (val) clearDashBtn.classList.remove('hidden');
+                else clearDashBtn.classList.add('hidden');
+            }
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                CA.conversations.loadConversations();
+            }, 300);
+        };
+
         if (searchInput) {
-            searchInput.addEventListener('input', (e) => {
-                clearTimeout(searchTimeout);
-                searchTimeout = setTimeout(() => {
-                    CA.state.searchQuery = e.target.value;
-                    CA.conversations.loadConversations();
-                }, 300);
+            searchInput.addEventListener('input', (e) => handleSearchInput(e.target.value, 'sidebar'));
+        }
+        if (dashSearchInput) {
+            dashSearchInput.addEventListener('input', (e) => handleSearchInput(e.target.value, 'dashboard'));
+        }
+        if (clearDashBtn) {
+            clearDashBtn.addEventListener('click', () => {
+                handleSearchInput('', 'both');
+                if (dashSearchInput) dashSearchInput.focus();
             });
         }
 

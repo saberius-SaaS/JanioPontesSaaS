@@ -190,17 +190,34 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 : `Painel Geral — Setor ${CA.DEPT_NAME_MAP[CA.state.currentArea] || CA.state.currentArea}`;
             if (dashboardTitle) dashboardTitle.innerText = areaTitle;
 
-            const countText = `${conversations.length} Atendimento${conversations.length !== 1 ? 's' : ''}`;
+            const statusLabel = CA.state.currentStatus === 'resolved' ? 'Resolvidos' : 'Abertos';
+            const countText = `${conversations.length} ${statusLabel}`;
             if (dashboardCountBadge) dashboardCountBadge.innerText = countText;
 
+            // Sincroniza input de busca do painel se houver
+            const dashSearchInput = document.getElementById('dashboard-search-input');
+            const clearDashBtn = document.getElementById('btn-clear-dashboard-search');
+            if (dashSearchInput && dashSearchInput.value !== (CA.state.searchQuery || '')) {
+                dashSearchInput.value = CA.state.searchQuery || '';
+            }
+            if (clearDashBtn) {
+                if (CA.state.searchQuery) clearDashBtn.classList.remove('hidden');
+                else clearDashBtn.classList.add('hidden');
+            }
+
             if (conversations.length === 0) {
+                const emptyTitle = CA.state.searchQuery 
+                    ? `Nenhum atendimento encontrado para "${CA.escapeHtml(CA.state.searchQuery)}"`
+                    : (CA.state.currentStatus === 'resolved' ? 'Nenhum atendimento resolvido neste filtro' : 'Nenhum atendimento pendente neste filtro');
                 dashboardCardsGrid.innerHTML = `
-                    <div class="col-span-full bg-white p-6 rounded-2xl border border-slate-200/90 text-center shadow-2xs space-y-1.5">
-                        <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 font-bold text-lg flex items-center justify-center mx-auto mb-1">
-                            ✨
+                    <div class="col-span-full bg-white p-8 rounded-2xl border border-slate-200/90 text-center shadow-2xs space-y-2">
+                        <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 font-bold text-xl flex items-center justify-center mx-auto mb-1">
+                            ${CA.state.searchQuery ? '🔍' : '✨'}
                         </div>
-                        <h3 class="text-xs sm:text-sm font-bold text-slate-800">Nenhum atendimento pendente neste filtro</h3>
-                        <p class="text-[11px] text-slate-500">Tudo em dia por aqui! Novas mensagens aparecerão automaticamente nesta grade.</p>
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-800">${emptyTitle}</h3>
+                        <p class="text-[11px] text-slate-500 max-w-sm mx-auto">
+                            ${CA.state.searchQuery ? 'Tente buscar por outro nome ou número, ou alterne entre Abertos e Resolvidos.' : 'Tudo em dia por aqui! Alterne entre Abertos e Resolvidos para ver outros registros.'}
+                        </p>
                     </div>
                 `;
                 return;
@@ -614,14 +631,31 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             CA.state.currentStatus = status;
             const statusFilterOpenBtn = document.getElementById('status-filter-open');
             const statusFilterResolvedBtn = document.getElementById('status-filter-resolved');
+            const dashFilterOpenBtn = document.getElementById('dashboard-status-filter-open');
+            const dashFilterResolvedBtn = document.getElementById('dashboard-status-filter-resolved');
 
-            if (status === 'open') {
-                if (statusFilterOpenBtn) statusFilterOpenBtn.className = 'status-pill-active flex-1 py-1.5 text-xs rounded-lg transition';
-                if (statusFilterResolvedBtn) statusFilterResolvedBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition';
-            } else {
-                if (statusFilterResolvedBtn) statusFilterResolvedBtn.className = 'status-pill-active flex-1 py-1.5 text-xs rounded-lg transition';
-                if (statusFilterOpenBtn) statusFilterOpenBtn.className = 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition';
-            }
+            const applyPills = (openBtn, resolvedBtn, isSidebar) => {
+                if (!openBtn || !resolvedBtn) return;
+                if (status === 'open') {
+                    openBtn.className = isSidebar 
+                        ? 'status-pill-active flex-1 py-1.5 text-xs rounded-lg transition' 
+                        : 'status-pill-active py-1 px-2.5 text-xs rounded-lg transition font-bold shadow-2xs';
+                    resolvedBtn.className = isSidebar 
+                        ? 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition' 
+                        : 'py-1 px-2.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-teal-900 hover:bg-white/60 transition';
+                } else {
+                    resolvedBtn.className = isSidebar 
+                        ? 'status-pill-active flex-1 py-1.5 text-xs rounded-lg transition' 
+                        : 'status-pill-active py-1 px-2.5 text-xs rounded-lg transition font-bold shadow-2xs';
+                    openBtn.className = isSidebar 
+                        ? 'flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition' 
+                        : 'py-1 px-2.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-teal-900 hover:bg-white/60 transition';
+                }
+            };
+
+            applyPills(statusFilterOpenBtn, statusFilterResolvedBtn, true);
+            applyPills(dashFilterOpenBtn, dashFilterResolvedBtn, false);
+
             this.loadConversations();
         }
     };

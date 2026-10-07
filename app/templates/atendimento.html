@@ -297,18 +297,43 @@
       
       <!-- DASHBOARD CENTRAL EM GRADE (QUANDO SEM CONVERSA ABERTA) -->
       <div id="chat-dashboard-container" class="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 scroll-center space-y-3">
-        <!-- HEADER DO DASHBOARD DA ÁREA -->
-        <div class="bg-white border border-slate-200/90 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-2xs flex items-center justify-between">
+        <!-- HEADER DO DASHBOARD DA ÁREA COM BUSCA E STATUS -->
+        <div class="bg-white border border-slate-200/90 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div class="flex items-center space-x-2.5 min-w-0">
             <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-tr from-teal-600 to-emerald-600 text-white font-bold text-sm flex items-center justify-center shadow-2xs shrink-0">
               📊
             </div>
             <div class="min-w-0">
-              <h2 id="dashboard-area-title" class="text-xs sm:text-sm font-bold text-slate-800 truncate">Painel Geral do Departamento</h2>
+              <h2 id="dashboard-area-title" class="text-xs sm:text-sm font-bold text-slate-800 truncate">Painel Geral — Todos os Departamentos</h2>
+            </div>
+            <div id="dashboard-area-count-badge" class="px-2 py-0.5 bg-teal-50 text-teal-700 font-extrabold text-[10.5px] sm:text-xs rounded-lg border border-teal-200 shadow-2xs shrink-0">
+              0 Abertos
             </div>
           </div>
-          <div id="dashboard-area-count-badge" class="px-2.5 py-0.5 bg-teal-50 text-teal-700 font-extrabold text-[10.5px] sm:text-xs rounded-lg border border-teal-200 shadow-2xs shrink-0">
-            0 Atendimentos
+
+          <!-- CONTROLES DO PAINEL GERAL: STATUS (ABERTOS / RESOLVIDOS) & BUSCA -->
+          <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <!-- STATUS PILL (ABERTOS / RESOLVIDOS) -->
+            <div class="bg-slate-100/90 border border-slate-200/80 p-0.5 rounded-xl flex items-center shrink-0 shadow-2xs">
+              <button id="dashboard-status-filter-open" type="button" class="status-pill-active py-1 px-2.5 text-xs rounded-lg transition font-bold shadow-2xs">
+                Abertos
+              </button>
+              <button id="dashboard-status-filter-resolved" type="button" class="py-1 px-2.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-teal-900 hover:bg-white/60 transition">
+                Resolvidos
+              </button>
+            </div>
+
+            <!-- CAMPO DE BUSCA DE CONTATO -->
+            <div class="relative flex-1 sm:w-64 lg:w-72">
+              <input 
+                type="text" 
+                id="dashboard-search-input" 
+                placeholder="Buscar contato por nome ou número..." 
+                class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100 transition shadow-2xs"
+              />
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+              <button id="btn-clear-dashboard-search" type="button" class="hidden absolute right-2 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold w-4 h-4 rounded-full bg-slate-200 hover:bg-slate-300 flex items-center justify-center leading-none" title="Limpar busca">&times;</button>
+            </div>
           </div>
         </div>
 
@@ -428,7 +453,7 @@
 <script src="/static/js/central/audio.js?v=20261007_03"></script>
 <script src="/static/js/central/media.js?v=20261007_03"></script>
 <script src="/static/js/central/raiox.js?v=20261007_03"></script>
-<script src="/static/js/central/conversations.js?v=20261007_04"></script>
+<script src="/static/js/central/conversations.js?v=20261007_05"></script>
 <script src="/static/js/central/chat.js?v=20261007_03"></script>
 <script src="/static/js/central/modals.js?v=20261007_03"></script>
 <script src="/static/js/central/modals_quick_replies.js?v=20261007_03"></script>
@@ -437,7 +462,7 @@
 <script src="/static/js/central/modals_start_chat.js?v=20261007_03"></script>
 <script src="/static/js/central/metrics.js?v=20261007_03"></script>
 <script src="/static/js/central/stream.js?v=20261007_03"></script>
-<script src="/static/js/central/main.js?v=20261007_03"></script>
+<script src="/static/js/central/main.js?v=20261007_05"></script>
 {% endblock %}
 
 
