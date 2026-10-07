@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
 from typing import Optional
 import logging
 import re
@@ -28,6 +29,7 @@ def listar_contatos(
     """
     Lista os contatos cadastrados no SaaS com filtros por tipo, busca ou cliente_id.
     """
+    user = _obter_usuario_atual(request, db)
     q = db.query(Contato)
     if tipo and tipo != "TODOS":
         q = q.filter(Contato.tipo == tipo)
@@ -38,8 +40,13 @@ def listar_contatos(
         q = q.filter((Contato.nome.ilike(term)) | (Contato.telefone.ilike(term)) | (Contato.email.ilike(term)))
 
     contatos = q.order_by(Contato.nome.asc()).all()
-    clientes = db.query(Cliente).filter(Cliente.status == "ATIVO").all()
-    mapa_clientes = {str(c.id): c.cliente for c in clientes}
+    clientes = db.query(Cliente).filter(
+        or_(Cliente.status.is_(None), func.upper(Cliente.status) != "INATIVO")
+    ).all()
+    mapa_clientes = {
+        str(c.id): (f"{c.cliente} ({c.nome_fantasia})" if c.nome_fantasia and c.nome_fantasia != c.cliente else c.cliente)
+        for c in clientes
+    }
 
     res = []
     for ct in contatos:
@@ -177,23 +184,65 @@ def deletar_contato(
 
 
 @router.get("/clientes-lista")
-def listar_clientes_simplificados(db: Session = Depends(get_db)):
+def listar_clientes_simplificados(request: Request, db: Session = Depends(get_db)):
     """
     Retorna a lista simplificada de todas as empresas clientes ativas para dropdowns de vinculação.
     """
-    clientes_todos = db.query(Cliente).filter(Cliente.status == "ATIVO").order_by(Cliente.cliente.asc()).all()
-    lista = [{"id": str(cl.id), "nome": cl.cliente, "cnpj": cl.cnpj or ""} for cl in clientes_todos]
+    user = _obter_usuario_atual(request, db)
+    q = db.query(Cliente).filter(
+        or_(
+            Cliente.status.is_(None),
+            func.upper(Cliente.status) == "ATIVO",
+            func.upper(Cliente.status) != "INATIVO"
+        )
+    )
+    if user and user.tenant_id:
+        q = q.filter(Cliente.tenant_id == user.tenant_id)
+
+    clientes_todos = q.order_by(func.coalesce(Cliente.cliente, Cliente.nome_fantasia).asc()).all()
+    lista = []
+    for cl in clientes_todos:
+        razao = (cl.cliente or "").strip()
+        fantasia = (cl.nome_fantasia or "").strip()
+        if fantasia and fantasia.lower() != razao.lower():
+            nome_exibicao = f"{razao} ({fantasia})"
+        else:
+            nome_exibicao = razao or fantasia or "Empresa sem nome"
+
+        lista.append({
+            "id": str(cl.id),
+            "nome": nome_exibicao,
+            "razao_social": razao,
+            "nome_fantasia": fantasia,
+            "cnpj": cl.cnpj or ""
+        })
     return {"status": "success", "clientes_disponiveis": lista}
 
 
 @router.get("/cliente-info")
-async def obter_raio_x_cliente(phone: Optional[str] = None, db: Session = Depends(get_db)):
+async def obter_raio_x_cliente(request: Request, phone: Optional[str] = None, db: Session = Depends(get_db)):
     """
     Busca no banco PostgreSQL a resolução de contato/cliente pelo telefone.
     """
-    clientes_todos = db.query(Cliente).filter(Cliente.status == "ATIVO").order_by(Cliente.cliente.asc()).all()
+    user = _obter_usuario_atual(request, db)
+    q = db.query(Cliente).filter(
+        or_(
+            Cliente.status.is_(None),
+            func.upper(Cliente.status) == "ATIVO",
+            func.upper(Cliente.status) != "INATIVO"
+        )
+    )
+    if user and user.tenant_id:
+        q = q.filter(Cliente.tenant_id == user.tenant_id)
+
+    clientes_todos = q.order_by(func.coalesce(Cliente.cliente, Cliente.nome_fantasia).asc()).all()
     lista_clientes_simplificada = [
-        {"id": str(cl.id), "nome": cl.cliente, "cnpj": cl.cnpj or ""} for cl in clientes_todos
+        {
+            "id": str(cl.id),
+            "nome": f"{cl.cliente} ({cl.nome_fantasia})" if cl.nome_fantasia and cl.nome_fantasia != cl.cliente else cl.cliente,
+            "cnpj": cl.cnpj or ""
+        }
+        for cl in clientes_todos
     ]
 
     if not phone or phone == "test_list":

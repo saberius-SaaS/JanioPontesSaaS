@@ -133,3 +133,18 @@ def test_lookup_cliente_info_com_contatos(client):
 
     # Limpeza
     client.delete(f"/api/central/contatos/{ct_id}")
+
+
+def test_listar_clientes_simplificados(client):
+    """Valida que o endpoint /api/central/clientes-lista retorna empresas clientes formatadas."""
+    resp = client.get("/api/central/clientes-lista")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "success"
+    assert "clientes_disponiveis" in data
+    assert len(data["clientes_disponiveis"]) > 0
+    primeiro = data["clientes_disponiveis"][0]
+    assert "id" in primeiro
+    assert "nome" in primeiro
+    assert "cnpj" in primeiro
+

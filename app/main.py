@@ -677,6 +677,13 @@ async def atendimento_view(request: Request, current_user: models.Usuario = Depe
         "chatwoot_url": chatwoot_url
     })
 
+@app.get("/atendimento/metricas", response_class=HTMLResponse)
+async def atendimento_metricas_view(request: Request, current_user: models.Usuario = Depends(require_login)):
+    return templates.TemplateResponse(request, "central_atendimento/metricas_dashboard.html", {
+        "request": request,
+        "user": current_user
+    })
+
 @app.get("/chatwoot-sso")
 async def chatwoot_sso(request: Request, current_user: models.Usuario = Depends(require_login)):
     """

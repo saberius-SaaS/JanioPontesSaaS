@@ -5,6 +5,9 @@ from app.services.central_atendimento.helpers import (
     _obter_contas_permitidas_usuario,
     _validar_permissao_conta,
     _parse_timestamp,
-    _calcular_can_reply_conversa
+    _calcular_can_reply_conversa,
+    _is_incoming_message,
+    _is_outgoing_message
 )
+
 
