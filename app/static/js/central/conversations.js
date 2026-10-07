@@ -117,24 +117,19 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
 
             const waitMins = CA.getConversationWaitMinutes ? CA.getConversationWaitMinutes(c) : 0;
-            const hasUnread = (c.unread_count > 0);
-            const isUnassigned = (!c.assignee || !c.assignee.name);
 
-            // Se tiver mensagem não lida ou for conversa sem atendente
-            if (hasUnread || isUnassigned) {
-                if (waitMins >= 5) {
-                    return {
-                        level: 'critical',
-                        pulseClass: 'sla-critical',
-                        badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-extrabold rounded-md bg-rose-50 text-rose-700 border border-rose-300 shrink-0 flex items-center gap-1 shadow-2xs" title="Aguardando resposta há mais de 5 minutos"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping inline-block"></span>⏱️ ${waitMins}m sem resp.</span>`
-                    };
-                } else if (waitMins >= 3) {
-                    return {
-                        level: 'warning',
-                        pulseClass: 'sla-warning',
-                        badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 shrink-0 flex items-center gap-0.5 shadow-2xs" title="Aguardando resposta há mais de 3 minutos">⏱️ ${waitMins}m aguardando</span>`
-                    };
-                }
+            if (waitMins >= 5) {
+                return {
+                    level: 'critical',
+                    pulseClass: 'sla-critical',
+                    badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-extrabold rounded-md bg-rose-50 text-rose-700 border border-rose-300 shrink-0 flex items-center gap-1 shadow-2xs" title="Sem interação há mais de ${waitMins} minutos"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping inline-block"></span>⏱️ ${waitMins}m sem interação</span>`
+                };
+            } else if (waitMins >= 3) {
+                return {
+                    level: 'warning',
+                    pulseClass: 'sla-warning',
+                    badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 shrink-0 flex items-center gap-0.5 shadow-2xs" title="Sem interação há mais de ${waitMins} minutos">⏱️ ${waitMins}m sem interação</span>`
+                };
             }
 
             return { level: 'normal', badgeHtml: '', pulseClass: '' };
@@ -162,14 +157,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         String(CA.state.activeConversation.id) === String(c.id) && 
                         String(CA.state.activeConversation.account_id) === String(c.account_id);
                     
-                    if (!isActive && c.unread_count > (prev.unread_count || 0)) {
+                    if (!isActive && (c.unread_count || 0) > (prev.unread_count || 0)) {
                         hasNewIncomingMessage = true;
                     }
                 }
 
-                // Verifica inatividade crítica (> 5 min)
+                // Verifica inatividade / sem interação (> 5 min) em conversas abertas
                 const waitMins = CA.getConversationWaitMinutes ? CA.getConversationWaitMinutes(c) : 0;
-                if (c.status === 'open' && (c.unread_count > 0 || !c.assignee) && waitMins >= 5) {
+                if (c.status === 'open' && waitMins >= 5) {
                     hasCriticalOverdue = true;
                 }
             });

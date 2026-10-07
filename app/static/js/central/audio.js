@@ -92,6 +92,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             if (!this.enabled) return;
             const ctx = this.ensureContext();
             if (!ctx) return;
+            if (ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+            }
 
             const now = ctx.currentTime;
             let timeOffset = 0;
