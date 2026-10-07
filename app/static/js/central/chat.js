@@ -105,6 +105,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     const currentLastId = msgs.length > 0 ? msgs[msgs.length - 1].id : null;
                     if (isSilent && msgs.length === 0 && lastRenderedMessagesCount > 0) return;
                     if (isSilent && msgs.length === lastRenderedMessagesCount && String(currentLastId) === String(lastRenderedLastMsgId)) return;
+
+                    // Se for polling silencioso e chegou nova mensagem do cliente, toca som de nova mensagem
+                    if (isSilent && lastRenderedLastMsgId && currentLastId && String(currentLastId) !== String(lastRenderedLastMsgId)) {
+                        const latestMsg = msgs[msgs.length - 1];
+                        if (latestMsg && (latestMsg.message_type === 0 || latestMsg.message_type === 'incoming') && !latestMsg.private) {
+                            if (CA.audio) CA.audio.playNewMessage();
+                        }
+                    }
+
                     lastRenderedMessagesCount = msgs.length;
                     lastRenderedLastMsgId = currentLastId;
                     this.renderMessages(msgs);

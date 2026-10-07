@@ -108,6 +108,82 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             if (composerContainer) composerContainer.classList.remove('hidden');
         },
 
+        previousConversationsMap: new Map(),
+        hasInitialLoadDone: false,
+
+        calculateSlaStatus(c) {
+            if (!c || c.status === 'resolved') {
+                return { level: 'normal', badgeHtml: '', pulseClass: '' };
+            }
+
+            const waitMins = CA.getConversationWaitMinutes ? CA.getConversationWaitMinutes(c) : 0;
+            const hasUnread = (c.unread_count > 0);
+            const isUnassigned = (!c.assignee || !c.assignee.name);
+
+            // Se tiver mensagem não lida ou for conversa sem atendente
+            if (hasUnread || isUnassigned) {
+                if (waitMins >= 5) {
+                    return {
+                        level: 'critical',
+                        pulseClass: 'sla-critical',
+                        badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-extrabold rounded-md bg-rose-50 text-rose-700 border border-rose-300 shrink-0 flex items-center gap-1 shadow-2xs" title="Aguardando resposta há mais de 5 minutos"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping inline-block"></span>⏱️ ${waitMins}m sem resp.</span>`
+                    };
+                } else if (waitMins >= 3) {
+                    return {
+                        level: 'warning',
+                        pulseClass: 'sla-warning',
+                        badgeHtml: `<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 shrink-0 flex items-center gap-0.5 shadow-2xs" title="Aguardando resposta há mais de 3 minutos">⏱️ ${waitMins}m aguardando</span>`
+                    };
+                }
+            }
+
+            return { level: 'normal', badgeHtml: '', pulseClass: '' };
+        },
+
+        checkSoundAlerts(conversations, isSilent) {
+            if (!isSilent || !this.hasInitialLoadDone || !CA.audio) return;
+
+            let hasNewConversation = false;
+            let hasNewIncomingMessage = false;
+            let hasCriticalOverdue = false;
+
+            conversations.forEach(c => {
+                const key = `${c.account_id}_${c.id}`;
+                const prev = this.previousConversationsMap.get(key);
+
+                if (!prev) {
+                    // Nova conversa na lista da área!
+                    if (c.status === 'open') {
+                        hasNewConversation = true;
+                    }
+                } else {
+                    // Conversa já existente: verifica se recebeu nova mensagem
+                    const isActive = CA.state.activeConversation && 
+                        String(CA.state.activeConversation.id) === String(c.id) && 
+                        String(CA.state.activeConversation.account_id) === String(c.account_id);
+                    
+                    if (!isActive && c.unread_count > (prev.unread_count || 0)) {
+                        hasNewIncomingMessage = true;
+                    }
+                }
+
+                // Verifica inatividade crítica (> 5 min)
+                const waitMins = CA.getConversationWaitMinutes ? CA.getConversationWaitMinutes(c) : 0;
+                if (c.status === 'open' && (c.unread_count > 0 || !c.assignee) && waitMins >= 5) {
+                    hasCriticalOverdue = true;
+                }
+            });
+
+            // Disparo prioritário de som
+            if (hasNewConversation) {
+                CA.audio.playNewConversation();
+            } else if (hasNewIncomingMessage) {
+                CA.audio.playNewMessage();
+            } else if (hasCriticalOverdue) {
+                CA.audio.playOverdueReminder();
+            }
+        },
+
         renderDashboardGrid(conversations) {
             const dashboardCardsGrid = document.getElementById('dashboard-cards-grid');
             const dashboardTitle = document.getElementById('dashboard-area-title');
@@ -146,18 +222,23 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     ? `<span class="px-1.5 py-0.5 text-[9px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200 truncate max-w-[110px] inline-block align-middle" title="Atribuído a ${CA.escapeHtml(assigneeName)}">👤 ${CA.escapeHtml(assigneeName)}</span>`
                     : '<span class="px-1.5 py-0.5 text-[9px] font-semibold rounded bg-slate-100 text-slate-600 border border-slate-200 inline-block align-middle">👤 Livre</span>';
 
+                const sla = this.calculateSlaStatus(c);
+
                 html += `
                     <div 
                         data-id="${c.id}" 
                         data-acc="${c.account_id}" 
-                        class="dashboard-card bg-white hover:bg-teal-50/20 border border-slate-200/90 hover:border-teal-400 rounded-xl p-2.5 sm:p-3 cursor-pointer transition-all duration-150 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-2 group"
+                        class="dashboard-card bg-white hover:bg-teal-50/20 border border-slate-200/90 hover:border-teal-400 rounded-xl p-2.5 sm:p-3 cursor-pointer transition-all duration-150 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-2 group ${sla.pulseClass}"
                     >
                         <div class="flex items-center justify-between gap-1.5 min-w-0">
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <span class="px-1.5 py-0.5 text-[9.5px] font-mono font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">#${c.id}</span>
                                 <h4 class="text-xs font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors" title="${CA.escapeHtml(c.client_name)}">${CA.escapeHtml(c.client_name)}</h4>
                             </div>
-                            ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
+                            <div class="flex items-center gap-1 shrink-0">
+                                ${sla.badgeHtml}
+                                ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
+                            </div>
                         </div>
 
                         <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
@@ -205,6 +286,20 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     if (isSilent && (!data.conversations || data.conversations.length === 0) && (CA.state.currentConversationsList && CA.state.currentConversationsList.length > 0)) {
                         return;
                     }
+
+                    // Checa e dispara alertas sonoros se houver novas conversas, novas mensagens ou SLA estourado
+                    this.checkSoundAlerts(data.conversations || [], isSilent);
+
+                    // Atualiza o mapa de estado anterior das conversas
+                    this.previousConversationsMap.clear();
+                    (data.conversations || []).forEach(c => {
+                        this.previousConversationsMap.set(`${c.account_id}_${c.id}`, {
+                            unread_count: c.unread_count || 0,
+                            last_activity_at: c.last_activity_at || 0,
+                            status: c.status
+                        });
+                    });
+                    this.hasInitialLoadDone = true;
 
                     const newSignature = this.buildConversationsSignature(data);
 
@@ -398,6 +493,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     'DIRETORIA': 'dept-stripe-diretoria'
                 };
                 const stripeClass = deptStripe[c.area_key] || '';
+                const sla = this.calculateSlaStatus(c);
 
                 html += `
                     <div 
@@ -405,7 +501,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         data-acc="${c.account_id}" 
                         class="conv-card conv-card-enhanced ${stripeClass} p-3 cursor-pointer transition ${
                             isActive ? 'conv-active' : ''
-                        }"
+                        } ${sla.pulseClass}"
                     >
                         <div class="flex items-start space-x-3">
                             <div class="w-8.5 h-8.5 rounded-full bg-gradient-to-br from-teal-100 to-teal-50 text-teal-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 border border-teal-200/60">
@@ -417,7 +513,10 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                         <h4 class="text-xs font-bold text-slate-800 truncate">${CA.escapeHtml(c.client_name)}</h4>
                                         <span class="px-1 py-0.2 text-[8.5px] font-mono font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">#${c.id}</span>
                                     </div>
-                                    <span class="text-[10px] text-teal-500/70 font-mono shrink-0">${timeAgo}</span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        ${sla.badgeHtml}
+                                        <span class="text-[10px] text-teal-500/70 font-mono shrink-0">${timeAgo}</span>
+                                    </div>
                                 </div>
                                 <p class="text-[11px] text-slate-500 truncate mt-0.5">${CA.escapeHtml(c.last_message || 'Sem mensagens')}</p>
                                 <div class="flex items-center space-x-1.5 mt-1.5 flex-wrap gap-y-1">
@@ -426,7 +525,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                         ${c.area_nome}
                                     </span>
                                     ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
-                                    ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white shrink-0">${c.unread_count}</span>` : ''}
+                                    ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                                 </div>
                             </div>
                         </div>

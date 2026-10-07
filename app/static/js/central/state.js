@@ -63,6 +63,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         return `${Math.floor(diffHours / 24)}d`;
     };
 
+    CA.getConversationWaitMinutes = function(c) {
+        if (!c || !c.last_activity_at) return 0;
+        const date = new Date(typeof c.last_activity_at === 'number' ? c.last_activity_at * 1000 : c.last_activity_at);
+        const now = new Date();
+        const diffMs = now - date;
+        return Math.max(0, Math.floor(diffMs / 60000));
+    };
+
     CA.escapeHtml = function(str) {
         if (!str) return '';
         return String(str)

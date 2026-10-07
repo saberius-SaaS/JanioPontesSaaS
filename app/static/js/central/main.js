@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
     init();
 
     function init() {
+        if (CA.audio) CA.audio.init();
         bindEvents();
         if (CA.modals) CA.modals.loadQuickReplies();
         if (CA.conversations) CA.conversations.loadConversations();
@@ -66,6 +67,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function bindEvents() {
+        // Botão de Áudio (Som / Mudo)
+        const btnToggleAudio = document.getElementById('btn-toggle-audio');
+        if (btnToggleAudio) {
+            btnToggleAudio.addEventListener('click', () => {
+                if (CA.audio) CA.audio.toggleAudio();
+            });
+        }
+
         // Filtros de status (Abertos / Encerrados)
         if (statusFilterOpenBtn) {
             statusFilterOpenBtn.addEventListener('click', () => CA.conversations.setStatusFilter('open'));
