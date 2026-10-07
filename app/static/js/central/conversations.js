@@ -177,11 +177,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         </div>
 
                         <div class="flex items-center justify-between border-t border-slate-100 pt-2.5">
-                            <div class="flex items-center space-x-1.5">
+                            <div class="flex items-center space-x-1.5 flex-wrap gap-y-1">
                                 <span class="px-2 py-0.5 text-[9.5px] font-extrabold rounded-md ${deptStyle}">
                                     ${c.area_nome}
                                 </span>
                                 ${assigneeBadge}
+                                ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
                             </div>
                             ${c.unread_count > 0 ? `<span class="px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-emerald-500 text-white shadow-xs animate-pulse">${c.unread_count} nova${c.unread_count > 1 ? 's' : ''}</span>` : ''}
                         </div>
@@ -415,6 +416,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200/60 shrink-0">
                                         ${c.area_nome}
                                     </span>
+                                    ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
                                     ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white shrink-0">${c.unread_count}</span>` : ''}
                                 </div>
                             </div>

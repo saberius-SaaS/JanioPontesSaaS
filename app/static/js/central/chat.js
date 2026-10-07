@@ -94,6 +94,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                 const data = await CA.api.fetchMessages(accId, convId);
                 if (data && data.status === 'success') {
+                    if (data.can_reply !== undefined) {
+                        CA.state.windowExpired = (data.can_reply === false);
+                        if (CA.state.activeConversation) {
+                            CA.state.activeConversation.can_reply = data.can_reply;
+                        }
+                        this.applyWindowExpiredState(CA.state.windowExpired, CA.state.isPrivateNote || false);
+                    }
                     const msgs = data.payload || [];
                     const currentLastId = msgs.length > 0 ? msgs[msgs.length - 1].id : null;
                     if (isSilent && msgs.length === 0 && lastRenderedMessagesCount > 0) return;
@@ -397,15 +404,36 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                     if (isOutgoing) {
                         const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
+                        const isFailed = (m.status === 'failed');
+                        const contentAttrs = m.content_attributes || {};
+                        const extError = String(contentAttrs.external_error || '');
+                        const is24hError = isFailed && (extError.includes('131047') || extError.toLowerCase().includes('re-engagement'));
+
+                        let bubbleBg = isFailed
+                            ? 'bg-rose-700 border border-rose-500 text-white shadow-md shadow-rose-900/20'
+                            : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/10';
+
+                        let statusBadge = isFailed
+                            ? `
+                                <div class="mt-2 pt-1.5 border-t border-rose-500/70 flex items-center justify-between text-[10px] text-rose-100">
+                                    <span class="flex items-center gap-1 font-bold text-amber-200">
+                                        <i class="fa-solid fa-triangle-exclamation text-amber-300"></i> ${is24hError ? 'Janela 24h Meta Expirada' : 'Falha na entrega Meta'}
+                                    </span>
+                                    <span class="font-mono text-[9px] text-rose-200/90">${createdTime}</span>
+                                </div>
+                                ${is24hError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-clipboard-list text-amber-300"></i> Dispare um Template Meta para retomar o contato</div>' : ''}
+                            `
+                            : `<div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>`;
+
                         html += `
                             <div class="flex justify-end my-1.5">
-                                <div class="max-w-sm bg-emerald-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-xs shadow-md shadow-emerald-600/10">
+                                <div class="max-w-sm ${bubbleBg} rounded-2xl rounded-tr-none px-4 py-2.5 text-xs">
                                     <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
                                         <span>👤 ${CA.escapeHtml(senderName)}</span>
                                     </div>
                                     ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                     ${attHtml}
-                                    <div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>
+                                    ${statusBadge}
                                 </div>
                             </div>
                         `;

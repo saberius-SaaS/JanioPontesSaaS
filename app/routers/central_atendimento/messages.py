@@ -144,7 +144,35 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int, reques
                 }
             })
 
-    return {"status": "success", "payload": formatted_messages}
+    can_reply_calc = True
+    import time
+    now_ts = int(time.time())
+    has_incoming_in_24h = False
+    has_failed_meta = False
+
+    if isinstance(messages_list, list) and len(messages_list) > 0:
+        for msg in messages_list:
+            m_type = msg.get("message_type")
+            m_status = str(msg.get("status") or "").lower()
+            c_attrs = msg.get("content_attributes") or {}
+            ext_err = str(c_attrs.get("external_error") or "").lower()
+            m_created = msg.get("created_at") or 0
+            if isinstance(m_created, str) and m_created.isdigit():
+                m_created = int(m_created)
+            elif not isinstance(m_created, (int, float)):
+                m_created = 0
+
+            if m_type == 0:
+                if m_created > 0 and (now_ts - m_created) <= 86400:
+                    has_incoming_in_24h = True
+            elif m_type == 1:
+                if m_status == "failed" or "131047" in ext_err or "re-engagement" in ext_err:
+                    has_failed_meta = True
+
+        if has_failed_meta or not has_incoming_in_24h:
+            can_reply_calc = False
+
+    return {"status": "success", "payload": formatted_messages, "can_reply": can_reply_calc}
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/responder")

@@ -452,6 +452,44 @@ def test_alterar_status_conversa_com_resposta_real_chatwoot(
     assert data["new_status"] == "resolved"
 
 
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.mark_conversation_as_read", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_validar_janela_meta_expirada_com_erro_reengajamento(
+    mock_get_msgs,
+    mock_mark_read,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que o backend identifica can_reply: False quando há erro de reengajamento Meta (131047)."""
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente Silva", email="silva@empresa.com", nivel="ADMIN", ativo=True)
+    mock_mark_read.return_value = True
+    
+    # Mensagem enviada com status failed e erro 131047
+    mock_get_msgs.return_value = [
+        {
+            "id": 4725,
+            "content": "Tudo bem?",
+            "message_type": 1,
+            "status": "failed",
+            "content_attributes": {"external_error": "131047: Re-engagement message"},
+            "created_at": 1791377493,
+            "sender": {"id": 12, "name": "Sistema SaaS"}
+        }
+    ]
+
+    response = client.get("/api/central/conversas/2/77/mensagens")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["can_reply"] is False
+    assert len(data["payload"]) == 1
+    assert data["payload"][0]["status"] == "failed"
+
+
+
 
 
 
