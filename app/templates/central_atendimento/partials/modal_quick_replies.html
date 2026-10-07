@@ -1,0 +1,47 @@
+<!-- MODAL: GERENCIAMENTO DE RESPOSTAS RÁPIDAS DO USUÁRIO -->
+<div id="modal-quick-replies" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+  <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+        <span>⚡</span> Cadastro de Respostas Rápidas Pessoais
+      </h3>
+      <button id="btn-close-quick-modal" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+    </div>
+
+    <!-- CORPO DO MODAL -->
+    <div class="p-5 flex-1 overflow-y-auto space-y-4 custom-scrollbar">
+      
+      <!-- FORMULARIO DE INCLUSAO/EDICAO -->
+      <form id="form-quick-reply" class="bg-slate-50 p-4 border border-slate-200 rounded-xl space-y-3">
+        <input type="hidden" id="qr-id-input" value="" />
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Atalho (ex: /bomdia)</label>
+            <input type="text" id="qr-atalho-input" required placeholder="/atalho" class="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Título de Identificação</label>
+            <input type="text" id="qr-titulo-input" required placeholder="Saudação Inicial" class="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Conteúdo da Resposta</label>
+          <textarea id="qr-conteudo-input" required rows="2" placeholder="Digite a mensagem padrão que será inserida..." class="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none resize-none"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="btn-cancel-qr-edit" class="hidden px-3 py-1 bg-slate-200 text-slate-700 text-xs rounded-lg hover:bg-slate-300 font-semibold">Cancelar</button>
+          <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm">Salvar Resposta Rápida</button>
+        </div>
+      </form>
+
+      <!-- LISTA DE RESPOSTAS CADASTRADAS -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Suas Respostas Rápidas Salvas:</h4>
+        <div id="modal-quick-replies-list" class="space-y-2">
+          <div class="text-xs text-slate-400 italic">Nenhuma resposta rápida cadastrada ainda.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
