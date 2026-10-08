@@ -6,6 +6,7 @@
 
 ## Arquiteturas e Convenções Ativas (P0)
 
+- [operacao-ativa] **Central de Atendimento em Operação Real**: Rigor máximo em qualquer mudança para garantir zero disrupção em produção → AGENTS.md
 - [chatwoot] Arquitetura e Roteamento Multi-Conta Chatwoot, Meta Webhook Injection e Atalhos de Transferência → chatwoot-multiaccount.md
 - [central] Arquitetura Modular dos Serviços e Routers da Central de Atendimento (app/services/central_atendimento & app/routers/central_atendimento) → chatwoot-multiaccount.md
 - [central-metrics] Módulo de Analytics & Métricas da Central (SLA 5 min, Alertas, Modal Rápido na Central, Dashboard `/atendimento/metricas` e segregação RBAC ADMIN vs Times) → chatwoot-multiaccount.md

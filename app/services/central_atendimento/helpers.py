@@ -154,25 +154,46 @@ def _is_outgoing_message(msg: dict) -> bool:
     return False
 
 
+def _is_template_message(msg: dict) -> bool:
+    """Verifica se a mensagem é um template oficial da Meta ou log de template."""
+    if not isinstance(msg, dict):
+        return False
+    if msg.get("message_type") in (3, "3", "template"):
+        return True
+    c_attrs = msg.get("content_attributes") or {}
+    if c_attrs.get("is_template_log") or c_attrs.get("template_name"):
+        return True
+    content = str(msg.get("content") or "")
+    if "[WhatsApp Enviado]" in content:
+        return True
+    return False
+
+
 def _calcular_can_reply_conversa(conv_dict: Optional[dict] = None, messages: Optional[list] = None) -> bool:
     """
     Calcula se a janela de 24 horas da Meta para WhatsApp está aberta.
     
-    Regras:
-    1. Se o Chatwoot informou explicitamente can_reply=False no objeto da conversa, respeita False.
-    2. Se houver mensagens na conversa:
-       - Procura a mensagem incoming mais recente enviada pelo cliente.
-       - Se a mensagem do cliente tiver mais de 24 horas (86400s), a janela está expirada (False).
-       - Se houver mensagem do cliente nas últimas 24h, verifica se alguma mensagem posterior falhou
-         com erro de re-engagement (131047). Falhas anteriores à resposta do cliente são ignoradas.
-    3. Se não houver mensagem incoming no histórico recente carregado:
-       - Verifica se alguma mensagem enviada falhou com erro de re-engagement 131047 (False).
-       - Caso contrário, mantém a conversa aberta (True).
-    4. Notas privadas e logs de templates são ignorados na verificação de falha de envio.
+    Regras Meta WhatsApp:
+    1. A janela de 24 horas é aberta ESTRITAMENTE por mensagem recebida do cliente (incoming).
+    2. Se o Chatwoot informou explicitamente can_reply=False no objeto da conversa, respeita False.
+    3. Quando o histórico de mensagens é fornecido:
+       - Se não houver NENHUMA mensagem incoming do cliente (ex: apenas template enviado ou conversa
+         iniciada pela empresa onde o cliente ainda não respondeu), a janela está FECHADA (False).
+       - Se a mensagem mais recente do cliente tiver mais de 24 horas (86400s), a janela está EXPIRADA (False).
+       - Se houver mensagem recente do cliente (<= 24h), verifica se POSTERIORMENTE a ela houve qualquer
+         falha de entrega da Meta (ex: erro 131047 / re-engagement). Se houve falha posterior, a janela está FECHADA (False).
+       - Caso contrário, a janela está ABERTA (True).
+    4. Quando apenas o resumo/última mensagem da conversa é fornecido (conv_dict com mensagens resumidas):
+       - Se a última mensagem for um template ou tiver falha 131047, a janela está FECHADA (False).
+       - Se a última atividade foi há mais de 24 horas, a janela está EXPIRADA (False).
+       - Se for mensagem incoming do cliente recente (<= 24h), a janela está ABERTA (True).
+       - Caso contrário, respeita conv_dict.get("can_reply", False).
     """
     import time
     conv_dict = conv_dict or {}
     msg_list = messages
+    is_full_history = messages is not None
+
     if msg_list is None:
         msg_list = conv_dict.get("messages") or []
         if not msg_list and conv_dict.get("last_non_activity_message"):
@@ -184,9 +205,16 @@ def _calcular_can_reply_conversa(conv_dict: Optional[dict] = None, messages: Opt
     if conv_dict.get("can_reply") is False:
         return False
 
-    # 2. Se não há mensagens para analisar, default é True
+    # 2. Se a última atividade da conversa foi há mais de 24 horas (86400s):
+    last_act = conv_dict.get("last_activity_at") or conv_dict.get("timestamp")
+    if last_act:
+        last_act_ts = _parse_timestamp(last_act)
+        if last_act_ts > 0 and (now_ts - last_act_ts) > 86400:
+            return False
+
+    # 3. Se não há mensagens para analisar:
     if not msg_list:
-        return conv_dict.get("can_reply", True)
+        return bool(conv_dict.get("can_reply", False))
 
     last_incoming_ts = 0
     last_incoming_idx = -1
@@ -200,26 +228,33 @@ def _calcular_can_reply_conversa(conv_dict: Optional[dict] = None, messages: Opt
                 last_incoming_ts = ts
                 last_incoming_idx = idx
 
-    # 3. Se nenhuma mensagem do cliente foi encontrada no histórico recente carregado:
+    # 4. Se NENHUMA mensagem do cliente foi encontrada:
     if last_incoming_idx == -1:
+        # Se for histórico de mensagens (ex: tela de chat / messages.py), a janela está 100% fechada
+        if is_full_history:
+            return False
+
+        # Se for resumo da conversa com apenas 1 mensagem:
+        last_msg = msg_list[-1] if msg_list else {}
+        if _is_template_message(last_msg):
+            return False
+
+        # Verifica se houve falha de entrega 131047
         for msg in msg_list:
-            if not isinstance(msg, dict):
-                continue
-            if _is_outgoing_message(msg):
+            if isinstance(msg, dict) and _is_outgoing_message(msg):
                 m_status = str(msg.get("status") or "").lower()
                 c_attrs = msg.get("content_attributes") or {}
                 ext_err = str(c_attrs.get("external_error") or "").lower()
-                if msg.get("private") or c_attrs.get("is_template_log"):
-                    continue
                 if m_status == "failed" and ("131047" in ext_err or "re-engagement" in ext_err):
                     return False
-        return True
 
-    # 4. Se a última mensagem do cliente foi há mais de 24 horas (86400s):
+        return bool(conv_dict.get("can_reply", False))
+
+    # 5. Se a última mensagem do cliente foi há mais de 24 horas (86400s):
     if last_incoming_ts > 0 and (now_ts - last_incoming_ts) > 86400:
         return False
 
-    # 5. Verifica se POSTERIORMENTE à última mensagem do cliente houve falha na entrega da Meta (erro 131047)
+    # 6. Verifica se POSTERIORMENTE à última mensagem do cliente houve falha na entrega da Meta (erro 131047 ou re-engagement)
     for msg in msg_list[last_incoming_idx + 1:]:
         if not isinstance(msg, dict):
             continue

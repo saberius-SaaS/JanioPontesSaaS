@@ -117,12 +117,14 @@ def test_listar_conversas_central(mock_req, client):
 @patch("app.routers.central_atendimento.messages._obter_usuario_atual")
 @patch("app.routers.central_atendimento.messages._validar_permissao_conta")
 @patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.assign_to_agent_id", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock)
-def test_responder_conversa_com_anexo(mock_get_agent, mock_send, mock_assign, mock_toggle, mock_labels, mock_req, mock_perm, mock_user, client):
+def test_responder_conversa_com_anexo(mock_get_agent, mock_send, mock_assign, mock_toggle, mock_labels, mock_get_msgs, mock_req, mock_perm, mock_user, client):
+    import time
     mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente Teste", email="test@empresa.com", nivel="ADMIN", ativo=True)
     mock_req.return_value = {"id": 101, "meta": {"sender": {"phone_number": "+5534999998888"}}}
     mock_get_agent.return_value = 12
@@ -130,6 +132,10 @@ def test_responder_conversa_com_anexo(mock_get_agent, mock_send, mock_assign, mo
     mock_assign.return_value = True
     mock_toggle.return_value = True
     mock_labels.return_value = True
+    # Mock de mensagem recente do cliente abrindo a janela 24h
+    mock_get_msgs.return_value = [
+        {"id": 1, "content": "Olá", "message_type": 0, "created_at": int(time.time())}
+    ]
 
     files = [
         ("files", ("comprovante.png", b"fake_png_data", "image/png"))
@@ -559,6 +565,117 @@ def test_chatwoot_service_whatsapp_credentials_fallback():
         assert creds is not None
         assert creds["phone_number_id"] == "1234567890"
         assert creds["api_key"] == "meta_fake_token_abc"
+
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.mark_conversation_as_read", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_janela_meta_fechada_quando_apenas_template_enviado_sem_resposta_cliente(
+    mock_get_msgs,
+    mock_mark_read,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que conversas com apenas templates enviados (cliente ainda não respondeu OK) mantêm can_reply=False."""
+    import time
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente", email="atendente@empresa.com", nivel="ADMIN", ativo=True)
+    mock_mark_read.return_value = True
+
+    # Mensagem de log de template Meta enviada pelo sistema/atendente
+    mock_get_msgs.return_value = [
+        {
+            "id": 1050,
+            "content": "📱 [WhatsApp Enviado]\nTemplate: ola_digite_ok\nParâmetros: Cliente",
+            "message_type": "outgoing",
+            "private": True,
+            "content_attributes": {"is_template_log": True, "sender_name": "Atendente"},
+            "created_at": int(time.time()),
+            "sender": {"id": 12, "name": "Atendente", "type": "user"}
+        }
+    ]
+
+    response = client.get("/api/central/conversas/5/15/mensagens")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["can_reply"] is False
+
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock)
+def test_bloqueio_envio_mensagem_comum_quando_janela_meta_fechada(
+    mock_send,
+    mock_get_msgs,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que tentar enviar mensagem pública quando o cliente ainda não abriu a janela resulta em erro 400."""
+    import time
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente", email="atendente@empresa.com", nivel="ADMIN", ativo=True)
+    
+    # Conversa onde só existe o template enviado e o cliente não respondeu
+    mock_get_msgs.return_value = [
+        {
+            "id": 1050,
+            "content": "📱 [WhatsApp Enviado]\nTemplate: ola_digite_ok",
+            "message_type": 3,
+            "content_attributes": {"is_template_log": True},
+            "created_at": int(time.time()),
+            "sender": {"id": 12, "name": "Atendente", "type": "user"}
+        }
+    ]
+
+    response = client.post("/api/central/conversas/5/15/responder", json={
+        "content": "Olá, você pode me responder?",
+        "is_private": False
+    })
+    assert response.status_code == 400
+    assert "janela de 24 horas" in response.json()["detail"].lower()
+    assert not mock_send.called
+
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock)
+def test_permitir_nota_privada_mesmo_com_janela_meta_fechada(
+    mock_send,
+    mock_get_agent,
+    mock_get_msgs,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que notas privadas internas para a equipe continuam sendo permitidas mesmo fora da janela 24h."""
+    import time
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente", email="atendente@empresa.com", nivel="ADMIN", ativo=True)
+    mock_get_agent.return_value = 12
+    mock_send.return_value = {"id": 2001}
+    
+    mock_get_msgs.return_value = [
+        {
+            "id": 1050,
+            "content": "📱 [WhatsApp Enviado]\nTemplate: ola_digite_ok",
+            "message_type": 3,
+            "content_attributes": {"is_template_log": True},
+            "created_at": int(time.time())
+        }
+    ]
+
+    response = client.post("/api/central/conversas/5/15/responder", json={
+        "content": "Nota interna: aguardando retorno do cliente.",
+        "is_private": True
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+    assert mock_send.called
+
 
 
 

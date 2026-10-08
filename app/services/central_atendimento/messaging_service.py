@@ -10,6 +10,7 @@ from app.core.chatwoot_service import (
 )
 from app.models.usuario import Usuario
 from .lifecycle import lifecycle_service
+from .helpers import _calcular_can_reply_conversa
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,16 @@ class MessagingService:
         """
         if not content and not files_payload:
             raise HTTPException(status_code=400, detail="A mensagem deve conter texto ou pelo menos um arquivo/imagem anexado.")
+
+        if not is_private:
+            # Valida se a janela de 24 horas da Meta para WhatsApp está aberta
+            msgs_resp = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
+            msgs_list = msgs_resp if isinstance(msgs_resp, list) else (msgs_resp.get("payload") if isinstance(msgs_resp, dict) else [])
+            if not _calcular_can_reply_conversa(messages=msgs_list):
+                raise HTTPException(
+                    status_code=400,
+                    detail="A janela de 24 horas do WhatsApp está fechada para este cliente. Envie um Modelo/Template Meta oficial para abrir a conversa antes de enviar mensagens comuns."
+                )
 
         user_email = user.email if user else None
         user_nome = user.nome if user else "Atendente"

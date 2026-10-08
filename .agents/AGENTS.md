@@ -10,6 +10,13 @@
 2. **Ação Direta, Precisa e Focada em Resultados**:
    - Diagnósticos e soluções devem ir diretamente à causa raiz técnica, sem respostas evasivas, simulações artificiais ou floreios. A meta é sempre a robustez real e definitiva do SaaS.
 
+## 🛡️ Central de Atendimento em Operação Ativa (Produção em Tempo Real - P0)
+
+1. **Rigor e Cuidado Extremo com Ambientes em Operação**:
+   - A Central de Atendimento e os canais WhatsApp/Meta **já estão em operação real com clientes e atendentes ativos**.
+   - Qualquer nova implementação, ajuste ou correção deve ser tratada com nível máximo de cautela (zero quebra de fluxos existentes, zero instabilidade em tempo real, preservação estrita do estado da UI e integridade das mensagens).
+   - Toda alteração deve ser meticulosamente testada em isolamento, garantindo que regras de negócio da Meta (janela 24h, templates HSM, injeção de webhooks, roteamento multi-conta) sejam 100% respeitadas tanto no backend quanto no frontend.
+
 ## 🧪 Testes Automatizados (Performance & Isolation - P0)
 
 1. **PROIBIÇÃO TOTAL DE REQUISIÇÕES HTTP REAIS (ZERO NETWORK CALLS)**:

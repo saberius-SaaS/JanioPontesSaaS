@@ -740,7 +740,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 if (banner) banner.classList.remove('hidden');
                 if (messageInput) {
                     messageInput.disabled = true;
-                    messageInput.placeholder = '⚠️ Janela de 24h expirada. Clique no botão de Template Meta acima para responder...';
+                    messageInput.placeholder = '⚠️ Janela de 24h fechada. Aguardando o cliente responder ou dispare um Template Meta acima...';
                     messageInput.classList.add('bg-amber-50/50', 'border-amber-300', 'cursor-not-allowed');
                 }
                 if (btnSendMessage) {
