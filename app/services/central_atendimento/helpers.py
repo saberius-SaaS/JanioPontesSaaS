@@ -176,96 +176,93 @@ def _calcular_can_reply_conversa(conv_dict: Optional[dict] = None, messages: Opt
     Regras Meta WhatsApp:
     1. A janela de 24 horas é aberta ESTRITAMENTE por mensagem recebida do cliente (incoming).
     2. Se o Chatwoot informou explicitamente can_reply=False no objeto da conversa, respeita False.
-    3. Quando o histórico de mensagens é fornecido:
+    3. Quando o histórico completo de mensagens é fornecido (ex: endpoint /mensagens):
        - Se não houver NENHUMA mensagem incoming do cliente (ex: apenas template enviado ou conversa
          iniciada pela empresa onde o cliente ainda não respondeu), a janela está FECHADA (False).
        - Se a mensagem mais recente do cliente tiver mais de 24 horas (86400s), a janela está EXPIRADA (False).
        - Se houver mensagem recente do cliente (<= 24h), verifica se POSTERIORMENTE a ela houve qualquer
          falha de entrega da Meta (ex: erro 131047 / re-engagement). Se houve falha posterior, a janela está FECHADA (False).
        - Caso contrário, a janela está ABERTA (True).
-    4. Quando apenas o resumo/última mensagem da conversa é fornecido (conv_dict com mensagens resumidas):
-       - Se a última mensagem for um template ou tiver falha 131047, a janela está FECHADA (False).
-       - Se a última atividade foi há mais de 24 horas, a janela está EXPIRADA (False).
-       - Se for mensagem incoming do cliente recente (<= 24h), a janela está ABERTA (True).
-       - Caso contrário, respeita conv_dict.get("can_reply", False).
+    4. Quando apenas o objeto de resumo da conversa é fornecido (conv_dict da listagem /conversas):
+       - Se conv_dict["can_reply"] for False, retorna False.
+       - Se a última atividade foi há mais de 24 horas (86400s), retorna False.
+       - Se a última mensagem for um Template Meta (_is_template_message), a janela está aguardando o cliente (False).
+       - Se a última mensagem tiver falha de entrega (131047), retorna False.
+       - Caso contrário, respeita conv_dict.get("can_reply", True).
     """
     import time
-    conv_dict = conv_dict or {}
-    msg_list = messages
-    is_full_history = messages is not None
-
-    if msg_list is None:
-        msg_list = conv_dict.get("messages") or []
-        if not msg_list and conv_dict.get("last_non_activity_message"):
-            msg_list = [conv_dict.get("last_non_activity_message")]
-
     now_ts = int(time.time())
 
-    # 1. Se o Chatwoot informou explicitamente can_reply=False no objeto da conversa, respeita False
+    # Cenário A: Análise detalhada do histórico completo de mensagens (quando messages é fornecido)
+    if messages is not None:
+        if not messages:
+            return bool(conv_dict.get("can_reply", False)) if conv_dict else False
+
+        last_incoming_ts = 0
+        last_incoming_idx = -1
+
+        for idx, msg in enumerate(messages):
+            if not isinstance(msg, dict):
+                continue
+            if _is_incoming_message(msg):
+                ts = _parse_timestamp(msg.get("created_at"))
+                if ts >= last_incoming_ts:
+                    last_incoming_ts = ts
+                    last_incoming_idx = idx
+
+        # Se nenhuma mensagem do cliente foi encontrada no histórico:
+        if last_incoming_idx == -1:
+            return False
+
+        # Se a última mensagem do cliente foi há mais de 24 horas:
+        if last_incoming_ts > 0 and (now_ts - last_incoming_ts) > 86400:
+            return False
+
+        # Verifica se posteriormente à resposta do cliente houve erro 131047
+        for msg in messages[last_incoming_idx + 1:]:
+            if not isinstance(msg, dict):
+                continue
+            if _is_outgoing_message(msg):
+                m_status = str(msg.get("status") or "").lower()
+                c_attrs = msg.get("content_attributes") or {}
+                ext_err = str(c_attrs.get("external_error") or "").lower()
+
+                if msg.get("private") or c_attrs.get("is_template_log"):
+                    continue
+                if m_status == "failed" and ("131047" in ext_err or "re-engagement" in ext_err):
+                    return False
+
+        return True
+
+    # Cenário B: Análise do resumo da conversa (conv_dict fornecido sem messages)
+    conv_dict = conv_dict or {}
+
+    # 1. Se o Chatwoot informou explicitamente can_reply=False, respeita False
     if conv_dict.get("can_reply") is False:
         return False
 
-    # 2. Se a última atividade da conversa foi há mais de 24 horas (86400s):
+    # 2. Se a última atividade foi há mais de 24 horas:
     last_act = conv_dict.get("last_activity_at") or conv_dict.get("timestamp")
     if last_act:
         last_act_ts = _parse_timestamp(last_act)
         if last_act_ts > 0 and (now_ts - last_act_ts) > 86400:
             return False
 
-    # 3. Se não há mensagens para analisar:
-    if not msg_list:
-        return bool(conv_dict.get("can_reply", False))
+    # 3. Analisa a última mensagem do resumo
+    last_m = conv_dict.get("last_non_activity_message") or {}
+    if not last_m and conv_dict.get("messages"):
+        raw_msgs = conv_dict.get("messages")
+        if isinstance(raw_msgs, list) and raw_msgs:
+            last_m = raw_msgs[-1]
 
-    last_incoming_ts = 0
-    last_incoming_idx = -1
-
-    for idx, msg in enumerate(msg_list):
-        if not isinstance(msg, dict):
-            continue
-        if _is_incoming_message(msg):
-            ts = _parse_timestamp(msg.get("created_at"))
-            if ts >= last_incoming_ts:
-                last_incoming_ts = ts
-                last_incoming_idx = idx
-
-    # 4. Se NENHUMA mensagem do cliente foi encontrada:
-    if last_incoming_idx == -1:
-        # Se for histórico de mensagens (ex: tela de chat / messages.py), a janela está 100% fechada
-        if is_full_history:
+    if last_m and isinstance(last_m, dict):
+        if _is_template_message(last_m):
             return False
 
-        # Se for resumo da conversa com apenas 1 mensagem:
-        last_msg = msg_list[-1] if msg_list else {}
-        if _is_template_message(last_msg):
+        m_status = str(last_m.get("status") or "").lower()
+        c_attrs = last_m.get("content_attributes") or {}
+        ext_err = str(c_attrs.get("external_error") or "").lower()
+        if m_status == "failed" and ("131047" in ext_err or "re-engagement" in ext_err):
             return False
 
-        # Verifica se houve falha de entrega 131047
-        for msg in msg_list:
-            if isinstance(msg, dict) and _is_outgoing_message(msg):
-                m_status = str(msg.get("status") or "").lower()
-                c_attrs = msg.get("content_attributes") or {}
-                ext_err = str(c_attrs.get("external_error") or "").lower()
-                if m_status == "failed" and ("131047" in ext_err or "re-engagement" in ext_err):
-                    return False
-
-        return bool(conv_dict.get("can_reply", False))
-
-    # 5. Se a última mensagem do cliente foi há mais de 24 horas (86400s):
-    if last_incoming_ts > 0 and (now_ts - last_incoming_ts) > 86400:
-        return False
-
-    # 6. Verifica se POSTERIORMENTE à última mensagem do cliente houve falha na entrega da Meta (erro 131047 ou re-engagement)
-    for msg in msg_list[last_incoming_idx + 1:]:
-        if not isinstance(msg, dict):
-            continue
-        if _is_outgoing_message(msg):
-            m_status = str(msg.get("status") or "").lower()
-            c_attrs = msg.get("content_attributes") or {}
-            ext_err = str(c_attrs.get("external_error") or "").lower()
-
-            if msg.get("private") or c_attrs.get("is_template_log"):
-                continue
-            if m_status == "failed" and ("131047" in ext_err or "re-engagement" in ext_err):
-                return False
-
-    return True
+    return conv_dict.get("can_reply", True)

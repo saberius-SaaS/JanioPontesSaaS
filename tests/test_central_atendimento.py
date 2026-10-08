@@ -85,6 +85,8 @@ def test_criar_e_deletar_resposta_rapida(client):
 
 @patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
 def test_listar_conversas_central(mock_req, client):
+    import time
+    now_ts = int(time.time())
     mock_req.return_value = {
         "data": {
             "payload": [
@@ -93,14 +95,35 @@ def test_listar_conversas_central(mock_req, client):
                     "uuid": "abc-123",
                     "status": "open",
                     "unread_count": 0,
-                    "created_at": 1600000000,
+                    "created_at": now_ts,
+                    "last_activity_at": now_ts,
+                    "can_reply": True,
                     "meta": {
                         "sender": {
-                            "name": "Cliente Teste",
+                            "name": "Cliente Teste Ativo",
                             "phone_number": "+5534999998888"
                         }
                     },
-                    "messages": [{"content": "Olá!"}]
+                    "messages": [{"content": "Olá, preciso de ajuda"}]
+                },
+                {
+                    "id": 102,
+                    "uuid": "def-456",
+                    "status": "open",
+                    "unread_count": 0,
+                    "created_at": now_ts,
+                    "last_activity_at": now_ts,
+                    "can_reply": True,
+                    "meta": {
+                        "sender": {
+                            "name": "Cliente Aguardando Template",
+                            "phone_number": "+5534999997777"
+                        }
+                    },
+                    "last_non_activity_message": {
+                        "content": "📱 [WhatsApp Enviado]\nTemplate: ola_digite_ok",
+                        "content_attributes": {"is_template_log": True}
+                    }
                 }
             ]
         }
@@ -112,6 +135,13 @@ def test_listar_conversas_central(mock_req, client):
     assert data["status"] == "success"
     assert "conversations" in data
     assert "areas_permitidas" in data
+    assert len(data["conversations"]) == 2
+    # Conversa 101: conversa ativa -> can_reply deve ser True
+    assert data["conversations"][0]["id"] == 101
+    assert data["conversations"][0]["can_reply"] is True
+    # Conversa 102: apenas template enviado (aguardando cliente) -> can_reply deve ser False
+    assert data["conversations"][1]["id"] == 102
+    assert data["conversations"][1]["can_reply"] is False
 
 
 @patch("app.routers.central_atendimento.messages._obter_usuario_atual")

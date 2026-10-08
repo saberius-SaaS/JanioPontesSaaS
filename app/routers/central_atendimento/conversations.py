@@ -139,7 +139,7 @@ async def listar_conversas(
                         last_msg_content = last_m.get("content") or ""
 
                     # Validação precisa e unificada da Janela 24h Meta
-                    can_reply_val = _calcular_can_reply_conversa(conv_dict=conv, messages=messages)
+                    can_reply_val = _calcular_can_reply_conversa(conv_dict=conv)
 
                     convs.append({
                         "id": conv.get("id"),
