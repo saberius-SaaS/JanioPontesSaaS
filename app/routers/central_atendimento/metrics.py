@@ -27,30 +27,36 @@ router = APIRouter()
 
 SLA_CRITICO_SEGUNDOS = 300   # 5 minutos
 SLA_ALERTA_SEGUNDOS = 180    # 3 minutos
+BRT = timezone(timedelta(hours=-3))
 
 
 def _obter_timestamps_periodo(periodo: str) -> tuple[int, int]:
-    """Retorna (since, until) como timestamps Unix em segundos para o período solicitado."""
-    now_dt = datetime.now(timezone.utc)
-    until_ts = int(now_dt.timestamp())
+    """
+    Retorna (since, until) como timestamps Unix em segundos calculados estritamente
+    no fuso horário de Brasília (UTC-3 / BRT).
+    """
+    now_br = datetime.now(BRT)
+    until_ts = int(now_br.timestamp())
     
     p = (periodo or "hoje").lower().strip()
     if p == "hoje":
-        # Início do dia de hoje (00:00:00 UTC-3 / Brasília)
-        start_of_day = now_dt.replace(hour=3, minute=0, second=0, microsecond=0) # UTC approx 00:00 BRT
-        if start_of_day > now_dt:
-            start_of_day -= timedelta(days=1)
+        # Início do dia de hoje (00:00:00 BRT)
+        start_of_day = now_br.replace(hour=0, minute=0, second=0, microsecond=0)
         since_ts = int(start_of_day.timestamp())
     elif p == "7d":
-        since_ts = int((now_dt - timedelta(days=7)).timestamp())
+        # 7 dias atrás a partir das 00:00:00 BRT
+        start_7d = (now_br - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
+        since_ts = int(start_7d.timestamp())
     elif p == "30d":
-        since_ts = int((now_dt - timedelta(days=30)).timestamp())
+        # 30 dias atrás a partir das 00:00:00 BRT
+        start_30d = (now_br - timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
+        since_ts = int(start_30d.timestamp())
     elif p == "mes":
-        # Início do mês atual
-        start_of_month = now_dt.replace(day=1, hour=3, minute=0, second=0, microsecond=0)
-        since_ts = int(start_of_month.timestamp())
+        # Início do mês atual (00:00:00 BRT)
+        start_mes = now_br.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        since_ts = int(start_mes.timestamp())
     else:
-        since_ts = int((now_dt - timedelta(days=1)).timestamp())
+        since_ts = int((now_br - timedelta(days=1)).timestamp())
         
     return since_ts, until_ts
 
@@ -71,10 +77,37 @@ def _formatar_tempo_segundos(segundos: int) -> str:
     return f"{horas}h {resto_min}m"
 
 
+def _extrair_dados_summary(resp: Any) -> dict:
+    """
+    Extrai e normaliza com robustez os dados de relatório do Chatwoot, suportando
+    dicionários diretos, payloads aninhados em 'data'/'payload' ou listas de métricas.
+    """
+    if not resp or not isinstance(resp, (dict, list)):
+        return {}
+    if isinstance(resp, list):
+        res = {}
+        for item in resp:
+            if isinstance(item, dict):
+                k = item.get("metric") or item.get("name") or item.get("key")
+                v = item.get("value")
+                if k is not None:
+                    res[k] = v
+        return res
+    if isinstance(resp, dict):
+        if "data" in resp and isinstance(resp["data"], dict):
+            return _extrair_dados_summary(resp["data"])
+        if "payload" in resp and isinstance(resp["payload"], dict):
+            return _extrair_dados_summary(resp["payload"])
+        if "payload" in resp and isinstance(resp["payload"], list):
+            return _extrair_dados_summary(resp["payload"])
+        return resp
+    return {}
+
+
 def _analisar_sla_conversa(conv: dict, area_key: str, acc_id: int) -> Optional[dict]:
     """
-    Analisa se uma conversa aberta está aguardando retorno e calcula o tempo de espera.
-    Retorna objeto de alerta caso exceda o tempo de atenção.
+    Analisa se uma conversa aberta está aguardando retorno do atendente e calcula o tempo de espera real.
+    Retorna objeto de alerta caso exceda o tempo de atenção (>= 3 min) ou crítico (>= 5 min).
     """
     if not isinstance(conv, dict):
         return None
@@ -83,29 +116,36 @@ def _analisar_sla_conversa(conv: dict, area_key: str, acc_id: int) -> Optional[d
     if not conv_id:
         return None
 
+    # Status deve ser open / pendente
+    st = str(conv.get("status") or "").lower()
+    if st not in ("open", "pending", "unattended"):
+        return None
+
     now_ts = int(time.time())
     
-    # Verifica última atividade ou waiting_since
+    # 1. Verifica waiting_since direto do Chatwoot (se fornecido)
     waiting_since = _parse_timestamp(conv.get("waiting_since"))
-    last_activity = _parse_timestamp(conv.get("last_activity_at")) or _parse_timestamp(conv.get("created_at"))
     
-    # Se waiting_since não for fornecido diretamente pelo Chatwoot, calcula com base na última mensagem
+    # 2. Analisa mensagens para verificar quem falou por último
     messages = conv.get("messages") or []
     last_msg = conv.get("last_non_activity_message") or (messages[-1] if messages else None)
     
-    # Verifica se a última mensagem foi do cliente (incoming)
-    ultima_foi_cliente = False
-    if last_msg:
-        ultima_foi_cliente = _is_incoming_message(last_msg)
+    ref_time = 0
+    if waiting_since > 0:
+        ref_time = waiting_since
+    elif last_msg:
+        if _is_outgoing_message(last_msg):
+            # O atendente já respondeu por último; equipe aguardando o cliente
+            return None
+        # Mensagem do cliente
+        ref_time = _parse_timestamp(last_msg.get("created_at")) or _parse_timestamp(conv.get("last_activity_at"))
     else:
-        # Se não tem mensagens ou não identificou, assume incoming se não houver atendente ou status bot
-        ultima_foi_cliente = True
+        # Se não há mensagens discriminadas, verifica unread_count ou created_at
+        if conv.get("unread_count", 0) > 0:
+            ref_time = _parse_timestamp(conv.get("last_activity_at")) or _parse_timestamp(conv.get("created_at"))
+        else:
+            ref_time = _parse_timestamp(conv.get("created_at"))
 
-    if not ultima_foi_cliente and waiting_since == 0:
-        # Atendente já respondeu por último e cliente ainda não replicou
-        return None
-
-    ref_time = waiting_since if waiting_since > 0 else last_activity
     if ref_time <= 0:
         ref_time = now_ts
 
@@ -163,6 +203,7 @@ async def obter_resumo_metricas(
             "kpis": {
                 "total_abertas": 0,
                 "total_resolvidas": 0,
+                "total_periodo": 0,
                 "sla_estourado_5min": 0,
                 "sla_em_alerta_3min": 0,
                 "tempo_medio_primeira_resposta": "0s",
@@ -176,17 +217,29 @@ async def obter_resumo_metricas(
 
     # Tarefas assíncronas para buscar dados em paralelo
     async def _fetch_account_data(area_key: str, acc_id: int):
-        # 1. Resumo oficial de métricas do Chatwoot
+        # 1. Resumo oficial de métricas do Chatwoot no período exato
         summary_task = chatwoot_service.get_account_report_summary(acc_id, since_ts, until_ts)
-        # 2. Lista de conversas abertas para cálculo em tempo real de SLA
+        # 2. Lista de conversas abertas para cálculo em tempo real de SLA e contagem
         convs_open_task = chatwoot_service._request("GET", "conversations?status=open", account_id=acc_id)
         
         summary_resp, convs_resp = await asyncio.gather(summary_task, convs_open_task, return_exceptions=True)
         
-        summary_data = summary_resp if isinstance(summary_resp, dict) else {}
+        summary_raw = summary_resp if not isinstance(summary_resp, Exception) else {}
+        summary_data = _extrair_dados_summary(summary_raw)
+        
         convs_list = extract_conversations_payload(convs_resp) if not isinstance(convs_resp, Exception) else []
         
-        return area_key, acc_id, summary_data, convs_list
+        # Extrair total de abertas a partir dos metadados da API ou do payload
+        total_abertas_conta = len(convs_list)
+        if isinstance(convs_resp, dict):
+            meta = convs_resp.get("data", {}).get("meta") or convs_resp.get("meta") or {}
+            if isinstance(meta, dict) and "count" in meta:
+                try:
+                    total_abertas_conta = int(meta["count"])
+                except Exception:
+                    total_abertas_conta = len(convs_list)
+        
+        return area_key, acc_id, summary_data, convs_list, total_abertas_conta
 
     tasks = [_fetch_account_data(area_key, acc_id) for area_key, acc_id in contas_permitidas.items()]
     results = await asyncio.gather(*tasks)
@@ -202,10 +255,9 @@ async def obter_resumo_metricas(
     alertas_sla = []
     dept_metrics = []
 
-    for area_key, acc_id, summary, open_convs in results:
+    for area_key, acc_id, summary, open_convs, total_abertas_conta in results:
         dept_nome = MAPA_NOMES_AREAS.get(area_key, area_key.capitalize())
-        abertas_dept = len(open_convs)
-        total_abertas += abertas_dept
+        total_abertas += total_abertas_conta
 
         # Analisar SLAs de conversas abertas
         alertas_dept_criticos = 0
@@ -219,9 +271,9 @@ async def obter_resumo_metricas(
                 else:
                     alertas_dept_warning += 1
 
-        # Dados do summary oficial
-        res_count = int(summary.get("resolutions_count") or 0)
-        conv_count = int(summary.get("conversations_count") or 0)
+        # Dados do summary oficial (com suporte a conversões seguras)
+        res_count = int(float(summary.get("resolutions_count") or 0))
+        conv_count = int(float(summary.get("conversations_count") or 0))
         frt_val = float(summary.get("avg_first_response_time") or 0)
         rt_val = float(summary.get("avg_resolution_time") or 0)
 
@@ -239,7 +291,7 @@ async def obter_resumo_metricas(
             "area_key": area_key,
             "departamento": dept_nome,
             "account_id": acc_id,
-            "abertas": abertas_dept,
+            "abertas": total_abertas_conta,
             "resolvidas": res_count,
             "total_periodo": conv_count,
             "sla_estourado": alertas_dept_criticos,
@@ -294,8 +346,8 @@ async def obter_metricas_atendentes(
 
     since_ts, until_ts = _obter_timestamps_periodo(periodo)
 
-    # 1. Buscar agentes e relatórios por conta
-    agents_map = {} # email -> {nome, email, avatar, departamentos, conversas, resolvidas, tempo_medio}
+    # Buscar agentes e relatórios por conta
+    agents_map = {}
 
     async def _fetch_agents_account(area_key: str, acc_id: int):
         agents_list = await chatwoot_service.get_account_agents(acc_id)
@@ -307,22 +359,22 @@ async def obter_metricas_atendentes(
                 continue
             ag_id = ag.get("id")
             ag_email = (ag.get("email") or "").lower().strip()
-            # Ignora bot ou usuário de sistema automático se necessário
-            if "tecnologia@" in ag_email or "bot@" in ag_email:
+            # Ignora bot ou usuário de sistema automático
+            if any(s in ag_email for s in ("tecnologia@", "bot@", "sistema@", "noreply@", "webhook@")):
                 continue
             if ag_id:
                 agent_reports.append((ag, acc_id, dept_nome, chatwoot_service.get_agent_report_summary(acc_id, ag_id, since_ts, until_ts)))
 
         for ag, a_id, d_name, report_future in agent_reports:
-            rep = await report_future
-            rep_data = rep if isinstance(rep, dict) else {}
+            rep_raw = await report_future
+            rep_data = _extrair_dados_summary(rep_raw)
             
             ag_email = (ag.get("email") or "").lower().strip()
             ag_name = ag.get("name") or ag_email.split("@")[0]
             ag_avatar = ag.get("avatar_url") or ""
 
-            conv_count = int(rep_data.get("conversations_count") or 0)
-            res_count = int(rep_data.get("resolutions_count") or 0)
+            conv_count = int(float(rep_data.get("conversations_count") or 0))
+            res_count = int(float(rep_data.get("resolutions_count") or 0))
             frt_val = float(rep_data.get("avg_first_response_time") or 0)
 
             if ag_email not in agents_map:
