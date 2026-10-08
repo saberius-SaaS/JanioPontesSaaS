@@ -204,3 +204,65 @@ def test_rbac_usuario_equipe_isolamento(client, mock_chatwoot_metrics, db):
         # Apenas 1 departamento (Fiscal) retornado
         assert len(data["departamentos"]) == 1
         assert data["departamentos"][0]["area_key"] == "FISCAL"
+
+
+def test_api_metricas_resolvidas_e_frt_tempo_real(client, admin_user):
+    """
+    Valida que, mesmo quando o resumo oficial (Sidekiq/Reports do Chatwoot) retorna zerado,
+    o sistema calcula com precisão as resoluções e o FRT a partir das conversas reais.
+    """
+    now_ts = int(time.time())
+    with patch("app.routers.central_atendimento.metrics.chatwoot_service") as mock_service, \
+         patch("app.routers.central_atendimento.metrics._obter_usuario_atual", return_value=admin_user):
+        
+        # Chatwoot summary retorna zerado
+        mock_service.get_account_report_summary = AsyncMock(return_value={
+            "conversations_count": 0,
+            "resolutions_count": 0,
+            "avg_first_response_time": 0.0,
+            "avg_resolution_time": 0.0
+        })
+        
+        # Conversas abertas e resolvidas retornadas pela API do Chatwoot
+        async def mock_request(method, endpoint, data=None, account_id=None):
+            if "status=open" in endpoint:
+                return {
+                    "data": {
+                        "meta": {"count": 1},
+                        "payload": [{
+                            "id": 201,
+                            "status": "open",
+                            "created_at": now_ts - 120,
+                            "first_reply_created_at": now_ts - 60, # 60 segundos FRT
+                            "messages": []
+                        }]
+                    }
+                }
+            elif "status=resolved" in endpoint:
+                return {
+                    "data": {
+                        "meta": {"count": 1},
+                        "payload": [{
+                            "id": 202,
+                            "status": "resolved",
+                            "created_at": now_ts - 300,
+                            "last_activity_at": now_ts - 10,
+                            "first_reply_created_at": now_ts - 240, # 60 segundos FRT
+                            "messages": []
+                        }]
+                    }
+                }
+            return {"data": {"payload": []}}
+            
+        mock_service._request = AsyncMock(side_effect=mock_request)
+        
+        response = client.get("/api/central/metricas/resumo?periodo=hoje")
+        assert response.status_code == 200
+        data = response.json()
+        
+        assert data["status"] == "success"
+        # Total resolvidas hoje deve ser maior que 0
+        assert data["kpis"]["total_resolvidas"] > 0
+        # FRT médio calculado
+        assert data["kpis"]["tempo_medio_primeira_resposta"] != "0s"
+

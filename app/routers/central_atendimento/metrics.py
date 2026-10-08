@@ -36,27 +36,34 @@ def _obter_timestamps_periodo(periodo: str) -> tuple[int, int]:
     no fuso horário de Brasília (UTC-3 / BRT).
     """
     now_br = datetime.now(BRT)
-    until_ts = int(now_br.timestamp())
-    
     p = (periodo or "hoje").lower().strip()
     if p == "hoje":
-        # Início do dia de hoje (00:00:00 BRT)
+        # Início do dia de hoje (00:00:00 BRT) até o fim do dia de hoje (23:59:59 BRT)
         start_of_day = now_br.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = now_br.replace(hour=23, minute=59, second=59, microsecond=999999)
         since_ts = int(start_of_day.timestamp())
+        until_ts = int(end_of_day.timestamp())
     elif p == "7d":
         # 7 dias atrás a partir das 00:00:00 BRT
         start_7d = (now_br - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = now_br.replace(hour=23, minute=59, second=59, microsecond=999999)
         since_ts = int(start_7d.timestamp())
+        until_ts = int(end_of_day.timestamp())
     elif p == "30d":
         # 30 dias atrás a partir das 00:00:00 BRT
         start_30d = (now_br - timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = now_br.replace(hour=23, minute=59, second=59, microsecond=999999)
         since_ts = int(start_30d.timestamp())
+        until_ts = int(end_of_day.timestamp())
     elif p == "mes":
         # Início do mês atual (00:00:00 BRT)
         start_mes = now_br.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = now_br.replace(hour=23, minute=59, second=59, microsecond=999999)
         since_ts = int(start_mes.timestamp())
+        until_ts = int(end_of_day.timestamp())
     else:
         since_ts = int((now_br - timedelta(days=1)).timestamp())
+        until_ts = int(now_br.timestamp())
         
     return since_ts, until_ts
 
@@ -102,6 +109,37 @@ def _extrair_dados_summary(resp: Any) -> dict:
             return _extrair_dados_summary(resp["payload"])
         return resp
     return {}
+
+
+def _calcular_frt_conversa(conv: dict) -> Optional[float]:
+    """
+    Calcula o tempo de primeira resposta (FRT) em segundos para uma conversa.
+    1. Verifica first_reply_created_at nativo do Chatwoot.
+    2. Se ausente, analisa a lista de mensagens (tempo entre 1ª mensagem do cliente e 1ª resposta do atendente).
+    """
+    if not isinstance(conv, dict):
+        return None
+    
+    first_reply = _parse_timestamp(conv.get("first_reply_created_at"))
+    created_at = _parse_timestamp(conv.get("created_at"))
+    if first_reply > 0 and created_at > 0 and first_reply >= created_at:
+        return float(first_reply - created_at)
+        
+    messages = conv.get("messages") or []
+    if isinstance(messages, list) and messages:
+        t_in = None
+        for m in messages:
+            if isinstance(m, dict) and _is_incoming_message(m):
+                t_in = _parse_timestamp(m.get("created_at"))
+                break
+        if t_in and t_in > 0:
+            for m in messages:
+                if isinstance(m, dict) and _is_outgoing_message(m):
+                    t_out = _parse_timestamp(m.get("created_at"))
+                    if t_out and t_out >= t_in:
+                        return float(t_out - t_in)
+                        
+    return None
 
 
 def _analisar_sla_conversa(conv: dict, area_key: str, acc_id: int) -> Optional[dict]:
@@ -221,25 +259,71 @@ async def obter_resumo_metricas(
         summary_task = chatwoot_service.get_account_report_summary(acc_id, since_ts, until_ts)
         # 2. Lista de conversas abertas para cálculo em tempo real de SLA e contagem
         convs_open_task = chatwoot_service._request("GET", "conversations?status=open", account_id=acc_id)
+        # 3. Lista de conversas resolvidas para contagem e métricas de resolução em tempo real
+        convs_resolved_task = chatwoot_service._request("GET", "conversations?status=resolved", account_id=acc_id)
         
-        summary_resp, convs_resp = await asyncio.gather(summary_task, convs_open_task, return_exceptions=True)
+        summary_resp, convs_open_resp, convs_res_resp = await asyncio.gather(
+            summary_task, convs_open_task, convs_resolved_task, return_exceptions=True
+        )
         
-        summary_raw = summary_resp if not isinstance(summary_resp, Exception) else {}
+        summary_raw = summary_resp if not isinstance(summary_resp, Exception) and summary_resp else {}
         summary_data = _extrair_dados_summary(summary_raw)
         
-        convs_list = extract_conversations_payload(convs_resp) if not isinstance(convs_resp, Exception) else []
+        convs_open_list = extract_conversations_payload(convs_open_resp) if not isinstance(convs_open_resp, Exception) else []
+        convs_res_list = extract_conversations_payload(convs_res_resp) if not isinstance(convs_res_resp, Exception) else []
         
         # Extrair total de abertas a partir dos metadados da API ou do payload
-        total_abertas_conta = len(convs_list)
-        if isinstance(convs_resp, dict):
-            meta = convs_resp.get("data", {}).get("meta") or convs_resp.get("meta") or {}
+        total_abertas_conta = len(convs_open_list)
+        if isinstance(convs_open_resp, dict):
+            meta = convs_open_resp.get("data", {}).get("meta") or convs_open_resp.get("meta") or {}
             if isinstance(meta, dict) and "count" in meta:
                 try:
                     total_abertas_conta = int(meta["count"])
                 except Exception:
-                    total_abertas_conta = len(convs_list)
+                    total_abertas_conta = len(convs_open_list)
+
+        # Contagem e análise de conversas resolvidas em tempo real
+        real_resolvidas_conta = 0
+        frt_amostras = []
+        rt_amostras = []
+
+        # Amostras de FRT em conversas abertas
+        for conv in convs_open_list:
+            frt = _calcular_frt_conversa(conv)
+            if frt is not None and frt >= 0:
+                frt_amostras.append(frt)
+
+        # Resoluções e tempos em conversas resolvidas
+        for conv in convs_res_list:
+            if not isinstance(conv, dict):
+                continue
+            c_time = _parse_timestamp(conv.get("last_activity_at")) or _parse_timestamp(conv.get("created_at"))
+            if c_time and c_time >= since_ts:
+                real_resolvidas_conta += 1
+            
+            frt = _calcular_frt_conversa(conv)
+            if frt is not None and frt >= 0:
+                frt_amostras.append(frt)
+
+            c_created = _parse_timestamp(conv.get("created_at"))
+            c_resolved = _parse_timestamp(conv.get("last_activity_at"))
+            if c_created > 0 and c_resolved >= c_created:
+                rt_amostras.append(float(c_resolved - c_created))
+
+        # Se summary_data vier zerado (ex: sem sync de Sidekiq no Chatwoot), usa as métricas reais
+        summary_res_count = int(float(summary_data.get("resolutions_count") or 0))
+        final_res_count = max(summary_res_count, real_resolvidas_conta)
+
+        summary_frt = float(summary_data.get("avg_first_response_time") or 0)
+        final_frt = summary_frt if summary_frt > 0 else (sum(frt_amostras) / len(frt_amostras) if frt_amostras else 0.0)
+
+        summary_rt = float(summary_data.get("avg_resolution_time") or 0)
+        final_rt = summary_rt if summary_rt > 0 else (sum(rt_amostras) / len(rt_amostras) if rt_amostras else 0.0)
+
+        summary_conv_count = int(float(summary_data.get("conversations_count") or 0))
+        final_conv_count = max(summary_conv_count, total_abertas_conta + final_res_count)
         
-        return area_key, acc_id, summary_data, convs_list, total_abertas_conta
+        return area_key, acc_id, summary_data, convs_open_list, total_abertas_conta, final_res_count, final_conv_count, final_frt, final_rt
 
     tasks = [_fetch_account_data(area_key, acc_id) for area_key, acc_id in contas_permitidas.items()]
     results = await asyncio.gather(*tasks)
@@ -255,7 +339,7 @@ async def obter_resumo_metricas(
     alertas_sla = []
     dept_metrics = []
 
-    for area_key, acc_id, summary, open_convs, total_abertas_conta in results:
+    for area_key, acc_id, summary, open_convs, total_abertas_conta, res_count, conv_count, frt_val, rt_val in results:
         dept_nome = MAPA_NOMES_AREAS.get(area_key, area_key.capitalize())
         total_abertas += total_abertas_conta
 
@@ -270,12 +354,6 @@ async def obter_resumo_metricas(
                     alertas_dept_criticos += 1
                 else:
                     alertas_dept_warning += 1
-
-        # Dados do summary oficial (com suporte a conversões seguras)
-        res_count = int(float(summary.get("resolutions_count") or 0))
-        conv_count = int(float(summary.get("conversations_count") or 0))
-        frt_val = float(summary.get("avg_first_response_time") or 0)
-        rt_val = float(summary.get("avg_resolution_time") or 0)
 
         total_resolvidas += res_count
         total_conversas_periodo += conv_count
