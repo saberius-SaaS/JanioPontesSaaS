@@ -227,6 +227,7 @@ class CommandService:
 
         # 6. Reconfirmar que a nova conversa é a ÚNICA aberta na conta de destino
         await lifecycle_service.garantir_conversa_aberta(new_conv_id, account_id=meta_account_id, phone_number=phone_number)
+        chatwoot_service.registrar_ativo_departamento(phone_number, meta_account_id, new_conv_id)
 
         # 7. Encerrar conversa na conta de origem e limpar etiquetas
         if current_account_id and old_conv_id:

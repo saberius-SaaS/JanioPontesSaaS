@@ -68,7 +68,7 @@ def _phones_match(a: Optional[str], b: Optional[str]) -> bool:
 
 
 def _get_phone_search_variants(phone_number: str) -> list[str]:
-    """Retorna uma lista ordenada de variações de telefone para busca exaustiva no Chatwoot."""
+    """Retorna uma lista ordenada de variações de telefone para busca exaustiva no Chatwoot (apenas dígitos numéricos para evitar erro 500 no Chatwoot)."""
     if not phone_number:
         return []
     digits = re.sub(r'[^0-9]', '', str(phone_number))
@@ -76,52 +76,46 @@ def _get_phone_search_variants(phone_number: str) -> list[str]:
         return []
     variants = []
     
-    # 1. Normalizado E.164 (+5534...)
-    norm = _normalize_phone(phone_number)
-    if norm:
-        variants.append(norm)
-    
-    # 2. Dígitos puros
+    # 1. Dígitos puros completos
     variants.append(digits)
     
-    # 3. String original limpa
-    raw_clean = str(phone_number).strip()
-    if raw_clean not in variants:
-        variants.append(raw_clean)
-        
-    # 4. Formatações com/sem 55 e com/sem 9
+    # 2. Formatações com/sem 55 e com/sem 9 (apenas numéricos)
     if digits.startswith("55") and len(digits) >= 12:
         without_55 = digits[2:]
-        variants.append(without_55)
-        variants.append(f"+55{without_55}")
+        if without_55 not in variants:
+            variants.append(without_55)
         if len(digits) == 13 and len(without_55) == 11 and without_55[2] == '9':
             without_9 = without_55[:2] + without_55[3:]
-            variants.append(without_9)
-            variants.append(f"55{without_9}")
-            variants.append(f"+55{without_9}")
+            if without_9 not in variants:
+                variants.append(without_9)
+            if f"55{without_9}" not in variants:
+                variants.append(f"55{without_9}")
         elif len(digits) == 12 and len(without_55) == 10:
             with_9 = without_55[:2] + '9' + without_55[2:]
-            variants.append(with_9)
-            variants.append(f"55{with_9}")
-            variants.append(f"+55{with_9}")
+            if with_9 not in variants:
+                variants.append(with_9)
+            if f"55{with_9}" not in variants:
+                variants.append(f"55{with_9}")
     elif len(digits) in (10, 11):
-        variants.append(f"55{digits}")
-        variants.append(f"+55{digits}")
+        if f"55{digits}" not in variants:
+            variants.append(f"55{digits}")
         if len(digits) == 11 and digits[2] == '9':
             without_9 = digits[:2] + digits[3:]
-            variants.append(without_9)
-            variants.append(f"55{without_9}")
-            variants.append(f"+55{without_9}")
+            if without_9 not in variants:
+                variants.append(without_9)
+            if f"55{without_9}" not in variants:
+                variants.append(f"55{without_9}")
         elif len(digits) == 10:
             with_9 = digits[:2] + '9' + digits[2:]
-            variants.append(with_9)
-            variants.append(f"55{with_9}")
-            variants.append(f"+55{with_9}")
+            if with_9 not in variants:
+                variants.append(with_9)
+            if f"55{with_9}" not in variants:
+                variants.append(f"55{with_9}")
 
-    # 5. Sufixos para busca em bancos legados
-    if len(digits) >= 9:
+    # 3. Sufixos para busca em bancos legados
+    if len(digits) >= 9 and digits[-9:] not in variants:
         variants.append(digits[-9:])
-    if len(digits) >= 8:
+    if len(digits) >= 8 and digits[-8:] not in variants:
         variants.append(digits[-8:])
 
     # Deduplicar preservando a ordem de prioridade
@@ -1096,10 +1090,12 @@ class ChatwootService:
         abrindo a janela de 24 horas (can_reply: True) e liberando o uso de texto livre e templates Meta.
         """
         import time
+        import uuid
         clean_inbox_phone = inbox_phone_number.replace("+", "").strip()
         clean_customer_phone = customer_phone.replace("+", "").strip()
         timestamp_str = str(int(time.time()))
-        wamid = f"wamid.INJECT_{timestamp_str}_{clean_customer_phone[-4:] if len(clean_customer_phone) >= 4 else '0000'}"
+        unique_suffix = f"{time.time_ns() % 1000000:06d}_{uuid.uuid4().hex[:6]}"
+        wamid = f"wamid.INJECT_{timestamp_str}_{clean_customer_phone[-4:] if len(clean_customer_phone) >= 4 else '0000'}_{unique_suffix}"
 
         meta_payload = {
             "object": "whatsapp_business_account",
@@ -1142,7 +1138,7 @@ class ChatwootService:
         }
 
         url = f"{self.base_url}/webhooks/whatsapp/+{clean_inbox_phone}"
-        logger.info(f"[META INJECTION] Injetando webhook Meta na inbox {inbox_phone_number} para cliente {customer_phone}...")
+        logger.info(f"[META INJECTION] Injetando webhook Meta na inbox {inbox_phone_number} para cliente {customer_phone} (wamid: {wamid})...")
 
         async with httpx.AsyncClient() as client:
             try:
@@ -1179,9 +1175,10 @@ class ChatwootService:
                 return resp["data"]
         return []
 
-    # Cache em memória para contornar restrições de permissão na Conta 1
+    # Cache em memória para contornar restrições de permissão na Conta 1 e aceleração de roteamento departamental
     _recent_conversations_cache: Dict[int, Dict[str, Any]] = {}
     _last_account_1_conversation: Optional[Dict[str, Any]] = None
+    _phone_active_dept_cache: Dict[str, Dict[str, Any]] = {}
 
     def registrar_conversa_cache(self, conv_id: int, data: dict) -> None:
         if conv_id and data:
@@ -1196,5 +1193,57 @@ class ChatwootService:
 
     def obter_ultima_conta_1(self) -> Optional[dict]:
         return self._last_account_1_conversation
+
+    def registrar_ativo_departamento(self, phone: Optional[str], account_id: int, conversation_id: int) -> None:
+        """Registra a conversa de departamento ativa para um telefone no cache."""
+        if not phone or not account_id or not conversation_id:
+            return
+        import time
+        digits = re.sub(r'[^0-9]', '', str(phone))
+        if digits:
+            entry = {
+                "account_id": account_id,
+                "conversation_id": conversation_id,
+                "timestamp": time.time()
+            }
+            self._phone_active_dept_cache[digits] = entry
+            if digits.startswith("55") and len(digits) >= 12:
+                self._phone_active_dept_cache[digits[2:]] = entry
+            if len(digits) in (10, 11):
+                self._phone_active_dept_cache[f"55{digits}"] = entry
+
+    def obter_ativo_departamento(self, phone: Optional[str]) -> Optional[Dict[str, Any]]:
+        """Retorna os dados da conversa de departamento ativa em cache (TTL 24h)."""
+        if not phone:
+            return None
+        import time
+        digits = re.sub(r'[^0-9]', '', str(phone))
+        if not digits:
+            return None
+        entry = self._phone_active_dept_cache.get(digits)
+        if not entry and digits.startswith("55") and len(digits) >= 12:
+            entry = self._phone_active_dept_cache.get(digits[2:])
+        if not entry and len(digits) in (10, 11):
+            entry = self._phone_active_dept_cache.get(f"55{digits}")
+        
+        if entry:
+            # Validade do cache: 24 horas (86400s)
+            if time.time() - entry.get("timestamp", 0) < 86400:
+                return entry
+            else:
+                self.limpar_ativo_departamento(phone)
+        return None
+
+    def limpar_ativo_departamento(self, phone: Optional[str]) -> None:
+        """Limpa o registro de departamento ativo quando a conversa é encerrada/resolvida."""
+        if not phone:
+            return
+        digits = re.sub(r'[^0-9]', '', str(phone))
+        if digits:
+            self._phone_active_dept_cache.pop(digits, None)
+            if digits.startswith("55") and len(digits) >= 12:
+                self._phone_active_dept_cache.pop(digits[2:], None)
+            if len(digits) in (10, 11):
+                self._phone_active_dept_cache.pop(f"55{digits}", None)
 
 chatwoot_service = ChatwootService()

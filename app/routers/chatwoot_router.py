@@ -343,7 +343,11 @@ async def rotear_area(payload: RouteAreaRequest):
         content=conteudo_msg
     )
 
-    # 5. Encerrar preventivamente conversas residuais em OUTROS departamentos (ex: Diretoria)
+    # 5. Registrar no cache em memória para acelerar encaminhamentos subsequentes
+    if phone:
+        chatwoot_service.registrar_ativo_departamento(phone, account_id, conversation_id)
+
+    # 6. Encerrar preventivamente conversas residuais em OUTROS departamentos (ex: Diretoria)
     # Isso garante que a conversa da área recém-escolhida seja a ÚNICA ativa para este cliente!
     if phone:
         for other_area, other_acc in settings.CHATWOOT_AREA_ACCOUNTS.items():

@@ -139,6 +139,8 @@ class ConversationLifecycleService:
 
         except Exception as e:
             logger.error(f"[LIFECYCLE] Erro ao sincronizar encerramento na Conta 1: {e}")
+        finally:
+            chatwoot_service.limpar_ativo_departamento(phone_number)
         return resolved_any
 
     async def executar_limpeza_conversas_expiradas(self, max_idle_hours: int = 24) -> dict:

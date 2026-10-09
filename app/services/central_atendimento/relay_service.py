@@ -103,6 +103,7 @@ class MessageRelayService:
             logger.info(f"[RELAY DEPARTAMENTO] Mensagem recebida diretamente na Conta {account_id}. Garantindo status 'open' na conversa #{conversation_id}.")
             await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
             if phone_number:
+                chatwoot_service.registrar_ativo_departamento(phone_number, account_id, conversation_id)
                 await lifecycle_service.travar_bot_conta_principal(phone_number)
             return True
 
@@ -114,38 +115,58 @@ class MessageRelayService:
         active_target_conv_id = None
         open_candidates = []
 
-        # Prioridade 1: Buscar departamentos com conversas ABERTAS ou PENDENTES e comparar atividade mais recente
-        for dept_acc in department_accounts:
-            try:
-                open_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc, only_open=True)
-                if open_conv_id:
-                    conv_info = await chatwoot_service._request("GET", f"conversations/{open_conv_id}", account_id=dept_acc)
-                    c_dict = conv_info.get("payload", conv_info) if isinstance(conv_info, dict) else {}
-                    activity_time = c_dict.get("last_activity_at") or c_dict.get("timestamp") or open_conv_id
-                    open_candidates.append({
-                        "account_id": dept_acc,
-                        "conversation_id": open_conv_id,
-                        "activity_time": activity_time
-                    })
-            except Exception as e:
-                logger.error(f"[RELAY ERRO] Falha ao verificar conversa ativa no depto #{dept_acc}: {e}")
-
-        if open_candidates:
-            # Ordenar candidatos abertos pelo timestamp mais recente
-            open_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
-            active_target_acc = open_candidates[0]["account_id"]
-            active_target_conv_id = open_candidates[0]["conversation_id"]
-
-            # Encerrar conversas remanescentes em departamentos secundários para garantir unicidade
-            for leftover in open_candidates[1:]:
-                l_acc = leftover["account_id"]
-                l_conv = leftover["conversation_id"]
+        # Prioridade 0: Consultar cache em memória para roteamento instantâneo
+        cached_dept = chatwoot_service.obter_ativo_departamento(phone_number)
+        if cached_dept:
+            c_acc = cached_dept.get("account_id")
+            c_conv = cached_dept.get("conversation_id")
+            if c_acc and c_conv:
                 try:
-                    logger.info(f"[RELAY UNICIDADE] Encerrando conversa residual #{l_conv} no depto #{l_acc} em favor da ativa #{active_target_conv_id} no depto #{active_target_acc}.")
-                    await chatwoot_service.toggle_conversation_status(l_conv, status="resolved", account_id=l_acc)
-                    await chatwoot_service.add_conversation_labels(l_conv, [], account_id=l_acc)
+                    conv_info = await chatwoot_service._request("GET", f"conversations/{c_conv}", account_id=c_acc)
+                    c_dict = conv_info.get("payload", conv_info) if isinstance(conv_info, dict) else {}
+                    if c_dict and c_dict.get("status") in ("open", "pending", "bot"):
+                        active_target_acc = c_acc
+                        active_target_conv_id = c_conv
+                        logger.info(f"[RELAY CACHE SUCESSO] Roteamento direto via cache para Conta #{c_acc} (Conversa #{c_conv}).")
                 except Exception as e:
-                    logger.warning(f"[RELAY UNICIDADE] Erro ao encerrar residual #{l_conv} no depto #{l_acc}: {e}")
+                    logger.warning(f"[RELAY CACHE] Falha ao verificar conversa #{c_conv} na conta {c_acc}: {e}")
+
+        # Prioridade 1: Buscar departamentos com conversas ABERTAS ou PENDENTES se não encontrado em cache
+        if not active_target_conv_id:
+            for dept_acc in department_accounts:
+                try:
+                    open_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc, only_open=True)
+                    if open_conv_id:
+                        conv_info = await chatwoot_service._request("GET", f"conversations/{open_conv_id}", account_id=dept_acc)
+                        c_dict = conv_info.get("payload", conv_info) if isinstance(conv_info, dict) else {}
+                        activity_time = c_dict.get("last_activity_at") or c_dict.get("timestamp") or open_conv_id
+                        open_candidates.append({
+                            "account_id": dept_acc,
+                            "conversation_id": open_conv_id,
+                            "activity_time": activity_time
+                        })
+                except Exception as e:
+                    logger.error(f"[RELAY ERRO] Falha ao verificar conversa ativa no depto #{dept_acc}: {e}")
+
+            if open_candidates:
+                # Ordenar candidatos abertos pelo timestamp mais recente
+                open_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
+                active_target_acc = open_candidates[0]["account_id"]
+                active_target_conv_id = open_candidates[0]["conversation_id"]
+
+                # Registrar no cache para as próximas mensagens em lote
+                chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
+
+                # Encerrar conversas remanescentes em departamentos secundários para garantir unicidade
+                for leftover in open_candidates[1:]:
+                    l_acc = leftover["account_id"]
+                    l_conv = leftover["conversation_id"]
+                    try:
+                        logger.info(f"[RELAY UNICIDADE] Encerrando conversa residual #{l_conv} no depto #{l_acc} em favor da ativa #{active_target_conv_id} no depto #{active_target_acc}.")
+                        await chatwoot_service.toggle_conversation_status(l_conv, status="resolved", account_id=l_acc)
+                        await chatwoot_service.add_conversation_labels(l_conv, [], account_id=l_acc)
+                    except Exception as e:
+                        logger.warning(f"[RELAY UNICIDADE] Erro ao encerrar residual #{l_conv} no depto #{l_acc}: {e}")
 
 
         if active_target_conv_id and active_target_acc:
