@@ -826,6 +826,84 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function renderMessageBody(m, isOutgoing) {
+        const rawContent = m.content;
+        const isUnsupported = (m.content_attributes && m.content_attributes.is_unsupported) || 
+                              (rawContent && String(rawContent).toLowerCase().includes('this message is unavailable'));
+        
+        let bodyHtml = '';
+
+        if (isUnsupported) {
+            return `
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg ${isOutgoing ? 'bg-emerald-700/60 text-emerald-100' : 'bg-slate-100 text-slate-600'} text-[11px] italic border ${isOutgoing ? 'border-emerald-500/40' : 'border-slate-200'}">
+                    <span>✨</span>
+                    <span>Reação / Figurinha / Mídia efêmera do WhatsApp</span>
+                </div>
+            `;
+        }
+
+        // Texto da mensagem (oculta se for 'None', nulo ou apenas placeholder)
+        if (rawContent && String(rawContent).trim() !== '' && String(rawContent).trim().toLowerCase() !== 'none') {
+            let formattedText = escapeHtml(rawContent);
+            // Transformar links em <a> clicáveis
+            formattedText = formattedText.replace(
+                /(https?:\/\/[^\s]+)/g,
+                `<a href="$1" target="_blank" rel="noopener noreferrer" class="${isOutgoing ? 'text-amber-200 underline' : 'text-indigo-600 underline hover:text-indigo-800'} font-semibold break-all">$1</a>`
+            );
+            bodyHtml += `<div class="whitespace-pre-wrap leading-relaxed">${formattedText}</div>`;
+        }
+
+        // Renderização de Anexos (Imagens, Áudios, PDFs, Documentos)
+        const attachments = m.attachments || [];
+        if (attachments && attachments.length > 0) {
+            let attsHtml = '<div class="flex flex-col gap-1.5 mt-1.5">';
+            attachments.forEach(att => {
+                const fileType = (att.file_type || '').toLowerCase();
+                const ext = (att.extension || '').toLowerCase();
+                const url = att.data_url || att.file_url || att.thumb_url || '';
+                const thumb = att.thumb_url || url;
+
+                if (!url) return;
+
+                if (fileType === 'image' || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
+                    attsHtml += `
+                        <div class="relative group mt-1">
+                            <a href="${url}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border ${isOutgoing ? 'border-emerald-500/40' : 'border-slate-200'}">
+                                <img src="${thumb}" alt="Foto" class="max-h-64 max-w-full rounded-xl object-contain hover:scale-[1.02] transition-transform duration-200 bg-black/5" loading="lazy" />
+                            </a>
+                            <a href="${url}" target="_blank" class="text-[10px] ${isOutgoing ? 'text-emerald-100' : 'text-indigo-600'} font-semibold flex items-center gap-1 mt-1 hover:underline">
+                                <span>🔍</span> Ver imagem ampliada
+                            </a>
+                        </div>
+                    `;
+                } else if (fileType === 'audio' || ['ogg', 'oga', 'mp3', 'wav', 'm4a', 'aac'].includes(ext)) {
+                    attsHtml += `
+                        <div class="mt-1 p-1 bg-black/10 rounded-xl">
+                            <audio controls src="${url}" class="w-full max-w-xs h-9"></audio>
+                        </div>
+                    `;
+                } else {
+                    // Documentos (PDF, DOCX, Planilhas, etc.)
+                    const fileName = att.file_name || `Arquivo_${ext.toUpperCase() || 'DOCUMENTO'}`;
+                    attsHtml += `
+                        <a href="${url}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 p-2.5 rounded-xl ${isOutgoing ? 'bg-emerald-700/50 hover:bg-emerald-700/80 text-white' : 'bg-slate-50 hover:bg-slate-100 text-slate-800'} border ${isOutgoing ? 'border-emerald-500/50' : 'border-slate-200'} transition group shadow-2xs">
+                            <span class="text-base shrink-0">📄</span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold truncate group-hover:underline">${escapeHtml(fileName)}</p>
+                                <span class="text-[9.5px] ${isOutgoing ? 'text-emerald-200' : 'text-slate-400'} font-mono">${(att.file_size ? `${Math.round(att.file_size / 1024)} KB` : 'Baixar Documento')}</span>
+                            </div>
+                            <span class="text-xs shrink-0 font-bold ${isOutgoing ? 'text-emerald-200' : 'text-indigo-600'}">⬇</span>
+                        </a>
+                    `;
+                }
+            });
+            attsHtml += '</div>';
+            bodyHtml += attsHtml;
+        }
+
+        return bodyHtml || '<div class="italic text-slate-400 text-xs">[Mensagem sem texto]</div>';
+    }
+
     function renderMessages(messages) {
         if (messages.length === 0) {
             messagesContainer.innerHTML = '<div class="text-center text-slate-500 text-xs py-8">Nenhuma mensagem registrada nesta conversa.</div>';
@@ -848,7 +926,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 <span>🔒 NOTA PRIVADA (Equipe) — ${escapeHtml(senderName)}</span>
                                 <span class="font-mono text-amber-700/80">${createdTime}</span>
                             </div>
-                            <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.content)}</div>
+                            ${renderMessageBody(m, false)}
                         </div>
                     </div>
                 `;
@@ -857,22 +935,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 const senderName = m.sender && m.sender.name ? m.sender.name : (state.userName || 'Atendente');
                 html += `
                     <div class="flex justify-end my-1.5">
-                        <div class="max-w-sm bg-emerald-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-xs shadow-md shadow-emerald-600/10">
-                            <div class="text-[10px] font-bold text-emerald-100 mb-0.5 text-right flex items-center justify-end gap-1">
+                        <div class="max-w-md bg-emerald-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-xs shadow-md shadow-emerald-600/10">
+                            <div class="text-[10px] font-bold text-emerald-100 mb-1 text-right flex items-center justify-end gap-1">
                                 <span>👤 ${escapeHtml(senderName)}</span>
                             </div>
-                            <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.content)}</div>
+                            ${renderMessageBody(m, true)}
                             <div class="text-[9px] text-emerald-100/80 text-right mt-1 font-mono">${createdTime}</div>
                         </div>
                     </div>
                 `;
             } else {
                 // Mensagem Recebida (Cliente / Branco Limpo com Borda)
+                const senderName = m.sender && m.sender.name ? m.sender.name : 'Cliente';
                 html += `
                     <div class="flex justify-start my-1.5">
-                        <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
-                            <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${escapeHtml(m.sender.name)}</div>
-                            <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.content)}</div>
+                        <div class="max-w-md bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
+                            <div class="text-[10px] font-bold text-indigo-600 mb-1">${escapeHtml(senderName)}</div>
+                            ${renderMessageBody(m, false)}
                             <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
                         </div>
                     </div>
