@@ -18,7 +18,10 @@ document.addEventListener('DOMContentLoaded', () => {
         contactsFilterTipo: 'TODOS',
         contactsSearchQuery: '',
         clientsList: [],
-        pollingTimer: null
+        messagesPollingTimer: null,
+        conversationsPollingTimer: null,
+        isPollingMessages: false,
+        isPollingConversations: false
     };
 
     // ELEMENTOS DOM - COLUNA 1
@@ -285,6 +288,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 showDashboardView();
             });
         }
+
+        // Sincronização instantânea ao voltar o foco para a aba
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                if (state.activeConversation && state.activeConversation.id && state.activeConversation.account_id) {
+                    loadMessages(state.activeConversation.account_id, state.activeConversation.id, true);
+                }
+                loadConversations();
+            }
+        });
+        window.addEventListener('focus', () => {
+            if (state.activeConversation && state.activeConversation.id && state.activeConversation.account_id) {
+                loadMessages(state.activeConversation.account_id, state.activeConversation.id, true);
+            }
+            loadConversations();
+        });
     }
 
     // ==========================================
@@ -762,15 +781,32 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastRenderedMessagesCount = 0;
 
     function startPolling() {
-        if (state.pollingTimer) {
-            clearInterval(state.pollingTimer);
-        }
-        state.pollingTimer = setInterval(async () => {
-            await loadConversations();
+        if (state.messagesPollingTimer) clearInterval(state.messagesPollingTimer);
+        if (state.conversationsPollingTimer) clearInterval(state.conversationsPollingTimer);
+
+        // Polling de alta velocidade para o Chat Ativo (1.5 segundos)
+        state.messagesPollingTimer = setInterval(async () => {
             if (state.activeConversation && state.activeConversation.id && state.activeConversation.account_id) {
-                await loadMessages(state.activeConversation.account_id, state.activeConversation.id, true);
+                if (state.isPollingMessages) return;
+                state.isPollingMessages = true;
+                try {
+                    await loadMessages(state.activeConversation.account_id, state.activeConversation.id, true);
+                } finally {
+                    state.isPollingMessages = false;
+                }
             }
-        }, 4000);
+        }, 1500);
+
+        // Polling para a Grade / Lista de Conversas (3.5 segundos)
+        state.conversationsPollingTimer = setInterval(async () => {
+            if (state.isPollingConversations) return;
+            state.isPollingConversations = true;
+            try {
+                await loadConversations();
+            } finally {
+                state.isPollingConversations = false;
+            }
+        }, 3500);
     }
 
     async function loadMessages(accId, convId, isSilent = false) {

@@ -206,6 +206,14 @@ class ChatwootService:
             "Content-Type": "application/json",
             "Accept": "application/json"
         }
+        self._client: Optional[httpx.AsyncClient] = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        if self._client is None or self._client.is_closed:
+            timeout_config = httpx.Timeout(connect=3.0, read=10.0, write=5.0, pool=10.0)
+            limits = httpx.Limits(max_keepalive_connections=20, max_connections=50, keepalive_expiry=30.0)
+            self._client = httpx.AsyncClient(timeout=timeout_config, limits=limits)
+        return self._client
 
     async def _request(self, method: str, endpoint: str, data: Optional[Dict[str, Any]] = None, account_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
         if not self.api_token:
@@ -214,30 +222,29 @@ class ChatwootService:
             
         acc_id = account_id or self.account_id
         url = f"{self.base_url}/api/v1/accounts/{acc_id}/{endpoint}"
-        timeout_config = httpx.Timeout(connect=5.0, read=15.0, write=10.0, pool=5.0)
+        client = self._get_client()
         
         for attempt in range(1, 3):
-            async with httpx.AsyncClient(timeout=timeout_config) as client:
-                try:
-                    response = await client.request(method, url, headers=self.headers, json=data)
-                    response.raise_for_status()
-                    return response.json()
-                except httpx.HTTPStatusError as e:
-                    status_code = e.response.status_code
-                    if status_code in (502, 503, 504, 429) and attempt < 2:
-                        await asyncio.sleep(0.4)
-                        continue
-                    logger.error(f"Erro HTTP na API do Chatwoot ({url}): {status_code} - {e.response.text}")
-                    return None
-                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError, httpx.NetworkError) as e:
-                    if attempt < 2:
-                        await asyncio.sleep(0.4)
-                        continue
-                    logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
-                    return None
-                except Exception as e:
-                    logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
-                    return None
+            try:
+                response = await client.request(method, url, headers=self.headers, json=data)
+                response.raise_for_status()
+                return response.json()
+            except httpx.HTTPStatusError as e:
+                status_code = e.response.status_code
+                if status_code in (502, 503, 504, 429) and attempt < 2:
+                    await asyncio.sleep(0.3)
+                    continue
+                logger.error(f"Erro HTTP na API do Chatwoot ({url}): {status_code} - {e.response.text}")
+                return None
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError, httpx.NetworkError) as e:
+                if attempt < 2:
+                    await asyncio.sleep(0.3)
+                    continue
+                logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
+                return None
+            except Exception as e:
+                logger.error(f"Erro na API do Chatwoot ({url}): {str(e)}")
+                return None
         return None
 
     async def send_message_with_attachments(
@@ -1140,18 +1147,18 @@ class ChatwootService:
         url = f"{self.base_url}/webhooks/whatsapp/+{clean_inbox_phone}"
         logger.info(f"[META INJECTION] Injetando webhook Meta na inbox {inbox_phone_number} para cliente {customer_phone} (wamid: {wamid})...")
 
-        async with httpx.AsyncClient() as client:
-            try:
-                res = await client.post(url, json=meta_payload, timeout=10.0)
-                if res.status_code == 200:
-                    logger.info(f"[META INJECTION SUCESSO] Mensagem registrada na inbox {inbox_phone_number} (Janela 24h ativada).")
-                    return True
-                else:
-                    logger.error(f"[META INJECTION ERRO] Chatwoot retornou HTTP {res.status_code}: {res.text}")
-                    return False
-            except Exception as e:
-                logger.error(f"[META INJECTION EXCEÇÃO] Erro ao injetar webhook Meta: {e}")
+        client = self._get_client()
+        try:
+            res = await client.post(url, json=meta_payload, timeout=8.0)
+            if res.status_code == 200:
+                logger.info(f"[META INJECTION SUCESSO] Mensagem registrada na inbox {inbox_phone_number} (Janela 24h ativada).")
+                return True
+            else:
+                logger.error(f"[META INJECTION ERRO] Chatwoot retornou HTTP {res.status_code}: {res.text}")
                 return False
+        except Exception as e:
+            logger.error(f"[META INJECTION EXCEÇÃO] Erro ao injetar webhook Meta: {e}")
+            return False
 
     async def get_account_report_summary(self, account_id: int, since: int, until: int) -> Optional[Dict[str, Any]]:
         """Busca resumo métrico oficial da conta no Chatwoot (conversas, mensagens, SLA/FRT e resoluções)."""

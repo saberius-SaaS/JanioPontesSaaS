@@ -424,58 +424,128 @@ async def obter_metricas_atendentes(
 
     since_ts, until_ts = _obter_timestamps_periodo(periodo)
 
-    # Buscar agentes e relatórios por conta
+    # Buscar agentes e conversas por conta permitida
     agents_map = {}
 
-    async def _fetch_agents_account(area_key: str, acc_id: int):
-        agents_list = await chatwoot_service.get_account_agents(acc_id)
+    async def _fetch_agents_and_convs(area_key: str, acc_id: int):
         dept_nome = MAPA_NOMES_AREAS.get(area_key, area_key.capitalize())
-        
+        agents_task = chatwoot_service.get_account_agents(acc_id)
+        convs_task = chatwoot_service._request("GET", "conversations?status=all", account_id=acc_id)
+
+        agents_list, convs_raw = await asyncio.gather(agents_task, convs_task, return_exceptions=True)
+
+        # 1. Registrar todos os atendentes humanos da conta no mapa e coletar relatórios
         agent_reports = []
-        for ag in agents_list:
-            if not isinstance(ag, dict):
-                continue
-            ag_id = ag.get("id")
-            ag_email = (ag.get("email") or "").lower().strip()
-            # Ignora bot ou usuário de sistema automático
-            if any(s in ag_email for s in ("tecnologia@", "bot@", "sistema@", "noreply@", "webhook@")):
-                continue
-            if ag_id:
-                agent_reports.append((ag, acc_id, dept_nome, chatwoot_service.get_agent_report_summary(acc_id, ag_id, since_ts, until_ts)))
+        if not isinstance(agents_list, Exception) and isinstance(agents_list, list):
+            for ag in agents_list:
+                if not isinstance(ag, dict):
+                    continue
+                ag_id = ag.get("id")
+                ag_email = (ag.get("email") or "").lower().strip()
+                if not ag_email or any(s in ag_email for s in ("tecnologia@", "bot@", "sistema@", "noreply@", "webhook@")):
+                    continue
+                ag_name = ag.get("name") or ag.get("available_name") or ag_email.split("@")[0].title()
+                ag_avatar = ag.get("avatar_url") or ""
 
-        for ag, a_id, d_name, report_future in agent_reports:
-            rep_raw = await report_future
-            rep_data = _extrair_dados_summary(rep_raw)
-            
-            ag_email = (ag.get("email") or "").lower().strip()
-            ag_name = ag.get("name") or ag_email.split("@")[0]
-            ag_avatar = ag.get("avatar_url") or ""
+                if ag_email not in agents_map:
+                    agents_map[ag_email] = {
+                        "id": ag_id,
+                        "email": ag_email,
+                        "nome": ag_name,
+                        "avatar": ag_avatar,
+                        "departamentos": [dept_nome],
+                        "conversas_atendidas": 0,
+                        "conversas_resolvidas": 0,
+                        "soma_frt": 0.0,
+                        "count_frt": 0
+                    }
+                elif dept_nome not in agents_map[ag_email]["departamentos"]:
+                    agents_map[ag_email]["departamentos"].append(dept_nome)
 
-            conv_count = int(float(rep_data.get("conversations_count") or 0))
-            res_count = int(float(rep_data.get("resolutions_count") or 0))
-            frt_val = float(rep_data.get("avg_first_response_time") or 0)
+                if ag_id:
+                    agent_reports.append((ag_email, chatwoot_service.get_agent_report_summary(acc_id, ag_id, since_ts, until_ts)))
 
-            if ag_email not in agents_map:
-                agents_map[ag_email] = {
-                    "email": ag_email,
-                    "nome": ag_name,
-                    "avatar": ag_avatar,
-                    "departamentos": [d_name],
-                    "conversas_atendidas": conv_count,
-                    "conversas_resolvidas": res_count,
-                    "soma_frt": frt_val,
-                    "count_frt": 1 if frt_val > 0 else 0
-                }
-            else:
-                if d_name not in agents_map[ag_email]["departamentos"]:
-                    agents_map[ag_email]["departamentos"].append(d_name)
-                agents_map[ag_email]["conversas_atendidas"] += conv_count
-                agents_map[ag_email]["conversas_resolvidas"] += res_count
-                if frt_val > 0:
-                    agents_map[ag_email]["soma_frt"] += frt_val
-                    agents_map[ag_email]["count_frt"] += 1
+        # Processar relatórios oficiais do Chatwoot se disponíveis
+        for ag_email, rep_future in agent_reports:
+            try:
+                rep_raw = await rep_future
+                rep_data = _extrair_dados_summary(rep_raw)
+                if rep_data and ag_email in agents_map:
+                    conv_count = int(float(rep_data.get("conversations_count") or 0))
+                    res_count = int(float(rep_data.get("resolutions_count") or 0))
+                    frt_val = float(rep_data.get("avg_first_response_time") or 0)
+                    if conv_count > 0:
+                        agents_map[ag_email]["conversas_atendidas"] += conv_count
+                    if res_count > 0:
+                        agents_map[ag_email]["conversas_resolvidas"] += res_count
+                    if frt_val > 0:
+                        agents_map[ag_email]["soma_frt"] += frt_val
+                        agents_map[ag_email]["count_frt"] += 1
+            except Exception as e:
+                logger.debug(f"[METRICS AGENTS] Relatório summary indisponível para {ag_email}: {e}")
 
-    tasks = [_fetch_agents_account(area_key, acc_id) for area_key, acc_id in contas_permitidas.items()]
+        # 2. Computar atendimentos, resoluções e tempos de resposta no período a partir das conversas
+        convs_list = extract_conversations_payload(convs_raw) if not isinstance(convs_raw, Exception) else []
+        if convs_list and isinstance(convs_list, list):
+            for conv in convs_list:
+                if not isinstance(conv, dict):
+                    continue
+                
+                # Filtrar pelo período selecionado
+                c_time = _parse_timestamp(conv.get("last_activity_at")) or _parse_timestamp(conv.get("created_at"))
+                if c_time and c_time < since_ts:
+                    continue
+
+                assignee = conv.get("meta", {}).get("assignee") or {}
+                ag_email = (assignee.get("email") or "").lower().strip()
+                ag_name = assignee.get("name") or assignee.get("available_name") or (ag_email.split("@")[0].title() if ag_email else "")
+                ag_avatar = assignee.get("avatar_url") or ""
+
+                if not ag_email and ag_name:
+                    for k_email, k_info in agents_map.items():
+                        if k_info["nome"].lower() == ag_name.lower():
+                            ag_email = k_email
+                            break
+
+                if not ag_email or any(s in ag_email for s in ("tecnologia@", "bot@", "sistema@", "noreply@", "webhook@")):
+                    continue
+
+                if ag_email not in agents_map:
+                    agents_map[ag_email] = {
+                        "email": ag_email,
+                        "nome": ag_name or ag_email.split("@")[0].title(),
+                        "avatar": ag_avatar,
+                        "departamentos": [dept_nome],
+                        "conversas_atendidas": 0,
+                        "conversas_resolvidas": 0,
+                        "soma_frt": 0.0,
+                        "count_frt": 0
+                    }
+                elif dept_nome not in agents_map[ag_email]["departamentos"]:
+                    agents_map[ag_email]["departamentos"].append(dept_nome)
+
+                # Se o summary já preencheu os números do agente, não duplicar a contagem
+                if agents_map[ag_email]["conversas_atendidas"] == 0:
+                    agents_map[ag_email]["conversas_atendidas"] += 1
+                    if conv.get("status") == "resolved":
+                        agents_map[ag_email]["conversas_resolvidas"] += 1
+
+                    frt = _calcular_frt_conversa(conv)
+                    if frt is not None and frt >= 0:
+                        agents_map[ag_email]["soma_frt"] += frt
+                        agents_map[ag_email]["count_frt"] += 1
+                else:
+                    # Se não vier do summary (em produção), acumula cada conversa
+                    agents_map[ag_email]["conversas_atendidas"] += 1
+                    if conv.get("status") == "resolved":
+                        agents_map[ag_email]["conversas_resolvidas"] += 1
+
+                    frt = _calcular_frt_conversa(conv)
+                    if frt is not None and frt >= 0:
+                        agents_map[ag_email]["soma_frt"] += frt
+                        agents_map[ag_email]["count_frt"] += 1
+
+    tasks = [_fetch_agents_and_convs(area_key, acc_id) for area_key, acc_id in contas_permitidas.items()]
     await asyncio.gather(*tasks)
 
     # Formatar lista final

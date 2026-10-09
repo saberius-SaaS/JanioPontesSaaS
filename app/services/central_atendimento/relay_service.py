@@ -1,4 +1,5 @@
 import re
+import asyncio
 import logging
 from typing import Optional
 from app.core.config import settings
@@ -209,10 +210,7 @@ class MessageRelayService:
                 elif not msg_content and payload.get("attachments"):
                     msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
 
-                # 1. Garantir status 'open' e unicidade ANTES da injeção no Meta Webhook
-                await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
-
-                # 2. Injetar mensagem nativa no departamento para ativar a janela de 24h
+                # 1. Injetar mensagem nativa no departamento com prioridade máxima (Janela 24h ativada no milissegundo zero)
                 await chatwoot_service.inject_incoming_whatsapp_message(
                     inbox_phone_number=dept_inbox_phone,
                     customer_phone=phone_number,
@@ -220,13 +218,14 @@ class MessageRelayService:
                     content=msg_content or "Atendimento iniciado / Mensagem do cliente"
                 )
 
-                # 3. Reconfirmar que a conversa no departamento permanece como a ÚNICA ABERTA
-                await lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
-
-                # 4. Travar Typebot na Conta 1 apenas na conversa mais recente (encerrando históricas antigas)
+                # 2. Em paralelo: garantir status 'open' na conversa de destino e travar o Typebot na Conta 1
+                tasks = [
+                    lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
+                ]
                 if phone_number:
-                    await lifecycle_service.travar_bot_conta_principal(phone_number)
+                    tasks.append(lifecycle_service.travar_bot_conta_principal(phone_number))
 
+                await asyncio.gather(*tasks, return_exceptions=True)
                 return True
 
             except Exception as e:
