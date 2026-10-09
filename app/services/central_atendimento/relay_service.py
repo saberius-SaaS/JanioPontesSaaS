@@ -21,6 +21,8 @@ class MessageRelayService:
     e as Contas Setoriais (Contas 2 a 6) do Chatwoot.
     """
 
+    _processed_relayed_messages: dict = {}
+
     async def sincronizar_contato_entre_contas(self, payload: dict):
         """
         Sincroniza contatos criados ou atualizados entre a Conta Principal e as contas setoriais.
@@ -60,6 +62,16 @@ class MessageRelayService:
 
         if not conversation_id:
             return False
+
+        msg_id = payload.get("id")
+        has_attachments = bool(payload.get("attachments") or conversation.get("attachments"))
+
+        # Deduplicação inteligente para evitar envio duplicado caso message_created e message_updated disparem
+        if msg_id and msg_id in self._processed_relayed_messages:
+            prev_had_attachments = self._processed_relayed_messages[msg_id]
+            if prev_had_attachments or not has_attachments:
+                logger.info(f"[RELAY DEDUP] Mensagem #{msg_id} já processada (anexos={prev_had_attachments}). Ignorando reenvio.")
+                return True
 
         logger.info(f"[RELAY] Processando mensagem de {sender.get('name')}: '{content}' na conversa #{conversation_id} (Conta {account_id})")
 
@@ -106,6 +118,8 @@ class MessageRelayService:
             if phone_number:
                 chatwoot_service.registrar_ativo_departamento(phone_number, account_id, conversation_id)
                 await lifecycle_service.travar_bot_conta_principal(phone_number)
+            if msg_id:
+                self._processed_relayed_messages[msg_id] = has_attachments
             return True
 
 
@@ -132,22 +146,28 @@ class MessageRelayService:
                 except Exception as e:
                     logger.warning(f"[RELAY CACHE] Falha ao verificar conversa #{c_conv} na conta {c_acc}: {e}")
 
-        # Prioridade 1: Buscar departamentos com conversas ABERTAS ou PENDENTES se não encontrado em cache
+        # Prioridade 1: Buscar departamentos com conversas ABERTAS ou PENDENTES em PARALELO (Zero latência sequencial)
         if not active_target_conv_id:
-            for dept_acc in department_accounts:
+            async def _check_dept(dept_acc: int):
                 try:
                     open_conv_id = await chatwoot_service.find_conversation_by_phone(phone_number, dept_acc, only_open=True)
                     if open_conv_id:
                         conv_info = await chatwoot_service._request("GET", f"conversations/{open_conv_id}", account_id=dept_acc)
                         c_dict = conv_info.get("payload", conv_info) if isinstance(conv_info, dict) else {}
                         activity_time = c_dict.get("last_activity_at") or c_dict.get("timestamp") or open_conv_id
-                        open_candidates.append({
+                        return {
                             "account_id": dept_acc,
                             "conversation_id": open_conv_id,
                             "activity_time": activity_time
-                        })
+                        }
                 except Exception as e:
                     logger.error(f"[RELAY ERRO] Falha ao verificar conversa ativa no depto #{dept_acc}: {e}")
+                return None
+
+            dept_results = await asyncio.gather(*[_check_dept(acc) for acc in department_accounts], return_exceptions=True)
+            for res in dept_results:
+                if isinstance(res, dict) and res.get("account_id") and res.get("conversation_id"):
+                    open_candidates.append(res)
 
             if open_candidates:
                 # Ordenar candidatos abertos pelo timestamp mais recente
@@ -226,6 +246,10 @@ class MessageRelayService:
                     tasks.append(lifecycle_service.travar_bot_conta_principal(phone_number))
 
                 await asyncio.gather(*tasks, return_exceptions=True)
+                if msg_id:
+                    if len(self._processed_relayed_messages) > 1000:
+                        self._processed_relayed_messages.clear()
+                    self._processed_relayed_messages[msg_id] = has_attachments
                 return True
 
             except Exception as e:

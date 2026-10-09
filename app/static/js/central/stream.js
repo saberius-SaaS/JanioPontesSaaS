@@ -21,8 +21,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const pollTick = async () => {
                 this.tickCount++;
 
-                // 1. Polling de Mensagens da Conversa Ativa (a cada 2.5s em foreground, ou 5s em background)
-                const shouldPollMessages = !document.hidden || (this.tickCount % 2 === 0);
+                // 1. Polling de Mensagens da Conversa Ativa (a cada 2.5s em foreground, ou 15s em background para desonerar o servidor)
+                const shouldPollMessages = !document.hidden || (this.tickCount % 6 === 0);
                 if (shouldPollMessages && CA.state.activeConversation && CA.chat && !this.isMessagesBusy) {
                     this.isMessagesBusy = true;
                     try {
@@ -38,8 +38,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     }
                 }
 
-                // 2. Polling da Lista de Conversas (a cada 5.0s em foreground e background)
-                if (this.tickCount % 2 === 0) {
+                // 2. Polling da Lista de Conversas (a cada 5.0s em foreground, ou 15s em background)
+                const shouldPollConversations = !document.hidden ? (this.tickCount % 2 === 0) : (this.tickCount % 6 === 0);
+                if (shouldPollConversations) {
                     if (CA.conversations && !this.isConversationsBusy) {
                         this.isConversationsBusy = true;
                         try {

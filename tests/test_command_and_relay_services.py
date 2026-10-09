@@ -145,3 +145,74 @@ def test_resolve_other_conversations_for_phone_encerra_duplicadas():
         mock_labels.assert_called_once_with(70, [], account_id=2)
 
 
+def test_relay_service_dedup_mensagem_repetida():
+    relay_service._processed_relayed_messages.clear()
+    payload = {
+        "id": 9991,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Foto do comprovante",
+        "account": {"id": 1},
+        "sender": {"id": 99, "type": "Contact", "name": "Cliente Dedup", "phone_number": "+5534999991234"},
+        "conversation": {
+            "id": 100,
+            "account_id": 1,
+            "status": "open",
+            "labels": []
+        },
+        "attachments": [{"data_url": "https://chat.janiopontes.com.br/rails/active_storage/foto.png"}]
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.find_conversation_by_phone", new_callable=AsyncMock) as mock_find, \
+         patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.garantir_conversa_aberta", new_callable=AsyncMock) as mock_open:
+
+        mock_req.return_value = []
+        async def side_effect_find(phone, acc_id, *args, **kwargs):
+            if acc_id == 5:
+                return 705
+            return None
+
+        mock_find.side_effect = side_effect_find
+        mock_inject.return_value = True
+        mock_open.return_value = True
+
+        # Primeira execução: processa e injeta
+        sucesso1 = asyncio.run(relay_service.processar_mensagem_incoming(payload))
+        assert sucesso1 is True
+        assert mock_inject.call_count == 1
+
+        # Segunda execução com mesmo message_id (ex: message_updated repetido): deduplica sem re-injetar
+        sucesso2 = asyncio.run(relay_service.processar_mensagem_incoming(payload))
+        assert sucesso2 is True
+        assert mock_inject.call_count == 1  # Mantém 1, não injetou de novo!
+
+
+def test_webhook_processa_message_updated_incoming():
+    from app.routers.webhook import processar_evento_chatwoot
+
+    payload = {
+        "id": 9992,
+        "event": "message_updated",
+        "message_type": "incoming",
+        "content": "Documento atualizado",
+        "account": {"id": 1},
+        "sender": {"id": 99, "type": "Contact", "name": "Cliente Update", "phone_number": "+5534999991234"},
+        "conversation": {
+            "id": 100,
+            "account_id": 1,
+            "status": "open",
+            "labels": []
+        },
+        "attachments": [{"data_url": "https://chat.janiopontes.com.br/rails/active_storage/doc.pdf"}]
+    }
+
+    with patch("app.services.central_atendimento.relay_service.relay_service.processar_mensagem_incoming", new_callable=AsyncMock) as mock_incoming:
+        mock_incoming.return_value = True
+
+        asyncio.run(processar_evento_chatwoot(payload))
+        mock_incoming.assert_called_once_with(payload)
+
+
+

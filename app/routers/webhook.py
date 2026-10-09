@@ -64,12 +64,12 @@ async def processar_evento_chatwoot(payload: dict):
             if phone and account_id:
                 await lifecycle_service.sincronizar_encerramento_conta_principal(phone, origin_account_id=account_id)
 
-    # 3. Processamento de mensagens criadas
-    if event_type == "message_created":
+    # 3. Processamento de mensagens criadas ou atualizadas (ex: anexo concluído por download assíncrono)
+    if event_type in ("message_created", "message_updated"):
         message_type = payload.get("message_type")
 
-        # Mensagens enviadas por atendentes (outgoing/template)
-        if message_type in ("outgoing", "template"):
+        # Mensagens enviadas por atendentes (outgoing/template) apenas na criação
+        if event_type == "message_created" and message_type in ("outgoing", "template"):
             # Verificar se é comando de atalho (#f, #p, etc.)
             executou_atalho = await command_service.verificar_e_executar_atalho_chat(payload)
             if not executou_atalho:

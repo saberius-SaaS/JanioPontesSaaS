@@ -9,6 +9,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
     let lastRenderedMessagesCount = 0;
     let lastRenderedLastMsgId = null;
+    let lastRenderedSignature = null;
 
     CA.chat = {
         async loadAccountAgents(accountId) {
@@ -89,6 +90,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     CA.state.lastLoadedConvKey = convKey;
                     lastRenderedMessagesCount = -1;
                     lastRenderedLastMsgId = null;
+                    lastRenderedSignature = null;
                     isSilent = false;
                 }
 
@@ -102,9 +104,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         this.applyWindowExpiredState(CA.state.windowExpired, CA.state.isPrivateNote || false);
                     }
                     const msgs = data.payload || [];
-                    const currentLastId = msgs.length > 0 ? msgs[msgs.length - 1].id : null;
+                    const currentLastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+                    const currentLastId = currentLastMsg ? currentLastMsg.id : null;
+                    const totalAtts = msgs.reduce((acc, m) => acc + (m.attachments ? m.attachments.length : 0), 0);
+                    const lastMsgContentLen = currentLastMsg && currentLastMsg.content ? currentLastMsg.content.length : 0;
+                    const currentSignature = `${msgs.length}_${currentLastId}_${totalAtts}_${lastMsgContentLen}`;
+
                     if (isSilent && msgs.length === 0 && lastRenderedMessagesCount > 0) return;
-                    if (isSilent && msgs.length === lastRenderedMessagesCount && String(currentLastId) === String(lastRenderedLastMsgId)) return;
+                    // Só ignora se quantidade de mensagens, ID da última mensagem e quantidade de anexos/conteúdo forem idênticos
+                    if (isSilent && currentSignature === lastRenderedSignature) return;
 
                     // Se for polling silencioso e chegou nova mensagem do cliente, toca som de nova mensagem
                     if (isSilent && lastRenderedLastMsgId && currentLastId && String(currentLastId) !== String(lastRenderedLastMsgId)) {
@@ -116,6 +124,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                     lastRenderedMessagesCount = msgs.length;
                     lastRenderedLastMsgId = currentLastId;
+                    lastRenderedSignature = currentSignature;
                     this.renderMessages(msgs);
                 }
             } catch (err) {

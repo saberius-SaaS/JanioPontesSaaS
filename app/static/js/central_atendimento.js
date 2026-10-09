@@ -779,13 +779,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let lastRenderedMessagesCount = 0;
+    let lastRenderedSignature = null;
 
     function startPolling() {
         if (state.messagesPollingTimer) clearInterval(state.messagesPollingTimer);
         if (state.conversationsPollingTimer) clearInterval(state.conversationsPollingTimer);
 
-        // Polling de alta velocidade para o Chat Ativo (1.5 segundos)
+        // Polling para o Chat Ativo (2.0 segundos em foreground, pausa em background)
         state.messagesPollingTimer = setInterval(async () => {
+            if (document.hidden) return;
             if (state.activeConversation && state.activeConversation.id && state.activeConversation.account_id) {
                 if (state.isPollingMessages) return;
                 state.isPollingMessages = true;
@@ -795,10 +797,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     state.isPollingMessages = false;
                 }
             }
-        }, 1500);
+        }, 2000);
 
-        // Polling para a Grade / Lista de Conversas (3.5 segundos)
+        // Polling para a Grade / Lista de Conversas (5.0 segundos em foreground, pausa em background)
         state.conversationsPollingTimer = setInterval(async () => {
+            if (document.hidden) return;
             if (state.isPollingConversations) return;
             state.isPollingConversations = true;
             try {
@@ -806,7 +809,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } finally {
                 state.isPollingConversations = false;
             }
-        }, 3500);
+        }, 5000);
     }
 
     async function loadMessages(accId, convId, isSilent = false) {
@@ -815,10 +818,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await res.json();
             if (data.status === 'success') {
                 const msgs = data.payload || [];
-                if (isSilent && msgs.length === lastRenderedMessagesCount) {
+                const currentLastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+                const currentLastId = currentLastMsg ? currentLastMsg.id : null;
+                const totalAtts = msgs.reduce((acc, m) => acc + (m.attachments ? m.attachments.length : 0), 0);
+                const lastMsgContentLen = currentLastMsg && currentLastMsg.content ? currentLastMsg.content.length : 0;
+                const currentSignature = `${msgs.length}_${currentLastId}_${totalAtts}_${lastMsgContentLen}`;
+
+                if (isSilent && msgs.length === 0 && lastRenderedMessagesCount > 0) return;
+                if (isSilent && currentSignature === lastRenderedSignature) {
                     return;
                 }
                 lastRenderedMessagesCount = msgs.length;
+                lastRenderedSignature = currentSignature;
                 renderMessages(msgs);
             }
         } catch (err) {

@@ -27,7 +27,7 @@ router = APIRouter()
 
 # Cache em memória por chave de filtro (TTL = 5 segundos)
 _CONVERSAS_CACHE = {}
-_CACHE_TTL = 5.0
+_CACHE_TTL = 6.0
 
 # Último estado válido conhecido por conta para garantir que nunca zere por oscilação de rede
 _LAST_KNOWN_ACCOUNT_CONVS = {}
