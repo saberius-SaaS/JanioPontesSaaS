@@ -379,13 +379,13 @@
 
           <!-- BOTÃO MINIMIZAR / FECHAR VISUALIZAÇÃO (VOLTAR AO DASHBOARD) -->
           <button id="btn-minimize-chat" class="hidden lg:flex px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition items-center gap-1 shadow-2xs shrink-0" title="Fechar visualização e voltar ao Painel">
-            <span>✖</span> <span class="hidden md:inline">Fechar Visualização</span><span class="md:hidden">Fechar</span>
+            <span>✖</span> <span>Fechar</span>
           </button>
 
           <!-- DROPDOWN DE TRANSFERENCIA DE DEPARTAMENTO -->
           <div class="relative group">
             <button type="button" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition flex items-center gap-1 shadow-2xs shrink-0">
-              <span>🔀</span> <span>Transferir<span class="hidden md:inline"> Setor</span></span>
+              <span>🔀</span> <span>Transferir</span>
               <svg class="w-3 h-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
             </button>
             <div class="absolute right-0 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl py-1 hidden group-hover:block z-50">
@@ -401,7 +401,7 @@
           <!-- DROPDOWN DE ATRIBUIÇÃO DE AGENTE DO MESMO SETOR -->
           <div class="relative group" id="wrapper-agent-transfer">
             <button id="btn-agent-transfer-dropdown" type="button" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition flex items-center gap-1 shadow-2xs shrink-0">
-              <span>👤</span> <span>Atribuir<span class="hidden md:inline"> Agente</span></span>
+              <span>👤</span> <span>Atribuir</span>
               <svg class="w-3 h-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
             </button>
             <div id="dropdown-agent-transfer" class="absolute right-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl py-1 hidden group-hover:block z-50">
@@ -413,9 +413,11 @@
           </div>
 
           <!-- BOTÃO DE DIAGNÓSTICO / RAIO-X TÉCNICO (ADMIN) -->
-          <button id="btn-diagnostico-conversa" type="button" class="hidden px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold rounded-xl border border-amber-300 transition items-center gap-1 shadow-2xs shrink-0 cursor-pointer" title="Raio-X Técnico e Sincronização (Admin)">
+          {% if user and user.nivel in ['ADMIN', 'MASTER'] %}
+          <button id="btn-diagnostico-conversa" type="button" class="flex px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold rounded-xl border border-amber-300 transition items-center gap-1 shadow-2xs shrink-0 cursor-pointer" title="Raio-X Técnico e Sincronização (Admin)">
             <span>🩺</span> <span class="hidden md:inline">Diagnóstico</span>
           </button>
+          {% endif %}
 
           <!-- BOTÃO ENCERRAMENTO / REABERTURA -->
           <button id="btn-toggle-resolve" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-2xs transition flex items-center gap-1 shrink-0">
@@ -454,22 +456,27 @@
 {% include "central_atendimento/partials/modal_diagnostico.html" %}
 
 <!-- CADEIA JS MODULAR DA CENTRAL DE ATENDIMENTO (HTTPS PROTOCOL-RELATIVE) -->
-<script src="/static/js/central/state.js?v=20261007_03"></script>
-<script src="/static/js/central/api.js?v=20261007_03"></script>
-<script src="/static/js/central/audio.js?v=20261007_03"></script>
-<script src="/static/js/central/media.js?v=20261007_03"></script>
-<script src="/static/js/central/raiox.js?v=20261007_03"></script>
-<script src="/static/js/central/conversations.js?v=20261007_05"></script>
-<script src="/static/js/central/chat.js?v=20261007_03"></script>
-<script src="/static/js/central/modals.js?v=20261007_03"></script>
-<script src="/static/js/central/modals_quick_replies.js?v=20261007_03"></script>
-<script src="/static/js/central/modals_meta_templates.js?v=20261007_03"></script>
-<script src="/static/js/central/modals_contacts.js?v=20261007_03"></script>
-<script src="/static/js/central/modals_start_chat.js?v=20261007_03"></script>
-<script src="/static/js/central/modals_diagnostico.js?v=20261013_01"></script>
-<script src="/static/js/central/metrics.js?v=20261007_03"></script>
-<script src="/static/js/central/stream.js?v=20261007_03"></script>
-<script src="/static/js/central/main.js?v=20261007_05"></script>
+<script>
+  window.CentralAtendimento = window.CentralAtendimento || {};
+  window.CentralAtendimento.state = window.CentralAtendimento.state || {};
+  window.CentralAtendimento.state.isAdmin = {{ 'true' if user and user.nivel in ['ADMIN', 'MASTER'] else 'false' }};
+</script>
+<script src="/static/js/central/state.js?v=20261013_02"></script>
+<script src="/static/js/central/api.js?v=20261013_02"></script>
+<script src="/static/js/central/audio.js?v=20261013_02"></script>
+<script src="/static/js/central/media.js?v=20261013_02"></script>
+<script src="/static/js/central/raiox.js?v=20261013_02"></script>
+<script src="/static/js/central/conversations.js?v=20261013_02"></script>
+<script src="/static/js/central/chat.js?v=20261013_02"></script>
+<script src="/static/js/central/modals.js?v=20261013_02"></script>
+<script src="/static/js/central/modals_quick_replies.js?v=20261013_02"></script>
+<script src="/static/js/central/modals_meta_templates.js?v=20261013_02"></script>
+<script src="/static/js/central/modals_contacts.js?v=20261013_02"></script>
+<script src="/static/js/central/modals_start_chat.js?v=20261013_02"></script>
+<script src="/static/js/central/modals_diagnostico.js?v=20261013_02"></script>
+<script src="/static/js/central/metrics.js?v=20261013_02"></script>
+<script src="/static/js/central/stream.js?v=20261013_02"></script>
+<script src="/static/js/central/main.js?v=20261013_02"></script>
 {% endblock %}
 
 
