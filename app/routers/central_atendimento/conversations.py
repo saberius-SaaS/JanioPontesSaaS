@@ -12,6 +12,7 @@ from app.core.chatwoot_service import (
 )
 from app.services.central_atendimento.lifecycle import lifecycle_service
 from app.services.central_atendimento.command_service import command_service
+from app.services.central_atendimento.diagnostic_service import diagnostic_service
 import time
 from .schemas import StatusRequest, TransferirRequest, AtribuirAgenteRequest
 from .helpers import (
@@ -392,4 +393,46 @@ async def limpar_conversas_expiradas_on_demand(request: Request, db: Session = D
         "total_encerradas": resultado.get("total_encerradas", 0),
         "detalhes": resultado.get("detalhes_por_conta", {})
     }
+
+
+@router.get("/conversas/{account_id}/{conversation_id}/diagnostico")
+async def obter_diagnostico_conversa(
+    account_id: int,
+    conversation_id: int,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Retorna auditoria e diagnóstico técnico em tempo real da conversa:
+    - Status de roteamento (Conta 1 x Setor)
+    - Janela Meta 24h (can_reply)
+    - Comparativo de mensagens entre contas e mensagens do cliente pendentes de injeção
+    Disponível para perfis ADMIN e MASTER.
+    """
+    user = _obter_usuario_atual(request, db)
+    db.close()
+    return await diagnostic_service.diagnosticar_conversa(account_id, conversation_id, user)
+
+
+@router.post("/conversas/{account_id}/{conversation_id}/recuperar")
+async def recuperar_sincronizacao_conversa(
+    account_id: int,
+    conversation_id: int,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Executa ação corretiva imediata na conversa:
+    - Injeta mensagens do cliente retidas na Conta 1 via Meta Webhook nativo
+    - Reabre e destrava a janela 24h
+    - Trava o bot na Conta 1 e atualiza cache em memória
+    - Insere nota privada de auditoria para a equipe
+    Disponível para perfis ADMIN e MASTER.
+    """
+    user = _obter_usuario_atual(request, db)
+    db.close()
+    resultado = await diagnostic_service.recuperar_conversa(account_id, conversation_id, user)
+    _CONVERSAS_CACHE.clear()
+    return resultado
+
 

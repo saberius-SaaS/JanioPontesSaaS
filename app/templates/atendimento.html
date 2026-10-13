@@ -412,6 +412,11 @@
             </div>
           </div>
 
+          <!-- BOTÃO DE DIAGNÓSTICO / RAIO-X TÉCNICO (ADMIN) -->
+          <button id="btn-diagnostico-conversa" type="button" class="hidden px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold rounded-xl border border-amber-300 transition items-center gap-1 shadow-2xs shrink-0 cursor-pointer" title="Raio-X Técnico e Sincronização (Admin)">
+            <span>🩺</span> <span class="hidden md:inline">Diagnóstico</span>
+          </button>
+
           <!-- BOTÃO ENCERRAMENTO / REABERTURA -->
           <button id="btn-toggle-resolve" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-2xs transition flex items-center gap-1 shrink-0">
             <span>✅ Encerrar</span>
@@ -446,6 +451,7 @@
 {% include "central_atendimento/partials/modal_contacts.html" %}
 {% include "central_atendimento/partials/modal_start_chat.html" %}
 {% include "central_atendimento/partials/modal_metrics.html" %}
+{% include "central_atendimento/partials/modal_diagnostico.html" %}
 
 <!-- CADEIA JS MODULAR DA CENTRAL DE ATENDIMENTO (HTTPS PROTOCOL-RELATIVE) -->
 <script src="/static/js/central/state.js?v=20261007_03"></script>
@@ -460,6 +466,7 @@
 <script src="/static/js/central/modals_meta_templates.js?v=20261007_03"></script>
 <script src="/static/js/central/modals_contacts.js?v=20261007_03"></script>
 <script src="/static/js/central/modals_start_chat.js?v=20261007_03"></script>
+<script src="/static/js/central/modals_diagnostico.js?v=20261013_01"></script>
 <script src="/static/js/central/metrics.js?v=20261007_03"></script>
 <script src="/static/js/central/stream.js?v=20261007_03"></script>
 <script src="/static/js/central/main.js?v=20261007_05"></script>

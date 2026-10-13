@@ -321,6 +321,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     this.lastConversationsSignature = newSignature;
 
                     CA.state.userName = data.user_name || 'Atendente';
+                    CA.state.isAdmin = Boolean(data.is_admin);
                     const attendantNameDisplay = document.getElementById('attendant-name-display');
                     if (attendantNameDisplay && attendantNameDisplay.innerText !== CA.state.userName) {
                         attendantNameDisplay.innerText = CA.state.userName;
@@ -602,6 +603,17 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 toggleResolveBtn.className = conv.status === 'resolved'
                     ? 'px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition'
                     : 'px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition';
+            }
+
+            const btnDiag = document.getElementById('btn-diagnostico-conversa');
+            if (btnDiag) {
+                if (CA.state.isAdmin) {
+                    btnDiag.classList.remove('hidden');
+                    btnDiag.classList.add('flex');
+                } else {
+                    btnDiag.classList.add('hidden');
+                    btnDiag.classList.remove('flex');
+                }
             }
 
             if (CA.chat) {

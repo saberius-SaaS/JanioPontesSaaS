@@ -197,6 +197,19 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         async cleanExpiredConversations() {
             const res = await fetch('/api/central/conversas/limpar-expiradas', { method: 'POST' });
             return await res.json();
+        },
+
+        async fetchConversationDiagnostic(accId, convId) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/diagnostico`);
+            return await res.json();
+        },
+
+        async recoverConversationDiagnostic(accId, convId) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/recuperar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            return await res.json();
         }
     };
 
