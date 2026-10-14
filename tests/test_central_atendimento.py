@@ -707,6 +707,50 @@ def test_permitir_nota_privada_mesmo_com_janela_meta_fechada(
     assert mock_send.called
 
 
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.mark_conversation_as_read", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_resiliencia_cache_mensagens_quando_chatwoot_oscila(
+    mock_get_msgs,
+    mock_mark_read,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que oscilações transitórias do Chatwoot retornam o cache em vez de zerar o histórico na tela."""
+    import time
+    from app.routers.central_atendimento.messages import _MESSAGES_CACHE
+
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente Teste", email="test@empresa.com", nivel="ADMIN", ativo=True)
+    mock_mark_read.return_value = True
+
+    # 1. Primeira chamada com sucesso popula o cache
+    mock_get_msgs.return_value = [
+        {"id": 888, "content": "Mensagem válida recebida", "message_type": 0, "created_at": int(time.time())}
+    ]
+    resp1 = client.get("/api/central/conversas/1/555/mensagens")
+    assert resp1.status_code == 200
+    data1 = resp1.json()
+    assert data1["status"] == "success"
+    assert len(data1["payload"]) == 1
+    assert data1["payload"][0]["id"] == 888
+
+    # 2. Segunda chamada simula oscilação temporária do Chatwoot (retornando None)
+    mock_get_msgs.return_value = None
+    resp2 = client.get("/api/central/conversas/1/555/mensagens")
+    assert resp2.status_code == 200
+    data2 = resp2.json()
+    # Não zera a lista de mensagens na UI!
+    assert data2["status"] == "success"
+    assert len(data2["payload"]) == 1
+    assert data2["payload"][0]["id"] == 888
+
+    # Limpa cache do teste
+    _MESSAGES_CACHE.pop((1, 555), None)
+
+
+
 
 
 

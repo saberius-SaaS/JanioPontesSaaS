@@ -86,7 +86,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         async loadMessages(accId, convId, isSilent = false) {
             try {
                 const convKey = `${accId}_${convId}`;
-                if (convKey !== CA.state.lastLoadedConvKey) {
+                const isNewSelection = (convKey !== CA.state.lastLoadedConvKey);
+                if (isNewSelection) {
                     CA.state.lastLoadedConvKey = convKey;
                     lastRenderedMessagesCount = -1;
                     lastRenderedLastMsgId = null;
@@ -94,7 +95,28 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     isSilent = false;
                 }
 
+                // Se for clique explícito do usuário num card, exibe indicador de carregamento
+                if (!isSilent) {
+                    const messagesContainer = document.getElementById('chat-messages-container');
+                    if (messagesContainer) {
+                        messagesContainer.innerHTML = `
+                            <div class="flex flex-col items-center justify-center h-48 text-slate-400 text-xs py-8">
+                                <i class="fa-solid fa-circle-notch fa-spin text-lg text-indigo-500 mb-2"></i>
+                                <span>Carregando mensagens...</span>
+                            </div>
+                        `;
+                    }
+                }
+
                 const data = await CA.api.fetchMessages(accId, convId);
+
+                // Prevenção de race condition: se o usuário já clicou em outro card enquanto esta requisição carregava, descarta
+                if (!CA.state.activeConversation || 
+                    String(CA.state.activeConversation.id) !== String(convId) || 
+                    String(CA.state.activeConversation.account_id) !== String(accId)) {
+                    return;
+                }
+
                 if (data && data.status === 'success') {
                     if (data.can_reply !== undefined) {
                         CA.state.windowExpired = (data.can_reply === false);
@@ -482,6 +504,16 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             if (!messagesContainer) return;
 
             if (messages.length === 0) {
+                // Se o card da conversa já possui resumo de mensagem anterior ou unread_count, a conversa tem mensagens e está sincronizando
+                if (CA.state.activeConversation && (CA.state.activeConversation.last_message || CA.state.activeConversation.unread_count > 0)) {
+                    messagesContainer.innerHTML = `
+                        <div class="flex flex-col items-center justify-center h-48 text-slate-400 text-xs py-8">
+                            <i class="fa-solid fa-circle-notch fa-spin text-lg text-indigo-500 mb-2"></i>
+                            <span>Sincronizando histórico de mensagens...</span>
+                        </div>
+                    `;
+                    return;
+                }
                 messagesContainer.innerHTML = '<div class="text-center text-slate-500 text-xs py-8">Nenhuma mensagem registrada nesta conversa.</div>';
                 return;
             }

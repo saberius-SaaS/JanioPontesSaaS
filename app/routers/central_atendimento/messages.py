@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
 from sqlalchemy.orm import Session
 import logging
 import re
+import time
 
 from app.database import get_db
 from app.core.chatwoot_service import (
@@ -18,21 +19,35 @@ from .helpers import _obter_usuario_atual, _validar_permissao_conta, _calcular_c
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+# Cache em memória do último histórico válido por (account_id, conversation_id)
+# Evita telas em branco ou "Nenhuma mensagem registrada" durante oscilações transitórias do Chatwoot
+_MESSAGES_CACHE: dict[tuple[int, int], tuple[float, list, bool]] = {}
+
 
 @router.get("/conversas/{account_id}/{conversation_id}/mensagens")
-async def obter_mensagens_conversa(account_id: int, conversation_id: int, request: Request, db: Session = Depends(get_db)):
+async def obter_mensagens_conversa(
+    account_id: int,
+    conversation_id: int,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db)
+):
     """
     Retorna o histórico detalhado de mensagens de uma conversa específica após validar a permissão de área do usuário.
     """
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
     # Libera imediatamente a conexão do PostgreSQL antes de buscar mensagens no Chatwoot
-    # Marca a conversa como visualizada/lida no Chatwoot para zerar o unread_count
-    await chatwoot_service.mark_conversation_as_read(conversation_id, account_id=account_id)
+    # Marca a conversa como visualizada/lida no Chatwoot em background para não bloquear o carregamento das mensagens
+    background_tasks.add_task(chatwoot_service.mark_conversation_as_read, conversation_id, account_id=account_id)
 
     resp = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
     if not resp:
-        return {"status": "success", "payload": []}
+        cached = _MESSAGES_CACHE.get((account_id, conversation_id))
+        if cached:
+            _, cached_msgs, cached_can_reply = cached
+            return {"status": "success", "payload": cached_msgs, "can_reply": cached_can_reply}
+        return {"status": "error", "message": "Falha temporária ao carregar mensagens do Chatwoot", "payload": []}
         
     messages_list = resp if isinstance(resp, list) else resp.get("payload", [])
     
@@ -145,6 +160,14 @@ async def obter_mensagens_conversa(account_id: int, conversation_id: int, reques
             })
 
     can_reply_calc = _calcular_can_reply_conversa(messages=messages_list)
+
+    if formatted_messages:
+        _MESSAGES_CACHE[(account_id, conversation_id)] = (time.time(), formatted_messages, can_reply_calc)
+    else:
+        # Se a lista veio vazia mas já existia histórico válido em cache, usa o cache para manter estabilidade visual
+        cached = _MESSAGES_CACHE.get((account_id, conversation_id))
+        if cached and cached[1]:
+            return {"status": "success", "payload": cached[1], "can_reply": cached[2]}
 
     return {"status": "success", "payload": formatted_messages, "can_reply": can_reply_calc}
 
