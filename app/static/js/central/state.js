@@ -65,6 +65,10 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
     CA.getConversationWaitMinutes = function(c) {
         if (!c || !c.last_activity_at) return 0;
+        // Se a conversa estiver aguardando o cliente (template enviado sem resposta ou atendente já respondeu)
+        if (c.is_waiting_customer || c.is_template_waiting) return 0;
+        if (c.last_message && c.last_message.includes('[WhatsApp Enviado]')) return 0;
+
         const date = new Date(typeof c.last_activity_at === 'number' ? c.last_activity_at * 1000 : c.last_activity_at);
         const now = new Date();
         const diffMs = now - date;

@@ -7,7 +7,8 @@ from app.services.central_atendimento.helpers import (
     _parse_timestamp,
     _calcular_can_reply_conversa,
     _is_incoming_message,
-    _is_outgoing_message
+    _is_outgoing_message,
+    _is_template_message
 )
 
 

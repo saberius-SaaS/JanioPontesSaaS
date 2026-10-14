@@ -19,7 +19,8 @@ from .helpers import (
     MAPA_NOMES_AREAS,
     _parse_timestamp,
     _is_incoming_message,
-    _is_outgoing_message
+    _is_outgoing_message,
+    _is_template_message
 )
 
 logger = logging.getLogger(__name__)
@@ -161,28 +162,42 @@ def _analisar_sla_conversa(conv: dict, area_key: str, acc_id: int) -> Optional[d
 
     now_ts = int(time.time())
     
-    # 1. Verifica waiting_since direto do Chatwoot (se fornecido)
-    waiting_since = _parse_timestamp(conv.get("waiting_since"))
-    
-    # 2. Analisa mensagens para verificar quem falou por último
+    # 1. Analisa histórico de mensagens para verificar quem falou por último
     messages = conv.get("messages") or []
     last_msg = conv.get("last_non_activity_message") or (messages[-1] if messages else None)
     
-    ref_time = 0
-    if waiting_since > 0:
-        ref_time = waiting_since
-    elif last_msg:
-        if _is_outgoing_message(last_msg):
-            # O atendente já respondeu por último; equipe aguardando o cliente
+    # Se a última mensagem foi da empresa/atendente ou foi um Template Meta (ex: início de conversa aguardando cliente dar OK):
+    if last_msg and isinstance(last_msg, dict):
+        if _is_template_message(last_msg) or _is_outgoing_message(last_msg):
             return None
-        # Mensagem do cliente
+        content_str = str(last_msg.get("content") or "")
+        if "[WhatsApp Enviado]" in content_str:
+            return None
+
+    # Se a conversa possui histórico de mensagens e nenhuma mensagem recebida do cliente (incoming)
+    # (ex: conversa iniciada proativamente com envio de template onde o cliente ainda não visualizou/deu OK):
+    if messages and isinstance(messages, list):
+        has_incoming = any(_is_incoming_message(m) for m in messages if isinstance(m, dict))
+        if not has_incoming:
+            return None
+
+    # Se não há mensagens no resumo e o contador de não lidas é 0, não há mensagem pendente do cliente
+    if not messages and not last_msg and conv.get("unread_count", 0) == 0:
+        return None
+
+    # 2. Verifica tempo de espera com base na mensagem do cliente
+    waiting_since = _parse_timestamp(conv.get("waiting_since"))
+    ref_time = 0
+
+    if last_msg and isinstance(last_msg, dict) and _is_incoming_message(last_msg):
+        # Mensagem do cliente aguardando resposta do atendente
         ref_time = _parse_timestamp(last_msg.get("created_at")) or _parse_timestamp(conv.get("last_activity_at"))
+    elif waiting_since > 0:
+        ref_time = waiting_since
+    elif conv.get("unread_count", 0) > 0:
+        ref_time = _parse_timestamp(conv.get("last_activity_at")) or _parse_timestamp(conv.get("created_at"))
     else:
-        # Se não há mensagens discriminadas, verifica unread_count ou created_at
-        if conv.get("unread_count", 0) > 0:
-            ref_time = _parse_timestamp(conv.get("last_activity_at")) or _parse_timestamp(conv.get("created_at"))
-        else:
-            ref_time = _parse_timestamp(conv.get("created_at"))
+        return None
 
     if ref_time <= 0:
         ref_time = now_ts

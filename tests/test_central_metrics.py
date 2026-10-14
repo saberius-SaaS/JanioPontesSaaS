@@ -266,3 +266,62 @@ def test_api_metricas_resolvidas_e_frt_tempo_real(client, admin_user):
         # FRT médio calculado
         assert data["kpis"]["tempo_medio_primeira_resposta"] != "0s"
 
+
+def test_template_enviado_nao_conta_como_atraso_sla(client, admin_user):
+    """
+    Garante que conversas com template de início enviado (sem resposta/OK do cliente)
+    NÃO sejam computadas pelo SLA como atraso/estouro, mesmo se criadas há mais de 5 minutos.
+    """
+    now_ts = int(time.time())
+    
+    with patch("app.routers.central_atendimento.metrics.chatwoot_service") as mock_service, \
+         patch("app.routers.central_atendimento.metrics._obter_usuario_atual", return_value=admin_user):
+        
+        mock_service.get_account_report_summary = AsyncMock(return_value={
+            "conversations_count": 1,
+            "resolutions_count": 0,
+            "avg_first_response_time": 0.0,
+            "avg_resolution_time": 0.0
+        })
+        
+        async def mock_request(method, endpoint, data=None, account_id=None):
+            if "status=open" in endpoint:
+                return {
+                    "data": {
+                        "payload": [{
+                            "id": 999,
+                            "status": "open",
+                            "waiting_since": now_ts - 600, # 10 minutos (ultrapassaria 5min se fosse do cliente)
+                            "last_activity_at": now_ts - 600,
+                            "unread_count": 0,
+                            "meta": {
+                                "sender": {"name": "Cliente Outbound", "phone_number": "+5534999990099"},
+                                "assignee": {"name": "Atendente"}
+                            },
+                            "messages": [
+                                {
+                                    "id": 5001,
+                                    "message_type": "outgoing",
+                                    "content": "📱 [WhatsApp Enviado]\nTemplate: inicio_conversa\nParâmetros: Cliente",
+                                    "content_attributes": {"is_template_log": True},
+                                    "created_at": now_ts - 600
+                                }
+                            ]
+                        }]
+                    }
+                }
+            return {"data": {"payload": []}}
+            
+        mock_service._request = AsyncMock(side_effect=mock_request)
+        
+        response = client.get("/api/central/metricas/resumo?periodo=hoje")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "success"
+        
+        # O alerta de SLA NÃO deve incluir a conversa com template enviado
+        assert len(data["alertas_sla"]) == 0
+        assert data["kpis"]["sla_estourado_5min"] == 0
+        assert data["kpis"]["sla_em_alerta_3min"] == 0
+
+

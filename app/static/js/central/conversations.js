@@ -116,6 +116,19 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 return { level: 'normal', badgeHtml: '', pulseClass: '' };
             }
 
+            // Se for template de início aguardando resposta/OK do cliente, não há atraso da equipe
+            if (c.is_template_waiting || (c.last_message && c.last_message.includes('[WhatsApp Enviado]'))) {
+                return {
+                    level: 'template_waiting',
+                    pulseClass: '',
+                    badgeHtml: '<span class="px-1.5 py-0.5 text-[8.5px] font-semibold rounded-md bg-sky-50 text-sky-700 border border-sky-200 shrink-0 inline-flex items-center gap-1 shadow-2xs" title="Template enviado — Aguardando cliente visualizar/dar OK">💬 Aguardando Cliente</span>'
+                };
+            }
+
+            if (c.is_waiting_customer) {
+                return { level: 'waiting_customer', badgeHtml: '', pulseClass: '' };
+            }
+
             const waitMins = CA.getConversationWaitMinutes ? CA.getConversationWaitMinutes(c) : 0;
 
             if (waitMins >= 5) {
@@ -247,7 +260,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             <span class="px-1.5 py-0.5 text-[9.5px] font-mono font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">#${c.id}</span>
                             <div class="flex items-center gap-1 shrink-0">
                                 ${sla.badgeHtml}
-                                ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela</span>' : ''}
+                                ${!c.is_template_waiting && c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela</span>' : ''}
                                 ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                             </div>
                         </div>
@@ -544,7 +557,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200/60 shrink-0">
                                         ${c.area_nome}
                                     </span>
-                                    ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
+                                    ${!c.is_template_waiting && c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
                                     ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                                 </div>
                             </div>

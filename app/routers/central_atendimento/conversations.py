@@ -20,7 +20,10 @@ from .helpers import (
     _obter_contas_permitidas_usuario,
     _validar_permissao_conta,
     MAPA_NOMES_AREAS,
-    _calcular_can_reply_conversa
+    _calcular_can_reply_conversa,
+    _is_incoming_message,
+    _is_outgoing_message,
+    _is_template_message
 )
 
 logger = logging.getLogger(__name__)
@@ -142,6 +145,18 @@ async def listar_conversas(
                     # Validação precisa e unificada da Janela 24h Meta
                     can_reply_val = _calcular_can_reply_conversa(conv_dict=conv)
 
+                    # Identificar se a conversa é um início por template ou aguarda retorno do cliente
+                    is_template_msg = (_is_template_message(last_m) if last_m and isinstance(last_m, dict) else False) or ("[WhatsApp Enviado]" in last_msg_content)
+                    has_incoming = any(_is_incoming_message(m) for m in messages if isinstance(m, dict)) if messages else False
+
+                    is_waiting_customer = False
+                    if is_template_msg or (messages and not has_incoming):
+                        is_waiting_customer = True
+                    elif last_m and isinstance(last_m, dict) and _is_outgoing_message(last_m) and conv.get("unread_count", 0) == 0:
+                        is_waiting_customer = True
+
+                    is_template_waiting = is_template_msg or (bool(messages) and not has_incoming)
+
                     convs.append({
                         "id": conv.get("id"),
                         "uuid": conv.get("uuid"),
@@ -152,6 +167,8 @@ async def listar_conversas(
                         "status": c_status,
                         "unread_count": conv.get("unread_count", 0),
                         "can_reply": can_reply_val,
+                        "is_waiting_customer": is_waiting_customer,
+                        "is_template_waiting": is_template_waiting,
                         "created_at": conv.get("created_at"),
                         "last_activity_at": last_msg_time,
                         "client_name": sender_name,
