@@ -228,11 +228,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 if (CA.state.activeConversation && String(CA.state.activeConversation.id) === String(c.id) && String(CA.state.activeConversation.account_id) === String(c.account_id)) {
                     c.unread_count = 0;
                 }
+                const timeAgo = CA.formatTimeAgo(c.last_activity_at);
                 const deptStyle = CA.DEPT_STYLE_MAP[c.area_key] || 'bg-slate-100 text-slate-700 border border-slate-200';
                 const assigneeName = (c.assignee && c.assignee.name) ? c.assignee.name : (c.auto_assigned ? CA.state.userName : null);
                 const assigneeBadge = assigneeName
-                    ? `<span class="px-1.5 py-0.5 text-[9px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200 truncate max-w-[110px] inline-block align-middle" title="Atribuído a ${CA.escapeHtml(assigneeName)}">👤 ${CA.escapeHtml(assigneeName)}</span>`
-                    : '<span class="px-1.5 py-0.5 text-[9px] font-semibold rounded bg-slate-100 text-slate-600 border border-slate-200 inline-block align-middle">👤 Livre</span>';
+                    ? `<span class="px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-emerald-50 text-emerald-800 border border-emerald-200 truncate max-w-[140px] inline-flex items-center gap-1" title="Atribuído a ${CA.escapeHtml(assigneeName)}">👤 ${CA.escapeHtml(assigneeName)}</span>`
+                    : '<span class="px-1.5 py-0.5 text-[9.5px] font-semibold rounded bg-slate-100 text-slate-600 border border-slate-200 inline-flex items-center gap-1">👤 Livre</span>';
 
                 const sla = this.calculateSlaStatus(c);
 
@@ -240,25 +241,37 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     <div 
                         data-id="${c.id}" 
                         data-acc="${c.account_id}" 
-                        class="dashboard-card bg-white hover:bg-teal-50/20 border border-slate-200/90 hover:border-teal-400 rounded-xl p-2.5 sm:p-3 cursor-pointer transition-all duration-150 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-2 group ${sla.pulseClass}"
+                        class="dashboard-card bg-white hover:bg-teal-50/20 border border-slate-200/90 hover:border-teal-400 rounded-xl p-3 cursor-pointer transition-all duration-150 shadow-2xs hover:shadow-md flex flex-col justify-between space-y-2.5 group ${sla.pulseClass}"
                     >
+                        <!-- LINHA 1: METADADOS (ID + ÁREA À ESQUERDA | SLA + NÃO LIDAS À DIREITA) -->
                         <div class="flex items-center justify-between gap-1.5 min-w-0">
-                            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 min-w-0">
                                 <span class="px-1.5 py-0.5 text-[9.5px] font-mono font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">#${c.id}</span>
-                                <h4 class="text-xs font-bold text-slate-800 truncate group-hover:text-teal-700 transition-colors" title="${CA.escapeHtml(c.client_name)}">${CA.escapeHtml(c.client_name)}</h4>
+                                <span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded ${deptStyle} shrink-0 truncate max-w-[120px]" title="${CA.escapeHtml(c.area_nome)}">
+                                    ${c.area_nome}
+                                </span>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                                 ${sla.badgeHtml}
+                                ${c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela</span>' : ''}
                                 ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                             </div>
                         </div>
 
-                        <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
-                            <span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded ${deptStyle} shrink-0">
-                                ${c.area_nome}
-                            </span>
-                            <div class="min-w-0 truncate text-right">
+                        <!-- LINHA 2: NOME DO CONTATO COM LARGURA 100% EXCLUSIVA -->
+                        <div class="min-w-0 py-0.5">
+                            <h4 class="text-xs sm:text-[13px] font-bold text-slate-800 line-clamp-1 group-hover:text-teal-700 transition-colors leading-snug break-words" title="${CA.escapeHtml(c.client_name)}">
+                                ${CA.escapeHtml(c.client_name)}
+                            </h4>
+                        </div>
+
+                        <!-- LINHA 3: ATENDENTE ATRIBUÍDO & TEMPO DA ÚLTIMA ATIVIDADE -->
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                            <div class="min-w-0 truncate">
                                 ${assigneeBadge}
+                            </div>
+                            <div class="shrink-0 text-right">
+                                ${timeAgo ? `<span class="text-[10px] text-slate-400 font-mono flex items-center gap-1" title="Última atividade: ${timeAgo}"><svg class="w-3 h-3 text-slate-400 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 1118 0z"></path></svg>${timeAgo}</span>` : ''}
                             </div>
                         </div>
                     </div>
