@@ -148,6 +148,61 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return { level: 'normal', badgeHtml: '', pulseClass: '' };
         },
 
+        tickLiveSla() {
+            const conversations = CA.state.currentConversationsList || [];
+            if (!conversations.length) return;
+
+            let hasNewCriticalOverdue = false;
+
+            conversations.forEach(c => {
+                if (c.status !== 'open') return;
+
+                const sla = this.calculateSlaStatus(c);
+                const waitMins = CA.getConversationWaitMinutes ? CA.getConversationWaitMinutes(c) : 0;
+                if (waitMins >= 5) {
+                    hasNewCriticalOverdue = true;
+                }
+
+                // 1. Atualiza Card no Painel Central (Grid) se estiver renderizado
+                const dashCard = document.querySelector(`.dashboard-card[data-id="${c.id}"][data-acc="${c.account_id}"]`);
+                if (dashCard) {
+                    dashCard.classList.remove('sla-critical', 'sla-warning');
+                    if (sla.pulseClass) {
+                        dashCard.classList.add(sla.pulseClass);
+                    }
+                    const badgeSlot = dashCard.querySelector('.sla-badge-slot');
+                    if (badgeSlot && badgeSlot.innerHTML !== sla.badgeHtml) {
+                        badgeSlot.innerHTML = sla.badgeHtml;
+                    }
+                }
+
+                // 2. Atualiza Card na Sidebar
+                const sideCard = document.querySelector(`.conv-card[data-id="${c.id}"][data-acc="${c.account_id}"]`);
+                if (sideCard) {
+                    sideCard.classList.remove('sla-critical', 'sla-warning');
+                    if (sla.pulseClass) {
+                        sideCard.classList.add(sla.pulseClass);
+                    }
+                    const badgeSlot = sideCard.querySelector('.sla-badge-slot');
+                    if (badgeSlot && badgeSlot.innerHTML !== sla.badgeHtml) {
+                        badgeSlot.innerHTML = sla.badgeHtml;
+                    }
+                    const timeAgoSlot = sideCard.querySelector('.time-ago-slot');
+                    if (timeAgoSlot) {
+                        const newTimeAgo = CA.formatTimeAgo(c.last_activity_at);
+                        if (timeAgoSlot.textContent !== newTimeAgo) {
+                            timeAgoSlot.textContent = newTimeAgo;
+                        }
+                    }
+                }
+            });
+
+            // Dispara lembrete sonoro com cooldown nativo caso atinja o limiar crítico
+            if (hasNewCriticalOverdue && CA.audio) {
+                CA.audio.playOverdueReminder();
+            }
+        },
+
         checkSoundAlerts(conversations, isSilent) {
             if (!isSilent || !this.hasInitialLoadDone || !CA.audio) return;
 
@@ -259,7 +314,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         <div class="flex items-center justify-between gap-1.5 min-w-0">
                             <span class="px-1.5 py-0.5 text-[9.5px] font-mono font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">#${c.id}</span>
                             <div class="flex items-center gap-1 shrink-0">
-                                ${sla.badgeHtml}
+                                <span class="sla-badge-slot inline-flex items-center">${sla.badgeHtml}</span>
                                 ${!c.is_template_waiting && c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela</span>' : ''}
                                 ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                             </div>
@@ -547,8 +602,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                         <span class="px-1 py-0.2 text-[8.5px] font-mono font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">#${c.id}</span>
                                     </div>
                                     <div class="flex items-center gap-1 shrink-0">
-                                        ${sla.badgeHtml}
-                                        <span class="text-[10px] text-teal-500/70 font-mono shrink-0">${timeAgo}</span>
+                                        <span class="sla-badge-slot inline-flex items-center">${sla.badgeHtml}</span>
+                                        <span class="time-ago-slot text-[10px] text-teal-500/70 font-mono shrink-0">${timeAgo}</span>
                                     </div>
                                 </div>
                                 <p class="text-[11px] text-slate-500 truncate mt-0.5">${CA.escapeHtml(c.last_message || 'Sem mensagens')}</p>

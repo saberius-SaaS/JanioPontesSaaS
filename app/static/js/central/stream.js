@@ -52,6 +52,16 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         }
                     }
                 }
+
+                // 3. Ticker Client-Side de SLA e Tempo Decorrido em tempo real (a cada 10s em foreground, ZERO requisições HTTP)
+                const shouldTickSla = !document.hidden ? (this.tickCount % 4 === 0) : (this.tickCount % 12 === 0);
+                if (shouldTickSla && CA.conversations && typeof CA.conversations.tickLiveSla === 'function') {
+                    try {
+                        CA.conversations.tickLiveSla();
+                    } catch (err) {
+                        console.warn('Aviso no live SLA ticker:', err);
+                    }
+                }
             };
 
             // Polling rápido a cada 2500ms (2.5 segundos)
@@ -62,6 +72,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 document.addEventListener('visibilitychange', () => {
                     if (!document.hidden && CA.state.pollingTimer) {
                         pollTick();
+                        if (CA.conversations && typeof CA.conversations.tickLiveSla === 'function') {
+                            CA.conversations.tickLiveSla();
+                        }
                     }
                 });
                 this.visibilityHandlerAttached = true;
