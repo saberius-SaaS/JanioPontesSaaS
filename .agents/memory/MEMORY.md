@@ -15,6 +15,7 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-15] Correção da Trava Anti-Bot no Typebot Bridge (`/opt/typebot_bridge.py`): eliminação definitiva de mensagens indevidas do Typebot em templates outbound e atendimentos humanos ativos.
 - [2026-10-07] Módulo de Analytics & SLA da Central de Atendimento (Modal Rápido + Dashboard Executivo `/atendimento/metricas`)
 - [2026-09-23] Liberação da Janela de 24h & Templates Meta nas 5 contas secundárias do Chatwoot (100% Operacional)
 

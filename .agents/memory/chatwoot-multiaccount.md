@@ -84,6 +84,10 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** (`+553433
 ### D. Sincronização de Encerramento
 - Quando o atendente da conta de departamento finaliza o atendimento e clica em **Resolver** no Chatwoot (`status: "resolved"`), a função `sincronizar_encerramento_de_conversa` intercepta o webhook e encerra a conversa correspondente na Conta 1 automaticamente.
 
+### E. Trava Definitiva Anti-Bot no Typebot Bridge (`/opt/typebot_bridge.py`)
+- **Causa Raiz Descoberta**: O webhook do Chatwoot para o AgentBot do Inbox 1 dispara para a ponte Python `/opt/typebot_bridge.py` (porta 8002). Anteriormente, a ponte não inspecionava se a conversa na Conta 1 já estava `open`, com etiquetas `["sistema", "proativo"]` ou com atendente atribuído, nem limpava a sessão SQLite (`/opt/typebot_sessions.db`). Isso fazia o Typebot responder *"Desculpe, não entendi..."* a qualquer mensagem de texto livre quando um template outbound era enviado ou um atendimento assumido.
+- **Solução Implementada**: A ponte `/opt/typebot_bridge.py` agora verifica ativamente se a conversa possui `labels` contendo `sistema`/`proativo`, status `open` ou atendente atribuído. Se verdadeiro, limpa a sessão em `typebot_sessions.db` e ignora o processamento do Typebot imediatamente, liberando o fluxo limpo entre o cliente e o departamento. Além disso, eventos de `conversation_resolved` e `conversation_status_changed` limpam a sessão SQLite automaticamente.
+
 ---
 
 ## 4. Endpoints Principais
