@@ -953,7 +953,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             try {
                 const res = await CA.api.syncConversationMessages(accId, convId);
                 if (res && res.status === 'success') {
-                    if (window.Toastify) {
+                    if (typeof showToast === 'function') {
+                        showToast('Sincronização Concluída', `${res.injected_count || 1} mensagem(ns) sincronizada(s) com sucesso!`, 'success');
+                    } else if (window.Toastify) {
                         Toastify({
                             text: `✅ ${res.injected_count || 1} mensagem(ns) sincronizada(s) com sucesso!`,
                             duration: 3500,
@@ -966,11 +968,31 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     if (banner) banner.classList.add('hidden');
                     await this.carregarMensagens(accId, convId, false);
                 } else {
-                    alert(res?.detail || 'Não foi possível sincronizar as mensagens.');
+                    if (typeof showToast === 'function') {
+                        showToast('Erro na Sincronização', res?.detail || 'Não foi possível sincronizar as mensagens.', 'error');
+                    } else if (window.Toastify) {
+                        Toastify({
+                            text: `❌ ${res?.detail || 'Não foi possível sincronizar as mensagens.'}`,
+                            duration: 4000,
+                            gravity: "top",
+                            position: "center",
+                            style: { background: "#e11d48", borderRadius: "12px", fontSize: "13px" }
+                        }).showToast();
+                    }
                 }
             } catch (err) {
                 console.error('Erro na sincronização direta:', err);
-                alert('Erro de conexão ao sincronizar mensagens.');
+                if (typeof showToast === 'function') {
+                    showToast('Erro de Conexão', 'Falha na conexão ao tentar sincronizar mensagens.', 'error');
+                } else if (window.Toastify) {
+                    Toastify({
+                        text: '❌ Falha de conexão ao sincronizar mensagens.',
+                        duration: 4000,
+                        gravity: "top",
+                        position: "center",
+                        style: { background: "#e11d48", borderRadius: "12px", fontSize: "13px" }
+                    }).showToast();
+                }
             } finally {
                 if (syncBtn) {
                     syncBtn.disabled = false;

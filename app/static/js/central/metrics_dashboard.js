@@ -70,7 +70,15 @@
 
       } catch (err) {
         console.error('[DASHBOARD METRICS ERROR]', err);
-        alert('Ocorreu um erro ao carregar os dados do dashboard de atendimento.');
+        if (typeof showToast === 'function') {
+          showToast('Erro no Dashboard', 'Ocorreu um erro ao carregar os dados do dashboard de atendimento.', 'error');
+        } else if (window.Toastify) {
+          Toastify({
+            text: '❌ Erro ao carregar os dados do dashboard.',
+            duration: 4000,
+            style: { background: "#e11d48", borderRadius: "12px", fontSize: "13px" }
+          }).showToast();
+        }
       } finally {
         if (refreshBtn) {
           const icon = refreshBtn.querySelector('i');
