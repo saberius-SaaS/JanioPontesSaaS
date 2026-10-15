@@ -426,6 +426,24 @@
         </div>
       </div>
 
+      <!-- BANNER DE SINCRONIZAÇÃO INLINE (MENSAGENS RETIDAS NA LINHA PRINCIPAL) -->
+      <div id="chat-sync-banner" class="hidden px-3 sm:px-4 py-2 bg-gradient-to-r from-amber-500/10 via-amber-400/15 to-amber-500/10 border-b border-amber-300/40 backdrop-blur-xs flex items-center justify-between gap-3 text-xs text-amber-900 transition-all shadow-2xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-base shrink-0 animate-pulse">⚠️</span>
+          <div class="truncate">
+            <span class="font-bold text-amber-950">Atenção:</span>
+            <span id="chat-sync-banner-text" class="text-amber-800 ml-1">Há mensagens do cliente na Linha Geral aguardando sincronização neste setor.</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-sync-chat-messages" type="button" class="px-3 py-1 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer text-xs" title="Sincronizar mensagens agora preservando horário original">
+            <span>⚡ Sincronizar Agora</span>
+            <span id="chat-sync-badge-count" class="px-1.5 py-0.2 bg-white/25 rounded-full text-[10px] font-mono">0</span>
+          </button>
+          <button id="btn-dismiss-sync-banner" type="button" class="text-amber-700 hover:text-amber-900 text-sm font-bold p-1 rounded hover:bg-amber-100/50" title="Ignorar alerta temporariamente">&times;</button>
+        </div>
+      </div>
+
       <!-- STREAM DE MENSAGENS -->
       <div id="chat-messages-container" class="hidden flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 space-y-3.5 scroll-center bg-slate-50/40">
         <div class="flex items-center justify-center h-full text-slate-400 text-xs font-medium">
@@ -462,12 +480,12 @@
   window.CentralAtendimento.state.isAdmin = {{ 'true' if user and user.nivel in ['ADMIN', 'MASTER'] else 'false' }};
 </script>
 <script src="/static/js/central/state.js?v=20261014_03"></script>
-<script src="/static/js/central/api.js?v=20261013_02"></script>
+<script src="/static/js/central/api.js?v=20261015_01"></script>
 <script src="/static/js/central/audio.js?v=20261013_02"></script>
 <script src="/static/js/central/media.js?v=20261013_02"></script>
 <script src="/static/js/central/raiox.js?v=20261013_02"></script>
 <script src="/static/js/central/conversations.js?v=20261014_04"></script>
-<script src="/static/js/central/chat.js?v=20261014_05"></script>
+<script src="/static/js/central/chat.js?v=20261015_01"></script>
 <script src="/static/js/central/modals.js?v=20261013_02"></script>
 <script src="/static/js/central/modals_quick_replies.js?v=20261013_02"></script>
 <script src="/static/js/central/modals_meta_templates.js?v=20261013_02"></script>
@@ -476,7 +494,7 @@
 <script src="/static/js/central/modals_diagnostico.js?v=20261013_02"></script>
 <script src="/static/js/central/metrics.js?v=20261013_02"></script>
 <script src="/static/js/central/stream.js?v=20261014_04"></script>
-<script src="/static/js/central/main.js?v=20261013_02"></script>
+<script src="/static/js/central/main.js?v=20261015_01"></script>
 {% endblock %}
 
 

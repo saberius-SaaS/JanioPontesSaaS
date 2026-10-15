@@ -247,3 +247,160 @@ def test_webhook_encaminhamento_departamento_mantem_conta1_aberta_e_proativa(cli
         mock_labels.assert_any_call(601, ["sistema", "proativo"], account_id=1)
 
 
+def test_webhook_auto_reopen_atendimento_recente(client):
+    """
+    Testa se uma mensagem na Conta 1 para um contato cuja conversa no setor foi encerrada
+    há menos de 24 horas dispara a auto-reabertura no departamento correto e entrega a mensagem.
+    """
+    import time
+    from app.core.chatwoot_service import chatwoot_service
+    from app.services.central_atendimento.relay_service import relay_service
+    chatwoot_service._phone_active_dept_cache.clear()
+    relay_service._processed_relayed_messages.clear()
+
+    payload = {
+        "event": "message_created",
+        "id": 88812,
+        "message_type": "incoming",
+        "content": "Olá, ainda tenho uma dúvida sobre o contrato",
+        "account": {"id": 1},
+        "sender": {
+            "id": 20,
+            "type": "Contact",
+            "name": "Cliente Antigo",
+            "phone_number": "+5534999729999"
+        },
+        "conversation": {
+            "id": 1050,
+            "account_id": 1,
+            "status": "pending",
+            "labels": []
+        }
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.find_conversation_by_phone", new_callable=AsyncMock) as mock_find_open, \
+         patch("app.core.chatwoot_service.chatwoot_service.find_latest_conversation_by_phone", new_callable=AsyncMock) as mock_find_latest, \
+         patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        async def mock_req_handler(method, endpoint, *args, **kwargs):
+            if "contacts/search" in endpoint:
+                return {"payload": [{"id": 20, "phone_number": "+5534999729999"}]}
+            if "contacts/20/conversations" in endpoint:
+                return {"payload": [{"id": 1050, "inbox_id": 1, "status": "open"}]}
+            if "conversations/888" in endpoint:
+                return {"payload": {"id": 888, "meta": {"sender": {"phone_number": "+5534999729999"}}}}
+            return {"payload": []}
+
+        mock_req.side_effect = mock_req_handler
+        mock_find_open.return_value = None  # Nenhuma aberta
+
+        # Retorna conversa recente encerrada há 2 horas na Conta 3 (Societário)
+        async def side_effect_latest(phone, acc_id, max_age_seconds=86400):
+            if acc_id == 3:
+                return {
+                    "id": 888,
+                    "status": "resolved",
+                    "activity_time": int(time.time()) - 7200,
+                    "is_open": False,
+                    "is_recent": True
+                }
+            return None
+
+        mock_find_latest.side_effect = side_effect_latest
+        mock_inject.return_value = True
+        mock_toggle.return_value = True
+        mock_assign.return_value = True
+        mock_labels.return_value = True
+
+        res = client.post("/webhook/chatwoot", json=payload)
+        assert res.status_code == 200
+        assert res.json()["status"] == "success"
+
+        # Injetou no inbox do depto societário (Conta 3)
+        mock_inject.assert_called_once()
+        assert "+5534999729999" in mock_inject.call_args.kwargs.get("customer_phone", "")
+
+        # Auto-reabriu a conversa #888 na Conta 3
+        mock_toggle.assert_any_call(888, status="open", account_id=3)
+
+
+def test_sync_status_e_sincronizacao_contextual(client):
+    """
+    Testa os novos endpoints /sync-status e /sincronizar.
+    """
+    from app.models.usuario import Usuario
+    mock_user = Usuario(id=1, nome="Admin Teste", nivel="ADMIN", email="admin@teste.com")
+
+    with patch("app.routers.central_atendimento.conversations._obter_usuario_atual", return_value=mock_user), \
+         patch("app.routers.central_atendimento.conversations._validar_permissao_conta", return_value=True), \
+         patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock) as mock_msgs, \
+         patch("app.core.chatwoot_service.chatwoot_service.find_conversation_by_phone", new_callable=AsyncMock) as mock_find, \
+         patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.core.chatwoot_service.chatwoot_service.assign_to_default_agent", new_callable=AsyncMock) as mock_assign, \
+         patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        # 1. Simula detalhes da conversa setorial (Conta 3, Conversa 888)
+        async def mock_req_handler(method, endpoint, *args, **kwargs):
+            if "conversations/888" in endpoint:
+                return {
+                    "payload": {
+                        "id": 888,
+                        "account_id": 3,
+                        "status": "open",
+                        "meta": {"sender": {"phone_number": "+5534999729999", "name": "Cliente Teste"}}
+                    }
+                }
+            if "contacts/search" in endpoint:
+                return {"payload": [{"id": 20, "phone_number": "+5534999729999"}]}
+            if "contacts/20/conversations" in endpoint:
+                return {"payload": [{"id": 1050, "inbox_id": 1, "status": "open"}]}
+            return {"payload": []}
+
+        mock_req.side_effect = mock_req_handler
+
+        # Mensagens no setor: não tem a mensagem "preciso de ajuda urgente"
+        async def side_effect_msgs(conv_id, account_id):
+            if account_id == 3:
+                return [{"id": 1, "message_type": "outgoing", "content": "Olá!", "private": False}]
+            if account_id == 1:
+                return [
+                    {"id": 2, "message_type": "incoming", "content": "preciso de ajuda urgente", "private": False, "created_at": 1700000000}
+                ]
+            return []
+
+        mock_msgs.side_effect = side_effect_msgs
+        mock_find.return_value = 1050
+        mock_inject.return_value = True
+        mock_toggle.return_value = True
+        mock_assign.return_value = True
+        mock_labels.return_value = True
+
+        # Teste 1: GET sync-status
+        res_status = client.get("/api/central/conversas/3/888/sync-status")
+        assert res_status.status_code == 200
+        data_status = res_status.json()
+        assert data_status["desincronizado"] is True
+        assert data_status["missing_count"] == 1
+        assert "preciso de ajuda urgente" in data_status["missing_messages"][0]["content"]
+
+        # Teste 2: POST sincronizar
+        res_sync = client.post("/api/central/conversas/3/888/sincronizar")
+        assert res_sync.status_code == 200
+        data_sync = res_sync.json()
+        assert data_sync["status"] == "success"
+        assert data_sync["injected_count"] == 1
+
+        # Garante injeção com prefixo de data/hora original
+        mock_inject.assert_called_once()
+        injected_content = mock_inject.call_args.kwargs.get("content", "")
+        assert "🕒 [Enviada pelo cliente em" in injected_content
+        assert "preciso de ajuda urgente" in injected_content
+
+
+

@@ -143,5 +143,38 @@ O sistema opera com **1 único número oficial do WhatsApp Cloud API** (`+553433
 - **Comportamento das Atividades**: Ações automáticas de infraestrutura (etiquetas `["sistema", "proativo"]`, sincronização de encerramento, rotas e travas anti-bot) são registradas no Chatwoot sob o nome de "Sistema SaaS".
 - **Atribuição das Conversas**: Ao iniciar conversas, reabrir ou responder pela Central de Atendimento, o sistema busca e atribui estritamente o `agent_id` do operador conectado (via e-mail `@janiopontes.com.br`), eliminando fallbacks arbitrários.
 
+---
+
+## 7. Dimensionamento de Conexões de Banco de Dados (Cloud SQL db-f1-micro) - Opção A
+
+- **Contexto**: A instância PostgreSQL `jpsaas-db-us` opera em tier `db-f1-micro` (teto seguro de ~25-50 conexões totais).
+- **Ajustes Aplicados em `/home/janiopontes/.env` (VM `chatwoot-server-us`)**:
+  - `RAILS_MAX_THREADS=5` (reduzido de 15)
+  - `SIDEKIQ_CONCURRENCY=5` (reduzido do padrão 15)
+  - `WEB_CONCURRENCY=1` (reduzido de 2 workers)
+- **Consumo Real Medido**:
+  - Chatwoot Rails: 6 conexões
+  - Sidekiq: 5 conexões
+  - Cloud Run FastAPI: 3 a 5 conexões (`DB_POOL_SIZE=3`, `DB_MAX_OVERFLOW=2`)
+  - Conexões internas PostgreSQL / Cloud SQL Agent: 15
+  - Total estável medido: **27 conexões** (completamente seguro e livre de saturação).
+
+---
+
+## 8. Fluidez de Atendimento e Sincronização em Tempo Real (2026-10-15)
+
+- **Problema Resolvido**: Mensagens retidas na Conta 1 quando o cliente respondia a um atendimento setorial recém-encerrado (<24h), e injeções desordenadas sem marcação temporal ao rodar diagnóstico.
+- **Auto-Cura no Webhook (`relay_service.py`)**:
+  - Ao receber mensagem na Conta 1 sem conversa aberta, avalia se existe conversa encerrada em departamento secundário há **menos de 24 horas** (`find_latest_conversation_by_phone`).
+  - Em caso positivo, reabre automaticamente o chamado no setor de origem (`garantir_conversa_aberta`), injeta a mensagem em tempo real e trava o Typebot na Conta 1.
+- **Alerta Inline no Chat (`atendimento.html`, `chat.js`, `api.js`)**:
+  - Checagem assíncrona não-bloqueante (`GET /api/central/conversas/{acc}/{conv}/sync-status`).
+  - Exibição de banner discreto no topo do chat quando `missing_count > 0`.
+  - Botão de sincronização rápida (`POST /api/central/conversas/{acc}/{conv}/sincronizar`).
+- **Preservação Cronológica**:
+  - Mensagens recuperadas recebem o prefixo com horário real: `🕒 [Enviada pelo cliente em DD/MM/AAAA às HH:MM]: {conteúdo}`.
+
+
+
 
 

@@ -189,6 +189,36 @@ class MessageRelayService:
                     except Exception as e:
                         logger.warning(f"[RELAY UNICIDADE] Erro ao encerrar residual #{l_conv} no depto #{l_acc}: {e}")
 
+        # Prioridade 1.5: Auto-Cura / Reabertura de Atendimentos Recentes (< 24h)
+        if not active_target_conv_id:
+            async def _check_recent_dept(dept_acc: int):
+                try:
+                    recent = await chatwoot_service.find_latest_conversation_by_phone(
+                        phone_number, dept_acc, max_age_seconds=86400
+                    )
+                    if recent and recent.get("is_recent"):
+                        return {
+                            "account_id": dept_acc,
+                            "conversation_id": recent["id"],
+                            "activity_time": recent.get("activity_time", 0),
+                            "status": recent.get("status")
+                        }
+                except Exception as e:
+                    logger.error(f"[RELAY ERRO] Falha ao verificar conversa recente no depto #{dept_acc}: {e}")
+                return None
+
+            recent_results = await asyncio.gather(*[_check_recent_dept(acc) for acc in department_accounts], return_exceptions=True)
+            recent_candidates = [r for r in recent_results if isinstance(r, dict) and r.get("conversation_id")]
+            if recent_candidates:
+                recent_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
+                target = recent_candidates[0]
+                active_target_acc = target["account_id"]
+                active_target_conv_id = target["conversation_id"]
+                logger.info(
+                    f"[RELAY AUTO-REOPEN] Cliente {phone_number} possui atendimento recente (#{active_target_conv_id}) "
+                    f"no depto #{active_target_acc} (status: {target.get('status')}). Reabrindo automaticamente (<24h)."
+                )
+                chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
 
         if active_target_conv_id and active_target_acc:
             dept_acc = active_target_acc

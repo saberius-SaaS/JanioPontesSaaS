@@ -97,6 +97,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                 // Se for clique explícito do usuário num card, exibe indicador de carregamento
                 if (!isSilent) {
+                    const banner = document.getElementById('chat-sync-banner');
+                    if (banner) banner.classList.add('hidden');
                     const messagesContainer = document.getElementById('chat-messages-container');
                     if (messagesContainer) {
                         messagesContainer.innerHTML = `
@@ -148,6 +150,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     lastRenderedLastMsgId = currentLastId;
                     lastRenderedSignature = currentSignature;
                     this.renderMessages(msgs);
+                    if (!isSilent) {
+                        this.verificarSincronizacao(accId, convId);
+                    }
                 }
             } catch (err) {
                 console.error('Erro ao carregar mensagens:', err);
@@ -905,6 +910,73 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         renderClientRaioX(data, currentPhone) {
             if (CA.raiox) return CA.raiox.renderClientRaioX(data, currentPhone);
+        },
+
+        async verificarSincronizacao(accId, convId) {
+            const banner = document.getElementById('chat-sync-banner');
+            if (!banner) return;
+            try {
+                const res = await CA.api.fetchConversationSyncStatus(accId, convId);
+                if (!CA.state.activeConversation || 
+                    String(CA.state.activeConversation.id) !== String(convId) || 
+                    String(CA.state.activeConversation.account_id) !== String(accId)) {
+                    return;
+                }
+                if (res && res.desincronizado && res.missing_count > 0) {
+                    const countBadge = document.getElementById('chat-sync-badge-count');
+                    const textSpan = document.getElementById('chat-sync-banner-text');
+                    if (countBadge) countBadge.textContent = res.missing_count;
+                    if (textSpan) {
+                        textSpan.textContent = res.missing_count === 1
+                            ? '1 mensagem do cliente na Linha Geral aguarda sincronização neste setor.'
+                            : `${res.missing_count} mensagens do cliente na Linha Geral aguardam sincronização neste setor.`;
+                    }
+                    banner.classList.remove('hidden');
+                } else {
+                    banner.classList.add('hidden');
+                }
+            } catch (err) {
+                console.warn('Erro ao verificar integridade de sincronização:', err);
+                banner.classList.add('hidden');
+            }
+        },
+
+        async executarSincronizacaoDireta() {
+            if (!CA.state.activeConversation) return;
+            const accId = CA.state.activeConversation.account_id;
+            const convId = CA.state.activeConversation.id;
+            const syncBtn = document.getElementById('btn-sync-chat-messages');
+            if (syncBtn) {
+                syncBtn.disabled = true;
+                syncBtn.innerHTML = '<span>⏳ Sincronizando...</span>';
+            }
+            try {
+                const res = await CA.api.syncConversationMessages(accId, convId);
+                if (res && res.status === 'success') {
+                    if (window.Toastify) {
+                        Toastify({
+                            text: `✅ ${res.injected_count || 1} mensagem(ns) sincronizada(s) com sucesso!`,
+                            duration: 3500,
+                            gravity: "top",
+                            position: "center",
+                            style: { background: "#059669", borderRadius: "12px", fontSize: "13px" }
+                        }).showToast();
+                    }
+                    const banner = document.getElementById('chat-sync-banner');
+                    if (banner) banner.classList.add('hidden');
+                    await this.carregarMensagens(accId, convId, false);
+                } else {
+                    alert(res?.detail || 'Não foi possível sincronizar as mensagens.');
+                }
+            } catch (err) {
+                console.error('Erro na sincronização direta:', err);
+                alert('Erro de conexão ao sincronizar mensagens.');
+            } finally {
+                if (syncBtn) {
+                    syncBtn.disabled = false;
+                    syncBtn.innerHTML = '<span>⚡ Sincronizar Agora</span>';
+                }
+            }
         }
     };
 

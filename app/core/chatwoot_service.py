@@ -509,6 +509,87 @@ class ChatwootService:
             logger.error(f"[FIND CONV ERROR] Erro ao buscar conversa para {phone_number} na conta {account_id}: {e}")
         return None
 
+    async def find_latest_conversation_by_phone(
+        self,
+        phone_number: str,
+        account_id: int,
+        max_age_seconds: int = 86400
+    ) -> Optional[dict]:
+        """
+        Localiza a conversa mais recente para um determinado telefone em uma conta do Chatwoot.
+        Retorna dicionário contendo id, status, activity_time e se está dentro da janela recente (max_age_seconds).
+        Prioriza status open/pending. Se todas forem resolved, verifica se a última atividade ocorreu dentro de max_age_seconds.
+        """
+        if not phone_number:
+            return None
+        try:
+            import time
+            now_ts = int(time.time())
+            search_queries = _get_phone_search_variants(phone_number)
+            found_contact_ids = set()
+            for query in search_queries:
+                safe_query = query.replace('+', '%2B') if query.startswith('+') else query
+                res = await self._request("GET", f"contacts/search?q={safe_query}", account_id=account_id)
+                payload = extract_conversations_payload(res)
+                if payload and isinstance(payload, list):
+                    for c in payload:
+                        if isinstance(c, dict):
+                            c_phone = c.get("phone_number")
+                            if not c_phone or _phones_match(c_phone, phone_number):
+                                found_contact_ids.add(c.get("id"))
+                if found_contact_ids:
+                    break
+
+            all_candidates = []
+            for contact_id in found_contact_ids:
+                c_convs = await self._request("GET", f"contacts/{contact_id}/conversations", account_id=account_id)
+                convs_list = extract_conversations_payload(c_convs)
+                if convs_list and isinstance(convs_list, list):
+                    for conv in convs_list:
+                        if isinstance(conv, dict) and conv.get("id"):
+                            act_ts = conv.get("last_activity_at") or conv.get("timestamp") or conv.get("created_at") or 0
+                            if isinstance(act_ts, (str, float)):
+                                from app.services.central_atendimento.helpers import _parse_timestamp
+                                act_ts = _parse_timestamp(act_ts)
+                            all_candidates.append({
+                                "id": conv["id"],
+                                "status": conv.get("status", "open"),
+                                "activity_time": act_ts
+                            })
+
+            if not all_candidates:
+                return None
+
+            # 1. Se existir aberta ou pendente, prioriza imediatamente
+            open_convs = [c for c in all_candidates if c["status"] in ("open", "pending")]
+            if open_convs:
+                open_convs.sort(key=lambda x: x["activity_time"], reverse=True)
+                top = open_convs[0]
+                return {
+                    "id": top["id"],
+                    "status": top["status"],
+                    "activity_time": top["activity_time"],
+                    "is_open": True,
+                    "is_recent": True
+                }
+
+            # 2. Se todas forem resolved, seleciona a que teve atividade mais recente
+            all_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
+            top = all_candidates[0]
+            age_seconds = now_ts - top["activity_time"] if top["activity_time"] > 0 else 99999999
+            is_recent = 0 <= age_seconds <= max_age_seconds
+            return {
+                "id": top["id"],
+                "status": top["status"],
+                "activity_time": top["activity_time"],
+                "is_open": False,
+                "is_recent": is_recent
+            }
+
+        except Exception as e:
+            logger.error(f"[FIND LATEST CONV ERROR] Erro ao buscar conversa mais recente para {phone_number} na conta {account_id}: {e}")
+        return None
+
     async def ensure_main_account_bot_lock(
         self,
         phone_number: str,

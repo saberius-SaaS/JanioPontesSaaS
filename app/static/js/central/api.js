@@ -210,6 +210,19 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 headers: { 'Content-Type': 'application/json' }
             });
             return await res.json();
+        },
+
+        async fetchConversationSyncStatus(accId, convId) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/sync-status`);
+            return await res.json();
+        },
+
+        async syncConversationMessages(accId, convId) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/sincronizar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            return await res.json();
         }
     };
 

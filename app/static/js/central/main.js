@@ -236,6 +236,23 @@ document.addEventListener('DOMContentLoaded', () => {
             toggleResolveBtn.addEventListener('click', () => CA.chat.handleToggleResolve());
         }
 
+        // Sincronização direta de mensagens retidas na conversa
+        const btnSyncChat = document.getElementById('btn-sync-chat-messages');
+        if (btnSyncChat) {
+            btnSyncChat.addEventListener('click', () => {
+                if (CA.chat && CA.chat.executarSincronizacaoDireta) {
+                    CA.chat.executarSincronizacaoDireta();
+                }
+            });
+        }
+        const btnDismissSync = document.getElementById('btn-dismiss-sync-banner');
+        if (btnDismissSync) {
+            btnDismissSync.addEventListener('click', () => {
+                const banner = document.getElementById('chat-sync-banner');
+                if (banner) banner.classList.add('hidden');
+            });
+        }
+
         // Transferência de departamento
         document.querySelectorAll('.btn-transfer-target').forEach(btn => {
             btn.addEventListener('click', (e) => {

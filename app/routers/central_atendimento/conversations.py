@@ -453,3 +453,42 @@ async def recuperar_sincronizacao_conversa(
     return resultado
 
 
+@router.get("/conversas/{account_id}/{conversation_id}/sync-status")
+async def obter_status_sincronizacao_conversa(
+    account_id: int,
+    conversation_id: int,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Retorna se existem mensagens pendentes da Conta 1 retidas para esta conversa,
+    permitindo que a interface da Central alerte o atendente em tempo real.
+    """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+    db.close()
+
+    return await diagnostic_service.verificar_status_sincronizacao(account_id, conversation_id)
+
+
+@router.post("/conversas/{account_id}/{conversation_id}/sincronizar")
+async def sincronizar_conversa_atendimento(
+    account_id: int,
+    conversation_id: int,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Executa a sincronização contextual de mensagens retidas na Conta 1 direto pelo chat,
+    preservando data/hora original das mensagens.
+    """
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+    db.close()
+
+    resultado = await diagnostic_service.sincronizar_mensagens_retidas(account_id, conversation_id, user)
+    _CONVERSAS_CACHE.clear()
+    return resultado
+
+
+
