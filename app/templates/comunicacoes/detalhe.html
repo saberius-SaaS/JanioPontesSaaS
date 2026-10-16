@@ -214,21 +214,33 @@
                         </div>
 
                         <!-- Status de Ciência -->
-                        <div class="text-right">
-                            {% if part.ciente %}
-                            <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                                <i class="fa-solid fa-check"></i> Ciente
-                            </span>
-                            <div class="text-[9px] text-slate-400 mt-0.5">
-                                {{ part.ciente_em.strftime('%d/%m %H:%M') if part.ciente_em else '' }}
+                        <div class="text-right flex items-start justify-end gap-1.5">
+                            <div>
+                                {% if part.ciente %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                    <i class="fa-solid fa-check"></i> Ciente
+                                </span>
+                                <div class="text-[9px] text-slate-400 mt-0.5">
+                                    {{ part.ciente_em.strftime('%d/%m %H:%M') if part.ciente_em else '' }}
+                                </div>
+                                {% else %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                                    <i class="fa-regular fa-clock"></i> Pendente
+                                </span>
+                                <div class="text-[9px] text-slate-400 mt-0.5">
+                                    {% if part.lido %}Lido em {{ part.lido_em.strftime('%d/%m %H:%M') if part.lido_em else '' }}{% else %}Não visualizado{% endif %}
+                                </div>
+                                {% endif %}
                             </div>
-                            {% else %}
-                            <span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                                <i class="fa-regular fa-clock"></i> Pendente
-                            </span>
-                            <div class="text-[9px] text-slate-400 mt-0.5">
-                                {% if part.lido %}Lido em {{ part.lido_em.strftime('%d/%m %H:%M') if part.lido_em else '' }}{% else %}Não visualizado{% endif %}
-                            </div>
+
+                            {% if pode_gerenciar and part.usuario_id != comunicacao.criado_por_id and part.papel.value != 'CRIADOR' and comunicacao.status.value == 'ABERTO' %}
+                            <button type="button" 
+                                    onclick="removerParticipante('{{ part.usuario_id }}', '{{ part.usuario.nome|escape }}')" 
+                                    title="Remover participante da comunicação" 
+                                    class="text-slate-300 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition ml-1" 
+                                    aria-label="Remover participante">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
                             {% endif %}
                         </div>
                     </div>
@@ -434,6 +446,31 @@ async function enviarAddParticipante(e) {
     } catch (err) {
         console.error(err);
         alert('Erro ao adicionar participante.');
+    }
+}
+
+async function removerParticipante(usuarioId, nomeUsuario) {
+    if (!confirm(`Deseja realmente remover ${nomeUsuario} desta comunicação? O usuário deixará de ter acesso à thread.`)) {
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('usuario_id', usuarioId);
+
+    try {
+        const resp = await fetch('/comunicacoes/{{ comunicacao.id }}/remover-participante', {
+            method: 'POST',
+            body: fd
+        });
+        const res = await resp.json();
+        if (resp.ok && res.success) {
+            window.location.reload();
+        } else {
+            alert(res.detail || res.message || 'Erro ao remover participante.');
+        }
+    } catch (err) {
+        console.error(err);
+        alert('Erro de conexão ao remover participante.');
     }
 }
 </script>

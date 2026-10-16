@@ -23,6 +23,7 @@ from app.services.comunicacao_service import (
     marcar_como_lido,
     registrar_ciencia,
     adicionar_participantes,
+    remover_participante,
     alterar_status_comunicacao,
     contar_pendencias_usuario,
     usuario_tem_acesso_comunicacao
@@ -472,6 +473,37 @@ async def adicionar_participante_endpoint(
             "success": True,
             "message": "Participante adicionado à conversa com sucesso!",
             "inseridos": len(novos)
+        }
+    )
+
+
+@router.post("/comunicacoes/{comunicacao_id}/remover-participante", response_class=JSONResponse)
+async def remover_participante_endpoint(
+    request: Request,
+    comunicacao_id: UUID,
+    usuario_id: str = Form(...),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_login)
+):
+    """Remove um participante indevido da thread de comunicação."""
+    tenant_id = current_user.tenant_id
+    try:
+        u_uuid = UUID(usuario_id.strip())
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=400, detail="ID de usuário inválido.")
+
+    remover_participante(
+        db=db,
+        tenant_id=tenant_id,
+        comunicacao_id=comunicacao_id,
+        usuario_id_para_remover=u_uuid,
+        usuario_atual=current_user
+    )
+
+    return JSONResponse(
+        content={
+            "success": True,
+            "message": "Participante removido da comunicação com sucesso!"
         }
     )
 

@@ -19,6 +19,7 @@ from app.services.comunicacao_service import (
     marcar_como_lido,
     registrar_ciencia,
     alterar_status_comunicacao,
+    remover_participante,
     contar_pendencias_usuario,
     usuario_tem_acesso_comunicacao
 )
@@ -259,4 +260,124 @@ def test_require_login_injeta_pendencias_comunicacao_ssr(db, monkeypatch):
     res = require_login(request, db)
     assert res.id == user.id
     assert request.state.comunicacoes_pendentes_count == 0
+
+
+def test_remover_participante_sucesso(db):
+    """Testa remoção direta de um participante indevido pelo criador."""
+    tenant = models.Tenant(razao_social="Escritório Teste Remoção")
+    db.add(tenant)
+    db.flush()
+
+    u_criador = models.Usuario(tenant_id=tenant.id, email="criador_rem@teste.com", nome="Criador Rem", nivel="USER")
+    u_indevido = models.Usuario(tenant_id=tenant.id, email="indevido@teste.com", nome="Usuário Indevido", nivel="USER")
+    u_correto = models.Usuario(tenant_id=tenant.id, email="correto@teste.com", nome="Usuário Correto", nivel="USER")
+    db.add_all([u_criador, u_indevido, u_correto])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Alinhamento com Participante Indevido",
+        conteudo="Mensagem inicial de teste.",
+        departamento_origem="GERAL",
+        destinatarios_ids=[u_correto.id],
+        copias_ids=[u_indevido.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_criador, dados)
+
+    # u_indevido inicialmente tem pendência e tem acesso
+    assert contar_pendencias_usuario(db, tenant.id, u_indevido.id) == 1
+    assert usuario_tem_acesso_comunicacao(com, u_indevido) is True
+
+    # Criador remove o participante indevido
+    sucesso = remover_participante(db, tenant.id, com.id, u_indevido.id, u_criador)
+    assert sucesso is True
+
+    # Atualiza instância da comunicação
+    db.expire_all()
+    com_atualizada = db.query(ComunicacaoInterna).filter(ComunicacaoInterna.id == com.id).first()
+
+    # O participante indevido não está mais na lista e perde o acesso
+    participantes_ids = {p.usuario_id for p in com_atualizada.participantes}
+    assert u_indevido.id not in participantes_ids
+    assert u_correto.id in participantes_ids
+    assert u_criador.id in participantes_ids
+    assert usuario_tem_acesso_comunicacao(com_atualizada, u_indevido) is False
+
+    # Pendências do usuário indevido são zeradas
+    assert contar_pendencias_usuario(db, tenant.id, u_indevido.id) == 0
+
+
+def test_remover_participante_preserva_mensagens(db):
+    """Testa que desvincular participante mantém as respostas existentes na thread para auditoria."""
+    tenant = models.Tenant(razao_social="Escritório Teste Preservação")
+    db.add(tenant)
+    db.flush()
+
+    u_criador = models.Usuario(tenant_id=tenant.id, email="criador_p@teste.com", nome="Criador P", nivel="USER")
+    u_membro = models.Usuario(tenant_id=tenant.id, email="membro_p@teste.com", nome="Membro P", nivel="USER")
+    u_admin = models.Usuario(tenant_id=tenant.id, email="admin_p@teste.com", nome="Admin P", nivel="ADMIN")
+    db.add_all([u_criador, u_membro, u_admin])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Thread Colaborativa",
+        conteudo="Início do tópico.",
+        departamento_origem="CONTABIL",
+        destinatarios_ids=[u_membro.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_criador, dados)
+
+    # Membro posta réplica
+    registrar_resposta(db, tenant.id, com.id, u_membro, "Postei uma resposta antes de ser removido.")
+
+    # Admin remove o membro
+    remover_participante(db, tenant.id, com.id, u_membro.id, u_admin)
+
+    db.expire_all()
+    com_atualizada = db.query(ComunicacaoInterna).filter(ComunicacaoInterna.id == com.id).first()
+
+    # Membro foi removido dos participantes
+    assert u_membro.id not in {p.usuario_id for p in com_atualizada.participantes}
+
+    # As 2 mensagens continuam no histórico
+    assert len(com_atualizada.mensagens) == 2
+    msg_membro = next(m for m in com_atualizada.mensagens if m.usuario_id == u_membro.id)
+    assert msg_membro.conteudo == "Postei uma resposta antes de ser removido."
+
+
+def test_remover_participante_travas_seguranca(db):
+    """Testa restrições: não remover criador, 403 para usuários sem permissão e 404 para inexistente."""
+    from uuid import uuid4
+
+    tenant = models.Tenant(razao_social="Escritório Teste Travas")
+    db.add(tenant)
+    db.flush()
+
+    u_criador = models.Usuario(tenant_id=tenant.id, email="criador_t@teste.com", nome="Criador T", nivel="USER")
+    u_part1 = models.Usuario(tenant_id=tenant.id, email="part1@teste.com", nome="Part 1", nivel="USER")
+    u_part2 = models.Usuario(tenant_id=tenant.id, email="part2@teste.com", nome="Part 2", nivel="USER")
+    db.add_all([u_criador, u_part1, u_part2])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Teste Travas",
+        conteudo="Mensagem.",
+        departamento_origem="FISCAL",
+        destinatarios_ids=[u_part1.id, u_part2.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_criador, dados)
+
+    # 1. Tentativa de remover o criador original -> 400
+    with pytest.raises(HTTPException) as exc_criador:
+        remover_participante(db, tenant.id, com.id, u_criador.id, u_criador)
+    assert exc_criador.value.status_code == 400
+
+    # 2. Usuário comum (não-criador) tenta remover outro participante -> 403
+    with pytest.raises(HTTPException) as exc_perm:
+        remover_participante(db, tenant.id, com.id, u_part2.id, u_part1)
+    assert exc_perm.value.status_code == 403
+
+    # 3. Usuário inexistente na comunicação -> 404
+    with pytest.raises(HTTPException) as exc_inexistente:
+        remover_participante(db, tenant.id, com.id, uuid4(), u_criador)
+    assert exc_inexistente.value.status_code == 404
 

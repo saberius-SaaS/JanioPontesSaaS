@@ -315,6 +315,61 @@ def adicionar_participantes(
     return inseridos
 
 
+def remover_participante(
+    db: Session,
+    tenant_id: UUID,
+    comunicacao_id: UUID,
+    usuario_id_para_remover: UUID,
+    usuario_atual: Usuario
+) -> bool:
+    """
+    Remove um participante de uma comunicação existente.
+    Permissão: Criador ou ADMIN/MASTER.
+    Restrições:
+    - Proibido remover o criador original.
+    - Se o participante já tiver enviado respostas na thread, as mensagens permanecem
+      intactas no banco para preservar o histórico cronológico, mas o acesso futuro
+      e as pendências são revogados com a remoção direta do participante.
+    """
+    comunicacao = (
+        db.query(ComunicacaoInterna)
+        .options(joinedload(ComunicacaoInterna.participantes))
+        .filter(ComunicacaoInterna.id == comunicacao_id, ComunicacaoInterna.tenant_id == tenant_id)
+        .first()
+    )
+    if not comunicacao:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comunicação não encontrada.")
+
+    # Apenas o criador ou ADMIN/MASTER pode remover participantes
+    if usuario_atual.nivel not in ["ADMIN", "MASTER"] and comunicacao.criado_por_id != usuario_atual.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Apenas o criador ou ADMIN pode remover participantes.")
+
+    # Não permitir remover o criador original da comunicação
+    if comunicacao.criado_por_id == usuario_id_para_remover:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Não é permitido remover o criador original da comunicação.")
+
+    part = (
+        db.query(ComunicacaoParticipante)
+        .filter(
+            ComunicacaoParticipante.comunicacao_id == comunicacao_id,
+            ComunicacaoParticipante.usuario_id == usuario_id_para_remover,
+            ComunicacaoParticipante.tenant_id == tenant_id
+        )
+        .first()
+    )
+    if not part:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Participante não encontrado nesta comunicação.")
+
+    if part.papel == PapelParticipante.CRIADOR:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Não é permitido remover o participante criador.")
+
+    db.delete(part)
+    comunicacao.atualizado_em = agora_br()
+    db.commit()
+    logger.info(f"[COMUNICACAO] Usuário {usuario_id_para_remover} removido da comunicação {comunicacao.codigo} por {usuario_atual.nome}")
+    return True
+
+
 def alterar_status_comunicacao(
     db: Session,
     tenant_id: UUID,
