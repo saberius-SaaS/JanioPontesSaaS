@@ -676,6 +676,7 @@ async def get_badges(db: Session = Depends(get_db), current_user: models.Usuario
 
     agora = agora_br()
     limite_online = agora - timedelta(seconds=90)
+    hoje = agora.date()
     online_count = db.query(models.FrequenciaAcesso).filter(
         models.FrequenciaAcesso.tenant_id == current_user.tenant_id,
         models.FrequenciaAcesso.data == hoje,

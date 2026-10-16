@@ -37,7 +37,7 @@ def setup_dummy_user_and_tables(db):
             db.refresh(user)
 
         # Garantir cliente de teste
-        cli = db.query(Cliente).first()
+        cli = db.query(Cliente).filter(Cliente.tenant_id == user.tenant_id).first()
         if not cli:
             cli = Cliente(
                 id=gerar_uuid(),
