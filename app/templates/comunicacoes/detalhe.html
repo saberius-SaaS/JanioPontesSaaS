@@ -1,0 +1,441 @@
+{% extends "base.html" %}
+
+{% block page_title %}{{ comunicacao.codigo }} - {{ comunicacao.titulo }}{% endblock %}
+{% block hero_title %}{{ comunicacao.codigo }}{% endblock %}
+{% block hero_subtitle %}{{ comunicacao.titulo }}{% endblock %}
+
+{% block content %}
+
+<!-- Barra Superior com Voltar e Ações Principais -->
+<div class="card-premium p-4 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+        <a href="/comunicacoes" class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition no-underline" title="Voltar para a lista">
+            <i class="fa-solid fa-arrow-left text-sm"></i>
+        </a>
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200/60">
+                    {{ comunicacao.codigo }}
+                </span>
+                {% if comunicacao.prioridade.value == 'URGENTE' %}
+                <span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Urgente
+                </span>
+                {% elif comunicacao.prioridade.value == 'ALERTA' %}
+                <span class="bg-rose-100 text-rose-800 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                    <i class="fa-solid fa-fire"></i> Alerta
+                </span>
+                {% endif %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full {% if comunicacao.status.value == 'ABERTO' %}bg-emerald-100 text-emerald-800{% else %}bg-slate-100 text-slate-600{% endif %}">
+                    {{ comunicacao.status.value }}
+                </span>
+            </div>
+            <h1 class="text-base font-extrabold text-slate-800 mt-1 leading-snug">
+                {{ comunicacao.titulo }}
+            </h1>
+        </div>
+    </div>
+
+    <!-- Botões de Ação na Thread -->
+    <div class="flex flex-wrap items-center gap-2">
+        
+        <!-- Botão Registrar Ciência (Se o usuário ainda não confirmou) -->
+        {% if meu_registro and not meu_registro.ciente %}
+        <button onclick="confirmarCiencia()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-md transition flex items-center gap-2 animate-pulse">
+            <i class="fa-solid fa-check-double"></i>
+            <span>Confirmar Ciência Formal</span>
+        </button>
+        {% elif meu_registro and meu_registro.ciente %}
+        <div class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+            <span>Sua Ciência Registrada ({{ meu_registro.ciente_em.strftime('%d/%m %H:%M') if meu_registro.ciente_em else 'OK' }})</span>
+        </div>
+        {% endif %}
+
+        <!-- Adicionar Participante -->
+        {% if pode_gerenciar and usuarios_disponiveis %}
+        <button onclick="abrirModalAddParticipante()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+            <i class="fa-solid fa-user-plus text-xs"></i>
+            <span>+ Convidar Participante</span>
+        </button>
+        {% endif %}
+
+        <!-- Concluir / Reabrir -->
+        {% if pode_gerenciar %}
+            {% if comunicacao.status.value == 'ABERTO' %}
+            <button onclick="alterarStatus('CONCLUIDO')" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3 py-2 rounded-xl text-xs shadow-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-lock text-xs"></i>
+                <span>Concluir Tópico</span>
+            </button>
+            {% else %}
+            <button onclick="alterarStatus('ABERTO')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-2 rounded-xl text-xs shadow-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-lock-open text-xs"></i>
+                <span>Reabrir Tópico</span>
+            </button>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<!-- Layout Principal em 2 Colunas -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    
+    <!-- Coluna Esquerda: Fio de Mensagens (Thread) -->
+    <div class="lg:col-span-2 space-y-4">
+        
+        <!-- Linha do Tempo de Mensagens -->
+        <div class="space-y-4">
+            {% for msg in comunicacao.mensagens %}
+            <div class="card-premium p-5 transition {% if msg.usuario_id == user.id %}border-indigo-200 bg-white{% else %}bg-white{% endif %}">
+                
+                <!-- Cabeçalho da Mensagem -->
+                <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm text-white shadow-xs
+                             {% if msg.usuario_id == comunicacao.criado_por_id %}bg-indigo-600{% else %}bg-sky-600{% endif %}">
+                            {{ msg.usuario.nome[:1]|upper }}
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm text-slate-800">{{ msg.usuario.nome }}</span>
+                                {% if msg.usuario_id == comunicacao.criado_por_id %}
+                                <span class="bg-indigo-100 text-indigo-700 text-[10px] font-extrabold px-1.5 py-0.2 rounded">Autor</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-[11px] text-slate-400">
+                                {{ msg.usuario.email }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-xs text-slate-400 flex items-center gap-1">
+                        <i class="fa-regular fa-clock text-[10px]"></i>
+                        <span>{{ msg.criado_em.strftime('%d/%m/%Y às %H:%M') }}</span>
+                    </div>
+                </div>
+
+                <!-- Conteúdo -->
+                <div class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap font-sans">
+                    {{ msg.conteudo }}
+                </div>
+
+                <!-- Anexos da Mensagem -->
+                {% if msg.anexos_json %}
+                <div class="mt-4 pt-3 border-t border-slate-100">
+                    <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-paperclip text-slate-400"></i>
+                        <span>Documentos Anexados ({{ msg.anexos_json|length }})</span>
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        {% for anexo in msg.anexos_json %}
+                        <a href="{{ anexo.url }}" target="_blank" rel="noopener noreferrer" 
+                           class="inline-flex items-center gap-2 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 px-3 py-1.5 rounded-xl text-xs text-slate-700 font-medium transition no-underline group">
+                            <i class="fa-solid fa-file-arrow-down text-indigo-500 group-hover:scale-110 transition-transform"></i>
+                            <span class="max-w-[200px] truncate">{{ anexo.nome }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Formulário de Resposta Rápida (Se aberto) -->
+        {% if comunicacao.status.value == 'ABERTO' %}
+        <div class="card-premium p-5">
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-reply text-indigo-500"></i>
+                <span>Responder na Thread</span>
+            </h3>
+
+            <form id="formResposta" onsubmit="enviarResposta(event)" class="space-y-3">
+                <textarea name="conteudo" required rows="3" placeholder="Digite sua resposta, esclarecimento ou réplica..." 
+                          class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-indigo-500 text-slate-800 placeholder-slate-400 outline-none"></textarea>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                    <div>
+                        <label class="inline-flex items-center gap-2 text-xs text-slate-500 cursor-pointer bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-medium transition">
+                            <i class="fa-solid fa-paperclip text-slate-500"></i>
+                            <span>Anexar Arquivos</span>
+                            <input type="file" name="arquivos" multiple class="hidden" onchange="mostrarNomesArquivos(this)">
+                        </label>
+                        <span id="nomeArquivosSelecionados" class="text-xs text-slate-500 ml-2"></span>
+                    </div>
+
+                    <button type="submit" id="btnEnviarResposta" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>Enviar Resposta</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% else %}
+        <div class="p-4 bg-slate-100 rounded-xl text-center text-slate-500 text-xs font-medium">
+            <i class="fa-solid fa-lock mr-1"></i> Esta comunicação está concluída. Reabra o tópico caso deseje enviar novas respostas.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Coluna Direita: Quadro de Ciência & Metadados -->
+    <div class="space-y-5">
+        
+        <!-- Card: Quadro de Ciência & Rastreabilidade -->
+        <div class="card-premium p-5">
+            <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3 flex items-center justify-between">
+                <span class="flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-check text-indigo-500"></i>
+                    <span>Quadro de Ciência</span>
+                </span>
+                <span class="text-[11px] font-semibold text-slate-400">
+                    {{ comunicacao.participantes|length }} pessoas
+                </span>
+            </h3>
+
+            <div class="divide-y divide-slate-100">
+                {% for part in comunicacao.participantes %}
+                <div class="py-2.5 first:pt-0 last:pb-0">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-xs text-slate-800 flex items-center gap-1.5">
+                                <span>{{ part.usuario.nome }}</span>
+                                {% if part.usuario_id == user.id %}
+                                <span class="text-[9px] bg-slate-100 text-slate-600 font-bold px-1 rounded">Você</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-[10px] text-slate-400">
+                                {% if part.papel.value == 'CRIADOR' %}
+                                Emissor / Autor
+                                {% elif part.papel.value == 'DESTINATARIO_PRINCIPAL' %}
+                                Destinatário Principal
+                                {% else %}
+                                Em Cópia (Ciência)
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Status de Ciência -->
+                        <div class="text-right">
+                            {% if part.ciente %}
+                            <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                <i class="fa-solid fa-check"></i> Ciente
+                            </span>
+                            <div class="text-[9px] text-slate-400 mt-0.5">
+                                {{ part.ciente_em.strftime('%d/%m %H:%M') if part.ciente_em else '' }}
+                            </div>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                                <i class="fa-regular fa-clock"></i> Pendente
+                            </span>
+                            <div class="text-[9px] text-slate-400 mt-0.5">
+                                {% if part.lido %}Lido em {{ part.lido_em.strftime('%d/%m %H:%M') if part.lido_em else '' }}{% else %}Não visualizado{% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Card: Metadados do Alinhamento -->
+        <div class="card-premium p-5 space-y-3">
+            <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-circle-info text-indigo-500"></i>
+                <span>Dados do Registro</span>
+            </h3>
+
+            <div>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cliente Vinculado</span>
+                <p class="text-xs font-semibold text-slate-800 mt-0.5">
+                    {% if comunicacao.cliente %}
+                    <a href="/clientes?busca={{ comunicacao.cliente.cliente }}" class="text-indigo-600 hover:underline flex items-center gap-1">
+                        <i class="fa-solid fa-building text-xs"></i>
+                        <span>{{ comunicacao.cliente.cliente }}</span>
+                    </a>
+                    {% else %}
+                    <span class="text-slate-400 italic">Nenhum cliente associado</span>
+                    {% endif %}
+                </p>
+            </div>
+
+            <div>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Setor Emissor</span>
+                <p class="text-xs font-semibold text-slate-800 mt-0.5">
+                    {{ comunicacao.departamento_origem }}
+                </p>
+            </div>
+
+            <div>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Data de Abertura</span>
+                <p class="text-xs font-semibold text-slate-800 mt-0.5">
+                    {{ comunicacao.criado_em.strftime('%d/%m/%Y às %H:%M') }}
+                </p>
+            </div>
+
+            <div>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total de Interações</span>
+                <p class="text-xs font-semibold text-slate-800 mt-0.5">
+                    {{ comunicacao.mensagens|length }} mensagens registradas
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Adicionar Participante -->
+<div id="modalAddParticipante" class="hidden fixed inset-0 z-50 overflow-y-auto">
+    <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="fecharModalAddParticipante()"></div>
+    <div class="flex min-h-full items-center justify-center p-4">
+        <div class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 border border-slate-100">
+            <h3 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-user-plus text-indigo-600"></i>
+                <span>Convidar Participante</span>
+            </h3>
+            
+            <form id="formAddPart" onsubmit="enviarAddParticipante(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Colaborador</label>
+                    <select name="usuario_id" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none">
+                        <option value="">Selecione...</option>
+                        {% for u in usuarios_disponiveis %}
+                        <option value="{{ u.id }}">{{ u.nome }} ({{ u.email }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Papel</label>
+                    <select name="papel" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none">
+                        <option value="COPIA_CIENCIA">Em Cópia (Ciência Formal)</option>
+                        <option value="DESTINATARIO_PRINCIPAL">Destinatário Principal</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="fecharModalAddParticipante()" class="px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-slate-700">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-1.5 rounded-xl text-xs transition">
+                        Adicionar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function mostrarNomesArquivos(input) {
+    const el = document.getElementById('nomeArquivosSelecionados');
+    if (input.files && input.files.length > 0) {
+        el.textContent = `${input.files.length} arquivo(s) selecionado(s)`;
+    } else {
+        el.textContent = '';
+    }
+}
+
+async function confirmarCiencia() {
+    if (!confirm('Deseja registrar formalmente que está ciente de todo o conteúdo desta comunicação?')) return;
+
+    try {
+        const resp = await fetch('/comunicacoes/{{ comunicacao.id }}/ciente', {
+            method: 'POST'
+        });
+        const res = await resp.json();
+        if (resp.ok && res.success) {
+            window.location.reload();
+        } else {
+            alert(res.detail || res.message || 'Erro ao registrar ciência.');
+        }
+    } catch (err) {
+        console.error(err);
+        alert('Erro ao confirmar ciência.');
+    }
+}
+
+async function alterarStatus(novoStatus) {
+    const acao = novoStatus === 'CONCLUIDO' ? 'concluir' : 'reabrir';
+    if (!confirm(`Deseja realmente ${acao} este tópico de comunicação?`)) return;
+
+    const fd = new FormData();
+    fd.append('novo_status', novoStatus);
+
+    try {
+        const resp = await fetch('/comunicacoes/{{ comunicacao.id }}/status', {
+            method: 'POST',
+            body: fd
+        });
+        const res = await resp.json();
+        if (resp.ok && res.success) {
+            window.location.reload();
+        } else {
+            alert(res.detail || res.message || 'Erro ao alterar status.');
+        }
+    } catch (err) {
+        console.error(err);
+        alert('Erro de conexão ao alterar status.');
+    }
+}
+
+async function enviarResposta(e) {
+    e.preventDefault();
+    const form = document.getElementById('formResposta');
+    const btn = document.getElementById('btnEnviarResposta');
+    const fd = new FormData(form);
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Enviando...';
+
+    try {
+        const resp = await fetch('/comunicacoes/{{ comunicacao.id }}/responder', {
+            method: 'POST',
+            body: fd
+        });
+        const res = await resp.json();
+        if (resp.ok && res.success) {
+            window.location.reload();
+        } else {
+            alert(res.detail || res.message || 'Erro ao enviar resposta.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Resposta';
+        }
+    } catch (err) {
+        console.error(err);
+        alert('Erro de conexão ao enviar resposta.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Resposta';
+    }
+}
+
+function abrirModalAddParticipante() {
+    document.getElementById('modalAddParticipante').classList.remove('hidden');
+}
+
+function fecharModalAddParticipante() {
+    document.getElementById('modalAddParticipante').classList.add('hidden');
+}
+
+async function enviarAddParticipante(e) {
+    e.preventDefault();
+    const form = document.getElementById('formAddPart');
+    const fd = new FormData(form);
+
+    try {
+        const resp = await fetch('/comunicacoes/{{ comunicacao.id }}/adicionar-participante', {
+            method: 'POST',
+            body: fd
+        });
+        const res = await resp.json();
+        if (resp.ok && res.success) {
+            window.location.reload();
+        } else {
+            alert(res.detail || res.message || 'Erro ao adicionar participante.');
+        }
+    } catch (err) {
+        console.error(err);
+        alert('Erro ao adicionar participante.');
+    }
+}
+</script>
+
+{% endblock %}

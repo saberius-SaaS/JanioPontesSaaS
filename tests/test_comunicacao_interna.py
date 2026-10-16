@@ -1,0 +1,233 @@
+"""
+Testes automatizados para a Central de Comunicação Interna e Alinhamentos.
+Validação de regras de negócio, threads, ciência confirmada, RBAC e contagem de pendências.
+"""
+import pytest
+from fastapi import HTTPException
+
+from app import models
+from app.models.comunicacao_interna import (
+    ComunicacaoInterna,
+    PrioridadeComunicacao,
+    StatusComunicacao,
+    PapelParticipante
+)
+from app.schemas.comunicacao_interna import ComunicacaoCreate
+from app.services.comunicacao_service import (
+    criar_comunicacao,
+    registrar_resposta,
+    marcar_como_lido,
+    registrar_ciencia,
+    alterar_status_comunicacao,
+    contar_pendencias_usuario,
+    usuario_tem_acesso_comunicacao
+)
+
+
+def test_criacao_comunicacao_e_participantes(db):
+    """Testa abertura de tópico com criador, destinatário e cópia de ciência."""
+    tenant = models.Tenant(razao_social="Escritório Teste Comunicação")
+    db.add(tenant)
+    db.flush()
+
+    u_criador = models.Usuario(tenant_id=tenant.id, email="dp@teste.com", nome="Operador DP", nivel="USER")
+    u_fiscal = models.Usuario(tenant_id=tenant.id, email="fiscal@teste.com", nome="Operador Fiscal", nivel="USER")
+    u_diretoria = models.Usuario(tenant_id=tenant.id, email="diretoria@teste.com", nome="Diretor Carlos", nivel="ADMIN")
+    
+    db.add_all([u_criador, u_fiscal, u_diretoria])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Enquadramento de Novo Colaborador no Anexo III",
+        conteudo="Solicitamos conferência da alíquota aplicável ao cliente X para emissão de folha.",
+        departamento_origem="PESSOAL",
+        prioridade=PrioridadeComunicacao.NORMAL,
+        destinatarios_ids=[u_fiscal.id],
+        copias_ids=[u_diretoria.id]
+    )
+
+    comunicacao = criar_comunicacao(db, tenant.id, u_criador, dados)
+
+    assert comunicacao.codigo.startswith("COM-")
+    assert comunicacao.status == StatusComunicacao.ABERTO
+    assert len(comunicacao.mensagens) == 1
+    assert comunicacao.mensagens[0].conteudo.startswith("Solicitamos conferência")
+    assert len(comunicacao.participantes) == 3
+
+    # Valida status do criador (já nasce com ciência)
+    part_criador = next(p for p in comunicacao.participantes if p.usuario_id == u_criador.id)
+    assert part_criador.papel == PapelParticipante.CRIADOR
+    assert part_criador.lido is True
+    assert part_criador.ciente is True
+
+    # Valida status do destinatário (nasce pendente)
+    part_dest = next(p for p in comunicacao.participantes if p.usuario_id == u_fiscal.id)
+    assert part_dest.papel == PapelParticipante.DESTINATARIO_PRINCIPAL
+    assert part_dest.lido is False
+    assert part_dest.ciente is False
+
+    # Valida status da cópia (nasce pendente)
+    part_copia = next(p for p in comunicacao.participantes if p.usuario_id == u_diretoria.id)
+    assert part_copia.papel == PapelParticipante.COPIA_CIENCIA
+    assert part_copia.ciente is False
+
+
+def test_fluxo_leitura_e_confirmacao_ciencia(db):
+    """Testa marcação de leitura e carimbo formal de ciência."""
+    tenant = models.Tenant(razao_social="Escritório Teste Ciência")
+    db.add(tenant)
+    db.flush()
+
+    u_autor = models.Usuario(tenant_id=tenant.id, email="autor@teste.com", nome="Autor", nivel="USER")
+    u_dest = models.Usuario(tenant_id=tenant.id, email="dest@teste.com", nome="Destinatario", nivel="USER")
+    db.add_all([u_autor, u_dest])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Aviso de Alteração de Regime",
+        conteudo="Favor atentar para o regime tributário atualizado.",
+        departamento_origem="FISCAL",
+        destinatarios_ids=[u_dest.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_autor, dados)
+
+    # 1. Leitura pelo destinatário
+    assert marcar_como_lido(db, tenant.id, com.id, u_dest.id) is True
+    part_dest = next(p for p in com.participantes if p.usuario_id == u_dest.id)
+    assert part_dest.lido is True
+    assert part_dest.lido_em is not None
+    assert part_dest.ciente is False
+
+    # 2. Confirmação de Ciência formal
+    assert registrar_ciencia(db, tenant.id, com.id, u_dest.id) is True
+    assert part_dest.ciente is True
+    assert part_dest.ciente_em is not None
+
+
+def test_replicas_na_thread(db):
+    """Testa inclusão de respostas sequenciais no fio da comunicação."""
+    tenant = models.Tenant(razao_social="Escritório Teste Thread")
+    db.add(tenant)
+    db.flush()
+
+    u_autor = models.Usuario(tenant_id=tenant.id, email="autor_t@teste.com", nome="Autor T", nivel="USER")
+    u_dest = models.Usuario(tenant_id=tenant.id, email="dest_t@teste.com", nome="Destinatario T", nivel="USER")
+    db.add_all([u_autor, u_dest])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Dúvida sobre Fator R",
+        conteudo="Qual folha base devemos considerar?",
+        departamento_origem="CONTABIL",
+        destinatarios_ids=[u_dest.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_autor, dados)
+
+    # Destinatário responde
+    nova_msg = registrar_resposta(
+        db=db,
+        tenant_id=tenant.id,
+        comunicacao_id=com.id,
+        usuario_atual=u_dest,
+        conteudo="Pode considerar a competência anterior fechada em R$ 15.000,00."
+    )
+
+    assert nova_msg is not None
+    assert nova_msg.usuario_id == u_dest.id
+    assert len(com.mensagens) == 2
+
+
+def test_controle_acesso_rbac(db):
+    """Testa visibilidade restrita a participantes e irrestrita a Admins."""
+    tenant = models.Tenant(razao_social="Escritório Teste RBAC")
+    db.add(tenant)
+    db.flush()
+
+    u_autor = models.Usuario(tenant_id=tenant.id, email="autor_r@teste.com", nome="Autor R", nivel="USER")
+    u_dest = models.Usuario(tenant_id=tenant.id, email="dest_r@teste.com", nome="Destinatario R", nivel="USER")
+    u_terceiro = models.Usuario(tenant_id=tenant.id, email="terceiro@teste.com", nome="Terceiro", nivel="USER")
+    u_admin = models.Usuario(tenant_id=tenant.id, email="admin_r@teste.com", nome="Admin Geral", nivel="ADMIN")
+    db.add_all([u_autor, u_dest, u_terceiro, u_admin])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Assunto Restrito",
+        conteudo="Informação interna restrita ao DP e Fiscal.",
+        departamento_origem="PESSOAL",
+        destinatarios_ids=[u_dest.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_autor, dados)
+
+    # Participantes e criador têm acesso
+    assert usuario_tem_acesso_comunicacao(com, u_autor) is True
+    assert usuario_tem_acesso_comunicacao(com, u_dest) is True
+
+    # Terceiro desvinculado NÃO tem acesso
+    assert usuario_tem_acesso_comunicacao(com, u_terceiro) is False
+
+    # Admin tem acesso irrestrito
+    assert usuario_tem_acesso_comunicacao(com, u_admin) is True
+
+
+def test_contagem_pendencias_alerta_topo(db):
+    """Testa contagem de pendências de leitura/ciência para o banner do sistema."""
+    tenant = models.Tenant(razao_social="Escritório Teste Banner")
+    db.add(tenant)
+    db.flush()
+
+    u_autor = models.Usuario(tenant_id=tenant.id, email="autor_b@teste.com", nome="Autor B", nivel="USER")
+    u_dest = models.Usuario(tenant_id=tenant.id, email="dest_b@teste.com", nome="Destinatario B", nivel="USER")
+    db.add_all([u_autor, u_dest])
+    db.commit()
+
+    # Inicialmente 0 pendências
+    assert contar_pendencias_usuario(db, tenant.id, u_dest.id) == 0
+
+    # Criação da comunicação -> gera 1 pendência para u_dest
+    dados = ComunicacaoCreate(
+        titulo="Urgente: Assinatura de Contrato",
+        conteudo="Contrato assinado em anexo para ciência.",
+        departamento_origem="SOCIETARIO",
+        prioridade=PrioridadeComunicacao.URGENTE,
+        destinatarios_ids=[u_dest.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_autor, dados)
+
+    assert contar_pendencias_usuario(db, tenant.id, u_dest.id) == 1
+
+    # Quando destinatário registra ciência -> pendências voltam a 0
+    registrar_ciencia(db, tenant.id, com.id, u_dest.id)
+    assert contar_pendencias_usuario(db, tenant.id, u_dest.id) == 0
+
+
+def test_conclusao_e_reabertura_thread(db):
+    """Testa alteração de status por usuários autorizados e bloqueio para não autorizados."""
+    tenant = models.Tenant(razao_social="Escritório Teste Status")
+    db.add(tenant)
+    db.flush()
+
+    u_autor = models.Usuario(tenant_id=tenant.id, email="autor_s@teste.com", nome="Autor S", nivel="USER")
+    u_dest = models.Usuario(tenant_id=tenant.id, email="dest_s@teste.com", nome="Destinatario S", nivel="USER")
+    db.add_all([u_autor, u_dest])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Alinhamento Concluível",
+        conteudo="Mensagem para testar fechamento.",
+        departamento_origem="GERAL",
+        destinatarios_ids=[u_dest.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_autor, dados)
+
+    # Destinatário comum não pode concluir o tópico aberto por outro usuário
+    with pytest.raises(HTTPException) as exc_info:
+        alterar_status_comunicacao(db, tenant.id, com.id, StatusComunicacao.CONCLUIDO, u_dest)
+    assert exc_info.value.status_code == 403
+
+    # Criador pode concluir
+    com_concluido = alterar_status_comunicacao(db, tenant.id, com.id, StatusComunicacao.CONCLUIDO, u_autor)
+    assert com_concluido.status == StatusComunicacao.CONCLUIDO
+
+    # Criador pode reabrir
+    com_reaberto = alterar_status_comunicacao(db, tenant.id, com.id, StatusComunicacao.ABERTO, u_autor)
+    assert com_reaberto.status == StatusComunicacao.ABERTO

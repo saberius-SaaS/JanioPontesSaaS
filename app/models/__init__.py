@@ -22,6 +22,14 @@ from app.models.justificativa import TicketJustificativa
 from app.models.obrigacao import Obrigacao
 from app.models.processo_interno import ProcessoInterno, ProcessoAtuacao, PrioridadeProcesso, StatusProcesso, VisibilidadeProcesso
 from app.models.resposta_rapida import RespostaRapida
+from app.models.comunicacao_interna import (
+    ComunicacaoInterna,
+    ComunicacaoParticipante,
+    ComunicacaoMensagem,
+    PrioridadeComunicacao,
+    StatusComunicacao,
+    PapelParticipante
+)
 
 __all__ = [
     "Base",
@@ -61,7 +69,13 @@ __all__ = [
     "PrioridadeProcesso",
     "StatusProcesso",
     "VisibilidadeProcesso",
-    "RespostaRapida"
+    "RespostaRapida",
+    "ComunicacaoInterna",
+    "ComunicacaoParticipante",
+    "ComunicacaoMensagem",
+    "PrioridadeComunicacao",
+    "StatusComunicacao",
+    "PapelParticipante"
 ]
 
 

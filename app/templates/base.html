@@ -348,6 +348,12 @@
         <span class="ml-2.5 flex-1">Processos Internos</span>
       </a>
 
+      <a href="/comunicacoes" class="nav-btn flex items-center w-full px-4 py-2.5 rounded-lg text-[13px] font-medium transition-all hover:bg-white/10 no-underline text-slate-200 hover:text-white group">
+        <i class="fa-solid fa-envelope-open-text w-5 text-center text-amber-300/80 group-hover:text-amber-300 transition-colors"></i>
+        <span class="ml-2.5 flex-1">Comunicação Interna</span>
+        <span id="badge-comunicacoes" class="hidden bg-rose-500 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-sm shadow-black/20" title="Comunicações Pendentes"></span>
+      </a>
+
       <a href="/compliance" class="nav-btn flex items-center w-full px-4 py-2.5 rounded-lg text-[13px] font-medium transition-all hover:bg-white/10 no-underline text-slate-200 hover:text-white group">
         <i class="fa-solid fa-shield-halved w-5 text-center text-amber-300/80 group-hover:text-amber-300 transition-colors"></i>
         <span class="ml-2.5">Compliance (Risco)</span>
@@ -504,6 +510,23 @@
       </div>
     </header>
     {% endif %}
+
+    <!-- Alerta Global de Comunicação Pendente no Topo -->
+    <div id="alerta-comunicacoes-topo" class="hidden bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white px-5 py-2.5 shadow-md flex items-center justify-between z-20 shrink-0 border-b border-indigo-500/30">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300 shrink-0">
+          <i class="fa-solid fa-bell text-sm animate-pulse"></i>
+        </div>
+        <div class="text-xs">
+          <span class="font-bold text-white tracking-wide">Comunicação Pendente:</span>
+          <span class="text-indigo-200"> Você possui <strong id="alerta-comunicacoes-qtd" class="text-rose-300 font-extrabold underline decoration-rose-400/50">0</strong> comunicação(ões) interna(s) aguardando sua leitura ou confirmação de ciência.</span>
+        </div>
+      </div>
+      <a href="/comunicacoes?filtro=pendentes" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-all flex items-center gap-1.5 no-underline border border-indigo-400/40">
+        <span>Visualizar Agora</span>
+        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+      </a>
+    </div>
 
     <!-- Conteúdo Dinâmico -->
     <div class="flex-1 min-h-0 {% if request.url.path == '/atendimento' %}p-0 h-full overflow-hidden flex flex-col{% else %}overflow-x-hidden overflow-y-auto p-6 scroll-smooth fade-in{% endif %}">
@@ -958,11 +981,23 @@
           const bSolicitacoes = document.getElementById('badge-solicitacoes');
           const bProtocolos = document.getElementById('badge-protocolos');
           const bEquipe = document.getElementById('badge-equipe');
+          const bComunicacoes = document.getElementById('badge-comunicacoes');
+          const alertaTopo = document.getElementById('alerta-comunicacoes-topo');
+          const alertaQtd = document.getElementById('alerta-comunicacoes-qtd');
 
           if(bRevisoes) { bRevisoes.textContent = data.revisoes; data.revisoes > 0 ? bRevisoes.classList.remove('hidden') : bRevisoes.classList.add('hidden'); }
           if(bSolicitacoes) { bSolicitacoes.textContent = data.solicitacoes; data.solicitacoes > 0 ? bSolicitacoes.classList.remove('hidden') : bSolicitacoes.classList.add('hidden'); }
           if(bProtocolos) { bProtocolos.textContent = data.protocolos; data.protocolos > 0 ? bProtocolos.classList.remove('hidden') : bProtocolos.classList.add('hidden'); }
           if(bEquipe) { bEquipe.textContent = data.equipe; data.equipe > 0 ? bEquipe.classList.remove('hidden') : bEquipe.classList.add('hidden'); }
+          if(bComunicacoes) { bComunicacoes.textContent = data.comunicacoes; data.comunicacoes > 0 ? bComunicacoes.classList.remove('hidden') : bComunicacoes.classList.add('hidden'); }
+          if(alertaTopo && alertaQtd) {
+            if (data.comunicacoes > 0) {
+              alertaQtd.textContent = data.comunicacoes;
+              alertaTopo.classList.remove('hidden');
+            } else {
+              alertaTopo.classList.add('hidden');
+            }
+          }
         }
       } catch(e) {
         console.error('Falha ao atualizar badges:', e);

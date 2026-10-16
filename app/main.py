@@ -301,6 +301,32 @@ def _run_schema_migrations(logger):
             logger.info("[SCHEMA] Tabelas 'processos_internos' e 'processo_atuacoes' com RLS verificados/criados.")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas de processos internos: {e}")
+
+        # Migração: Tabelas de Comunicação Interna (Threads)
+        try:
+            from app.models.comunicacao_interna import ComunicacaoInterna, ComunicacaoParticipante, ComunicacaoMensagem
+            ComunicacaoInterna.__table__.create(engine, checkfirst=True)
+            ComunicacaoParticipante.__table__.create(engine, checkfirst=True)
+            ComunicacaoMensagem.__table__.create(engine, checkfirst=True)
+            with engine.connect() as conn:
+                for tbl in ["comunicacoes_internas", "comunicacao_participantes", "comunicacao_mensagens"]:
+                    conn.execute(text(f"ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY;"))
+                    conn.execute(text(f"""
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_policies WHERE tablename = '{tbl}' AND policyname = 'tenant_isolation_policy'
+                        ) THEN
+                            CREATE POLICY tenant_isolation_policy ON {tbl}
+                            USING (tenant_id::text = current_setting('app.current_tenant', true) OR current_setting('app.bypass_rls', true) = 'on');
+                        END IF;
+                    END
+                    $$;
+                    """))
+                conn.commit()
+            logger.info("[SCHEMA] Tabelas de comunicação interna e RLS verificados/criados com sucesso.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas de comunicação interna: {e}")
                 
     except Exception as e:
         logger.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")
@@ -324,7 +350,8 @@ async def add_global_template_context_and_security(request: Request, call_next):
     return response
 
 # Inclusão de Rotas
-from app.routers import auth, cliente, regra, protocolo, webhook, scheduler, usuario, equipe, perfil, tarefa, historico, solicitacao, tipo_tarefa, workflow, compliance, portal, ferramentas, certificados, sobre, institucional, relatorio, processos_internos
+from app.routers import auth, cliente, regra, protocolo, webhook, scheduler, usuario, equipe, perfil, tarefa, historico, solicitacao, tipo_tarefa, workflow, compliance, portal, ferramentas, certificados, sobre, institucional, relatorio, processos_internos, comunicacoes
+app.include_router(comunicacoes.router, tags=["Comunicações Internas"])
 app.include_router(processos_internos.router, tags=["Processos Internos"])
 app.include_router(auth.router, tags=["Autenticação"])
 app.include_router(institucional.router, tags=["Institucional"])
@@ -649,19 +676,21 @@ async def get_badges(db: Session = Depends(get_db), current_user: models.Usuario
 
     agora = agora_br()
     limite_online = agora - timedelta(seconds=90)
-    hoje = date.today()
-    
     online_count = db.query(models.FrequenciaAcesso).filter(
         models.FrequenciaAcesso.tenant_id == current_user.tenant_id,
         models.FrequenciaAcesso.data == hoje,
         models.FrequenciaAcesso.atualizado_em >= limite_online
     ).count()
 
+    from app.services.comunicacao_service import contar_pendencias_usuario
+    pendencias_comunicacao = contar_pendencias_usuario(db, current_user.tenant_id, current_user.id)
+
     return {
         "revisoes": revisoes,
         "solicitacoes": solicitacoes,
         "protocolos": protocolos,
-        "equipe": online_count
+        "equipe": online_count,
+        "comunicacoes": pendencias_comunicacao
     }
 
 @app.get("/htmx-test", response_class=HTMLResponse)
