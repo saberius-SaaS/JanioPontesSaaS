@@ -136,6 +136,12 @@ def test_replicas_na_thread(db):
     assert nova_msg.usuario_id == u_dest.id
     assert len(com.mensagens) == 2
 
+    # Verifica que ao responder, o participante recebe ciência e leitura automaticamente
+    part_dest = next(p for p in com.participantes if p.usuario_id == u_dest.id)
+    assert part_dest.lido is True
+    assert part_dest.ciente is True
+    assert part_dest.ciente_em is not None
+
 
 def test_controle_acesso_rbac(db):
     """Testa visibilidade restrita a participantes e irrestrita a Admins."""

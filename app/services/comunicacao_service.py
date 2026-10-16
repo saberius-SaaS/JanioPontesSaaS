@@ -190,13 +190,32 @@ def registrar_resposta(
     comunicacao.atualizado_em = agora
 
     # Para todos os demais participantes que não são o autor da resposta,
-    # reseta o status de lido para que eles vejam a nova mensagem na listagem
+    # reseta o status de lido para que eles vejam a nova mensagem na listagem.
+    # Para o autor da resposta, carimba automaticamente como lido e com ciência concedida.
+    autor_no_quadro = False
     for p in comunicacao.participantes:
         if p.usuario_id != usuario_atual.id:
             p.lido = False
         else:
             p.lido = True
             p.lido_em = agora
+            if not p.ciente:
+                p.ciente = True
+                p.ciente_em = agora
+            autor_no_quadro = True
+
+    if not autor_no_quadro:
+        novo_p = ComunicacaoParticipante(
+            tenant_id=tenant_id,
+            comunicacao_id=comunicacao.id,
+            usuario_id=usuario_atual.id,
+            papel=PapelParticipante.COPIA_CIENCIA,
+            lido=True,
+            lido_em=agora,
+            ciente=True,
+            ciente_em=agora
+        )
+        db.add(novo_p)
 
     db.commit()
     db.refresh(nova_msg)
