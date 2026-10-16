@@ -185,18 +185,31 @@
 
                     <!-- Participantes e Ciência -->
                     <td class="p-4">
-                        <div class="flex flex-col gap-1">
+                        <div class="flex flex-col gap-1.5">
+                            <!-- Indicadores Resumidos de Leitura e Ciência -->
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border {% if c.total_nao_lidos > 0 %}bg-amber-50 text-amber-800 border-amber-200{% else %}bg-sky-50 text-sky-700 border-sky-200{% endif %}"
+                                      title="{{ c.total_lidos }} de {{ c.total_participantes }} participantes já visualizaram este tópico">
+                                    <i class="fa-solid fa-eye text-[9px]"></i> {{ c.total_lidos }}/{{ c.total_participantes }} leram
+                                </span>
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border {% if c.total_cientes == c.total_participantes %}bg-emerald-50 text-emerald-700 border-emerald-200{% else %}bg-slate-100 text-slate-600 border-slate-200{% endif %}"
+                                      title="{{ c.total_cientes }} de {{ c.total_participantes }} confirmaram ciência formal">
+                                    <i class="fa-solid fa-check-double text-[9px]"></i> {{ c.total_cientes }}/{{ c.total_participantes }} cientes
+                                </span>
+                            </div>
+
+                            <!-- Avatares com Indicadores Visuais -->
                             <div class="flex items-center -space-x-1.5 overflow-hidden">
-                                {% for part in c.participantes[:4] %}
-                                <div class="w-6 h-6 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold text-white shadow-xs
+                                {% for part in c.participantes[:5] %}
+                                <div class="w-6 h-6 rounded-full border-2 {% if not part.lido %}border-amber-400{% elif part.ciente %}border-emerald-500{% else %}border-sky-400{% endif %} flex items-center justify-center text-[10px] font-bold text-white shadow-xs
                                      {% if part.papel.value == 'CRIADOR' %}bg-indigo-600{% elif part.papel.value == 'DESTINATARIO_PRINCIPAL' %}bg-sky-600{% else %}bg-slate-500{% endif %}"
-                                     title="{{ part.usuario.nome }} ({{ part.papel.value }}) - {% if part.ciente %}Ciente registrado{% else %}Pendente de ciência{% endif %}">
+                                     title="{{ part.usuario.nome }} ({{ part.papel.value }}) - {% if not part.lido %}NÃO VISUALIZADO{% else %}LIDO{% endif %} - {% if part.ciente %}CIENTE{% else %}PENDENTE CIÊNCIA{% endif %}">
                                     {{ part.usuario.nome[:1]|upper }}
                                 </div>
                                 {% endfor %}
-                                {% if c.participantes|length > 4 %}
+                                {% if c.participantes|length > 5 %}
                                 <div class="w-6 h-6 rounded-full border-2 border-white bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-bold">
-                                    +{{ c.participantes|length - 4 }}
+                                    +{{ c.participantes|length - 5 }}
                                 </div>
                                 {% endif %}
                             </div>
@@ -205,15 +218,19 @@
                             {% if meu_part %}
                                 {% if meu_part.papel.value == 'CRIADOR' %}
                                 <span class="text-[10px] text-indigo-600 font-bold flex items-center gap-1">
-                                    <i class="fa-solid fa-user-pen"></i> Você é o autor
+                                    <i class="fa-solid fa-user-pen text-[9px]"></i> Você é o autor
+                                </span>
+                                {% elif not meu_part.lido %}
+                                <span class="text-[10px] text-amber-600 font-extrabold flex items-center gap-1 animate-pulse">
+                                    <i class="fa-solid fa-bell text-[9px]"></i> Novo! Você ainda não leu
                                 </span>
                                 {% elif not meu_part.ciente %}
-                                <span class="text-[10px] text-rose-600 font-extrabold flex items-center gap-1 animate-pulse">
-                                    <i class="fa-solid fa-circle-exclamation"></i> Pendente de sua ciência
+                                <span class="text-[10px] text-rose-600 font-extrabold flex items-center gap-1">
+                                    <i class="fa-solid fa-circle-exclamation text-[9px]"></i> Pendente de sua ciência
                                 </span>
                                 {% else %}
                                 <span class="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                                    <i class="fa-solid fa-circle-check"></i> Sua ciência confirmada
+                                    <i class="fa-solid fa-circle-check text-[9px]"></i> Sua ciência confirmada
                                 </span>
                                 {% endif %}
                             {% endif %}

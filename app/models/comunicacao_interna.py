@@ -58,6 +58,26 @@ class ComunicacaoInterna(TenantMixin, Base):
     participantes = relationship("ComunicacaoParticipante", back_populates="comunicacao", cascade="all, delete-orphan")
     mensagens = relationship("ComunicacaoMensagem", back_populates="comunicacao", order_by="ComunicacaoMensagem.criado_em.asc()", cascade="all, delete-orphan")
 
+    @property
+    def total_participantes(self) -> int:
+        return len(self.participantes) if self.participantes else 0
+
+    @property
+    def total_lidos(self) -> int:
+        return sum(1 for p in self.participantes if p.lido) if self.participantes else 0
+
+    @property
+    def total_nao_lidos(self) -> int:
+        return sum(1 for p in self.participantes if not p.lido) if self.participantes else 0
+
+    @property
+    def total_cientes(self) -> int:
+        return sum(1 for p in self.participantes if p.ciente) if self.participantes else 0
+
+    @property
+    def total_pendentes_ciencia(self) -> int:
+        return sum(1 for p in self.participantes if not p.ciente) if self.participantes else 0
+
 
 class ComunicacaoParticipante(TenantMixin, Base):
     __tablename__ = "comunicacao_participantes"

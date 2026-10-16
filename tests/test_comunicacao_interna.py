@@ -381,3 +381,52 @@ def test_remover_participante_travas_seguranca(db):
         remover_participante(db, tenant.id, com.id, uuid4(), u_criador)
     assert exc_inexistente.value.status_code == 404
 
+
+def test_metricas_leitura_e_ciencia_comunicacao(db):
+    """Testa o cálculo das propriedades auxiliares de métricas de leitura e ciência."""
+    tenant = models.Tenant(razao_social="Escritório Teste Métricas")
+    db.add(tenant)
+    db.flush()
+
+    u_criador = models.Usuario(tenant_id=tenant.id, email="criador_m@teste.com", nome="Criador M", nivel="USER")
+    u_dest1 = models.Usuario(tenant_id=tenant.id, email="dest1@teste.com", nome="Destinatário 1", nivel="USER")
+    u_dest2 = models.Usuario(tenant_id=tenant.id, email="dest2@teste.com", nome="Destinatário 2", nivel="USER")
+    db.add_all([u_criador, u_dest1, u_dest2])
+    db.commit()
+
+    dados = ComunicacaoCreate(
+        titulo="Alinhamento Métricas",
+        conteudo="Mensagem com múltiplos participantes.",
+        departamento_origem="CONTABIL",
+        destinatarios_ids=[u_dest1.id, u_dest2.id]
+    )
+    com = criar_comunicacao(db, tenant.id, u_criador, dados)
+
+    # Inicialmente: Criador já nasce lido e ciente, destinatários não
+    assert com.total_participantes == 3
+    assert com.total_lidos == 1
+    assert com.total_nao_lidos == 2
+    assert com.total_cientes == 1
+    assert com.total_pendentes_ciencia == 2
+
+    # Destinatário 1 visualiza
+    marcar_como_lido(db, tenant.id, com.id, u_dest1.id)
+    assert com.total_lidos == 2
+    assert com.total_nao_lidos == 1
+    assert com.total_cientes == 1
+    assert com.total_pendentes_ciencia == 2
+
+    # Destinatário 1 confirma ciência
+    registrar_ciencia(db, tenant.id, com.id, u_dest1.id)
+    assert com.total_lidos == 2
+    assert com.total_nao_lidos == 1
+    assert com.total_cientes == 2
+    assert com.total_pendentes_ciencia == 1
+
+    # Destinatário 2 confirma ciência diretamente (marca lido automaticamente)
+    registrar_ciencia(db, tenant.id, com.id, u_dest2.id)
+    assert com.total_lidos == 3
+    assert com.total_nao_lidos == 0
+    assert com.total_cientes == 3
+    assert com.total_pendentes_ciencia == 0
+

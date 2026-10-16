@@ -179,69 +179,134 @@
     <!-- Coluna Direita: Quadro de Ciência & Metadados -->
     <div class="space-y-5">
         
-        <!-- Card: Quadro de Ciência & Rastreabilidade -->
+        <!-- Card: Quadro de Leitura & Ciência com Rastreabilidade Completa -->
         <div class="card-premium p-5">
-            <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3 flex items-center justify-between">
-                <span class="flex items-center gap-2">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-2">
                     <i class="fa-solid fa-clipboard-check text-indigo-500"></i>
-                    <span>Quadro de Ciência</span>
-                </span>
+                    <span>Quadro de Leitura & Ciência</span>
+                </h3>
                 <span class="text-[11px] font-semibold text-slate-400">
-                    {{ comunicacao.participantes|length }} pessoas
+                    {{ comunicacao.total_participantes }} participantes
                 </span>
-            </h3>
+            </div>
 
-            <div class="divide-y divide-slate-100">
+            <!-- Resumo Rápido de Status (Badges) -->
+            <div class="grid grid-cols-2 gap-2 mb-3 p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center text-xs font-bold shrink-0">
+                        <i class="fa-solid fa-eye"></i>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 uppercase font-bold leading-none">Visualização</div>
+                        <div class="text-xs font-extrabold text-slate-700 mt-0.5">
+                            {{ comunicacao.total_lidos }}/{{ comunicacao.total_participantes }}
+                            <span class="text-[10px] font-semibold {% if comunicacao.total_nao_lidos > 0 %}text-amber-600{% else %}text-emerald-600{% endif %}">
+                                ({% if comunicacao.total_nao_lidos > 0 %}{{ comunicacao.total_nao_lidos }} não leu{% else %}100% leu{% endif %})
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold shrink-0">
+                        <i class="fa-solid fa-check-double"></i>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 uppercase font-bold leading-none">Ciência Formal</div>
+                        <div class="text-xs font-extrabold text-slate-700 mt-0.5">
+                            {{ comunicacao.total_cientes }}/{{ comunicacao.total_participantes }}
+                            <span class="text-[10px] font-normal text-slate-500">
+                                ({{ comunicacao.total_pendentes_ciencia }} pend.)
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Abas Rápidas de Filtragem -->
+            <div class="flex items-center gap-1 mb-3 pb-2 border-b border-slate-100 overflow-x-auto text-[11px]">
+                <button type="button" onclick="filtrarQuadro('todos', this)" class="btn-filtro-quadro px-2.5 py-1 rounded-lg font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 transition">
+                    Todos ({{ comunicacao.total_participantes }})
+                </button>
+                <button type="button" onclick="filtrarQuadro('nao_lido', this)" class="btn-filtro-quadro px-2.5 py-1 rounded-lg font-medium text-slate-500 hover:bg-slate-100 border border-transparent transition {% if comunicacao.total_nao_lidos > 0 %}text-amber-700 font-bold{% endif %}">
+                    Não leram ({{ comunicacao.total_nao_lidos }})
+                </button>
+                <button type="button" onclick="filtrarQuadro('sem_ciencia', this)" class="btn-filtro-quadro px-2.5 py-1 rounded-lg font-medium text-slate-500 hover:bg-slate-100 border border-transparent transition">
+                    Sem ciência ({{ comunicacao.total_pendentes_ciencia }})
+                </button>
+                <button type="button" onclick="filtrarQuadro('ciente', this)" class="btn-filtro-quadro px-2.5 py-1 rounded-lg font-medium text-slate-500 hover:bg-slate-100 border border-transparent transition">
+                    Cientes ({{ comunicacao.total_cientes }})
+                </button>
+            </div>
+
+            <div class="divide-y divide-slate-100" id="listaParticipantesQuadro">
                 {% for part in comunicacao.participantes %}
-                <div class="py-2.5 first:pt-0 last:pb-0">
+                {% set status_tipo = 'ciente' if part.ciente else ('nao_lido' if not part.lido else 'sem_ciencia') %}
+                <div class="item-participante-quadro py-3 first:pt-0 last:pb-0" data-tipo="{{ status_tipo }}">
                     <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="font-bold text-xs text-slate-800 flex items-center gap-1.5">
-                                <span>{{ part.usuario.nome }}</span>
-                                {% if part.usuario_id == user.id %}
-                                <span class="text-[9px] bg-slate-100 text-slate-600 font-bold px-1 rounded">Você</span>
-                                {% endif %}
+                        <div class="flex items-start gap-2.5">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs text-white shrink-0 mt-0.5
+                                 {% if part.papel.value == 'CRIADOR' %}bg-indigo-600{% elif part.papel.value == 'DESTINATARIO_PRINCIPAL' %}bg-sky-600{% else %}bg-slate-500{% endif %}">
+                                {{ part.usuario.nome[:1]|upper }}
                             </div>
-                            <div class="text-[10px] text-slate-400">
-                                {% if part.papel.value == 'CRIADOR' %}
-                                Emissor / Autor
-                                {% elif part.papel.value == 'DESTINATARIO_PRINCIPAL' %}
-                                Destinatário Principal
-                                {% else %}
-                                Em Cópia (Ciência)
-                                {% endif %}
+                            <div>
+                                <div class="font-bold text-xs text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                    <span>{{ part.usuario.nome }}</span>
+                                    {% if part.usuario_id == user.id %}
+                                    <span class="text-[9px] bg-slate-100 text-slate-600 font-bold px-1 rounded">Você</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-[10px] text-slate-400 mt-0.5">
+                                    {% if part.papel.value == 'CRIADOR' %}
+                                    Emissor / Autor
+                                    {% elif part.papel.value == 'DESTINATARIO_PRINCIPAL' %}
+                                    Destinatário Principal
+                                    {% else %}
+                                    Em Cópia (Ciência)
+                                    {% endif %}
+                                </div>
                             </div>
                         </div>
 
-                        <!-- Status de Ciência -->
-                        <div class="text-right flex items-start justify-end gap-1.5">
-                            <div>
-                                {% if part.ciente %}
-                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                                    <i class="fa-solid fa-check"></i> Ciente
+                        <!-- Status Duplo: Leitura e Ciência -->
+                        <div class="text-right flex flex-col items-end gap-1">
+                            <div class="flex items-center gap-1">
+                                <!-- Leitura / Abertura -->
+                                {% if part.lido %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200" title="Data da primeira abertura do tópico">
+                                    <i class="fa-solid fa-eye text-sky-500"></i> Lido {{ part.lido_em.strftime('%d/%m %H:%M') if part.lido_em else '' }}
                                 </span>
-                                <div class="text-[9px] text-slate-400 mt-0.5">
-                                    {{ part.ciente_em.strftime('%d/%m %H:%M') if part.ciente_em else '' }}
-                                </div>
                                 {% else %}
-                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                                    <i class="fa-regular fa-clock"></i> Pendente
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200" title="Usuário ainda NÃO abriu este comunicado">
+                                    <i class="fa-regular fa-eye-slash text-amber-500"></i> Não visualizado
                                 </span>
-                                <div class="text-[9px] text-slate-400 mt-0.5">
-                                    {% if part.lido %}Lido em {{ part.lido_em.strftime('%d/%m %H:%M') if part.lido_em else '' }}{% else %}Não visualizado{% endif %}
-                                </div>
+                                {% endif %}
+
+                                <!-- Ação de Remover (se aplicável) -->
+                                {% if pode_gerenciar and part.usuario_id != comunicacao.criado_por_id and part.papel.value != 'CRIADOR' and comunicacao.status.value == 'ABERTO' %}
+                                <button type="button" 
+                                        onclick="removerParticipante('{{ part.usuario_id }}', '{{ part.usuario.nome|escape }}')" 
+                                        title="Remover participante da comunicação" 
+                                        class="text-slate-300 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition" 
+                                        aria-label="Remover participante">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
                                 {% endif %}
                             </div>
 
-                            {% if pode_gerenciar and part.usuario_id != comunicacao.criado_por_id and part.papel.value != 'CRIADOR' and comunicacao.status.value == 'ABERTO' %}
-                            <button type="button" 
-                                    onclick="removerParticipante('{{ part.usuario_id }}', '{{ part.usuario.nome|escape }}')" 
-                                    title="Remover participante da comunicação" 
-                                    class="text-slate-300 hover:text-rose-600 p-1 rounded-md hover:bg-rose-50 transition ml-1" 
-                                    aria-label="Remover participante">
-                                <i class="fa-solid fa-trash-can text-xs"></i>
-                            </button>
-                            {% endif %}
+                            <!-- Ciência Formal -->
+                            <div>
+                                {% if part.ciente %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                    <i class="fa-solid fa-check"></i> Ciente {{ part.ciente_em.strftime('%d/%m %H:%M') if part.ciente_em else '' }}
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                                    <i class="fa-regular fa-clock"></i> Pendente ciência
+                                </span>
+                                {% endif %}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -478,6 +543,28 @@ async function removerParticipante(usuarioId, nomeUsuario) {
         console.error(err);
         showToast('Erro de Conexão', 'Falha ao remover participante.', 'error');
     }
+}
+
+function filtrarQuadro(tipo, btn) {
+    document.querySelectorAll('.btn-filtro-quadro').forEach(b => {
+        b.classList.remove('bg-indigo-50', 'text-indigo-700', 'border-indigo-200', 'font-bold');
+        b.classList.add('text-slate-500', 'border-transparent', 'font-medium');
+    });
+    btn.classList.add('bg-indigo-50', 'text-indigo-700', 'border-indigo-200', 'font-bold');
+    btn.classList.remove('text-slate-500', 'border-transparent', 'font-medium');
+
+    const itens = document.querySelectorAll('.item-participante-quadro');
+    itens.forEach(item => {
+        if (tipo === 'todos') {
+            item.classList.remove('hidden');
+        } else if (tipo === 'nao_lido') {
+            item.classList.toggle('hidden', item.dataset.tipo !== 'nao_lido');
+        } else if (tipo === 'sem_ciencia') {
+            item.classList.toggle('hidden', item.dataset.tipo === 'ciente');
+        } else if (tipo === 'ciente') {
+            item.classList.toggle('hidden', item.dataset.tipo !== 'ciente');
+        }
+    });
 }
 </script>
 
