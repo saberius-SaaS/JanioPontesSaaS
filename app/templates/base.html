@@ -348,10 +348,14 @@
         <span class="ml-2.5 flex-1">Processos Internos</span>
       </a>
 
+      {% set pendencias_iniciais = request.state.comunicacoes_pendentes_count|default(pendencias_count|default(0)) %}
       <a href="/comunicacoes" class="nav-btn flex items-center w-full px-4 py-2.5 rounded-lg text-[13px] font-medium transition-all hover:bg-white/10 no-underline text-slate-200 hover:text-white group">
         <i class="fa-solid fa-envelope-open-text w-5 text-center text-amber-300/80 group-hover:text-amber-300 transition-colors"></i>
         <span class="ml-2.5 flex-1">Comunicação Interna</span>
-        <span id="badge-comunicacoes" class="hidden bg-rose-500 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-sm shadow-black/20" title="Comunicações Pendentes"></span>
+        <span id="badge-comunicacoes-wrapper" class="{% if not pendencias_iniciais or pendencias_iniciais <= 0 %}hidden{% endif %} relative flex items-center justify-center ml-2" title="Comunicações pendentes de leitura ou ciência">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+          <span id="badge-comunicacoes" class="relative inline-flex items-center justify-center bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 min-w-[18px] h-[18px] rounded-full shadow-sm shadow-black/20 animate-pulse">{{ pendencias_iniciais if pendencias_iniciais and pendencias_iniciais > 0 else '' }}</span>
+        </span>
       </a>
 
       <a href="/compliance" class="nav-btn flex items-center w-full px-4 py-2.5 rounded-lg text-[13px] font-medium transition-all hover:bg-white/10 no-underline text-slate-200 hover:text-white group">
@@ -512,14 +516,14 @@
     {% endif %}
 
     <!-- Alerta Global de Comunicação Pendente no Topo -->
-    <div id="alerta-comunicacoes-topo" class="hidden bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white px-5 py-2.5 shadow-md flex items-center justify-between z-20 shrink-0 border-b border-indigo-500/30">
+    <div id="alerta-comunicacoes-topo" class="{% if not pendencias_iniciais or pendencias_iniciais <= 0 or (request.url and request.url.path == '/comunicacoes') %}hidden{% endif %} bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white px-5 py-2.5 shadow-md flex items-center justify-between z-20 shrink-0 border-b border-indigo-500/30">
       <div class="flex items-center gap-3">
         <div class="w-8 h-8 rounded-lg bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300 shrink-0">
           <i class="fa-solid fa-bell text-sm animate-pulse"></i>
         </div>
         <div class="text-xs">
           <span class="font-bold text-white tracking-wide">Comunicação Pendente:</span>
-          <span class="text-indigo-200"> Você possui <strong id="alerta-comunicacoes-qtd" class="text-rose-300 font-extrabold underline decoration-rose-400/50">0</strong> comunicação(ões) interna(s) aguardando sua leitura ou confirmação de ciência.</span>
+          <span class="text-indigo-200"> Você possui <strong id="alerta-comunicacoes-qtd" class="text-rose-300 font-extrabold underline decoration-rose-400/50">{{ pendencias_iniciais if pendencias_iniciais and pendencias_iniciais > 0 else 0 }}</strong> comunicação(ões) interna(s) aguardando sua leitura ou confirmação de ciência.</span>
         </div>
       </div>
       <a href="/comunicacoes?filtro=pendentes" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-all flex items-center gap-1.5 no-underline border border-indigo-400/40">
@@ -982,6 +986,7 @@
           const bProtocolos = document.getElementById('badge-protocolos');
           const bEquipe = document.getElementById('badge-equipe');
           const bComunicacoes = document.getElementById('badge-comunicacoes');
+          const bComunicacoesWrapper = document.getElementById('badge-comunicacoes-wrapper');
           const alertaTopo = document.getElementById('alerta-comunicacoes-topo');
           const alertaQtd = document.getElementById('alerta-comunicacoes-qtd');
 
@@ -989,9 +994,13 @@
           if(bSolicitacoes) { bSolicitacoes.textContent = data.solicitacoes; data.solicitacoes > 0 ? bSolicitacoes.classList.remove('hidden') : bSolicitacoes.classList.add('hidden'); }
           if(bProtocolos) { bProtocolos.textContent = data.protocolos; data.protocolos > 0 ? bProtocolos.classList.remove('hidden') : bProtocolos.classList.add('hidden'); }
           if(bEquipe) { bEquipe.textContent = data.equipe; data.equipe > 0 ? bEquipe.classList.remove('hidden') : bEquipe.classList.add('hidden'); }
-          if(bComunicacoes) { bComunicacoes.textContent = data.comunicacoes; data.comunicacoes > 0 ? bComunicacoes.classList.remove('hidden') : bComunicacoes.classList.add('hidden'); }
+          if(bComunicacoes) {
+            bComunicacoes.textContent = data.comunicacoes;
+            const targetEl = bComunicacoesWrapper || bComunicacoes;
+            data.comunicacoes > 0 ? targetEl.classList.remove('hidden') : targetEl.classList.add('hidden');
+          }
           if(alertaTopo && alertaQtd) {
-            if (data.comunicacoes > 0) {
+            if (data.comunicacoes > 0 && window.location.pathname !== '/comunicacoes') {
               alertaQtd.textContent = data.comunicacoes;
               alertaTopo.classList.remove('hidden');
             } else {

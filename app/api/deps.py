@@ -120,6 +120,14 @@ def require_login(request: Request, db: Session = Depends(get_db)) -> models.Usu
         )
     if not user.ativo:
         raise HTTPException(status_code=400, detail="Usuário inativo")
+
+    # Injeta a contagem de pendências de comunicação no request.state para renderização SSR imediata
+    try:
+        from app.services.comunicacao_service import contar_pendencias_usuario
+        request.state.comunicacoes_pendentes_count = contar_pendencias_usuario(db, user.tenant_id, user.id)
+    except Exception:
+        request.state.comunicacoes_pendentes_count = 0
+
     return user
 
 

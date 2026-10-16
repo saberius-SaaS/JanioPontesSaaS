@@ -231,3 +231,26 @@ def test_conclusao_e_reabertura_thread(db):
     # Criador pode reabrir
     com_reaberto = alterar_status_comunicacao(db, tenant.id, com.id, StatusComunicacao.ABERTO, u_autor)
     assert com_reaberto.status == StatusComunicacao.ABERTO
+
+
+def test_require_login_injeta_pendencias_comunicacao_ssr(db, monkeypatch):
+    """Testa que require_login injeta no request.state a quantidade de comunicações pendentes para SSR."""
+    from unittest.mock import MagicMock
+    from app.api.deps import require_login
+
+    tenant = models.Tenant(razao_social="Escritório Teste SSR")
+    db.add(tenant)
+    db.flush()
+    user = models.Usuario(tenant_id=tenant.id, email="ssr@teste.com", nome="Usuário SSR", nivel="USER", ativo=True)
+    db.add(user)
+    db.commit()
+
+    request = MagicMock()
+    request.state = MagicMock()
+
+    monkeypatch.setattr("app.api.deps.get_user_from_cookie", lambda req, _db: user)
+
+    res = require_login(request, db)
+    assert res.id == user.id
+    assert request.state.comunicacoes_pendentes_count == 0
+
