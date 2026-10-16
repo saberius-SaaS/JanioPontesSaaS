@@ -30,6 +30,21 @@ def _format_timestamp_br(val) -> str:
         return ""
 
 
+def _normalizar_texto_comparacao(texto: Optional[str]) -> str:
+    """
+    Remove prefixos de sincronização de data/hora (ex: '🕒 [Enviada pelo cliente em 16/10 09:30]:\\n')
+    e espaços/quebras extras para comparar com precisão se a mensagem do cliente já foi entregue.
+    """
+    if not texto:
+        return ""
+    txt = texto.strip().lower()
+    if "]:\n" in txt and ("🕒" in txt or "enviada pelo cliente" in txt):
+        txt = txt.split("]:\n", 1)[-1].strip()
+    elif "]:" in txt and ("🕒" in txt or "enviada pelo cliente" in txt):
+        txt = txt.split("]:", 1)[-1].strip()
+    return " ".join(txt.split())
+
+
 class ConversationDiagnosticService:
     """
     Serviço de Diagnóstico Técnico e Recuperação Ativa de Conversas.
@@ -358,11 +373,15 @@ class ConversationDiagnosticService:
             sector_msgs_res = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
             sector_msgs: List[dict] = sector_msgs_res if isinstance(sector_msgs_res, list) else (sector_msgs_res.get("payload", []) if isinstance(sector_msgs_res, dict) else [])
             
-            sector_incoming_texts = {
-                (m.get("content") or "").strip().lower()
-                for m in sector_msgs
-                if m.get("message_type") in (0, "incoming") and not m.get("private")
-            }
+            sector_incoming_texts = set()
+            for m in sector_msgs:
+                if m.get("message_type") in (0, "incoming") and not m.get("private"):
+                    raw = (m.get("content") or "").strip().lower()
+                    if raw:
+                        sector_incoming_texts.add(raw)
+                        clean = _normalizar_texto_comparacao(raw)
+                        if clean:
+                            sector_incoming_texts.add(clean)
 
             # Mensagens da Conta 1
             main_acc = settings.CHATWOOT_ACCOUNT_ID
@@ -376,9 +395,15 @@ class ConversationDiagnosticService:
             missing_messages = []
             for m in main_msgs:
                 if m.get("message_type") in (0, "incoming") and not m.get("private"):
-                    c_text = (m.get("content") or "").strip().lower()
-                    if c_text and c_text not in sector_incoming_texts:
-                        if c_text not in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria"):
+                    raw = (m.get("content") or "").strip().lower()
+                    clean = _normalizar_texto_comparacao(raw)
+                    ja_existe = (
+                        clean in sector_incoming_texts or
+                        raw in sector_incoming_texts or
+                        any(clean in s for s in sector_incoming_texts if clean and len(clean) >= 4)
+                    )
+                    if not ja_existe:
+                        if clean not in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria"):
                             missing_messages.append({
                                 "id": m.get("id"),
                                 "content": m.get("content") or "",
@@ -458,13 +483,7 @@ class ConversationDiagnosticService:
                     )
                     injected_count += 1
         else:
-            await chatwoot_service.inject_incoming_whatsapp_message(
-                inbox_phone_number=dept_inbox_phone,
-                customer_phone=phone,
-                customer_name=client_name,
-                content="Atendimento sincronizado pelo suporte"
-            )
-            injected_count = 1
+            logger.info(f"[SINCRONIZACAO DIRETA] Nenhuma mensagem pendente para injetar na Conversa #{conversation_id} (Conta {account_id}).")
 
         # 3. Garantir conversa aberta e atribuída
         user_email = user.email if user else None
