@@ -903,18 +903,22 @@
   </div>
 
   <script>
-      // Sistema Custom Confirm
+      // Sistema Custom Confirm & Alert (Substitui diálogos nativos do navegador)
       function showConfirm(message, title = "Atenção") {
           return new Promise((resolve) => {
               const modal = document.getElementById('custom-confirm-modal');
               const overlay = document.getElementById('confirm-overlay');
               const box = document.getElementById('confirm-box');
+              const btnCancel = document.getElementById('confirm-btn-cancel');
+              const btnOk = document.getElementById('confirm-btn-ok');
               
               document.getElementById('confirm-title').textContent = title;
               document.getElementById('confirm-message').textContent = message;
               
+              btnCancel.classList.remove('hidden');
+              btnOk.textContent = 'Confirmar';
+              
               modal.classList.remove('hidden');
-              // trigger animation
               requestAnimationFrame(() => {
                   overlay.classList.remove('opacity-0');
                   box.classList.remove('scale-95', 'opacity-0');
@@ -927,18 +931,56 @@
                       modal.classList.add('hidden');
                   }, 200);
                   
-                  document.getElementById('confirm-btn-ok').onclick = null;
-                  document.getElementById('confirm-btn-cancel').onclick = null;
+                  btnOk.onclick = null;
+                  btnCancel.onclick = null;
               };
 
-              document.getElementById('confirm-btn-ok').onclick = () => {
+              btnOk.onclick = () => {
                   cleanup();
                   resolve(true);
               };
               
-              document.getElementById('confirm-btn-cancel').onclick = () => {
+              btnCancel.onclick = () => {
                   cleanup();
                   resolve(false);
+              };
+          });
+      }
+
+      function showAlert(message, title = "Aviso") {
+          return new Promise((resolve) => {
+              const modal = document.getElementById('custom-confirm-modal');
+              const overlay = document.getElementById('confirm-overlay');
+              const box = document.getElementById('confirm-box');
+              const btnCancel = document.getElementById('confirm-btn-cancel');
+              const btnOk = document.getElementById('confirm-btn-ok');
+              
+              document.getElementById('confirm-title').textContent = title;
+              document.getElementById('confirm-message').textContent = message;
+              
+              btnCancel.classList.add('hidden');
+              btnOk.textContent = 'OK';
+              
+              modal.classList.remove('hidden');
+              requestAnimationFrame(() => {
+                  overlay.classList.remove('opacity-0');
+                  box.classList.remove('scale-95', 'opacity-0');
+              });
+
+              const cleanup = () => {
+                  overlay.classList.add('opacity-0');
+                  box.classList.add('scale-95', 'opacity-0');
+                  setTimeout(() => {
+                      modal.classList.add('hidden');
+                      btnCancel.classList.remove('hidden');
+                      btnOk.textContent = 'Confirmar';
+                  }, 200);
+                  btnOk.onclick = null;
+              };
+
+              btnOk.onclick = () => {
+                  cleanup();
+                  resolve(true);
               };
           });
       }
@@ -951,6 +993,11 @@
               if (result) e.detail.issueRequest(true); 
           });
       });
+
+      // Salvaguarda: Redireciona qualquer chamada acidental a window.alert para o sistema de Toast
+      window.alert = function(msg) {
+          showToast('Aviso', msg, 'info');
+      };
   </script>
 
   {% block modals %}{% endblock %}

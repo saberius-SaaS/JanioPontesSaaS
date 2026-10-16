@@ -347,7 +347,8 @@ function mostrarNomesArquivos(input) {
 }
 
 async function confirmarCiencia() {
-    if (!confirm('Deseja registrar formalmente que está ciente de todo o conteúdo desta comunicação?')) return;
+    const confirmado = await showConfirm('Deseja registrar formalmente que está ciente de todo o conteúdo desta comunicação?', 'Confirmar Ciência Formal');
+    if (!confirmado) return;
 
     try {
         const resp = await fetch('/comunicacoes/{{ comunicacao.id }}/ciente', {
@@ -355,19 +356,21 @@ async function confirmarCiencia() {
         });
         const res = await resp.json();
         if (resp.ok && res.success) {
-            window.location.reload();
+            showToast('Sucesso', 'Ciência confirmada e carimbada com sucesso!', 'success');
+            setTimeout(() => window.location.reload(), 400);
         } else {
-            alert(res.detail || res.message || 'Erro ao registrar ciência.');
+            showToast('Erro', res.detail || res.message || 'Erro ao registrar ciência.', 'error');
         }
     } catch (err) {
         console.error(err);
-        alert('Erro ao confirmar ciência.');
+        showToast('Erro de Conexão', 'Falha ao confirmar ciência.', 'error');
     }
 }
 
 async function alterarStatus(novoStatus) {
     const acao = novoStatus === 'CONCLUIDO' ? 'concluir' : 'reabrir';
-    if (!confirm(`Deseja realmente ${acao} este tópico de comunicação?`)) return;
+    const confirmado = await showConfirm(`Deseja realmente ${acao} este tópico de comunicação?`, novoStatus === 'CONCLUIDO' ? 'Concluir Tópico' : 'Reabrir Tópico');
+    if (!confirmado) return;
 
     const fd = new FormData();
     fd.append('novo_status', novoStatus);
@@ -379,13 +382,14 @@ async function alterarStatus(novoStatus) {
         });
         const res = await resp.json();
         if (resp.ok && res.success) {
-            window.location.reload();
+            showToast('Status Atualizado', `Tópico ${acao === 'concluir' ? 'concluído' : 'reaberto'} com sucesso!`, 'success');
+            setTimeout(() => window.location.reload(), 400);
         } else {
-            alert(res.detail || res.message || 'Erro ao alterar status.');
+            showToast('Erro', res.detail || res.message || 'Erro ao alterar status.', 'error');
         }
     } catch (err) {
         console.error(err);
-        alert('Erro de conexão ao alterar status.');
+        showToast('Erro de Conexão', 'Falha ao alterar status.', 'error');
     }
 }
 
@@ -405,15 +409,16 @@ async function enviarResposta(e) {
         });
         const res = await resp.json();
         if (resp.ok && res.success) {
-            window.location.reload();
+            showToast('Sucesso', 'Resposta enviada com sucesso!', 'success');
+            setTimeout(() => window.location.reload(), 400);
         } else {
-            alert(res.detail || res.message || 'Erro ao enviar resposta.');
+            showToast('Erro', res.detail || res.message || 'Erro ao enviar resposta.', 'error');
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Resposta';
         }
     } catch (err) {
         console.error(err);
-        alert('Erro de conexão ao enviar resposta.');
+        showToast('Erro de Conexão', 'Falha ao enviar resposta.', 'error');
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar Resposta';
     }
@@ -439,20 +444,20 @@ async function enviarAddParticipante(e) {
         });
         const res = await resp.json();
         if (resp.ok && res.success) {
-            window.location.reload();
+            showToast('Sucesso', 'Participante adicionado à conversa com sucesso!', 'success');
+            setTimeout(() => window.location.reload(), 400);
         } else {
-            alert(res.detail || res.message || 'Erro ao adicionar participante.');
+            showToast('Erro', res.detail || res.message || 'Erro ao adicionar participante.', 'error');
         }
     } catch (err) {
         console.error(err);
-        alert('Erro ao adicionar participante.');
+        showToast('Erro de Conexão', 'Falha ao adicionar participante.', 'error');
     }
 }
 
 async function removerParticipante(usuarioId, nomeUsuario) {
-    if (!confirm(`Deseja realmente remover ${nomeUsuario} desta comunicação? O usuário deixará de ter acesso à thread.`)) {
-        return;
-    }
+    const confirmado = await showConfirm(`Deseja realmente remover ${nomeUsuario} desta comunicação? O usuário deixará de ter acesso à thread.`, 'Remover Participante');
+    if (!confirmado) return;
 
     const fd = new FormData();
     fd.append('usuario_id', usuarioId);
@@ -464,13 +469,14 @@ async function removerParticipante(usuarioId, nomeUsuario) {
         });
         const res = await resp.json();
         if (resp.ok && res.success) {
-            window.location.reload();
+            showToast('Sucesso', 'Participante removido com sucesso!', 'success');
+            setTimeout(() => window.location.reload(), 400);
         } else {
-            alert(res.detail || res.message || 'Erro ao remover participante.');
+            showToast('Erro', res.detail || res.message || 'Erro ao remover participante.', 'error');
         }
     } catch (err) {
         console.error(err);
-        alert('Erro de conexão ao remover participante.');
+        showToast('Erro de Conexão', 'Falha ao remover participante.', 'error');
     }
 }
 </script>

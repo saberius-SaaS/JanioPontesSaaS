@@ -28,4 +28,12 @@
    - Cada teste novo ou modificado DEVE ser auditado rodando `pytest --durations=10`.
    - Nenhum teste individual pode demorar mais que **0.50s (500ms)**. Se a execução exceder esse limite, a causa (chamada síncrona não mockada ou I/O pesado de rede) DEVE ser tratada e corrigida imediatamente.
 
+## 🎨 Interface e Padrões de UI (Zero Diálogos Nativos - P0)
+
+1. **PROIBIÇÃO TOTAL DE ALERT(), CONFIRM() E PROMPT() NATIVOS DO NAVEGADOR**:
+   - É terminantemente proibido o uso de `window.alert()`, `window.confirm()` ou `window.prompt()` nativos do navegador em qualquer template ou script do sistema.
+   - **Diálogos de Confirmação**: Usar obrigatoriamente `await showConfirm(mensagem, titulo)` (modal customizado assíncrono padrão do SaaS definido em `base.html`).
+   - **Avisos, Notificações e Erros**: Usar obrigatoriamente `showToast(titulo, mensagem, tipo)` (tipos: 'success', 'error', 'warning', 'info') ou `await showAlert(mensagem, titulo)`.
+
+
 

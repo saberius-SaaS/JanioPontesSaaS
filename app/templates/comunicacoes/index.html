@@ -406,7 +406,7 @@ async function enviarNovaComunicacao(e) {
     // Validar se selecionou pelo menos um destinatário
     const dests = form.querySelectorAll('input[name="destinatarios_ids"]:checked');
     if (dests.length === 0) {
-        alert('Por favor, selecione ao menos um destinatário principal.');
+        showToast('Atenção', 'Por favor, selecione ao menos um destinatário principal.', 'warning');
         return;
     }
 
@@ -423,15 +423,18 @@ async function enviarNovaComunicacao(e) {
         const res = await resp.json();
 
         if (resp.ok && res.success) {
-            window.location.href = `/comunicacoes/${res.id}`;
+            showToast('Sucesso', 'Comunicação criada com sucesso!', 'success');
+            setTimeout(() => {
+                window.location.href = `/comunicacoes/${res.id}`;
+            }, 300);
         } else {
-            alert(res.detail || res.message || 'Erro ao criar comunicação.');
+            showToast('Erro', res.detail || res.message || 'Erro ao criar comunicação.', 'error');
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Iniciar Comunicação';
         }
     } catch (err) {
         console.error(err);
-        alert('Erro de conexão ao salvar comunicação.');
+        showToast('Erro de Conexão', 'Falha ao salvar comunicação.', 'error');
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Iniciar Comunicação';
     }
