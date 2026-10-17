@@ -7,7 +7,8 @@
 {% block content %}
 
 <!-- Barra Superior de Filtros Rápidos (Pílulas) e Ações -->
-<div class="card-premium p-5 mb-6">
+<!-- Barra Superior de Filtros Rápidos (Pílulas) e Ações -->
+<div class="card-premium p-4 sm:p-5 mb-6">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         
         <!-- Pílulas de Navegação Rápida -->
@@ -41,7 +42,7 @@
         </div>
 
         <!-- Botão Nova Comunicação -->
-        <button onclick="abrirModalNovaComunicacao()" class="bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-semibold px-4 py-2 rounded-xl text-sm shadow-md transition-all flex items-center justify-center gap-2">
+        <button onclick="abrirModalNovaComunicacao()" class="w-full sm:w-auto bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow-md transition-all flex items-center justify-center gap-2">
             <i class="fa-solid fa-plus"></i>
             <span>Nova Comunicação</span>
         </button>
@@ -52,14 +53,14 @@
         <input type="hidden" name="filtro" value="{{ filtro }}">
 
         <!-- Busca por texto -->
-        <div class="relative flex-1 min-w-[220px]">
+        <div class="relative w-full sm:flex-1 sm:min-w-[200px]">
             <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-400 text-sm"></i>
             <input type="text" name="busca" value="{{ busca }}" placeholder="Buscar por código, assunto..." 
                    class="w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 text-slate-800 placeholder-slate-400 outline-none">
         </div>
 
         <!-- Filtro Departamento -->
-        <select name="departamento_filter" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 outline-none">
+        <select name="departamento_filter" onchange="this.form.submit()" class="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 outline-none">
             <option value="">Todos Departamentos</option>
             {% for d in departamentos %}
             <option value="{{ d }}" {% if departamento_filter == d %}selected{% endif %}>{{ d }}</option>
@@ -67,7 +68,7 @@
         </select>
 
         <!-- Filtro Cliente -->
-        <select name="cliente_id" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 max-w-[200px] truncate outline-none">
+        <select name="cliente_id" onchange="this.form.submit()" class="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 max-w-full sm:max-w-[200px] truncate outline-none">
             <option value="">Todos os Clientes</option>
             {% for c in clientes %}
             <option value="{{ c.id }}" {% if cliente_id == c.id|string %}selected{% endif %}>{{ c.cliente }}</option>
@@ -75,27 +76,151 @@
         </select>
 
         <!-- Filtro Status -->
-        <select name="status_filter" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 outline-none">
+        <select name="status_filter" onchange="this.form.submit()" class="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 outline-none">
             <option value="">Status: Todos</option>
             <option value="ABERTO" {% if status_filter == 'ABERTO' %}selected{% endif %}>Ativos / Abertos</option>
             <option value="CONCLUIDO" {% if status_filter == 'CONCLUIDO' %}selected{% endif %}>Concluídos</option>
         </select>
 
-        <button type="submit" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-slate-700 transition">
+        <button type="submit" class="w-full sm:w-auto bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-slate-700 transition">
             Filtrar
         </button>
 
         {% if busca or departamento_filter or cliente_id or status_filter %}
-        <a href="/comunicacoes?filtro={{ filtro }}" class="text-xs text-slate-500 hover:text-indigo-600 underline">
-            Limpar
+        <a href="/comunicacoes?filtro={{ filtro }}" class="w-full sm:w-auto text-center text-xs text-slate-500 hover:text-indigo-600 underline">
+            Limpar Filtros
         </a>
         {% endif %}
     </form>
 </div>
 
-<!-- Listagem de Comunicações em Formato Tabela / Threads Modernas -->
+<!-- Listagem de Comunicações: Cards para Mobile + Tabela para Telas Maiores -->
 <div class="card-premium overflow-hidden">
-    <div class="overflow-x-auto">
+    
+    {% if not comunicacoes %}
+    <div class="p-8 sm:p-12 text-center text-slate-400">
+        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-300 mb-3 text-2xl">
+            <i class="fa-solid fa-comments"></i>
+        </div>
+        <p class="font-bold text-slate-600 text-base">Nenhuma comunicação encontrada.</p>
+        <p class="text-xs text-slate-400 mt-1">Crie um novo tópico ou altere os filtros aplicados.</p>
+    </div>
+    {% else %}
+
+    <!-- ==================== VISUALIZAÇÃO EM CARDS (MOBILE: < 1024px) ==================== -->
+    <div class="block lg:hidden divide-y divide-slate-100">
+        {% for c in comunicacoes %}
+        {% set meu_part = none %}
+        {% for p in c.participantes %}
+            {% if p.usuario_id == user.id %}
+                {% set meu_part = p %}
+            {% endif %}
+        {% endfor %}
+        <div class="p-4 transition hover:bg-slate-50/80 {% if meu_part and not meu_part.lido %}bg-indigo-50/30{% endif %}">
+            <!-- Topo do Card: Código, Prioridade e Status -->
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold font-mono text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200/60">
+                        {{ c.codigo }}
+                    </span>
+                    {% if c.prioridade.value == 'URGENTE' %}
+                    <span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Urgente
+                    </span>
+                    {% elif c.prioridade.value == 'ALERTA' %}
+                    <span class="bg-rose-100 text-rose-800 text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1">
+                        <i class="fa-solid fa-fire"></i> Alerta
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% if c.status.value == 'ABERTO' %}
+                <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+                    Ativa
+                </span>
+                {% elif c.status.value == 'CONCLUIDO' %}
+                <span class="bg-slate-100 text-slate-600 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
+                    Concluída
+                </span>
+                {% else %}
+                <span class="bg-amber-100 text-amber-800 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
+                    {{ c.status.value }}
+                </span>
+                {% endif %}
+            </div>
+
+            <!-- Título / Assunto -->
+            <a href="/comunicacoes/{{ c.id }}" class="block font-bold text-slate-800 hover:text-indigo-600 transition text-sm mb-1.5 no-underline">
+                <div class="flex items-start justify-between gap-2">
+                    <span class="leading-snug">{{ c.titulo }}</span>
+                    {% if c.mensagens|length > 1 %}
+                    <span class="bg-slate-100 text-slate-600 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1">
+                        <i class="fa-regular fa-comment-dots text-[9px]"></i> {{ c.mensagens|length }}
+                    </span>
+                    {% endif %}
+                </div>
+            </a>
+
+            <!-- Informações Complementares: Origem, Cliente e Autor -->
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mb-2.5">
+                <span class="bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-semibold px-1.5 py-0.5 rounded">
+                    {{ c.departamento_origem }}
+                </span>
+                {% if c.cliente %}
+                <span class="flex items-center gap-1 text-[11px] font-medium text-slate-700 truncate max-w-[200px]" title="{{ c.cliente.cliente }}">
+                    <i class="fa-solid fa-building text-slate-400 text-[10px]"></i> {{ c.cliente.cliente }}
+                </span>
+                {% endif %}
+                <span class="text-[11px] text-slate-400">Por: <strong class="text-slate-600">{{ c.criado_por.nome }}</strong></span>
+            </div>
+
+            <!-- Badges de Participação e Ciência -->
+            <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border {% if c.total_nao_lidos > 0 %}bg-amber-50 text-amber-800 border-amber-200{% else %}bg-sky-50 text-sky-700 border-sky-200{% endif %}">
+                    <i class="fa-solid fa-eye text-[9px]"></i> {{ c.total_lidos }}/{{ c.total_participantes }} leram
+                </span>
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border {% if c.total_cientes == c.total_participantes %}bg-emerald-50 text-emerald-700 border-emerald-200{% else %}bg-slate-100 text-slate-600 border-slate-200{% endif %}">
+                    <i class="fa-solid fa-check-double text-[9px]"></i> {{ c.total_cientes }}/{{ c.total_participantes }} cientes
+                </span>
+
+                {% if meu_part %}
+                    {% if meu_part.papel.value == 'CRIADOR' %}
+                    <span class="text-[10px] text-indigo-600 font-bold ml-auto flex items-center gap-1">
+                        <i class="fa-solid fa-user-pen text-[9px]"></i> Você é o autor
+                    </span>
+                    {% elif not meu_part.lido %}
+                    <span class="text-[10px] text-amber-600 font-extrabold ml-auto flex items-center gap-1 animate-pulse">
+                        <i class="fa-solid fa-bell text-[9px]"></i> Não lido
+                    </span>
+                    {% elif not meu_part.ciente %}
+                    <span class="text-[10px] text-rose-600 font-extrabold ml-auto flex items-center gap-1">
+                        <i class="fa-solid fa-circle-exclamation text-[9px]"></i> Pendente ciência
+                    </span>
+                    {% else %}
+                    <span class="text-[10px] text-emerald-600 font-semibold ml-auto flex items-center gap-1">
+                        <i class="fa-solid fa-circle-check text-[9px]"></i> Ciente
+                    </span>
+                    {% endif %}
+                {% endif %}
+            </div>
+
+            <!-- Rodapé do Card Mobile: Data e Ação -->
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                <span class="text-slate-400 text-[11px]">
+                    <i class="fa-regular fa-clock text-[10px] mr-0.5"></i>
+                    {{ c.atualizado_em.strftime('%d/%m/%Y %H:%M') if c.atualizado_em else c.criado_em.strftime('%d/%m/%Y %H:%M') }}
+                </span>
+                <a href="/comunicacoes/{{ c.id }}" class="inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold px-3 py-1.5 rounded-lg transition no-underline">
+                    <span>Acessar Tópico</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- ==================== VISUALIZAÇÃO EM TABELA (DESKTOP: >= 1024px) ==================== -->
+    <div class="hidden lg:block overflow-x-auto">
         <table class="w-full text-left text-sm text-slate-700">
             <thead class="bg-slate-50/80 border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold tracking-wider">
                 <tr>
@@ -110,18 +235,6 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                {% if not comunicacoes %}
-                <tr>
-                    <td colspan="8" class="p-12 text-center text-slate-400">
-                        <div class="w-16 h-16 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-300 mb-3 text-2xl">
-                            <i class="fa-solid fa-comments"></i>
-                        </div>
-                        <p class="font-bold text-slate-600 text-base">Nenhuma comunicação encontrada.</p>
-                        <p class="text-xs text-slate-400 mt-1">Crie um novo tópico ou altere os filtros aplicados.</p>
-                    </td>
-                </tr>
-                {% endif %}
-
                 {% for c in comunicacoes %}
                 {% set meu_part = none %}
                 {% for p in c.participantes %}
@@ -271,6 +384,7 @@
             </tbody>
         </table>
     </div>
+    {% endif %}
 </div>
 
 <!-- ==================== MODAL NOVA COMUNICAÇÃO ==================== -->
@@ -278,27 +392,27 @@
     <!-- Backdrop -->
     <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" onclick="fecharModalNovaComunicacao()"></div>
 
-    <div class="flex min-h-full items-center justify-center p-4">
-        <div class="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all my-8">
+    <div class="flex min-h-full items-center justify-center p-3 sm:p-4">
+        <div class="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all my-auto sm:my-8 max-h-[92vh] flex flex-col">
             
             <!-- Header Modal -->
-            <div class="bg-gradient-to-r from-indigo-900 to-slate-900 px-6 py-4 flex items-center justify-between text-white">
+            <div class="bg-gradient-to-r from-indigo-900 to-slate-900 px-5 sm:px-6 py-4 flex items-center justify-between text-white shrink-0">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-300">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-300 shrink-0">
                         <i class="fa-solid fa-envelope-open-text text-sm"></i>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold tracking-tight">Nova Comunicação Interna</h3>
-                        <p class="text-xs text-indigo-200">Abra um tópico de alinhamento com rastreabilidade</p>
+                        <h3 class="text-sm sm:text-base font-bold tracking-tight">Nova Comunicação Interna</h3>
+                        <p class="text-[11px] sm:text-xs text-indigo-200">Abra um tópico de alinhamento com rastreabilidade</p>
                     </div>
                 </div>
-                <button type="button" onclick="fecharModalNovaComunicacao()" class="text-slate-400 hover:text-white transition">
+                <button type="button" onclick="fecharModalNovaComunicacao()" class="text-slate-400 hover:text-white transition p-1">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
 
             <!-- Form -->
-            <form id="formNovaComunicacao" onsubmit="enviarNovaComunicacao(event)" class="p-6 space-y-4">
+            <form id="formNovaComunicacao" onsubmit="enviarNovaComunicacao(event)" class="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
                 
                 <!-- Título -->
                 <div>
@@ -392,11 +506,11 @@
                 </div>
 
                 <!-- Botões de Ação -->
-                <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                    <button type="button" onclick="fecharModalNovaComunicacao()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 transition">
+                <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-3 border-t border-slate-100 shrink-0">
+                    <button type="button" onclick="fecharModalNovaComunicacao()" class="w-full sm:w-auto px-4 py-2.5 text-xs font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition text-center">
                         Cancelar
                     </button>
-                    <button type="submit" id="btnSalvarComunicacao" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2 rounded-xl text-xs shadow-md transition flex items-center gap-2">
+                    <button type="submit" id="btnSalvarComunicacao" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
                         <i class="fa-solid fa-paper-plane"></i>
                         <span>Iniciar Comunicação</span>
                     </button>

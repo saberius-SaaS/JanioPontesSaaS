@@ -157,13 +157,29 @@ async def obter_dados_cliente(
             "atualizado_em": dossie.atualizado_em.strftime("%d/%m/%Y %H:%M") if dossie.atualizado_em else "-"
         }
 
+    regime_cliente = cliente.regime
+    regime_normalizado = "SIMPLES NACIONAL"
+    if regime_cliente:
+        r_up = regime_cliente.strip().upper()
+        if "SIMPLES" in r_up:
+            regime_normalizado = "SIMPLES NACIONAL"
+        elif "REAL" in r_up:
+            regime_normalizado = "LUCRO REAL"
+        elif "PRESUMIDO" in r_up:
+            regime_normalizado = "LUCRO PRESUMIDO"
+        elif "MEI" in r_up:
+            regime_normalizado = "MEI"
+        else:
+            regime_normalizado = regime_cliente.strip()
+
     return {
         "cliente": {
             "id": str(cliente.id),
             "razao_social": cliente.cliente,
             "nome_fantasia": cliente.nome_fantasia or cliente.cliente,
-            "cnpj": cliente.cnpj,
-            "regime": cliente.regime or "LUCRO PRESUMIDO",
+            "cnpj": cliente.cnpj or "",
+            "regime": regime_normalizado,
+            "regime_cadastral": cliente.regime or "",
             "setor_sugerido": setor_sugerido
         },
         "dossie": dossie_data,
