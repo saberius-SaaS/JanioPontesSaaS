@@ -30,6 +30,11 @@ from app.models.comunicacao_interna import (
     StatusComunicacao,
     PapelParticipante
 )
+from app.models.reforma_tributaria import (
+    ParametrosReforma,
+    ClienteDossieReforma,
+    SimulacaoReforma
+)
 
 __all__ = [
     "Base",
@@ -75,7 +80,10 @@ __all__ = [
     "ComunicacaoMensagem",
     "PrioridadeComunicacao",
     "StatusComunicacao",
-    "PapelParticipante"
+    "PapelParticipante",
+    "ParametrosReforma",
+    "ClienteDossieReforma",
+    "SimulacaoReforma"
 ]
 
 

@@ -1,0 +1,1116 @@
+{% extends "base.html" %}
+
+{% block title %}Reforma Tributária (EC 132/2023) - Janio Pontes SaaS{% endblock %}
+
+{% block page_title %}Reforma Tributária (IBS / CBS / IS){% endblock %}
+
+{% block hero_title %}Diagnóstico e Análise da Reforma Tributária{% endblock %}
+{% block hero_subtitle %}Simulador determinístico, enquadramento setorial e planejamento estratégico da transição 2026-2033.{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- ==================== HEADER COM STATUS NORMATIVO ==================== -->
+  <div class="card-premium p-6 relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 border border-slate-700/60 shadow-xl rounded-2xl">
+    <div class="absolute -right-10 -bottom-10 opacity-10 pointer-events-none">
+      <i class="fa-solid fa-scale-balanced text-9xl text-amber-300"></i>
+    </div>
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
+      <div>
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center border border-amber-400/30 shadow-inner">
+            <i class="fa-solid fa-scale-balanced text-lg"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-white tracking-tight">Análise de Impacto da Reforma Tributária (EC 132/2023)</h2>
+            <p class="text-xs text-slate-300 mt-0.5">Motor de apuração técnica contábil com auditoria transparente e memória de cálculo passo a passo.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Badge de Parâmetros Normativos & Sincronização -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="bg-slate-800/80 border border-slate-600/70 rounded-xl px-3 py-1.5 text-xs text-slate-200 flex items-center gap-2 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="font-semibold text-slate-300">Base Normativa:</span>
+          <span class="text-amber-300 font-mono font-bold" id="badge-versao-norma">{{ parametros.versao if parametros else 'EC 132/2023' }}</span>
+          <span class="text-slate-400">|</span>
+          <span class="text-sky-300 font-mono" title="IVA Padrão Estimado">IVA: <strong id="badge-iva-padrao">{{ parametros.aliquota_iva_padrao if parametros else 26.5 }}%</strong></span>
+        </div>
+
+        <button type="button" 
+                onclick="sincronizarNormasOficiais()" 
+                id="btn-sync-normas"
+                class="px-3 py-1.5 rounded-xl bg-indigo-600/40 hover:bg-indigo-600/70 border border-indigo-400/40 text-xs font-semibold text-indigo-200 hover:text-white transition-all flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-cloud-arrow-down"></i>
+          <span>Sincronizar Normas</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ETAPA 1: SELEÇÃO DA EMPRESA (CARTEIRA ATIVA) ==================== -->
+  <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
+    <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
+      <div class="flex items-center gap-2">
+        <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 flex items-center justify-center text-xs font-bold">1</span>
+        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Identificação do Cliente (Carteira Ativa)</h3>
+      </div>
+      <span class="text-[11px] text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
+        <i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Seleção direta — Zero digitação de CNPJ
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="md:col-span-2">
+        <label for="select-cliente" class="block text-xs font-semibold text-slate-300 mb-1.5">
+          Selecione a Empresa / Cliente <span class="text-rose-400">*</span>
+        </label>
+        <div class="relative">
+          <i class="fa-solid fa-building absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+          <select id="select-cliente" 
+                  onchange="aoSelecionarCliente(this.value)" 
+                  class="w-full bg-slate-800/90 border border-slate-600 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 transition-colors shadow-inner">
+            <option value="">-- Selecione uma empresa da carteira --</option>
+            {% for c in clientes %}
+            <option value="{{ c.id }}" data-cnpj="{{ c.cnpj_cpf }}" data-regime="{{ c.regime_tributario or '' }}" data-cnae="{{ c.cnae or '' }}">
+              {{ c.cliente }} ({{ c.cnpj_cpf }}) {% if c.regime_tributario %}- [{{ c.regime_tributario }}]{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Status do Dossiê Técnico</label>
+        <div id="box-dossie-status" class="w-full h-[42px] px-3 bg-slate-800/50 border border-slate-700/60 rounded-xl flex items-center justify-between text-xs text-slate-400">
+          <span class="italic">Selecione uma empresa...</span>
+          <span class="badge-status-dot hidden w-2 h-2 rounded-full bg-slate-500"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mini Card dos Dados Cadastrais Carregados -->
+    <div id="card-dados-empresa" class="hidden mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-800/30 p-3.5 rounded-xl border border-slate-700/40">
+      <div>
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Razão Social / Nome</span>
+        <span id="disp-empresa-nome" class="text-xs font-semibold text-white block truncate">-</span>
+      </div>
+      <div>
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">CNPJ</span>
+        <span id="disp-empresa-cnpj" class="text-xs font-mono text-slate-200 block truncate">-</span>
+      </div>
+      <div>
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Regime Tributário</span>
+        <span id="disp-empresa-regime" class="text-xs font-semibold text-amber-300 block truncate">-</span>
+      </div>
+      <div>
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">CNAE Principal</span>
+        <span id="disp-empresa-cnae" class="text-xs font-mono text-sky-300 block truncate">-</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ETAPA 2: ORIENTAÇÃO DOS SISTEMAS AUXILIARES & FORMULÁRIO ==================== -->
+  <div id="secao-formulario-dados" class="hidden space-y-6">
+
+    <!-- CARDS DE ORIENTAÇÃO AUXILIAR (DOMÍNIO, JETTAX, A10) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Sistema Domínio -->
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md">
+        <div class="flex items-center gap-2.5 text-amber-300 mb-2">
+          <i class="fa-solid fa-file-invoice text-lg"></i>
+          <h4 class="text-xs font-bold uppercase tracking-wider">Sistema Domínio</h4>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed mb-2">
+          Consulte o <strong>Demonstrativo PIS/COFINS</strong> (módulo Escrita Fiscal) e a <strong>Folha de Pagamento</strong> (módulo Folha) dos últimos 12 meses.
+        </p>
+        <span class="inline-block text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
+          Obtenha: Faturamento, PIS/COFINS pago, Folha e encargos
+        </span>
+      </div>
+
+      <!-- Jettax -->
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md">
+        <div class="flex items-center gap-2.5 text-sky-300 mb-2">
+          <i class="fa-solid fa-bolt-lightning text-lg"></i>
+          <h4 class="text-xs font-bold uppercase tracking-wider">Jettax / Auditor NF-e</h4>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed mb-2">
+          Acesse o relatório de <strong>Entradas por Fornecedor</strong> para mapear o percentual de compras originadas do <strong>Simples Nacional</strong>.
+        </p>
+        <span class="inline-block text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
+          Obtenha: % Compras de fornecedores do Simples
+        </span>
+      </div>
+
+      <!-- A10 -->
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 border border-emerald-500/20 hover:border-emerald-500/40 transition-all shadow-md">
+        <div class="flex items-center gap-2.5 text-emerald-300 mb-2">
+          <i class="fa-solid fa-crosshairs text-lg"></i>
+          <h4 class="text-xs font-bold uppercase tracking-wider">A10 Tributário</h4>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed mb-2">
+          Verifique se há itens sob <strong>Tributação Monofásica / Substituição Tributária</strong> ou benefícios estaduais de ICMS que se extinguem.
+        </p>
+        <span class="inline-block text-[10px] text-emerald-200/80 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
+          Obtenha: Itens sujeitos a IS ou sem crédito amplo
+        </span>
+      </div>
+    </div>
+
+    <!-- FORMULÁRIO DE PREENCHIMENTO GUIADO -->
+    <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 flex items-center justify-center text-xs font-bold">2</span>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Parâmetros Contábeis da Empresa</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="badge-tipo-formulario" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-900/50 border border-indigo-700 text-indigo-300 font-semibold">
+            Modo: Completo
+          </span>
+        </div>
+      </div>
+
+      <form id="form-reforma" onsubmit="event.preventDefault(); executarSimulacao();" class="space-y-6">
+        <input type="hidden" id="f-cliente-id">
+        <input type="hidden" id="f-cnae">
+        <input type="hidden" id="f-regime-atual">
+
+        <!-- Linha 1: Faturamento e Folha -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label for="f-receita-bruta" class="block text-xs font-semibold text-slate-300 mb-1.5">
+              Receita Bruta Anual (R$) <span class="text-rose-400">*</span>
+            </label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
+              <input type="number" step="0.01" min="0" required id="f-receita-bruta" 
+                     placeholder="0,00"
+                     class="w-full bg-slate-800/90 border border-slate-600 rounded-xl pl-10 pr-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
+            </div>
+            <span class="text-[11px] text-slate-400 mt-1 block">Faturamento total anual (Domínio)</span>
+          </div>
+
+          <div>
+            <label for="f-folha-salarios" class="block text-xs font-semibold text-slate-300 mb-1.5">
+              Folha Anual + Encargos (R$)
+            </label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
+              <input type="number" step="0.01" min="0" id="f-folha-salarios" 
+                     placeholder="0,00"
+                     class="w-full bg-slate-800/90 border border-slate-600 rounded-xl pl-10 pr-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
+            </div>
+            <span class="text-[11px] text-slate-400 mt-1 block">Não gera créditos no IVA Dual</span>
+          </div>
+
+          <div>
+            <label for="f-compras-insumos" class="block text-xs font-semibold text-slate-300 mb-1.5">
+              Compras / Insumos com Crédito (R$)
+            </label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
+              <input type="number" step="0.01" min="0" id="f-compras-insumos" 
+                     placeholder="0,00"
+                     class="w-full bg-slate-800/90 border border-slate-600 rounded-xl pl-10 pr-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
+            </div>
+            <span class="text-[11px] text-slate-400 mt-1 block">Mercadorias, serviços e energia tomados</span>
+          </div>
+        </div>
+
+        <!-- Linha 2: Carga Tributária Atual & Desonerações -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-800/80">
+          <div>
+            <label for="f-aliquota-atual" class="block text-xs font-semibold text-slate-300 mb-1.5">
+              Alíquota Efetiva Atual (%) <span class="text-rose-400">*</span>
+            </label>
+            <div class="relative">
+              <input type="number" step="0.01" min="0" max="100" required id="f-aliquota-atual" 
+                     placeholder="Ex: 8.50"
+                     class="w-full bg-slate-800/90 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+            </div>
+            <span class="text-[11px] text-slate-400 mt-1 block">Tributos incidentes sobre o faturamento hoje</span>
+          </div>
+
+          <!-- Campos Específicos para Simples Nacional -->
+          <div id="bloco-campos-simples" class="space-y-4 md:col-span-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="f-perc-vendas-b2b" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                  % Vendas para Pessoas Jurídicas (B2B)
+                </label>
+                <div class="relative">
+                  <input type="number" step="1" min="0" max="100" id="f-perc-vendas-b2b" value="50"
+                         class="w-full bg-slate-800/90 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
+                  <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                </div>
+                <span class="text-[11px] text-slate-400 mt-1 block">Clientes PJ que exigem crédito tributário</span>
+              </div>
+
+              <div>
+                <label for="f-perc-vendas-b2c" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                  % Vendas para Consumidor Final (B2C)
+                </label>
+                <div class="relative">
+                  <input type="number" step="1" min="0" max="100" id="f-perc-vendas-b2c" value="50" readonly
+                         class="w-full bg-slate-800/50 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-400 cursor-not-allowed">
+                  <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                </div>
+                <span class="text-[11px] text-slate-400 mt-1 block">Consumidores finais (não aproveitam crédito)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Campos Específicos para Lucro Presumido / Lucro Real -->
+          <div id="bloco-campos-lucro" class="hidden space-y-4 md:col-span-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="f-perc-fornecedores-simples" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                  % Insumos Comprados do Simples Nacional
+                </label>
+                <div class="relative">
+                  <input type="number" step="1" min="0" max="100" id="f-perc-fornecedores-simples" value="20"
+                         class="w-full bg-slate-800/90 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
+                  <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+                </div>
+                <span class="text-[11px] text-slate-400 mt-1 block">Gera crédito restrito no novo sistema</span>
+              </div>
+
+              <div>
+                <label for="f-credito-folha" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Regra da Folha no IVA Dual
+                </label>
+                <div class="w-full bg-slate-800/50 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-rose-300 font-semibold flex items-center gap-2">
+                  <i class="fa-solid fa-triangle-exclamation"></i>
+                  <span>Folha NÃO gera créditos de IBS/CBS (EC 132)</span>
+                </div>
+                <span class="text-[11px] text-slate-400 mt-1 block">Ponto central de pressão para empresas de serviço</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botões de Ação do Formulário -->
+        <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button type="submit" 
+                    id="btn-calcular"
+                    class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-semibold text-sm shadow-md hover:shadow-indigo-500/25 transition-all flex items-center gap-2">
+              <i class="fa-solid fa-calculator"></i>
+              <span>Calcular Impacto em Tempo Real</span>
+            </button>
+
+            <button type="button" 
+                    onclick="salvarDossieContinuo()"
+                    id="btn-salvar-dossie"
+                    class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-sm font-semibold transition-all flex items-center gap-2">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Salvar no Dossiê Contínuo</span>
+            </button>
+          </div>
+
+          <div class="text-[11px] text-slate-400 italic">
+            * Dados calculados com base estrita no PLP 68/2024 e EC 132/2023.
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ETAPA 3: PAINEL DE RESULTADOS & INTELIGÊNCIA TRIBUTÁRIA ==================== -->
+  <div id="secao-resultados" class="hidden space-y-6">
+
+    <!-- BARRA SUPERIOR DE ENQUADRAMENTO E RESUMO EXECUTIVO -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      
+      <!-- Card Enquadramento Setorial -->
+      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md">
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Enquadramento Setorial</span>
+        <div class="flex items-center gap-2">
+          <span id="res-badge-setor" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-950 text-indigo-300 border border-indigo-800 truncate">
+            Regra Geral
+          </span>
+        </div>
+        <div class="mt-2 text-xs text-slate-300" id="res-desc-setor">
+          Sem alíquota diferenciada constitucional.
+        </div>
+        <div class="mt-1 text-[11px] text-amber-300 font-mono font-semibold" id="res-red-setor">
+          Redução: 0%
+        </div>
+      </div>
+
+      <!-- Card Carga Atual -->
+      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md">
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Carga Tributária Atual</span>
+        <div class="text-xl font-black text-white" id="res-valor-atual">
+          R$ 0,00
+        </div>
+        <div class="mt-2 text-xs text-slate-300">
+          Alíquota Efetiva: <span id="res-aliq-atual" class="font-bold text-amber-300">0,00%</span>
+        </div>
+        <div class="mt-1 text-[11px] text-slate-400">
+          PIS, COFINS, ICMS, ISS e IPI atuais
+        </div>
+      </div>
+
+      <!-- Card Carga Reforma (2033) -->
+      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md">
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Nova Carga Tributária (2033)</span>
+        <div class="text-xl font-black text-indigo-300" id="res-valor-reforma">
+          R$ 0,00
+        </div>
+        <div class="mt-2 text-xs text-slate-300">
+          Alíquota Efetiva Líquida: <span id="res-aliq-reforma" class="font-bold text-indigo-400">0,00%</span>
+        </div>
+        <div class="mt-1 text-[11px] text-slate-400">
+          IBS + CBS após créditos amplos
+        </div>
+      </div>
+
+      <!-- Card Variação de Custo / Impacto -->
+      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md" id="card-box-impacto">
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Impacto Financeiro Anual</span>
+        <div class="text-xl font-black" id="res-valor-variacao">
+          R$ 0,00
+        </div>
+        <div class="mt-2 text-xs font-semibold" id="res-status-impacto">
+          -
+        </div>
+        <div class="mt-1 text-[11px] text-slate-400" id="res-percentual-variacao">
+          Variação: 0%
+        </div>
+      </div>
+    </div>
+
+    <!-- TERMÔMETRO DE CRÉDITOS E DECISÃO DO SIMPLES -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+      <!-- Bloco A: Termômetro Folha vs. Insumos & Ponto de Equilíbrio -->
+      <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-temperature-half text-amber-400"></i>
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Termômetro de Sensibilidade (Créditos)</h4>
+          </div>
+          <span id="termometro-badge-nivel" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">
+            -
+          </span>
+        </div>
+
+        <p class="text-xs text-slate-300 leading-relaxed" id="termometro-explicacao">
+          -
+        </p>
+
+        <!-- Barra Visual do Termômetro -->
+        <div class="space-y-1.5 pt-2">
+          <div class="flex justify-between text-xs font-semibold text-slate-300">
+            <span>Intensidade de Insumos Geradores de Crédito:</span>
+            <span id="termometro-perc-insumos" class="text-indigo-400 font-mono">0%</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden border border-slate-700">
+            <div id="termometro-progress" class="bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 h-3 rounded-full transition-all duration-700" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Ponto de Equilíbrio (Break-Even) -->
+        <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3.5 space-y-1.5">
+          <div class="flex items-center gap-2 text-xs font-bold text-amber-300">
+            <i class="fa-solid fa-scale-balanced"></i>
+            <span>Ponto de Equilíbrio de Créditos (Break-Even)</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed" id="break-even-texto">
+            -
+          </p>
+        </div>
+      </div>
+
+      <!-- Bloco B: Decisor Estratégico do Simples Nacional ou Estratégia Lucro -->
+      <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-chess-knight text-sky-400"></i>
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider" id="titulo-bloco-estrategia">Arbitragem Estratégica</h4>
+          </div>
+          <span id="badge-estrategia-recomendada" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">
+            Recomendação
+          </span>
+        </div>
+
+        <div id="conteudo-estrategia-simples" class="space-y-3">
+          <p class="text-xs text-slate-300 leading-relaxed" id="decisao-simples-explicacao">
+            -
+          </p>
+
+          <div class="grid grid-cols-2 gap-3 pt-2">
+            <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Opção A: Simples Tradicional</span>
+              <span class="text-sm font-bold text-white block mt-1" id="simples-custo-tradicional">R$ 0,00</span>
+              <span class="text-[10px] text-slate-400 block mt-0.5">Crédito restrito ao cliente PJ</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Opção B: Simples Misto (IBS/CBS fora)</span>
+              <span class="text-sm font-bold text-indigo-300 block mt-1" id="simples-custo-misto">R$ 0,00</span>
+              <span class="text-[10px] text-slate-400 block mt-0.5">Crédito integral para clientes PJ</span>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-800/50 text-xs text-indigo-200" id="simples-economia-box">
+            Economia estimada com a opção recomendada: <strong class="text-white" id="simples-valor-economia">R$ 0,00/ano</strong>
+          </div>
+        </div>
+
+        <div id="conteudo-estrategia-lucro" class="hidden space-y-3">
+          <p class="text-xs text-slate-300 leading-relaxed" id="estrategia-lucro-texto">
+            -
+          </p>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs space-y-2">
+            <div class="flex justify-between">
+              <span class="text-slate-400">Total de Créditos Anuais:</span>
+              <span class="text-emerald-400 font-bold" id="lucro-total-creditos">R$ 0,00</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Débito Bruto de IBS/CBS:</span>
+              <span class="text-rose-400 font-bold" id="lucro-debito-bruto">R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CRONOGRAMA DE TRANSIÇÃO PROGRESSIVA 2026 A 2033 -->
+    <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-timeline text-amber-400"></i>
+          <h4 class="text-sm font-bold text-white uppercase tracking-wider">Cronograma da Curva de Transição Constitucional (2026 - 2033)</h4>
+        </div>
+        <span class="text-[11px] text-slate-400">
+          <i class="fa-solid fa-gavel text-amber-300 mr-1"></i> Art. 125 a 133 do ADCT (EC 132/2023)
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-700/80 bg-slate-800/50 text-slate-300 font-semibold">
+              <th class="py-2.5 px-3">Ano</th>
+              <th class="py-2.5 px-3">Marco Legal</th>
+              <th class="py-2.5 px-3">CBS (%)</th>
+              <th class="py-2.5 px-3">IBS (%)</th>
+              <th class="py-2.5 px-3">Extinção Antiga</th>
+              <th class="py-2.5 px-3 text-right">Tributo Estimado (R$)</th>
+            </tr>
+          </thead>
+          <tbody id="tabela-transicao-corpo" class="divide-y divide-slate-800 text-slate-300">
+            <!-- Preenchido via Javascript -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MEMORIAL DE CÁLCULO AUDITÁVEL (7 PASSOS TRANSPARENTES) -->
+    <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-clipboard-check text-emerald-400"></i>
+          <h4 class="text-sm font-bold text-white uppercase tracking-wider">Memorial de Cálculo Auditável (Auditoria Transparente)</h4>
+        </div>
+        <span class="text-[11px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/50 px-2 py-0.5 rounded-full font-mono">
+          Passo a Passo Incontestável
+        </span>
+      </div>
+
+      <div id="container-memorial-passos" class="space-y-3">
+        <!-- Preenchido via Javascript com sanfona/acordeão -->
+      </div>
+    </div>
+
+    <!-- BARRA FINAL DE AÇÕES & GOVERNANÇA -->
+    <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button type="button" 
+                onclick="congelarSnapshotParecer()"
+                id="btn-congelar-snapshot"
+                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-semibold text-sm shadow-md transition-all flex items-center gap-2">
+          <i class="fa-solid fa-stamp"></i>
+          <span>Congelar Parecer Técnico (Snapshot)</span>
+        </button>
+
+        <button type="button" 
+                onclick="window.print()"
+                class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-sm font-semibold transition-all flex items-center gap-2">
+          <i class="fa-solid fa-print"></i>
+          <span>Imprimir Relatório</span>
+        </button>
+      </div>
+
+      <div class="text-xs text-slate-400 flex items-center gap-2">
+        <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+        <span>Parecer elegível para publicação no Portal do Cliente com assinatura técnica do escritório.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TABELA DE SNAPSHOTS / DIAGNÓSTICOS HISTÓRICOS ==================== -->
+  <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
+    <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-box-archive text-amber-400"></i>
+        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Histórico de Pareceres e Snapshots Homologados</h3>
+      </div>
+      <span class="text-xs text-slate-400">Versões imutáveis com rastreabilidade</span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-slate-700/80 bg-slate-800/50 text-slate-300 font-semibold">
+            <th class="py-2.5 px-3">Data / Hora</th>
+            <th class="py-2.5 px-3">Cliente</th>
+            <th class="py-2.5 px-3">Título / Versão</th>
+            <th class="py-2.5 px-3">Carga Atual vs. Nova</th>
+            <th class="py-2.5 px-3">Portal Cliente</th>
+            <th class="py-2.5 px-3">Homologação</th>
+            <th class="py-2.5 px-3 text-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tabela-snapshots-corpo" class="divide-y divide-slate-800 text-slate-300">
+          {% for snap in snapshots_recentes %}
+          <tr class="hover:bg-slate-800/40 transition-colors">
+            <td class="py-3 px-3 font-mono text-[11px] text-slate-400">{{ snap.criado_em.strftime('%d/%m/%Y %H:%M') if snap.criado_em else '-' }}</td>
+            <td class="py-3 px-3 font-semibold text-white">{{ snap.cliente_rel.cliente if snap.cliente_rel else snap.cliente_id }}</td>
+            <td class="py-3 px-3">{{ snap.titulo }} <span class="text-[10px] text-slate-500 font-mono">v{{ snap.versao }}</span></td>
+            <td class="py-3 px-3">
+              <span class="text-slate-300">R$ {{ '{:,.2f}'.format(snap.carga_atual_anual).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
+              <i class="fa-solid fa-arrow-right text-[10px] text-slate-500 mx-1"></i>
+              <span class="text-indigo-400 font-semibold">R$ {{ '{:,.2f}'.format(snap.carga_nova_anual).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
+            </td>
+            <td class="py-3 px-3">
+              <button type="button" 
+                      onclick="togglePortalCliente('{{ snap.id }}')"
+                      class="px-2 py-0.5 rounded text-[11px] font-semibold border transition-all {% if snap.liberado_portal %}bg-emerald-950/60 text-emerald-300 border-emerald-800{% else %}bg-slate-800 text-slate-400 border-slate-700{% endif %}">
+                {% if snap.liberado_portal %}<i class="fa-solid fa-eye mr-1"></i> Liberado{% else %}<i class="fa-solid fa-eye-slash mr-1"></i> Privado{% endif %}
+              </button>
+            </td>
+            <td class="py-3 px-3">
+              {% if snap.homologado_por %}
+              <span class="text-emerald-400 text-[11px] font-semibold" title="Homologado em {{ snap.homologado_em }}">
+                <i class="fa-solid fa-certificate mr-1"></i> Homologado
+              </span>
+              {% else %}
+              <button type="button" 
+                      onclick="homologarParecer('{{ snap.id }}')"
+                      class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-950/60 text-amber-300 border border-amber-800 hover:bg-amber-900/60 transition-all">
+                <i class="fa-solid fa-stamp mr-1"></i> Homologar
+              </button>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 text-right">
+              <button type="button" 
+                      onclick="carregarSnapshotNaTela('{{ snap.id }}')"
+                      class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white" title="Visualizar Detalhes">
+                <i class="fa-solid fa-folder-open"></i>
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="py-6 text-center text-xs text-slate-500 italic">
+              Nenhum parecer técnico ou snapshot congelado até o momento. Selecione um cliente e execute uma simulação.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/**
+ * Lógica Frontend do Módulo da Reforma Tributária.
+ * Estritamente aderente ao AGENTS.md:
+ * - Proibição total de window.alert(), window.confirm() e window.prompt().
+ * - Uso exclusivo de showToast() e await showConfirm().
+ */
+
+let ultimoResultadoSimulacao = null;
+let clienteAtualSelecionado = null;
+
+// Formatação BRL
+function formatarBRL(valor) {
+  if (isNaN(valor) || valor === null || valor === undefined) return 'R$ 0,00';
+  return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function formatarPercentual(valor) {
+  if (isNaN(valor) || valor === null || valor === undefined) return '0,00%';
+  return Number(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+}
+
+// Ao selecionar cliente na lista suspensa
+async function aoSelecionarCliente(clienteId) {
+  if (!clienteId) {
+    document.getElementById('secao-formulario-dados').classList.add('hidden');
+    document.getElementById('secao-resultados').classList.add('hidden');
+    document.getElementById('card-dados-empresa').classList.add('hidden');
+    return;
+  }
+
+  const select = document.getElementById('select-cliente');
+  const opt = select.options[select.selectedIndex];
+  const cnpj = opt.getAttribute('data-cnpj') || '';
+  const regime = opt.getAttribute('data-regime') || 'SIMPLES_NACIONAL';
+  const cnae = opt.getAttribute('data-cnae') || '';
+
+  // Exibir card de dados básicos
+  document.getElementById('disp-empresa-nome').textContent = opt.textContent.split('(')[0].trim();
+  document.getElementById('disp-empresa-cnpj').textContent = cnpj;
+  document.getElementById('disp-empresa-regime').textContent = regime.replace('_', ' ');
+  document.getElementById('disp-empresa-cnae').textContent = cnae || 'Não informado';
+  document.getElementById('card-dados-empresa').classList.remove('hidden');
+
+  document.getElementById('f-cliente-id').value = clienteId;
+  document.getElementById('f-cnae').value = cnae;
+  document.getElementById('f-regime-atual').value = regime;
+
+  // Ajustar campos de acordo com o regime
+  configurarCamposPorRegime(regime);
+
+  // Buscar Dossiê contínuo via API para pré-preencher
+  try {
+    const res = await fetch(`/reforma-tributaria/cliente/${clienteId}`);
+    if (res.ok) {
+      const data = await res.json();
+      clienteAtualSelecionado = data;
+
+      const statusBox = document.getElementById('box-dossie-status');
+      if (data.dossie) {
+        statusBox.innerHTML = `<span class="text-emerald-400 font-semibold"><i class="fa-solid fa-folder-open mr-1"></i> Dossiê Ativo (v${data.dossie.versao_dossie})</span>`;
+        // Preencher campos a partir do dossiê
+        preencherFormularioComDossie(data.dossie);
+        showToast('Dossiê Carregado', `Dados prévios carregados com sucesso.`, 'info');
+      } else {
+        statusBox.innerHTML = `<span class="text-amber-400 font-semibold"><i class="fa-solid fa-sparkles mr-1"></i> Novo Diagnóstico</span>`;
+        // Limpar campos
+        document.getElementById('f-receita-bruta').value = '';
+        document.getElementById('f-folha-salarios').value = '';
+        document.getElementById('f-compras-insumos').value = '';
+        document.getElementById('f-aliquota-atual').value = regime.includes('SIMPLES') ? '8.5' : '14.25';
+      }
+    }
+  } catch (err) {
+    console.error('Erro ao buscar dossiê:', err);
+  }
+
+  document.getElementById('secao-formulario-dados').classList.remove('hidden');
+}
+
+function configurarCamposPorRegime(regime) {
+  const isSimples = regime.toUpperCase().includes('SIMPLES');
+  const blocoSimples = document.getElementById('bloco-campos-simples');
+  const blocoLucro = document.getElementById('bloco-campos-lucro');
+  const badgeModo = document.getElementById('badge-tipo-formulario');
+
+  if (isSimples) {
+    blocoSimples.classList.remove('hidden');
+    blocoLucro.classList.add('hidden');
+    badgeModo.textContent = 'Modo: Simples Nacional';
+    badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700 text-emerald-300 font-semibold';
+    document.getElementById('f-aliquota-atual').placeholder = 'Ex: 8.50';
+  } else {
+    blocoSimples.classList.add('hidden');
+    blocoLucro.classList.remove('hidden');
+    badgeModo.textContent = 'Modo: Lucro Real / Presumido';
+    badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-indigo-950/70 border border-indigo-700 text-indigo-300 font-semibold';
+    document.getElementById('f-aliquota-atual').placeholder = 'Ex: 14.25';
+  }
+}
+
+function preencherFormularioComDossie(dossie) {
+  if (dossie.faturamento_anual) document.getElementById('f-receita-bruta').value = dossie.faturamento_anual;
+  if (dossie.folha_anual) document.getElementById('f-folha-salarios').value = dossie.folha_anual;
+  if (dossie.compras_insumos_anual) document.getElementById('f-compras-insumos').value = dossie.compras_insumos_anual;
+  if (dossie.aliquota_efetiva_atual) document.getElementById('f-aliquota-atual').value = dossie.aliquota_efetiva_atual;
+  if (dossie.percentual_vendas_b2b !== undefined) {
+    document.getElementById('f-perc-vendas-b2b').value = dossie.percentual_vendas_b2b;
+    document.getElementById('f-perc-vendas-b2c').value = 100 - dossie.percentual_vendas_b2b;
+  }
+  if (dossie.percentual_fornecedores_simples !== undefined) {
+    document.getElementById('f-perc-fornecedores-simples').value = dossie.percentual_fornecedores_simples;
+  }
+}
+
+// Atualizar percentual B2C automaticamente
+document.getElementById('f-perc-vendas-b2b')?.addEventListener('input', function(e) {
+  let b2b = parseFloat(e.target.value) || 0;
+  if (b2b > 100) { b2b = 100; e.target.value = 100; }
+  if (b2b < 0) { b2b = 0; e.target.value = 0; }
+  document.getElementById('f-perc-vendas-b2c').value = 100 - b2b;
+});
+
+// Executar Simulação via Motor da API
+async function executarSimulacao() {
+  const clienteId = document.getElementById('f-cliente-id').value;
+  const cnae = document.getElementById('f-cnae').value;
+  const regime = document.getElementById('f-regime-atual').value;
+  const receita = parseFloat(document.getElementById('f-receita-bruta').value) || 0;
+  const folha = parseFloat(document.getElementById('f-folha-salarios').value) || 0;
+  const insumos = parseFloat(document.getElementById('f-compras-insumos').value) || 0;
+  const aliqAtual = parseFloat(document.getElementById('f-aliquota-atual').value) || 0;
+  const b2b = parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 50;
+  const fornecedoresSimples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
+
+  if (receita <= 0) {
+    showToast('Atenção', 'Informe uma Receita Bruta maior que zero.', 'warning');
+    return;
+  }
+
+  const payload = {
+    cliente_id: clienteId,
+    cnae: cnae,
+    regime_atual: regime,
+    receita_bruta_anual: receita,
+    folha_salarios_anual: folha,
+    compras_insumos_anual: insumos,
+    aliquota_efetiva_atual: aliqAtual,
+    percentual_vendas_b2b: b2b,
+    percentual_fornecedores_simples: fornecedoresSimples
+  };
+
+  const btn = document.getElementById('btn-calcular');
+  const originalHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processando Cálculo...';
+
+  try {
+    const res = await fetch('/reforma-tributaria/simular', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const erro = await res.json();
+      throw new Error(erro.detail || 'Falha ao processar simulação');
+    }
+
+    const data = await res.json();
+    ultimoResultadoSimulacao = data;
+    renderizarResultados(data);
+    showToast('Sucesso', 'Cálculo de impacto concluído com memorial auditável.', 'success');
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+  }
+}
+
+// Renderizar painel de resultados na tela
+function renderizarResultados(data) {
+  document.getElementById('secao-resultados').classList.remove('hidden');
+
+  // 1. Resumos Principais
+  document.getElementById('res-valor-atual').textContent = formatarBRL(data.carga_atual_anual);
+  document.getElementById('res-aliq-atual').textContent = formatarPercentual(data.aliquota_efetiva_atual);
+  document.getElementById('res-valor-reforma').textContent = formatarBRL(data.carga_nova_anual);
+  document.getElementById('res-aliq-reforma').textContent = formatarPercentual(data.aliquota_efetiva_reforma);
+
+  const variacaoValor = data.variacao_nominal_anual;
+  const variacaoPerc = data.variacao_percentual;
+  const cardImpacto = document.getElementById('card-box-impacto');
+  const resVariacao = document.getElementById('res-valor-variacao');
+  const resStatus = document.getElementById('res-status-impacto');
+
+  if (variacaoValor > 0) {
+    resVariacao.textContent = `+ ${formatarBRL(variacaoValor)}`;
+    resVariacao.className = 'text-xl font-black text-rose-400';
+    resStatus.textContent = 'Aumento de Carga Tributária';
+    resStatus.className = 'mt-2 text-xs font-semibold text-rose-300';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-rose-500/40 rounded-2xl shadow-md';
+  } else if (variacaoValor < 0) {
+    resVariacao.textContent = `- ${formatarBRL(Math.abs(variacaoValor))}`;
+    resVariacao.className = 'text-xl font-black text-emerald-400';
+    resStatus.textContent = 'Economia Tributária Anual';
+    resStatus.className = 'mt-2 text-xs font-semibold text-emerald-300';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-emerald-500/40 rounded-2xl shadow-md';
+  } else {
+    resVariacao.textContent = formatarBRL(0);
+    resVariacao.className = 'text-xl font-black text-slate-300';
+    resStatus.textContent = 'Carga Neutra';
+    resStatus.className = 'mt-2 text-xs font-semibold text-slate-300';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md';
+  }
+  document.getElementById('res-percentual-variacao').textContent = `Variação: ${formatarPercentual(variacaoPerc)}`;
+
+  // 2. Enquadramento Setorial
+  const setor = data.enquadramento_setorial;
+  document.getElementById('res-badge-setor').textContent = setor.nome_regra || 'Geral';
+  document.getElementById('res-desc-setor').textContent = setor.descricao || 'Regra padrão sem redução';
+  document.getElementById('res-red-setor').textContent = `Redução: ${setor.percentual_reducao}% (${setor.fundamento_legal || 'Art. 156-A'})`;
+
+  // 3. Termômetro de Sensibilidade
+  const term = data.analise_creditos.termometro_folha_insumos;
+  document.getElementById('termometro-badge-nivel').textContent = term.nivel_sensibilidade;
+  document.getElementById('termometro-badge-nivel').className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${
+    term.nivel_sensibilidade === 'ALTO_RISCO' ? 'bg-rose-950 text-rose-300 border border-rose-800' :
+    term.nivel_sensibilidade === 'MODERADO' ? 'bg-amber-950 text-amber-300 border border-amber-800' :
+    'bg-emerald-950 text-emerald-300 border border-emerald-800'
+  }`;
+  document.getElementById('termometro-explicacao').textContent = term.diagnostico_estrategico;
+  document.getElementById('termometro-perc-insumos').textContent = formatarPercentual(term.intensidade_insumos_percentual);
+  document.getElementById('termometro-progress').style.width = `${Math.min(100, Math.max(0, term.intensidade_insumos_percentual))}%`;
+
+  // Break-even
+  const be = data.analise_creditos.ponto_equilibrio;
+  document.getElementById('break-even-texto').innerHTML = `Para manter a carga tributária atual sem aumento, a empresa precisa registrar um volume anual de insumos com crédito de no mínimo <strong>${formatarBRL(be.compras_necessarias_break_even)}</strong> (${formatarPercentual(be.percentual_compras_sobre_receita)} da receita).`;
+
+  // 4. Estratégia Simples ou Lucro
+  if (data.decisao_simples) {
+    document.getElementById('conteudo-estrategia-simples').classList.remove('hidden');
+    document.getElementById('conteudo-estrategia-lucro').classList.add('hidden');
+    document.getElementById('titulo-bloco-estrategia').textContent = 'Decisor: Simples Tradicional vs. Misto';
+
+    const ds = data.decisao_simples;
+    document.getElementById('decisao-simples-explicacao').textContent = ds.explicacao;
+    document.getElementById('simples-custo-tradicional').textContent = formatarBRL(ds.cenario_tradicional.custo_tributario_total);
+    document.getElementById('simples-custo-misto').textContent = formatarBRL(ds.cenario_misto.custo_tributario_total);
+    document.getElementById('simples-valor-economia').textContent = formatarBRL(ds.economia_anual_estimada) + '/ano';
+    document.getElementById('badge-estrategia-recomendada').textContent = `Recomendado: ${ds.opcao_recomendada === 'MISTO' ? 'Simples Misto' : 'Simples Tradicional'}`;
+  } else {
+    document.getElementById('conteudo-estrategia-simples').classList.add('hidden');
+    document.getElementById('conteudo-estrategia-lucro').classList.remove('hidden');
+    document.getElementById('titulo-bloco-estrategia').textContent = 'Estratégia de Não-Cumulatividade Plena';
+    document.getElementById('estrategia-lucro-texto').textContent = 'Aproveitamento integral de créditos de bens e serviços adquiridos. O fornecimento por empresas do Simples gera créditos correspondentes ao imposto recolhido no regime unificado.';
+    document.getElementById('lucro-total-creditos').textContent = formatarBRL(data.credito_total_anual);
+    document.getElementById('lucro-debito-bruto').textContent = formatarBRL(data.debito_bruto_anual);
+    document.getElementById('badge-estrategia-recomendada').textContent = 'Crédito Amplo Ativo';
+  }
+
+  // 5. Tabela da Curva de Transição 2026-2033
+  const tbodyTransicao = document.getElementById('tabela-transicao-corpo');
+  tbodyTransicao.innerHTML = '';
+  data.cronograma_transicao.forEach(item => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-800/40 transition-colors';
+    tr.innerHTML = `
+      <td class="py-2.5 px-3 font-bold text-white font-mono">${item.ano}</td>
+      <td class="py-2.5 px-3 text-slate-300">${item.descricao}</td>
+      <td class="py-2.5 px-3 font-mono text-sky-400">${item.aliquota_cbs_percentual}%</td>
+      <td class="py-2.5 px-3 font-mono text-indigo-400">${item.aliquota_ibs_percentual}%</td>
+      <td class="py-2.5 px-3 font-mono text-amber-400">${item.percentual_extincao_tributos_antigos}%</td>
+      <td class="py-2.5 px-3 font-mono text-right font-semibold text-white">${formatarBRL(item.valor_estimado_tributo)}</td>
+    `;
+    tbodyTransicao.appendChild(tr);
+  });
+
+  // 6. Memorial Auditável de 7 Passos
+  const containerMemorial = document.getElementById('container-memorial-passos');
+  containerMemorial.innerHTML = '';
+  data.memorial_auditavel.passos.forEach((p, index) => {
+    const div = document.createElement('div');
+    div.className = 'border border-slate-800 rounded-xl overflow-hidden bg-slate-800/40';
+    div.innerHTML = `
+      <div class="px-4 py-3 bg-slate-800/70 flex items-center justify-between cursor-pointer" onclick="this.nextElementSibling.classList.toggle('hidden')">
+        <div class="flex items-center gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 flex items-center justify-center text-[10px] font-bold font-mono">${p.passo}</span>
+          <span class="text-xs font-bold text-slate-200">${p.titulo}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] text-amber-300 font-mono bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">${p.fundamento_legal}</span>
+          <i class="fa-solid fa-chevron-down text-slate-400 text-xs"></i>
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-800 text-xs space-y-2 bg-slate-900/60 ${index === 0 ? '' : 'hidden'}">
+        <div class="p-2.5 rounded bg-slate-950 font-mono text-[11px] text-sky-300 border border-slate-800">
+          <strong>Fórmula:</strong> ${p.formula}
+        </div>
+        <p class="text-slate-300 leading-relaxed">${p.memoria_calculo}</p>
+        <div class="text-right text-xs font-bold text-emerald-400 pt-1 border-t border-slate-800/50">
+          Subtotal do Passo: ${p.subtotal}
+        </div>
+      </div>
+    `;
+    containerMemorial.appendChild(div);
+  });
+
+  // Scroll suave até os resultados
+  document.getElementById('secao-resultados').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Salvar no Dossiê Contínuo
+async function salvarDossieContinuo() {
+  const clienteId = document.getElementById('f-cliente-id').value;
+  if (!clienteId) {
+    showToast('Aviso', 'Selecione um cliente primeiro.', 'warning');
+    return;
+  }
+
+  const payload = {
+    cliente_id: clienteId,
+    faturamento_anual: parseFloat(document.getElementById('f-receita-bruta').value) || 0,
+    folha_anual: parseFloat(document.getElementById('f-folha-salarios').value) || 0,
+    compras_insumos_anual: parseFloat(document.getElementById('f-compras-insumos').value) || 0,
+    aliquota_efetiva_atual: parseFloat(document.getElementById('f-aliquota-atual').value) || 0,
+    percentual_vendas_b2b: parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 0,
+    percentual_fornecedores_simples: parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0,
+    notas_tecnicas: "Dossiê salvo pelo usuário contábil para continuidade de equipe."
+  };
+
+  const btn = document.getElementById('btn-salvar-dossie');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
+
+  try {
+    const res = await fetch('/reforma-tributaria/salvar-dossie', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) throw new Error('Falha ao salvar dossiê');
+    showToast('Dossiê Salvo', 'Dados consolidados com sucesso. Próximos usuários continuarão daqui.', 'success');
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar no Dossiê Contínuo';
+  }
+}
+
+// Congelar Snapshot / Parecer Técnico
+async function congelarSnapshotParecer() {
+  if (!ultimoResultadoSimulacao) {
+    showToast('Aviso', 'Execute o cálculo primeiro antes de congelar o parecer.', 'warning');
+    return;
+  }
+
+  const clienteId = document.getElementById('f-cliente-id').value;
+  const select = document.getElementById('select-cliente');
+  const nomeCliente = select.options[select.selectedIndex].textContent.split('(')[0].trim();
+
+  const confirma = await showConfirm(
+    `Deseja congelar um Parecer Técnico oficial para "${nomeCliente}"? Será gerada uma versão histórica imutável.`,
+    'Congelar Parecer Técnico'
+  );
+  if (!confirma) return;
+
+  const payload = {
+    cliente_id: clienteId,
+    titulo: `Parecer de Impacto Tributário - ${new Date().toLocaleDateString('pt-BR')}`,
+    dados_entrada: {
+      receita: document.getElementById('f-receita-bruta').value,
+      folha: document.getElementById('f-folha-salarios').value,
+      insumos: document.getElementById('f-compras-insumos').value,
+      aliquota_atual: document.getElementById('f-aliquota-atual').value
+    },
+    resultado_apuracao: ultimoResultadoSimulacao,
+    carga_atual_anual: ultimoResultadoSimulacao.carga_atual_anual,
+    carga_nova_anual: ultimoResultadoSimulacao.carga_nova_anual,
+    variacao_anual: ultimoResultadoSimulacao.variacao_nominal_anual,
+    memorial_calculo: ultimoResultadoSimulacao.memorial_auditavel,
+    liberado_portal: false
+  };
+
+  const btn = document.getElementById('btn-congelar-snapshot');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Congelando Parecer...';
+
+  try {
+    const res = await fetch('/reforma-tributaria/salvar-snapshot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) throw new Error('Falha ao congelar snapshot');
+    const data = await res.json();
+    showToast('Parecer Congelado', `Versão v${data.versao} criada e gravada no histórico.`, 'success');
+    setTimeout(() => window.location.reload(), 1200);
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-stamp"></i> Congelar Parecer Técnico (Snapshot)';
+  }
+}
+
+// Sincronizar Normas Oficiais
+async function sincronizarNormasOficiais() {
+  const confirma = await showConfirm(
+    'Deseja atualizar a base de alíquotas com as publicações mais recentes do Diário Oficial / PLP 68/2024? O sistema também listará os clientes da carteira impactados.',
+    'Sincronização Normativa'
+  );
+  if (!confirma) return;
+
+  const btn = document.getElementById('btn-sync-normas');
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sincronizando...';
+
+  try {
+    const res = await fetch('/reforma-tributaria/sincronizar-normas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ forcar_revisao: true })
+    });
+
+    if (!res.ok) throw new Error('Falha ao sincronizar normas');
+    const data = await res.json();
+    showToast('Normas Atualizadas', `Base normativa atualizada para a versão ${data.versao}. Clientes impactados: ${data.clientes_impactados_total}.`, 'success');
+    document.getElementById('badge-versao-norma').textContent = data.versao;
+    document.getElementById('badge-iva-padrao').textContent = `${data.aliquota_iva_padrao}%`;
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = original;
+  }
+}
+
+// Toggle Portal do Cliente
+async function togglePortalCliente(simulacaoId) {
+  try {
+    const res = await fetch(`/reforma-tributaria/simulacao/${simulacaoId}/toggle-portal`, { method: 'POST' });
+    if (!res.ok) throw new Error('Falha ao alterar status no portal');
+    const data = await res.json();
+    showToast('Portal Atualizado', `Parecer agora está ${data.liberado_portal ? 'VISÍVEL' : 'OCULTO'} para o cliente.`, 'info');
+    setTimeout(() => window.location.reload(), 800);
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  }
+}
+
+// Homologar Parecer Técnico
+async function homologarParecer(simulacaoId) {
+  const confirma = await showConfirm(
+    'Deseja assinar e homologar tecnicamente este parecer como Responsável Técnico do escritório?',
+    'Homologar Parecer'
+  );
+  if (!confirma) return;
+
+  try {
+    const res = await fetch(`/reforma-tributaria/simulacao/${simulacaoId}/homologar`, { method: 'POST' });
+    if (!res.ok) throw new Error('Falha ao homologar parecer');
+    showToast('Parecer Homologado', 'Parecer certificado e assinado digitalmente.', 'success');
+    setTimeout(() => window.location.reload(), 800);
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  }
+}
+
+// Carregar Snapshot existente na tela
+async function carregarSnapshotNaTela(simulacaoId) {
+  showToast('Carregando...', 'Buscando dados da versão arquivada.', 'info');
+  // Pode implementar visualização em modal ou pré-preenchimento
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+{% endblock %}

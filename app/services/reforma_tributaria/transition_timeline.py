@@ -1,0 +1,129 @@
+"""
+Cronograma Oficial de Transição da Reforma Tributária (2026 a 2033).
+Regras constitucionais de transição gradual dos tributos atuais (PIS, COFINS, ICMS, ISS, IPI)
+para os novos tributos (CBS, IBS e IS) conforme a EC 132/2023.
+"""
+from typing import Dict, Any, List
+
+
+class TransitionTimeline:
+    """Motor de cálculo evolutivo ano a ano para a transição 2026-2033."""
+
+    # Proporções constitucionais de transição ano a ano
+    PESOS_TRANSICAO = {
+        2026: {
+            "fase": "Teste de Calibração",
+            "peso_tributos_antigos": 1.0,
+            "peso_cbs": 0.0,       # CBS teste 0.9% compensável no PIS/COFINS
+            "peso_ibs": 0.0,       # IBS teste 0.1% compensável
+            "cbs_teste_aliquota": 0.90,
+            "ibs_teste_aliquota": 0.10,
+            "descricao": "Início do teste com 0,9% CBS e 0,1% IBS compensáveis de PIS/COFINS."
+        },
+        2027: {
+            "fase": "Extinção PIS/COFINS e Início CBS Plena",
+            "peso_pis_cofins": 0.0, # PIS e COFINS extintos
+            "peso_icms_iss": 1.0,   # ICMS e ISS mantidos em 100%
+            "peso_cbs": 1.0,       # CBS plena em vigor
+            "peso_ibs": 0.0,       # IBS estadual/municipal ainda em 0%
+            "descricao": "Extinção total de PIS e COFINS. Vigência integral da CBS e Imposto Seletivo."
+        },
+        2028: {
+            "fase": "Manutenção CBS Plena",
+            "peso_pis_cofins": 0.0,
+            "peso_icms_iss": 1.0,
+            "peso_cbs": 1.0,
+            "peso_ibs": 0.0,
+            "descricao": "Segundo ano de vigência integral da CBS com ICMS e ISS inalterados."
+        },
+        2029: {
+            "fase": "Início da Transição ICMS/ISS para IBS (10%)",
+            "peso_pis_cofins": 0.0,
+            "peso_icms_iss": 0.90,  # Redução de 10%
+            "peso_cbs": 1.0,
+            "peso_ibs": 0.10,      # Introdução de 10% do IBS
+            "descricao": "Redução de 10% nas alíquotas de ICMS e ISS com introdução de 10% do IBS."
+        },
+        2030: {
+            "fase": "Transição ICMS/ISS para IBS (20%)",
+            "peso_pis_cofins": 0.0,
+            "peso_icms_iss": 0.80,  # Redução de 20%
+            "peso_cbs": 1.0,
+            "peso_ibs": 0.20,      # Introdução de 20% do IBS
+            "descricao": "Redução de 20% de ICMS e ISS com introdução de 20% do IBS."
+        },
+        2031: {
+            "fase": "Transição ICMS/ISS para IBS (30%)",
+            "peso_pis_cofins": 0.0,
+            "peso_icms_iss": 0.70,  # Redução de 30%
+            "peso_cbs": 1.0,
+            "peso_ibs": 0.30,      # Introdução de 30% do IBS
+            "descricao": "Redução de 30% de ICMS e ISS com introdução de 30% do IBS."
+        },
+        2032: {
+            "fase": "Transição ICMS/ISS para IBS (40%)",
+            "peso_pis_cofins": 0.0,
+            "peso_icms_iss": 0.60,  # Redução de 40%
+            "peso_cbs": 1.0,
+            "peso_ibs": 0.40,      # Introdução de 40% do IBS
+            "descricao": "Último ano da transição: ICMS/ISS em 60% e IBS em 40%."
+        },
+        2033: {
+            "fase": "Vigência Plena e Definitiva",
+            "peso_pis_cofins": 0.0,
+            "peso_icms_iss": 0.0,   # Extinção definitiva de ICMS e ISS
+            "peso_cbs": 1.0,       # 100% CBS
+            "peso_ibs": 1.0,       # 100% IBS
+            "descricao": "Vigência plena da Reforma Tributária. Extinção total de ICMS, ISS e PIS/COFINS."
+        }
+    }
+
+    @classmethod
+    def gerar_curva_transicao(
+        cls,
+        tributo_antigo_anual: float,
+        imposto_futuro_pleno_anual: float,
+        pis_cofins_atual: float = 0.0,
+        icms_iss_atual: float = 0.0
+    ) -> List[Dict[str, Any]]:
+        """
+        Gera a série anual (2026-2033) demonstrando a evolução financeira do desembolso tributário.
+        """
+        # Se os tributos antigos não forem segregados, estima proporção padrão (30% PIS/COFINS, 70% ICMS/ISS)
+        if pis_cofins_atual <= 0.0 and icms_iss_atual <= 0.0 and tributo_antigo_anual > 0:
+            pis_cofins_atual = tributo_antigo_anual * 0.30
+            icms_iss_atual = tributo_antigo_anual * 0.70
+
+        curva = []
+        cbs_fatia = imposto_futuro_pleno_anual * (8.80 / 26.50)
+        ibs_fatia = imposto_futuro_pleno_anual * (17.70 / 26.50)
+
+        for ano, config in sorted(cls.PESOS_TRANSICAO.items()):
+            if ano == 2026:
+                total_ano = tributo_antigo_anual
+            elif ano in (2027, 2028):
+                # PIS/COFINS zerados, ICMS/ISS 100%, CBS 100%
+                total_ano = (icms_iss_atual * config["peso_icms_iss"]) + (cbs_fatia * config["peso_cbs"])
+            elif ano in (2029, 2030, 2031, 2032):
+                # ICMS/ISS reduzindo progressivamente + CBS 100% + IBS entrando proporcional
+                total_ano = (
+                    (icms_iss_atual * config["peso_icms_iss"]) +
+                    (cbs_fatia * config["peso_cbs"]) +
+                    (ibs_fatia * config["peso_ibs"])
+                )
+            else:  # 2033
+                total_ano = imposto_futuro_pleno_anual
+
+            delta_nominal = total_ano - tributo_antigo_anual
+            variacao_pct = (delta_nominal / tributo_antigo_anual * 100.0) if tributo_antigo_anual > 0 else 0.0
+
+            curva.append({
+                "ano": ano,
+                "fase": config["fase"],
+                "total_recolher": round(total_ano, 2),
+                "delta_nominal": round(delta_nominal, 2),
+                "variacao_percentual": round(variacao_pct, 2),
+                "descricao": config["descricao"]
+            })
+
+        return curva

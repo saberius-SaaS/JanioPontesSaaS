@@ -1,0 +1,504 @@
+"""
+Router da Reforma Tributária (FastAPI).
+Endpoints protegidos por RBAC para apuração, dossiê contínuo, snapshots versionados,
+sincronização normativa e governança de aprovação técnica.
+"""
+from fastapi import APIRouter, Depends, Request, HTTPException, status
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+from sqlalchemy import select, func, desc
+from datetime import datetime
+import uuid
+
+from app.database import get_db
+from app.api.deps import require_login
+from app.models.usuario import Usuario
+from app.models.cliente import Cliente
+from app.models.reforma_tributaria import ParametrosReforma, ClienteDossieReforma, SimulacaoReforma
+from app.services.reforma_tributaria import (
+    ReformaTributariaEngine,
+    SectorRulesEngine,
+    NormativeSyncService
+)
+from app.services.reforma_tributaria.pdf_generator import ReformaPdfGenerator
+
+from app.schemas.reforma_tributaria import (
+    SimularReformaInput,
+    SalvarDossieInput,
+    SalvarSnapshotInput,
+    AtualizarParametrosInput
+)
+
+router = APIRouter(prefix="/reforma-tributaria", tags=["Reforma Tributária"])
+templates = Jinja2Templates(directory="app/templates")
+
+
+def _obter_ou_criar_parametros(db: Session, tenant_id: uuid.UUID) -> ParametrosReforma:
+    """Busca os parâmetros do tenant ou inicializa com os padrões oficiais."""
+    stmt = select(ParametrosReforma).where(ParametrosReforma.tenant_id == tenant_id)
+    params = db.execute(stmt).scalars().first()
+    if not params:
+        NormativeSyncService.sincronizar_parametros_oficiais(db, tenant_id, "Sistema (Auto-Init)")
+        params = db.execute(stmt).scalars().first()
+    return params
+
+
+@router.get("", response_class=HTMLResponse)
+async def pagina_reforma_tributaria(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Tela principal do módulo da Reforma Tributária."""
+    if current_user.nivel not in ["ADMIN", "MASTER", "GERENTE", "COLABORADOR"]:
+        return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+
+    # Clientes ativos da carteira do tenant para seleção rápida
+    clientes = db.execute(
+        select(Cliente)
+        .where(Cliente.tenant_id == current_user.tenant_id, Cliente.status == "ATIVO")
+        .order_by(Cliente.cliente)
+    ).scalars().all()
+
+    # Parâmetros vigentes
+    params = _obter_ou_criar_parametros(db, current_user.tenant_id)
+
+    # Diagnósticos/Snapshots recentes gerados
+    snapshots_recentes = db.execute(
+        select(SimulacaoReforma)
+        .where(SimulacaoReforma.tenant_id == current_user.tenant_id)
+        .order_by(desc(SimulacaoReforma.criado_em))
+        .limit(20)
+    ).scalars().all()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="reforma_tributaria/index.html",
+        context={
+            "request": request,
+            "user": current_user,
+            "clientes": clientes,
+            "parametros": params,
+            "snapshots_recentes": snapshots_recentes
+        }
+    )
+
+
+@router.get("/cliente/{cliente_id}")
+async def obter_dados_cliente(
+    cliente_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """
+    Retorna os dados cadastrais do cliente e seu Dossiê Permanente (se já existente).
+    Permite carregar o formulário instantaneamente e continuar de onde o colega parou.
+    """
+    try:
+        c_uuid = uuid.UUID(cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    cliente = db.execute(
+        select(Cliente).where(Cliente.id == c_uuid, Cliente.tenant_id == current_user.tenant_id)
+    ).scalars().first()
+
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+    ).scalars().first()
+
+    # Busca histórico de simulações do cliente
+    simulacoes = db.execute(
+        select(SimulacaoReforma)
+        .where(SimulacaoReforma.cliente_id == c_uuid)
+        .order_by(desc(SimulacaoReforma.versao))
+    ).scalars().all()
+
+    simulacoes_data = [
+        {
+            "id": str(s.id),
+            "versao": s.versao,
+            "titulo": s.titulo,
+            "cenario": s.cenario_aplicado,
+            "status_aprovacao": s.status_aprovacao,
+            "liberado_portal": s.liberado_portal_cliente,
+            "criado_em": s.criado_em.strftime("%d/%m/%Y %H:%M") if s.criado_em else "-",
+            "criado_por": s.criado_por,
+            "resultado_resumo": s.resultado_consolidado.get("resumo", {}) if s.resultado_consolidado else {}
+        }
+        for s in simulacoes
+    ]
+
+    setor_sugerido = SectorRulesEngine.identificar_setor_por_cnae(None)  # fallback geral
+
+    dossie_data = None
+    if dossie:
+        dossie_data = {
+            "id": str(dossie.id),
+            "regime_apurado": dossie.regime_apurado,
+            "setor_atuacao": dossie.setor_atuacao,
+            "cnae_principal": dossie.cnae_principal,
+            "competencia_base": dossie.competencia_base,
+            "faturamento_anual_total": float(dossie.faturamento_anual_total),
+            "faturamento_servicos": float(dossie.faturamento_servicos),
+            "faturamento_produtos": float(dossie.faturamento_produtos),
+            "percentual_b2b": float(dossie.percentual_b2b),
+            "percentual_b2c": float(dossie.percentual_b2c),
+            "compras_insumos_com_credito": float(dossie.compras_insumos_com_credito),
+            "despesas_folha_salarios": float(dossie.despesas_folha_salarios),
+            "percentual_compras_simples": float(dossie.percentual_compras_simples),
+            "aliquota_iss_atual": float(dossie.aliquota_iss_atual),
+            "aliquota_icms_media_atual": float(dossie.aliquota_icms_media_atual),
+            "atualizado_por": dossie.atualizado_por,
+            "atualizado_em": dossie.atualizado_em.strftime("%d/%m/%Y %H:%M") if dossie.atualizado_em else "-"
+        }
+
+    return {
+        "cliente": {
+            "id": str(cliente.id),
+            "razao_social": cliente.cliente,
+            "nome_fantasia": cliente.nome_fantasia or cliente.cliente,
+            "cnpj": cliente.cnpj,
+            "regime": cliente.regime or "LUCRO PRESUMIDO",
+            "setor_sugerido": setor_sugerido
+        },
+        "dossie": dossie_data,
+        "historico_simulacoes": simulacoes_data
+    }
+
+
+@router.post("/simular")
+async def simular_impacto_reforma(
+    payload: SimularReformaInput,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Executa a simulação e retorna o diagnóstico determinístico em tempo real."""
+    params = _obter_ou_criar_parametros(db, current_user.tenant_id)
+    aliquota_padrao = float(params.aliquota_total_padrao)
+
+    # Se especificou cenário
+    if payload.cenario == "OTIMISTA":
+        aliquota_padrao = float(params.aliquota_otimista)
+    elif payload.cenario == "ESTRESSADO":
+        aliquota_padrao = float(params.aliquota_estressada)
+    elif payload.aliquota_padrao_reforma and payload.aliquota_padrao_reforma > 0:
+        aliquota_padrao = payload.aliquota_padrao_reforma
+
+    try:
+        diagnostico = ReformaTributariaEngine.calcular_diagnostico_completo(
+            regime=payload.regime,
+            faturamento_servicos=payload.faturamento_servicos,
+            faturamento_produtos=payload.faturamento_produtos,
+            compras_insumos_com_credito=payload.compras_insumos_com_credito,
+            despesas_folha_salarios=payload.despesas_folha_salarios,
+            percentual_b2b=payload.percentual_b2b,
+            percentual_compras_simples=payload.percentual_compras_simples,
+            setor_chave=payload.setor_chave,
+            cnae=payload.cnae,
+            aliquota_iss_atual=payload.aliquota_iss_atual,
+            aliquota_icms_atual=payload.aliquota_icms_atual,
+            aliquota_das_atual=payload.aliquota_das_atual,
+            aliquota_padrao_reforma=aliquota_padrao,
+            cenario=payload.cenario
+        )
+
+        # Campos de conveniência no nível raiz para a interface e relatórios
+        setor_identificado = SectorRulesEngine.identificar_setor_por_cnae(payload.cnae)
+        diagnostico["enquadramento_setorial"] = SectorRulesEngine.calcular_aliquota_efetiva(aliquota_padrao, setor_identificado)
+        resumo = diagnostico.get("resumo", {})
+
+        diagnostico["carga_atual_anual"] = resumo.get("tributo_atual_anual", 0.0)
+        diagnostico["carga_nova_anual"] = resumo.get("tributo_futuro_anual", 0.0)
+        diagnostico["variacao_nominal_anual"] = resumo.get("variacao_nominal_anual", 0.0)
+        diagnostico["variacao_percentual"] = resumo.get("variacao_percentual_imposto", 0.0)
+        diagnostico["aliquota_efetiva_atual"] = resumo.get("carga_atual_percentual", 0.0)
+        diagnostico["aliquota_efetiva_reforma"] = resumo.get("carga_futura_percentual", 0.0)
+        diagnostico["credito_total_anual"] = diagnostico.get("detalhamento_futuro", {}).get("creditos_insumos", 0.0)
+        diagnostico["debito_bruto_anual"] = diagnostico.get("detalhamento_futuro", {}).get("imposto_bruto", 0.0)
+        diagnostico["analise_creditos"] = {
+            "termometro_folha_insumos": diagnostico.get("indicadores_credito", {}).get("termometro_folha", {}),
+            "ponto_equilibrio": diagnostico.get("indicadores_credito", {}).get("ponto_equilibrio", {})
+        }
+        diagnostico["memorial_auditavel"] = {
+            "passos": diagnostico.get("memoria_calculo", [])
+        }
+        return diagnostico
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/salvar-dossie")
+async def salvar_dossie_cliente(
+    payload: SalvarDossieInput,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Salva ou atualiza o Dossiê Permanente do cliente para persistência contínua."""
+    try:
+        c_uuid = uuid.UUID(payload.cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    stmt = select(ClienteDossieReforma).where(
+        ClienteDossieReforma.cliente_id == c_uuid,
+        ClienteDossieReforma.tenant_id == current_user.tenant_id
+    )
+    dossie = db.execute(stmt).scalars().first()
+
+    if not dossie:
+        dossie = ClienteDossieReforma(
+            tenant_id=current_user.tenant_id,
+            cliente_id=c_uuid,
+            regime_apurado=payload.regime_apurado,
+            setor_atuacao=payload.setor_atuacao,
+            cnae_principal=payload.cnae_principal,
+            competencia_base=payload.competencia_base,
+            faturamento_anual_total=payload.faturamento_anual_total,
+            faturamento_servicos=payload.faturamento_servicos,
+            faturamento_produtos=payload.faturamento_produtos,
+            percentual_b2b=payload.percentual_b2b,
+            percentual_b2c=payload.percentual_b2c,
+            compras_insumos_com_credito=payload.compras_insumos_com_credito,
+            despesas_folha_salarios=payload.despesas_folha_salarios,
+            percentual_compras_simples=payload.percentual_compras_simples,
+            aliquota_iss_atual=payload.aliquota_iss_atual,
+            aliquota_icms_media_atual=payload.aliquota_icms_media_atual,
+            dados_complementares=payload.dados_complementares,
+            atualizado_por=current_user.nome or current_user.email
+        )
+        db.add(dossie)
+    else:
+        dossie.regime_apurado = payload.regime_apurado
+        dossie.setor_atuacao = payload.setor_atuacao
+        dossie.cnae_principal = payload.cnae_principal
+        dossie.competencia_base = payload.competencia_base
+        dossie.faturamento_anual_total = payload.faturamento_anual_total
+        dossie.faturamento_servicos = payload.faturamento_servicos
+        dossie.faturamento_produtos = payload.faturamento_produtos
+        dossie.percentual_b2b = payload.percentual_b2b
+        dossie.percentual_b2c = payload.percentual_b2c
+        dossie.compras_insumos_com_credito = payload.compras_insumos_com_credito
+        dossie.despesas_folha_salarios = payload.despesas_folha_salarios
+        dossie.percentual_compras_simples = payload.percentual_compras_simples
+        dossie.aliquota_iss_atual = payload.aliquota_iss_atual
+        dossie.aliquota_icms_media_atual = payload.aliquota_icms_media_atual
+        dossie.dados_complementares = payload.dados_complementares
+        dossie.atualizado_por = current_user.nome or current_user.email
+
+    db.commit()
+    db.refresh(dossie)
+
+    return {
+        "status": "SUCESSO",
+        "mensagem": "Dossiê permanente do cliente salvo com sucesso.",
+        "dossie_id": str(dossie.id)
+    }
+
+
+@router.post("/salvar-snapshot")
+async def salvar_snapshot(
+    payload: SalvarSnapshotInput,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Salva um snapshot versionado e imutável para a memória histórica."""
+    try:
+        c_uuid = uuid.UUID(payload.cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    # Próxima versão sequencial
+    max_versao = db.execute(
+        select(func.coalesce(func.max(SimulacaoReforma.versao), 0))
+        .where(SimulacaoReforma.cliente_id == c_uuid)
+    ).scalar_one()
+
+    nova_versao = max_versao + 1
+
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+    ).scalars().first()
+
+    snapshot = SimulacaoReforma(
+        tenant_id=current_user.tenant_id,
+        cliente_id=c_uuid,
+        dossie_id=dossie.id if dossie else None,
+        versao=nova_versao,
+        titulo=payload.titulo,
+        regime_apurado=payload.regime_apurado,
+        cenario_aplicado=payload.cenario_aplicado,
+        dados_entrada_snapshot=payload.dados_entrada_snapshot,
+        resultado_consolidado=payload.resultado_consolidado,
+        cronograma_transicao=payload.cronograma_transicao,
+        memoria_calculo=payload.memoria_calculo,
+        indicadores_credito=payload.indicadores_credito,
+        decisao_simples=payload.decisao_simples,
+        status_aprovacao=payload.status_aprovacao,
+        observacoes_internas=payload.observacoes_internas,
+        criado_por=current_user.nome or current_user.email
+    )
+    db.add(snapshot)
+    db.commit()
+    db.refresh(snapshot)
+
+    return {
+        "status": "SUCESSO",
+        "snapshot_id": str(snapshot.id),
+        "versao": snapshot.versao,
+        "mensagem": f"Snapshot Versão {snapshot.versao} registrado com sucesso."
+    }
+
+
+@router.post("/simulacao/{simulacao_id}/toggle-portal")
+async def toggle_portal_cliente(
+    simulacao_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Alterna a visibilidade do parecer no Portal do Cliente."""
+    if current_user.nivel not in ["ADMIN", "MASTER"]:
+        raise HTTPException(status_code=403, detail="Apenas administradores podem liberar pareceres no Portal.")
+
+    try:
+        s_uuid = uuid.UUID(simulacao_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de simulação inválido.")
+
+    simulacao = db.execute(
+        select(SimulacaoReforma).where(
+            SimulacaoReforma.id == s_uuid,
+            SimulacaoReforma.tenant_id == current_user.tenant_id
+        )
+    ).scalars().first()
+
+    if not simulacao:
+        raise HTTPException(status_code=404, detail="Simulação não encontrada.")
+
+    simulacao.liberado_portal_cliente = not simulacao.liberado_portal_cliente
+    db.commit()
+
+    return {
+        "status": "SUCESSO",
+        "liberado_portal": simulacao.liberado_portal_cliente,
+        "mensagem": "Visibilidade no Portal do Cliente atualizada com sucesso."
+    }
+
+
+@router.post("/simulacao/{simulacao_id}/homologar")
+async def homologar_simulacao(
+    simulacao_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Homologa tecnicamente o diagnóstico para emissão formal e liberação."""
+    if current_user.nivel not in ["ADMIN", "MASTER"]:
+        raise HTTPException(status_code=403, detail="Apenas administradores podem homologar diagnósticos.")
+
+    try:
+        s_uuid = uuid.UUID(simulacao_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de simulação inválido.")
+
+    simulacao = db.execute(
+        select(SimulacaoReforma).where(
+            SimulacaoReforma.id == s_uuid,
+            SimulacaoReforma.tenant_id == current_user.tenant_id
+        )
+    ).scalars().first()
+
+    if not simulacao:
+        raise HTTPException(status_code=404, detail="Simulação não encontrada.")
+
+    simulacao.status_aprovacao = "HOMOLOGADO_ADMIN"
+    simulacao.homologado_por = current_user.nome or current_user.email
+    simulacao.homologado_em = datetime.now()
+    db.commit()
+
+    return {
+        "status": "SUCESSO",
+        "status_aprovacao": simulacao.status_aprovacao,
+        "homologado_por": str(current_user.id),
+        "homologado_em": simulacao.homologado_em.isoformat() if simulacao.homologado_em else None,
+        "mensagem": "Diagnóstico homologado tecnicamente com sucesso."
+    }
+
+
+@router.post("/sincronizar-normas")
+async def sincronizar_normas_oficiais(
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Dispara a sincronização atômica das normas oficiais e varredura de impacto na carteira."""
+    relatorio = NormativeSyncService.sincronizar_parametros_oficiais(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        usuario_responsavel=current_user.nome or current_user.email
+    )
+    # Adicionar aliases compatíveis para o frontend e testes
+    relatorio["versao"] = relatorio.get("pacote_versao")
+    relatorio["clientes_impactados_total"] = len(relatorio.get("clientes_impactados", []))
+    relatorio["aliquota_iva_padrao"] = relatorio.get("aliquota_padrao")
+    return relatorio
+
+
+@router.get("/simulacao/{simulacao_id}/pdf")
+async def baixar_parecer_pdf(
+    simulacao_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Gera e faz streaming do Parecer Executivo da Reforma Tributária em PDF."""
+    try:
+        s_uuid = uuid.UUID(simulacao_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de simulação inválido.")
+
+    simulacao = db.execute(
+        select(SimulacaoReforma).where(
+            SimulacaoReforma.id == s_uuid,
+            SimulacaoReforma.tenant_id == current_user.tenant_id
+        )
+    ).scalars().first()
+
+    if not simulacao:
+        raise HTTPException(status_code=404, detail="Parecer não encontrado.")
+
+    cliente = db.execute(
+        select(Cliente).where(Cliente.id == simulacao.cliente_id)
+    ).scalars().first()
+
+    razao_social = cliente.cliente if cliente else "Contribuinte"
+    cnpj = cliente.cnpj if cliente else ""
+    cnae = simulacao.dados_entrada_snapshot.get("cnae") if simulacao.dados_entrada_snapshot else ""
+
+    pdf_buffer = ReformaPdfGenerator.gerar_parecer_pdf(
+        razao_social=razao_social,
+        cnpj=cnpj,
+        regime_atual=simulacao.regime_apurado,
+        cnae=cnae,
+        versao_parecer=simulacao.versao,
+        resultado_apuracao=simulacao.resultado_consolidado,
+        homologado_por=simulacao.homologado_por,
+        homologado_em=simulacao.homologado_em
+    )
+
+    import re
+    import unicodedata
+
+    razao_ascii = unicodedata.normalize('NFKD', razao_social).encode('ASCII', 'ignore').decode('ASCII')
+    razao_limpa = re.sub(r'[^a-zA-Z0-9_-]', '_', razao_ascii.lower())[:25]
+    filename = f"parecer_reforma_{razao_limpa}_v{simulacao.versao}.pdf"
+
+    return StreamingResponse(
+        pdf_buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'}
+    )
+
+
+

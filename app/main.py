@@ -327,6 +327,32 @@ def _run_schema_migrations(logger):
             logger.info("[SCHEMA] Tabelas de comunicação interna e RLS verificados/criados com sucesso.")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas de comunicação interna: {e}")
+
+        # Migração: Tabelas da Reforma Tributária (Parametros, Dossie, Simulacoes)
+        try:
+            from app.models.reforma_tributaria import ParametrosReforma, ClienteDossieReforma, SimulacaoReforma
+            ParametrosReforma.__table__.create(engine, checkfirst=True)
+            ClienteDossieReforma.__table__.create(engine, checkfirst=True)
+            SimulacaoReforma.__table__.create(engine, checkfirst=True)
+            with engine.connect() as conn:
+                for tbl in ["parametros_reforma_tributaria", "clientes_dossies_reforma", "simulacoes_reforma_tributaria"]:
+                    conn.execute(text(f"ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY;"))
+                    conn.execute(text(f"""
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_policies WHERE tablename = '{tbl}' AND policyname = 'tenant_isolation_policy'
+                        ) THEN
+                            CREATE POLICY tenant_isolation_policy ON {tbl}
+                            USING (tenant_id::text = current_setting('app.current_tenant', true) OR current_setting('app.bypass_rls', true) = 'on');
+                        END IF;
+                    END
+                    $$;
+                    """))
+                conn.commit()
+            logger.info("[SCHEMA] Tabelas da Reforma Tributária e RLS verificados/criados com sucesso.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas da Reforma Tributária: {e}")
                 
     except Exception as e:
         logger.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")
@@ -393,6 +419,10 @@ app.include_router(painel_gestao.router, tags=["Painel de Gestão"])
 
 from app.routers import justificativa
 app.include_router(justificativa.router, tags=["Justificativas"])
+
+from app.routers import reforma_tributaria
+app.include_router(reforma_tributaria.router, tags=["Reforma Tributária"])
+
 
 @app.get("/", response_class=HTMLResponse)
 async def root(

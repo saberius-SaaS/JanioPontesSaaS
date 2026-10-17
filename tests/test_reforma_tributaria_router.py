@@ -1,0 +1,288 @@
+"""
+Testes de integração das rotas do módulo de Reforma Tributária.
+Totalmente isolado de rede externa e com tempo de execução estritamente < 0.50s por teste.
+"""
+import pytest
+import uuid
+from datetime import datetime
+from unittest.mock import patch
+
+from app.models.tenant import Tenant
+from app.models.cliente import Cliente
+from app.models.usuario import Usuario
+from app.models.reforma_tributaria import ParametrosReforma, ClienteDossieReforma, SimulacaoReforma
+
+
+@pytest.fixture
+def ambiente_reforma(db):
+    """Cria tenant, usuário admin e cliente para os testes de rota."""
+    sufixo = uuid.uuid4().hex[:6]
+    tenant = Tenant(
+        id=uuid.uuid4(),
+        razao_social=f"Escritório Contábil Modelo {sufixo}",
+        cnpj=f"{uuid.uuid4().int % 100000000:08d}000199",
+        ativo=True
+    )
+    db.add(tenant)
+    db.commit()
+
+    admin = Usuario(
+        id=uuid.uuid4(),
+        tenant_id=tenant.id,
+        nome="Contador Responsável",
+        email=f"admin_{sufixo}@escritorio.com",
+        nivel="ADMIN",
+        ativo=True
+    )
+    db.add(admin)
+
+    cliente = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant.id,
+        cliente="Clínica Médica Santa Helena LTDA",
+        cnpj=f"{uuid.uuid4().int % 100000000:08d}000188",
+        regime="LUCRO PRESUMIDO",
+        status="ATIVO"
+    )
+    db.add(cliente)
+    db.commit()
+
+    return {
+        "tenant": tenant,
+        "admin": admin,
+        "cliente": cliente
+    }
+
+
+def test_get_pagina_reforma_tributaria(client, db, ambiente_reforma):
+    """Garante que a página principal é renderizada com status 200."""
+    admin = ambiente_reforma["admin"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    response = client.get("/reforma-tributaria")
+    assert response.status_code == 200
+    assert "Reforma Tributária" in response.text
+    assert "Clínica Médica Santa Helena" in response.text
+
+
+def test_get_dados_cliente_com_e_sem_dossie(client, db, ambiente_reforma):
+    """Testa busca de cliente novo e com dossiê persistido."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # 1. Sem dossiê
+    res1 = client.get(f"/reforma-tributaria/cliente/{cliente.id}")
+    assert res1.status_code == 200
+    data1 = res1.json()
+    assert data1["cliente"]["razao_social"] == cliente.cliente
+    assert data1["dossie"] is None
+
+    # 2. Criar dossiê prévio
+    dossie = ClienteDossieReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        regime_apurado="LUCRO PRESUMIDO",
+        faturamento_anual_total=2500000.0,
+        faturamento_servicos=2500000.0,
+        compras_insumos_com_credito=400000.0,
+        despesas_folha_salarios=900000.0
+    )
+    db.add(dossie)
+    db.commit()
+
+    res2 = client.get(f"/reforma-tributaria/cliente/{cliente.id}")
+    assert res2.status_code == 200
+    data2 = res2.json()
+    assert data2["dossie"] is not None
+    assert data2["dossie"]["faturamento_anual_total"] == 2500000.0
+
+
+def test_post_simular_reforma(client, db, ambiente_reforma):
+    """Testa simulação de apuração em tempo real via endpoint."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    payload = {
+        "cliente_id": str(cliente.id),
+        "regime": "LUCRO PRESUMIDO",
+        "setor_chave": "SAUDE",
+        "cnae": "8610-1/01",
+        "faturamento_servicos": 3000000.0,
+        "faturamento_produtos": 0.0,
+        "compras_insumos_com_credito": 500000.0,
+        "despesas_folha_salarios": 1200000.0,
+        "percentual_b2b": 80.0,
+        "percentual_compras_simples": 15.0,
+        "aliquota_iss_atual": 5.0,
+        "aliquota_icms_atual": 0.0
+    }
+
+    response = client.post("/reforma-tributaria/simular", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["enquadramento_setorial"]["percentual_reducao"] == 60.0
+    assert "cronograma_transicao" in data
+    assert len(data["cronograma_transicao"]) == 8
+    assert "memorial_auditavel" in data
+    assert len(data["memorial_auditavel"]["passos"]) == 7
+
+
+
+def test_post_salvar_dossie_continuo(client, db, ambiente_reforma):
+    """Testa salvar e atualizar dossiê contínuo para colaboração de equipe."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    payload = {
+        "cliente_id": str(cliente.id),
+        "regime_apurado": "SIMPLES NACIONAL",
+        "setor_atuacao": "SERVICOS_GERAIS",
+        "faturamento_anual_total": 1800000.0,
+        "faturamento_servicos": 1800000.0,
+        "faturamento_produtos": 0.0,
+        "compras_insumos_com_credito": 350000.0,
+        "despesas_folha_salarios": 450000.0,
+        "percentual_b2b": 60.0,
+        "percentual_b2c": 40.0,
+        "percentual_compras_simples": 20.0
+    }
+
+    # Salva primeira vez
+    res1 = client.post("/reforma-tributaria/salvar-dossie", json=payload)
+    assert res1.status_code == 200
+    data1 = res1.json()
+    assert data1["status"] == "SUCESSO"
+    dossie_id = data1["dossie_id"]
+
+    # Atualiza dossiê
+    payload["faturamento_anual_total"] = 2000000.0
+    res2 = client.post("/reforma-tributaria/salvar-dossie", json=payload)
+    assert res2.status_code == 200
+    data2 = res2.json()
+    assert data2["dossie_id"] == dossie_id
+
+
+def test_post_salvar_snapshot_e_governanca(client, db, ambiente_reforma):
+    """Testa salvar snapshot imutável, toggle para o Portal do Cliente e homologação."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # 1. Salvar snapshot
+    payload_snapshot = {
+        "cliente_id": str(cliente.id),
+        "titulo": "Parecer Tributário de Abertura",
+        "regime_apurado": "LUCRO PRESUMIDO",
+        "cenario_aplicado": "BASE",
+        "dados_entrada_snapshot": {"faturamento_servicos": 3000000.0},
+        "resultado_consolidado": {
+            "resumo": {
+                "tributo_atual": 427500.0,
+                "tributo_reforma": 318000.0
+            }
+        },
+        "cronograma_transicao": [],
+        "memoria_calculo": [],
+        "status_aprovacao": "RASCUNHO"
+    }
+
+    res_snap = client.post("/reforma-tributaria/salvar-snapshot", json=payload_snapshot)
+    assert res_snap.status_code == 200
+    data_snap = res_snap.json()
+    snap_id = data_snap["snapshot_id"]
+    assert data_snap["versao"] == 1
+
+    # 2. Toggle Portal do Cliente
+    res_toggle = client.post(f"/reforma-tributaria/simulacao/{snap_id}/toggle-portal")
+    assert res_toggle.status_code == 200
+    assert res_toggle.json()["liberado_portal"] is True
+
+    # 3. Homologar Parecer
+    res_homologa = client.post(f"/reforma-tributaria/simulacao/{snap_id}/homologar")
+    assert res_homologa.status_code == 200
+    data_h = res_homologa.json()
+    assert data_h["status"] == "SUCESSO"
+    assert data_h["status_aprovacao"] == "HOMOLOGADO_ADMIN"
+    assert data_h["homologado_por"] == str(admin.id)
+
+
+
+def test_post_sincronizar_normas_endpoint(client, db, ambiente_reforma):
+    """Testa endpoint de sincronização normativa oficial."""
+    admin = ambiente_reforma["admin"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    payload = {"forcar_revisao": True}
+    res = client.post("/reforma-tributaria/sincronizar-normas", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert "versao" in data
+    assert "clientes_impactados_total" in data
+    assert data["aliquota_iva_padrao"] == 26.5
+
+
+def test_get_baixar_parecer_pdf(client, db, ambiente_reforma):
+    """Testa geração e streaming do PDF do parecer formal."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # Criar simulação
+    snapshot = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=1,
+        titulo="Parecer Oficial",
+        regime_apurado="LUCRO PRESUMIDO",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={"cnae": "8610-1/01"},
+        resultado_consolidado={
+            "resumo": {
+                "faturamento_anual": 3000000.0,
+                "tributo_atual_anual": 427500.0,
+                "carga_atual_percentual": 14.25,
+                "tributo_futuro_anual": 318000.0,
+                "carga_futura_percentual": 10.60,
+                "variacao_nominal_anual": -109500.0,
+                "variacao_percentual_imposto": -25.61
+            },
+            "indicadores_credito": {
+                "termometro_folha": {"classificacao_risco": "ALTO_RISCO", "diagnostico": "Folha sem crédito."},
+                "ponto_equilibrio": {"compras_necessarias_break_even": 500000.0, "percentual_compras_sobre_receita": 16.67}
+            }
+        },
+        cronograma_transicao=[
+            {"ano": 2026, "descricao": "Teste 2026", "aliquota_cbs_percentual": 0.9, "aliquota_ibs_percentual": 0.1, "percentual_extincao_tributos_antigos": 0.0, "valor_estimado_tributo": 427500.0}
+        ],
+        memoria_calculo=[
+            {"passo": 1, "titulo": "Base de Cálculo", "fundamento_legal": "Art. 156-A", "formula": "Faturamento", "memoria_calculo": "3.000.000", "subtotal": "R$ 3.000.000,00"}
+        ],
+        homologado_por="Contador Responsável",
+        homologado_em=datetime.now()
+    )
+    db.add(snapshot)
+    db.commit()
+
+    res = client.get(f"/reforma-tributaria/simulacao/{snapshot.id}/pdf")
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert "inline; filename=" in res.headers["content-disposition"]
+    assert res.content.startswith(b"%PDF")
+
