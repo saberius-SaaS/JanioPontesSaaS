@@ -33,3 +33,5 @@ google-cloud-storage>=3.7.0
 slowapi
 google-generativeai
 reportlab
+pypdf>=5.0.0
+openpyxl>=3.1.0

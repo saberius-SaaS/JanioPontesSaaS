@@ -3,13 +3,14 @@ Router da Reforma Tributária (FastAPI).
 Endpoints protegidos por RBAC para apuração, dossiê contínuo, snapshots versionados,
 sincronização normativa e governança de aprovação técnica.
 """
-from fastapi import APIRouter, Depends, Request, HTTPException, status
+from fastapi import APIRouter, Depends, Request, HTTPException, status, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, desc
 from datetime import datetime
 import uuid
+from typing import List, Optional
 
 from app.database import get_db
 from app.api.deps import require_login
@@ -19,15 +20,19 @@ from app.models.reforma_tributaria import ParametrosReforma, ClienteDossieReform
 from app.services.reforma_tributaria import (
     ReformaTributariaEngine,
     SectorRulesEngine,
-    NormativeSyncService
+    NormativeSyncService,
+    ReportChecklistService,
+    ReportIngestionService
 )
 from app.services.reforma_tributaria.pdf_generator import ReformaPdfGenerator
+from app.core.storage_service import storage_service
 
 from app.schemas.reforma_tributaria import (
     SimularReformaInput,
     SalvarDossieInput,
     SalvarSnapshotInput,
-    AtualizarParametrosInput
+    AtualizarParametrosInput,
+    ConfirmarExtracaoInput
 )
 
 router = APIRouter(prefix="/reforma-tributaria", tags=["Reforma Tributária"])
@@ -153,6 +158,7 @@ async def obter_dados_cliente(
             "percentual_compras_simples": float(dossie.percentual_compras_simples),
             "aliquota_iss_atual": float(dossie.aliquota_iss_atual),
             "aliquota_icms_media_atual": float(dossie.aliquota_icms_media_atual),
+            "relatorios_anexados": dossie.relatorios_anexados or [],
             "atualizado_por": dossie.atualizado_por,
             "atualizado_em": dossie.atualizado_em.strftime("%d/%m/%Y %H:%M") if dossie.atualizado_em else "-"
         }
@@ -184,6 +190,209 @@ async def obter_dados_cliente(
         },
         "dossie": dossie_data,
         "historico_simulacoes": simulacoes_data
+    }
+
+
+@router.get("/cliente/{cliente_id}/checklist-relatorios")
+async def obter_checklist_relatorios(
+    cliente_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Retorna o checklist adaptativo de relatórios exigidos para o regime do cliente."""
+    try:
+        c_uuid = uuid.UUID(cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    cliente = db.execute(
+        select(Cliente).where(Cliente.id == c_uuid, Cliente.tenant_id == current_user.tenant_id)
+    ).scalars().first()
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+    ).scalars().first()
+
+    regime_cliente = dossie.regime_apurado if (dossie and dossie.regime_apurado) else cliente.regime
+    setor_cliente = dossie.setor_atuacao if (dossie and dossie.setor_atuacao) else None
+
+    checklist_base = ReportChecklistService.obter_checklist(regime_cliente, setor_cliente)
+    relatorios_enviados = dossie.relatorios_anexados if (dossie and dossie.relatorios_anexados) else []
+
+    status_validado = ReportChecklistService.validar_status_envio(checklist_base, relatorios_enviados)
+    return {
+        "cliente_id": str(cliente.id),
+        "razao_social": cliente.cliente,
+        "regime": ReportChecklistService.normalizar_regime(regime_cliente),
+        **status_validado,
+        "relatorios_enviados": relatorios_enviados
+    }
+
+
+@router.post("/cliente/{cliente_id}/upload-relatorios")
+async def upload_relatorios(
+    cliente_id: str,
+    arquivos: List[UploadFile] = File(...),
+    tipo_relatorio: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Recebe múltiplos relatórios, salva no Storage, executa extração e retorna proposta de conferência."""
+    try:
+        c_uuid = uuid.UUID(cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    cliente = db.execute(
+        select(Cliente).where(Cliente.id == c_uuid, Cliente.tenant_id == current_user.tenant_id)
+    ).scalars().first()
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+    ).scalars().first()
+
+    if not dossie:
+        dossie = ClienteDossieReforma(
+            tenant_id=current_user.tenant_id,
+            cliente_id=c_uuid,
+            regime_apurado=ReportChecklistService.normalizar_regime(cliente.regime),
+            atualizado_por=current_user.nome or current_user.email,
+            relatorios_anexados=[]
+        )
+        db.add(dossie)
+        db.flush()
+
+    relatorios_existentes = list(dossie.relatorios_anexados or [])
+    novos_processados = []
+
+    for arq in arquivos:
+        content = await arq.read()
+        if not content:
+            continue
+
+        extracao = ReportIngestionService.processar_relatorio(
+            content=content,
+            filename=arq.filename,
+            tipo_forcado=tipo_relatorio
+        )
+
+        await arq.seek(0)
+        url_storage = await storage_service.upload_file(arq, cliente_nome=f"Reforma_{cliente.cliente}")
+
+        relatorio_id = str(uuid.uuid4())
+        item_anexo = {
+            "id": relatorio_id,
+            "tipo_relatorio": extracao.get("tipo_relatorio", "OUTROS_DOCUMENTOS"),
+            "sistema_origem": extracao.get("sistema_origem", "INDEFINIDO"),
+            "nome_arquivo": arq.filename,
+            "storage_path": url_storage,
+            "periodo_detectado": extracao.get("periodo_detectado"),
+            "dados_extraidos": extracao.get("dados_extraidos", {}),
+            "enviado_em": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "enviado_por": current_user.nome or current_user.email,
+            "sucesso": extracao.get("sucesso", True)
+        }
+
+        tipo_item = item_anexo["tipo_relatorio"]
+        relatorios_existentes = [r for r in relatorios_existentes if r.get("tipo_relatorio") != tipo_item or tipo_item == "OUTROS_DOCUMENTOS"]
+        relatorios_existentes.append(item_anexo)
+        novos_processados.append(item_anexo)
+
+    dossie.relatorios_anexados = relatorios_existentes
+    dossie.atualizado_por = current_user.nome or current_user.email
+    db.commit()
+    db.refresh(dossie)
+
+    proposta_conferencia = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
+
+    return {
+        "status": "SUCESSO",
+        "mensagem": f"{len(novos_processados)} relatório(s) processado(s) e anexado(s) com sucesso.",
+        "novos_processados": novos_processados,
+        "proposta_conferencia": proposta_conferencia,
+        "total_anexados": len(dossie.relatorios_anexados)
+    }
+
+
+@router.post("/cliente/{cliente_id}/confirmar-extracao")
+async def confirmar_extracao(
+    cliente_id: str,
+    payload: ConfirmarExtracaoInput,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Persiste os números conferidos e validados pelo analista no Dossiê Permanente do cliente."""
+    try:
+        c_uuid = uuid.UUID(cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+    ).scalars().first()
+
+    if not dossie:
+        raise HTTPException(status_code=404, detail="Dossiê do cliente não encontrado.")
+
+    dossie.competencia_base = payload.competencia_base
+    dossie.faturamento_anual_total = payload.faturamento_anual_total
+    dossie.faturamento_servicos = payload.faturamento_servicos
+    dossie.faturamento_produtos = payload.faturamento_produtos
+    dossie.percentual_b2b = payload.percentual_b2b
+    dossie.percentual_b2c = payload.percentual_b2c
+    dossie.compras_insumos_com_credito = payload.compras_insumos_com_credito
+    dossie.despesas_folha_salarios = payload.despesas_folha_salarios
+    dossie.percentual_compras_simples = payload.percentual_compras_simples
+    dossie.aliquota_iss_atual = payload.aliquota_iss_atual
+    dossie.aliquota_icms_media_atual = payload.aliquota_icms_media_atual
+    dossie.atualizado_por = current_user.nome or current_user.email
+    db.commit()
+    db.refresh(dossie)
+
+    return {
+        "status": "SUCESSO",
+        "mensagem": "Dados da extração conferidos e consolidados no Dossiê com sucesso.",
+        "dossie_id": str(dossie.id)
+    }
+
+
+@router.delete("/cliente/{cliente_id}/relatorios/{relatorio_id}")
+async def remover_relatorio(
+    cliente_id: str,
+    relatorio_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Exclui um relatório anexado do Dossiê do cliente e recalcula a proposta de dados."""
+    try:
+        c_uuid = uuid.UUID(cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+    ).scalars().first()
+
+    if not dossie or not dossie.relatorios_anexados:
+        raise HTTPException(status_code=404, detail="Nenhum relatório encontrado para este cliente.")
+
+    relatorios = [r for r in dossie.relatorios_anexados if r.get("id") != relatorio_id]
+    dossie.relatorios_anexados = relatorios
+    dossie.atualizado_por = current_user.nome or current_user.email
+    db.commit()
+    db.refresh(dossie)
+
+    proposta_recalculada = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
+
+    return {
+        "status": "SUCESSO",
+        "mensagem": "Relatório removido com sucesso.",
+        "proposta_conferencia": proposta_recalculada,
+        "total_anexados": len(dossie.relatorios_anexados)
     }
 
 
@@ -340,6 +549,10 @@ async def salvar_snapshot(
         select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
     ).scalars().first()
 
+    dados_entrada = dict(payload.dados_entrada_snapshot)
+    if dossie and dossie.relatorios_anexados:
+        dados_entrada["relatorios_fontes"] = dossie.relatorios_anexados
+
     snapshot = SimulacaoReforma(
         tenant_id=current_user.tenant_id,
         cliente_id=c_uuid,
@@ -348,7 +561,7 @@ async def salvar_snapshot(
         titulo=payload.titulo,
         regime_apurado=payload.regime_apurado,
         cenario_aplicado=payload.cenario_aplicado,
-        dados_entrada_snapshot=payload.dados_entrada_snapshot,
+        dados_entrada_snapshot=dados_entrada,
         resultado_consolidado=payload.resultado_consolidado,
         cronograma_transicao=payload.cronograma_transicao,
         memoria_calculo=payload.memoria_calculo,

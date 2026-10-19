@@ -103,3 +103,17 @@ class AtualizarParametrosInput(BaseModel):
     aliquota_estressada: float
     reducao_saude_educacao: float
     reducao_profissoes_regulamentadas: float
+
+
+class ConfirmarExtracaoInput(BaseModel):
+    competencia_base: str = "LTM - Últimos 12 Meses"
+    faturamento_anual_total: float = 0.0
+    faturamento_servicos: float = 0.0
+    faturamento_produtos: float = 0.0
+    percentual_b2b: float = 50.0
+    percentual_b2c: float = 50.0
+    compras_insumos_com_credito: float = 0.0
+    despesas_folha_salarios: float = 0.0
+    percentual_compras_simples: float = 30.0
+    aliquota_iss_atual: float = 5.0
+    aliquota_icms_media_atual: float = 18.0

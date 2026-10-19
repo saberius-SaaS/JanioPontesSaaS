@@ -8,6 +8,8 @@ from app.services.reforma_tributaria.credit_analyzer import CreditAnalyzer
 from app.services.reforma_tributaria.simples_decision_engine import SimplesDecisionEngine
 from app.services.reforma_tributaria.audit_trail import AuditTrail
 from app.services.reforma_tributaria.normative_sync_service import NormativeSyncService
+from app.services.reforma_tributaria.report_checklist import ReportChecklistService
+from app.services.reforma_tributaria.report_ingestion_service import ReportIngestionService
 
 __all__ = [
     "ReformaTributariaEngine",
@@ -16,5 +18,7 @@ __all__ = [
     "CreditAnalyzer",
     "SimplesDecisionEngine",
     "AuditTrail",
-    "NormativeSyncService"
+    "NormativeSyncService",
+    "ReportChecklistService",
+    "ReportIngestionService"
 ]

@@ -125,48 +125,327 @@
   <!-- ==================== ETAPA 2: ORIENTAÇÃO DOS SISTEMAS AUXILIARES & FORMULÁRIO ==================== -->
   <div id="secao-formulario-dados" class="hidden space-y-6">
 
-    <!-- CARDS DE ORIENTAÇÃO AUXILIAR (DOMÍNIO, JETTAX, A10) -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Sistema Domínio -->
-      <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md">
-        <div class="flex items-center gap-2.5 text-amber-300 mb-2">
-          <i class="fa-solid fa-file-invoice text-lg"></i>
-          <h4 class="text-xs font-bold uppercase tracking-wider">Sistema Domínio</h4>
+    <!-- ==================== CENTRAL DE INGESTÃO E RELATÓRIOS (DOMÍNIO, JETTAX, A10) ==================== -->
+    <div class="card-premium p-4 sm:p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-xl space-y-5">
+      <!-- Header da Central de Relatórios -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-slate-800 gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 flex items-center justify-center shrink-0 shadow-inner">
+            <i class="fa-solid fa-file-import text-lg"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-100">
+                Central de Relatórios & Ingestão Inteligente
+              </h3>
+              <span id="badge-checklist-status" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+                Carregando checklist...
+              </span>
+            </div>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Anexe os relatórios do <strong>Domínio</strong>, <strong>Jettax</strong> e <strong>A10</strong> para que o sistema extraia todos os dados automaticamente sem digitação manual.
+            </p>
+          </div>
         </div>
-        <p class="text-xs text-slate-300 leading-relaxed mb-2">
-          Consulte o <strong>Demonstrativo PIS/COFINS</strong> (módulo Escrita Fiscal) e a <strong>Folha de Pagamento</strong> (módulo Folha) dos últimos 12 meses.
-        </p>
-        <span class="inline-block text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
-          Obtenha: Faturamento, PIS/COFINS pago, Folha e encargos
-        </span>
+
+        <!-- Ações Principais da Central -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Input Oculto Multi-arquivos -->
+          <input type="file" id="input-multi-relatorios" multiple accept=".pdf,.xlsx,.csv,.txt" class="hidden" onchange="aoSelecionarArquivosMulti(this)">
+          
+          <button type="button" 
+                  onclick="document.getElementById('input-multi-relatorios').click()" 
+                  id="btn-anexar-relatorios"
+                  class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200 hover:text-white transition-all flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-cloud-arrow-up text-indigo-400"></i>
+            <span>Anexar Relatórios (.pdf, .xlsx, .csv)</span>
+          </button>
+
+          <button type="button" 
+                  onclick="abrirModalConferencia()" 
+                  id="btn-abrir-conferencia"
+                  class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 border border-indigo-400/40 text-xs font-bold text-white transition-all flex items-center gap-2 shadow-md">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>Conferência Prévia dos Dados</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Jettax -->
-      <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md">
-        <div class="flex items-center gap-2.5 text-sky-300 mb-2">
-          <i class="fa-solid fa-bolt-lightning text-lg"></i>
-          <h4 class="text-xs font-bold uppercase tracking-wider">Jettax / Auditor NF-e</h4>
+      <!-- CARDS DINÂMICOS DOS SISTEMAS (DOMÍNIO, JETTAX, A10) -->
+      <div id="grid-cards-sistemas" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Card Domínio Sistemas -->
+        <div id="card-sistema-dominio" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2 text-amber-300">
+                <i class="fa-solid fa-file-invoice text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Sistema Domínio</h4>
+              </div>
+              <span id="badge-status-dominio" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+                Pendente
+              </span>
+            </div>
+            <p id="desc-relatorio-dominio" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Resumo da Folha de Pagamento, Balancete Analítico e DRE dos últimos 12 meses.
+            </p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+            <span class="text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
+              Folha + Insumos + DRE
+            </span>
+            <button type="button" onclick="fazerUploadDireto('DOMINIO_FOLHA')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus-circle"></i> Anexar
+            </button>
+          </div>
         </div>
-        <p class="text-xs text-slate-300 leading-relaxed mb-2">
-          Acesse o relatório de <strong>Entradas por Fornecedor</strong> para mapear o percentual de compras originadas do <strong>Simples Nacional</strong>.
-        </p>
-        <span class="inline-block text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
-          Obtenha: % Compras de fornecedores do Simples
-        </span>
+
+        <!-- Card Jettax -->
+        <div id="card-sistema-jettax" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2 text-sky-300">
+                <i class="fa-solid fa-bolt-lightning text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Jettax / Fiscal</h4>
+              </div>
+              <span id="badge-status-jettax" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+                Pendente
+              </span>
+            </div>
+            <p id="desc-relatorio-jettax" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Relatório Analítico de Entradas por CFOP e Fornecedores do Simples Nacional.
+            </p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+            <span class="text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
+              Compras & Insumos com Crédito
+            </span>
+            <button type="button" onclick="fazerUploadDireto('JETTAX_ENTRADAS')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus-circle"></i> Anexar
+            </button>
+          </div>
+        </div>
+
+        <!-- Card A10 -->
+        <div id="card-sistema-a10" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-emerald-500/20 hover:border-emerald-500/40 transition-all shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2 text-emerald-300">
+                <i class="fa-solid fa-crosshairs text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">A10 Tributário</h4>
+              </div>
+              <span id="badge-status-a10" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+                Pendente
+              </span>
+            </div>
+            <p id="desc-relatorio-a10" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Relatório de Vendas e Faturamento segregado por Destinatário (B2B vs B2C).
+            </p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+            <span class="text-[10px] text-emerald-200/80 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
+              Faturamento + Mix B2B/B2C
+            </span>
+            <button type="button" onclick="fazerUploadDireto('A10_FATURAMENTO')" class="text-xs text-emerald-300 hover:text-emerald-200 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus-circle"></i> Anexar
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- A10 -->
-      <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 border border-emerald-500/20 hover:border-emerald-500/40 transition-all shadow-md">
-        <div class="flex items-center gap-2.5 text-emerald-300 mb-2">
-          <i class="fa-solid fa-crosshairs text-lg"></i>
-          <h4 class="text-xs font-bold uppercase tracking-wider">A10 Tributário</h4>
+      <!-- Drawer / Lista de Arquivos Anexados no Dossiê -->
+      <div id="container-arquivos-anexados" class="hidden pt-3 border-t border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <h5 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <i class="fa-solid fa-paperclip text-indigo-400"></i>
+            <span>Documentos Armazenados no Cloud Storage (Auditoria)</span>
+            <span id="badge-total-anexados" class="px-2 py-0.2 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-700 text-[10px] font-mono">0</span>
+          </h5>
+          <span class="text-[11px] text-slate-400">
+            <i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> Rastreabilidade imutável vinculada ao parecer
+          </span>
         </div>
-        <p class="text-xs text-slate-300 leading-relaxed mb-2">
-          Verifique se há itens sob <strong>Tributação Monofásica / Substituição Tributária</strong> ou benefícios estaduais de ICMS que se extinguem.
-        </p>
-        <span class="inline-block text-[10px] text-emerald-200/80 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
-          Obtenha: Itens sujeitos a IS ou sem crédito amplo
-        </span>
+        <div id="lista-arquivos-anexados" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL DE CONFERÊNCIA PRÉVIA (OPÇÃO A) ==================== -->
+    <div id="modal-conferencia-previa" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        
+        <!-- Header do Modal -->
+        <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-gradient-to-r from-slate-900 via-slate-850 to-indigo-950">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-clipboard-check text-lg"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white tracking-tight">Conferência Prévia dos Dados Extraídos</h3>
+              <p class="text-xs text-slate-300">Valide os números coletados dos relatórios antes de homologar e salvar no Dossiê Permanente.</p>
+            </div>
+          </div>
+          <button type="button" onclick="fecharModalConferencia()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <!-- Corpo do Modal (Scrollável) -->
+        <div class="p-5 space-y-4 overflow-y-auto text-xs text-slate-200">
+          
+          <!-- Banner de Alerta de Divergência Temporal (se houver) -->
+          <div id="banner-alerta-divergencia" class="hidden p-3.5 rounded-xl bg-amber-950/60 border border-amber-600/60 text-amber-200 flex items-start gap-3 shadow-sm">
+            <i class="fa-solid fa-triangle-exclamation text-amber-400 text-base mt-0.5 shrink-0"></i>
+            <div class="space-y-1">
+              <span class="font-bold text-amber-300 block">Aviso de Inconsistência Temporal Detectada:</span>
+              <p id="texto-alerta-divergencia" class="text-xs text-amber-200/90 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <!-- Metadados de Competência -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-800/50 p-3.5 rounded-xl border border-slate-700/60">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Competência Base dos Dados</label>
+              <input type="text" id="conf-competencia-base" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-400 font-semibold" value="LTM - Últimos 12 Meses">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Status da Coleta Automática</label>
+              <div id="conf-status-coleta" class="h-[34px] px-3 bg-slate-900/80 border border-slate-700 rounded-lg flex items-center text-emerald-400 font-semibold">
+                <i class="fa-solid fa-check-circle mr-1.5"></i> 0 relatórios processados
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabela de Comparação e Ajuste -->
+          <div class="rounded-xl border border-slate-700/70 overflow-hidden shadow-inner">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-800/80 text-slate-300 text-[11px] uppercase tracking-wider border-b border-slate-700">
+                  <th class="p-3 font-bold">Parâmetro Fiscal / Contábil</th>
+                  <th class="p-3 font-bold text-center">Origem Extraída</th>
+                  <th class="p-3 font-bold text-right">Valor Identificado</th>
+                  <th class="p-3 font-bold text-right w-44">Valor a Aplicar (R$)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800 text-xs">
+                <!-- Faturamento Total -->
+                <tr class="hover:bg-slate-800/30 transition-colors">
+                  <td class="p-3">
+                    <span class="font-bold text-white block">Faturamento Bruto Anual</span>
+                    <span class="text-[10px] text-slate-400">Total acumulado de receitas brutas</span>
+                  </td>
+                  <td class="p-3 text-center">
+                    <span id="tag-origem-fat-total" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono">Domínio / A10</span>
+                  </td>
+                  <td class="p-3 text-right font-mono text-slate-300" id="disp-ext-fat-total">R$ 0,00</td>
+                  <td class="p-3 text-right">
+                    <input type="number" step="0.01" min="0" id="conf-fat-total" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2.5 py-1 text-right font-mono font-bold text-white focus:outline-none focus:border-indigo-400">
+                  </td>
+                </tr>
+
+                <!-- Folha de Pagamento -->
+                <tr class="hover:bg-slate-800/30 transition-colors">
+                  <td class="p-3">
+                    <span class="font-bold text-white block">Folha de Salários + Encargos</span>
+                    <span class="text-[10px] text-slate-400">Total anual (custo sem crédito no IVA)</span>
+                  </td>
+                  <td class="p-3 text-center">
+                    <span id="tag-origem-folha" class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 text-[10px] font-mono">Domínio Folha</span>
+                  </td>
+                  <td class="p-3 text-right font-mono text-slate-300" id="disp-ext-folha">R$ 0,00</td>
+                  <td class="p-3 text-right">
+                    <input type="number" step="0.01" min="0" id="conf-folha" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2.5 py-1 text-right font-mono font-bold text-white focus:outline-none focus:border-indigo-400">
+                  </td>
+                </tr>
+
+                <!-- Compras de Insumos com Crédito -->
+                <tr class="hover:bg-slate-800/30 transition-colors">
+                  <td class="p-3">
+                    <span class="font-bold text-white block">Compras / Insumos com Crédito</span>
+                    <span class="text-[10px] text-slate-400">Aquisições que geram crédito no IBS/CBS</span>
+                  </td>
+                  <td class="p-3 text-center">
+                    <span id="tag-origem-insumos" class="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 text-[10px] font-mono">Jettax Entradas</span>
+                  </td>
+                  <td class="p-3 text-right font-mono text-slate-300" id="disp-ext-insumos">R$ 0,00</td>
+                  <td class="p-3 text-right">
+                    <input type="number" step="0.01" min="0" id="conf-insumos" class="w-full bg-slate-950 border border-slate-600 rounded-lg px-2.5 py-1 text-right font-mono font-bold text-white focus:outline-none focus:border-indigo-400">
+                  </td>
+                </tr>
+
+                <!-- Mix B2B vs B2C -->
+                <tr class="hover:bg-slate-800/30 transition-colors">
+                  <td class="p-3">
+                    <span class="font-bold text-white block">Mix de Vendas para Empresas (B2B)</span>
+                    <span class="text-[10px] text-slate-400">Percentual destinado a clientes PJ</span>
+                  </td>
+                  <td class="p-3 text-center">
+                    <span id="tag-origem-b2b" class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono">A10 Vendas</span>
+                  </td>
+                  <td class="p-3 text-right font-mono text-slate-300" id="disp-ext-b2b">50,0%</td>
+                  <td class="p-3 text-right">
+                    <div class="relative">
+                      <input type="number" step="0.1" min="0" max="100" id="conf-b2b" class="w-full bg-slate-950 border border-slate-600 rounded-lg pl-2.5 pr-6 py-1 text-right font-mono font-bold text-white focus:outline-none focus:border-indigo-400">
+                      <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Compras de Fornecedores Simples -->
+                <tr class="hover:bg-slate-800/30 transition-colors">
+                  <td class="p-3">
+                    <span class="font-bold text-white block">Compras de Fornecedores do Simples</span>
+                    <span class="text-[10px] text-slate-400">Percentual do mix de fornecedores</span>
+                  </td>
+                  <td class="p-3 text-center">
+                    <span id="tag-origem-simples" class="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 text-[10px] font-mono">Jettax</span>
+                  </td>
+                  <td class="p-3 text-right font-mono text-slate-300" id="disp-ext-simples">30,0%</td>
+                  <td class="p-3 text-right">
+                    <div class="relative">
+                      <input type="number" step="0.1" min="0" max="100" id="conf-compras-simples" class="w-full bg-slate-950 border border-slate-600 rounded-lg pl-2.5 pr-6 py-1 text-right font-mono font-bold text-white focus:outline-none focus:border-indigo-400">
+                      <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Alíquota Efetiva Atual -->
+                <tr class="hover:bg-slate-800/30 transition-colors">
+                  <td class="p-3">
+                    <span class="font-bold text-white block">Alíquota Efetiva Atual (ISS / ICMS / DAS)</span>
+                    <span class="text-[10px] text-slate-400">Carga média tributária incidente hoje</span>
+                  </td>
+                  <td class="p-3 text-center">
+                    <span id="tag-origem-aliq" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono">Jettax / PGDAS</span>
+                  </td>
+                  <td class="p-3 text-right font-mono text-slate-300" id="disp-ext-aliq">8,5%</td>
+                  <td class="p-3 text-right">
+                    <div class="relative">
+                      <input type="number" step="0.01" min="0" max="100" id="conf-aliq-atual" class="w-full bg-slate-950 border border-slate-600 rounded-lg pl-2.5 pr-6 py-1 text-right font-mono font-bold text-white focus:outline-none focus:border-indigo-400">
+                      <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="text-[11px] text-slate-400 bg-slate-800/40 p-3 rounded-xl border border-slate-700/50 flex items-center gap-2">
+            <i class="fa-solid fa-circle-info text-sky-400 text-sm"></i>
+            <span>Você pode editar qualquer um dos valores à direita. Ao confirmar, os dados serão salvos no Dossiê Permanente e carregados no simulador determinístico.</span>
+          </div>
+        </div>
+
+        <!-- Rodapé do Modal com Ações -->
+        <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-end gap-3">
+          <button type="button" onclick="fecharModalConferencia()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition-colors">
+            Cancelar
+          </button>
+          <button type="button" onclick="confirmarExtracaoModal()" id="btn-confirmar-extracao" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg transition-all flex items-center gap-2">
+            <i class="fa-solid fa-check-double"></i>
+            <span>Confirmar e Preencher Dossiê</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -783,6 +1062,9 @@ async function aoSelecionarCliente(clienteId) {
     statusBox.innerHTML = `<span class="text-slate-400">Novo Diagnóstico</span>`;
   }
 
+  // Carrega a central de relatórios e checklist inteligente do regime do cliente
+  await carregarChecklistRelatorios(clienteId);
+
   document.getElementById('secao-formulario-dados').classList.remove('hidden');
 }
 
@@ -1204,8 +1486,343 @@ async function homologarParecer(simulacaoId) {
 // Carregar Snapshot existente na tela
 async function carregarSnapshotNaTela(simulacaoId) {
   showToast('Carregando...', 'Buscando dados da versão arquivada.', 'info');
-  // Pode implementar visualização em modal ou pré-preenchimento
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ==================== CENTRAL DE RELATÓRIOS & INGESTÃO INTELIGENTE ====================
+let checklistAtual = null;
+let ultimaPropostaExtracao = null;
+let tipoRelatorioForcadoUpload = null;
+
+async function carregarChecklistRelatorios(clienteId) {
+  if (!clienteId) return;
+  const badgeStatus = document.getElementById('badge-checklist-status');
+  if (badgeStatus) badgeStatus.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Verificando...';
+
+  try {
+    const res = await fetch(`/reforma-tributaria/cliente/${clienteId}/checklist-relatorios`);
+    if (!res.ok) throw new Error('Falha ao carregar checklist');
+    const data = await res.json();
+    checklistAtual = data;
+
+    if (badgeStatus) {
+      if (data.checklist_completo) {
+        badgeStatus.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold';
+        badgeStatus.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> 100% dos relatórios obrigatórios enviados`;
+      } else {
+        badgeStatus.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-semibold';
+        badgeStatus.innerHTML = `<i class="fa-solid fa-clock mr-1"></i> ${data.total_obrigatorios_enviados} de ${data.total_obrigatorios} obrigatórios enviados (${data.percentual_conclusao}%)`;
+      }
+    }
+
+    atualizarCardsSistemas(data.checklist);
+    renderizarArquivosAnexados(data.relatorios_enviados || []);
+  } catch (err) {
+    console.error('Erro no checklist:', err);
+    if (badgeStatus) badgeStatus.textContent = 'Checklist pronto para anexos';
+  }
+}
+
+function atualizarCardsSistemas(itensChecklist) {
+  if (!itensChecklist) return;
+
+  // Domínio
+  const itensDominio = itensChecklist.filter(it => it.codigo_sistema === 'DOMINIO');
+  const domEnviado = itensDominio.some(it => it.enviado);
+  const badgeDom = document.getElementById('badge-status-dominio');
+  if (badgeDom) {
+    badgeDom.className = domEnviado 
+      ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
+      : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-semibold';
+    badgeDom.innerHTML = domEnviado 
+      ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
+      : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
+  }
+
+  // Jettax
+  const itensJettax = itensChecklist.filter(it => it.codigo_sistema === 'JETTAX');
+  const jetEnviado = itensJettax.some(it => it.enviado);
+  const badgeJet = document.getElementById('badge-status-jettax');
+  if (badgeJet) {
+    badgeJet.className = jetEnviado 
+      ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
+      : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
+    badgeJet.innerHTML = jetEnviado 
+      ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
+      : 'Pendente';
+  }
+
+  // A10
+  const itensA10 = itensChecklist.filter(it => it.codigo_sistema === 'A10');
+  const a10Enviado = itensA10.some(it => it.enviado);
+  const badgeA10 = document.getElementById('badge-status-a10');
+  if (badgeA10) {
+    badgeA10.className = a10Enviado 
+      ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
+      : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
+    badgeA10.innerHTML = a10Enviado 
+      ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
+      : 'Pendente';
+  }
+}
+
+function renderizarArquivosAnexados(relatorios) {
+  const container = document.getElementById('container-arquivos-anexados');
+  const lista = document.getElementById('lista-arquivos-anexados');
+  const badgeTotal = document.getElementById('badge-total-anexados');
+
+  if (!container || !lista || !badgeTotal) return;
+
+  if (!relatorios || relatorios.length === 0) {
+    container.classList.add('hidden');
+    lista.innerHTML = '';
+    badgeTotal.textContent = '0';
+    return;
+  }
+
+  container.classList.remove('hidden');
+  badgeTotal.textContent = relatorios.length;
+
+  lista.innerHTML = relatorios.map(rel => {
+    const isUrl = rel.storage_path && rel.storage_path.startsWith('http');
+    return `
+      <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-center justify-between text-xs hover:border-slate-600 transition-colors shadow-sm">
+        <div class="flex items-center gap-2 overflow-hidden mr-2">
+          <i class="fa-solid fa-file-pdf text-rose-400 shrink-0 text-sm"></i>
+          <div class="truncate">
+            <span class="font-semibold text-white block truncate text-[11px]" title="${rel.nome_arquivo}">${rel.nome_arquivo}</span>
+            <span class="text-[10px] text-slate-400 block">${rel.sistema_origem || 'Origem'} • ${rel.enviado_em || 'Recente'}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${isUrl ? `
+            <a href="${rel.storage_path}" target="_blank" rel="noopener noreferrer" class="p-1 rounded text-slate-400 hover:text-sky-300 hover:bg-slate-700" title="Visualizar documento">
+              <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+            </a>
+          ` : ''}
+          <button type="button" onclick="removerRelatorioAnexado('${rel.id}')" class="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-700" title="Excluir relatório">
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function fazerUploadDireto(tipoForcado) {
+  tipoRelatorioForcadoUpload = tipoForcado;
+  document.getElementById('input-multi-relatorios').click();
+}
+
+async function aoSelecionarArquivosMulti(inputElement) {
+  const clienteId = document.getElementById('f-cliente-id').value;
+  if (!clienteId) {
+    showToast('Atenção', 'Selecione uma empresa antes de anexar relatórios.', 'warning');
+    inputElement.value = '';
+    return;
+  }
+
+  const files = inputElement.files;
+  if (!files || files.length === 0) return;
+
+  const formData = new FormData();
+  for (let i = 0; i < files.length; i++) {
+    formData.append('arquivos', files[i]);
+  }
+  if (tipoRelatorioForcadoUpload) {
+    formData.append('tipo_relatorio', tipoRelatorioForcadoUpload);
+    tipoRelatorioForcadoUpload = null;
+  }
+
+  const btnAnexar = document.getElementById('btn-anexar-relatorios');
+  const textoOriginal = btnAnexar.innerHTML;
+  btnAnexar.disabled = true;
+  btnAnexar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processando e Extraindo...';
+
+  try {
+    const res = await fetch(`/reforma-tributaria/cliente/${clienteId}/upload-relatorios`, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Falha ao enviar relatórios');
+    }
+
+    const data = await res.json();
+    showToast('Relatórios Processados', data.mensagem, 'success');
+
+    await carregarChecklistRelatorios(clienteId);
+
+    if (data.proposta_conferencia) {
+      abrirModalConferencia(data.proposta_conferencia);
+    }
+  } catch (err) {
+    showToast('Erro no Upload', err.message, 'error');
+  } finally {
+    btnAnexar.disabled = false;
+    btnAnexar.innerHTML = textoOriginal;
+    inputElement.value = '';
+  }
+}
+
+function abrirModalConferencia(proposta = null) {
+  const modal = document.getElementById('modal-conferencia-previa');
+  if (!modal) return;
+
+  if (proposta) {
+    ultimaPropostaExtracao = proposta;
+  } else if (!ultimaPropostaExtracao && clienteAtualSelecionado && clienteAtualSelecionado.dossie) {
+    const d = clienteAtualSelecionado.dossie;
+    ultimaPropostaExtracao = {
+      dados_consolidados: {
+        faturamento_anual_total: d.faturamento_anual_total || 0,
+        faturamento_servicos: d.faturamento_servicos || 0,
+        faturamento_produtos: d.faturamento_produtos || 0,
+        despesas_folha_salarios: d.despesas_folha_salarios || 0,
+        compras_insumos_com_credito: d.compras_insumos_com_credito || 0,
+        percentual_b2b: d.percentual_b2b || 50,
+        percentual_compras_simples: d.percentual_compras_simples || 30,
+        aliquota_iss_atual: d.aliquota_iss_atual || 5,
+        aliquota_icms_media_atual: d.aliquota_icms_media_atual || 18
+      },
+      competencia_base: d.competencia_base || 'LTM - Últimos 12 Meses',
+      avisos_inconsistencia: [],
+      campos_pendentes: [],
+      total_processados: (d.relatorios_anexados || []).length
+    };
+  }
+
+  const prop = ultimaPropostaExtracao || {
+    dados_consolidados: {},
+    competencia_base: 'LTM - Últimos 12 Meses',
+    avisos_inconsistencia: [],
+    campos_pendentes: [],
+    total_processados: 0
+  };
+
+  const dados = prop.dados_consolidados || {};
+
+  const bannerAlerta = document.getElementById('banner-alerta-divergencia');
+  const textoAlerta = document.getElementById('texto-alerta-divergencia');
+  if (prop.avisos_inconsistencia && prop.avisos_inconsistencia.length > 0) {
+    bannerAlerta.classList.remove('hidden');
+    textoAlerta.textContent = prop.avisos_inconsistencia.join(' ');
+  } else {
+    bannerAlerta.classList.add('hidden');
+  }
+
+  document.getElementById('conf-competencia-base').value = prop.competencia_base || 'LTM - Últimos 12 Meses';
+  document.getElementById('conf-status-coleta').innerHTML = `<i class="fa-solid fa-check-circle mr-1.5"></i> ${prop.total_processados || 0} relatório(s) lido(s) com sucesso`;
+
+  const fatTotal = dados.faturamento_anual_total || (parseFloat(document.getElementById('f-receita-bruta').value) || 0);
+  document.getElementById('conf-fat-total').value = fatTotal ? fatTotal.toFixed(2) : '0.00';
+  document.getElementById('disp-ext-fat-total').textContent = fatTotal ? `R$ ${fatTotal.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+
+  const folha = dados.despesas_folha_salarios || (parseFloat(document.getElementById('f-folha-salarios').value) || 0);
+  document.getElementById('conf-folha').value = folha ? folha.toFixed(2) : '0.00';
+  document.getElementById('disp-ext-folha').textContent = folha ? `R$ ${folha.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+
+  const insumos = dados.compras_insumos_com_credito || (parseFloat(document.getElementById('f-compras-insumos').value) || 0);
+  document.getElementById('conf-insumos').value = insumos ? insumos.toFixed(2) : '0.00';
+  document.getElementById('disp-ext-insumos').textContent = insumos ? `R$ ${insumos.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+
+  const b2b = dados.percentual_b2b !== undefined ? dados.percentual_b2b : (parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 50);
+  document.getElementById('conf-b2b').value = b2b;
+  document.getElementById('disp-ext-b2b').textContent = `${b2b}%`;
+
+  const comprasSimples = dados.percentual_compras_simples !== undefined ? dados.percentual_compras_simples : (parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 30);
+  document.getElementById('conf-compras-simples').value = comprasSimples;
+  document.getElementById('disp-ext-simples').textContent = `${comprasSimples}%`;
+
+  const aliqAtual = dados.aliquota_iss_atual || dados.aliquota_das_atual || (parseFloat(document.getElementById('f-aliquota-atual').value) || 8.5);
+  document.getElementById('conf-aliq-atual').value = aliqAtual;
+  document.getElementById('disp-ext-aliq').textContent = `${aliqAtual}%`;
+
+  modal.classList.remove('hidden');
+}
+
+function fecharModalConferencia() {
+  const modal = document.getElementById('modal-conferencia-previa');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function confirmarExtracaoModal() {
+  const clienteId = document.getElementById('f-cliente-id').value;
+  if (!clienteId) return;
+
+  const btn = document.getElementById('btn-confirmar-extracao');
+  const textoOrig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Consolidando Dossiê...';
+
+  const payload = {
+    competencia_base: document.getElementById('conf-competencia-base').value,
+    faturamento_anual_total: parseFloat(document.getElementById('conf-fat-total').value) || 0,
+    faturamento_servicos: parseFloat(document.getElementById('conf-fat-total').value) || 0,
+    faturamento_produtos: 0.0,
+    percentual_b2b: parseFloat(document.getElementById('conf-b2b').value) || 50,
+    percentual_b2c: Math.max(0, 100 - (parseFloat(document.getElementById('conf-b2b').value) || 50)),
+    compras_insumos_com_credito: parseFloat(document.getElementById('conf-insumos').value) || 0,
+    despesas_folha_salarios: parseFloat(document.getElementById('conf-folha').value) || 0,
+    percentual_compras_simples: parseFloat(document.getElementById('conf-compras-simples').value) || 30,
+    aliquota_iss_atual: parseFloat(document.getElementById('conf-aliq-atual').value) || 5,
+    aliquota_icms_media_atual: 18.0
+  };
+
+  try {
+    const res = await fetch(`/reforma-tributaria/cliente/${clienteId}/confirmar-extracao`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) throw new Error('Falha ao confirmar extração');
+    const data = await res.json();
+
+    document.getElementById('f-receita-bruta').value = payload.faturamento_anual_total;
+    document.getElementById('f-folha-salarios').value = payload.despesas_folha_salarios;
+    document.getElementById('f-compras-insumos').value = payload.compras_insumos_com_credito;
+    document.getElementById('f-aliquota-atual').value = payload.aliquota_iss_atual;
+    document.getElementById('f-perc-vendas-b2b').value = payload.percentual_b2b;
+    document.getElementById('f-perc-vendas-b2c').value = payload.percentual_b2c;
+    document.getElementById('f-perc-fornecedores-simples').value = payload.percentual_compras_simples;
+
+    fecharModalConferencia();
+    showToast('Dossiê Atualizado', 'Dados validados com sucesso e aplicados no formulário de apuração.', 'success');
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = textoOrig;
+  }
+}
+
+async function removerRelatorioAnexado(relatorioId) {
+  const clienteId = document.getElementById('f-cliente-id').value;
+  if (!clienteId || !relatorioId) return;
+
+  const confirma = await showConfirm(
+    'Deseja realmente remover este relatório do dossiê do cliente? Os dados extraídos associados a ele serão recalculados.',
+    'Excluir Relatório'
+  );
+  if (!confirma) return;
+
+  try {
+    const res = await fetch(`/reforma-tributaria/cliente/${clienteId}/relatorios/${relatorioId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Falha ao excluir relatório');
+    const data = await res.json();
+    showToast('Relatório Removido', data.mensagem, 'info');
+    await carregarChecklistRelatorios(clienteId);
+    if (data.proposta_conferencia) {
+      ultimaPropostaExtracao = data.proposta_conferencia;
+    }
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  }
 }
 </script>
 {% endblock %}

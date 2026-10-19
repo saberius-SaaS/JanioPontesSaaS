@@ -1,0 +1,317 @@
+"""
+Testes unitários e de integração para ingestão de relatórios (Domínio, Jettax, A10)
+na Reforma Tributária.
+Totalmente isolado de rede externa (100% mocks de I/O e Storage) e com execução < 0.50s por teste.
+"""
+import io
+import pytest
+import uuid
+from unittest.mock import AsyncMock, patch
+
+from app.models.tenant import Tenant
+from app.models.cliente import Cliente
+from app.models.usuario import Usuario
+from app.models.reforma_tributaria import ClienteDossieReforma
+from app.services.reforma_tributaria.report_checklist import ReportChecklistService
+from app.services.reforma_tributaria.report_ingestion_service import ReportIngestionService, parse_float_br
+
+
+@pytest.fixture
+def ambiente_relatorios(db):
+    """Cria tenant, admin e cliente para os testes de ingestão de relatórios."""
+    sufixo = uuid.uuid4().hex[:6]
+    tenant = Tenant(
+        id=uuid.uuid4(),
+        razao_social=f"Escritório Auditoria {sufixo}",
+        cnpj=f"{uuid.uuid4().int % 100000000:08d}000199",
+        ativo=True
+    )
+    db.add(tenant)
+    db.commit()
+
+    admin = Usuario(
+        id=uuid.uuid4(),
+        tenant_id=tenant.id,
+        nome="Analista Tributário",
+        email=f"analista_{sufixo}@auditoria.com",
+        nivel="ADMIN",
+        ativo=True
+    )
+    db.add(admin)
+
+    cliente_simples = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant.id,
+        cliente="Comércio Varejista do Sul LTDA",
+        cnpj="11222333000144",
+        regime="SIMPLES NACIONAL",
+        status="ATIVO"
+    )
+    cliente_presumido = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant.id,
+        cliente="Engenharia e Projetos Alfa SA",
+        cnpj="44555666000188",
+        regime="LUCRO PRESUMIDO",
+        status="ATIVO"
+    )
+    cliente_real = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant.id,
+        cliente="Indústria Metalúrgica Beta LTDA",
+        cnpj="77888999000100",
+        regime="LUCRO REAL",
+        status="ATIVO"
+    )
+    db.add_all([cliente_simples, cliente_presumido, cliente_real])
+    db.commit()
+
+    return {
+        "tenant": tenant,
+        "admin": admin,
+        "cliente_simples": cliente_simples,
+        "cliente_presumido": cliente_presumido,
+        "cliente_real": cliente_real
+    }
+
+
+# ==================== TESTES UNITÁRIOS: CHECKLIST ====================
+
+def test_checklist_por_regime_tributario():
+    """Garante que o checklist solicita os relatórios adequados a cada regime tributário."""
+    # Simples Nacional
+    chk_simples = ReportChecklistService.obter_checklist("SIMPLES NACIONAL")
+    ids_simples = [item["id"] for item in chk_simples]
+    assert "PGDAS_EXTRATO" in ids_simples
+    assert "DOMINIO_FOLHA" in ids_simples
+    assert "A10_FATURAMENTO" in ids_simples
+
+    # Lucro Presumido
+    chk_presumido = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
+    ids_presumido = [item["id"] for item in chk_presumido]
+    assert "A10_FATURAMENTO" in ids_presumido
+    assert "JETTAX_ENTRADAS" in ids_presumido
+    assert "DOMINIO_FOLHA" in ids_presumido
+
+    # Lucro Real
+    chk_real = ReportChecklistService.obter_checklist("LUCRO REAL")
+    ids_real = [item["id"] for item in chk_real]
+    assert "DOMINIO_DRE" in ids_real
+    assert "DOMINIO_BALANCETE" in ids_real
+    assert "JETTAX_ENTRADAS" in ids_real
+    assert "DOMINIO_FOLHA" in ids_real
+
+
+def test_validar_status_envio_checklist():
+    """Valida o cálculo de progresso e detecção de faltantes no checklist."""
+    checklist = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
+    enviados_parcial = [
+        {"tipo_relatorio": "A10_FATURAMENTO", "nome_arquivo": "vendas_2024.xlsx", "enviado_em": "19/10/2026"}
+    ]
+
+    status = ReportChecklistService.validar_status_envio(checklist, enviados_parcial)
+    assert status["total_obrigatorios"] == 3
+    assert status["total_obrigatorios_enviados"] == 1
+    assert status["checklist_completo"] is False
+    assert status["percentual_conclusao"] == 33.3
+    assert len(status["obrigatorios_faltantes"]) == 2
+
+    # Agora simula 100% dos obrigatórios enviados
+    enviados_completo = [
+        {"tipo_relatorio": "A10_FATURAMENTO", "nome_arquivo": "vendas.xlsx"},
+        {"tipo_relatorio": "JETTAX_ENTRADAS", "nome_arquivo": "entradas.pdf"},
+        {"tipo_relatorio": "DOMINIO_FOLHA", "nome_arquivo": "folha.pdf"}
+    ]
+    status_completo = ReportChecklistService.validar_status_envio(checklist, enviados_completo)
+    assert status_completo["checklist_completo"] is True
+    assert status_completo["percentual_conclusao"] == 100.0
+    assert len(status_completo["obrigatorios_faltantes"]) == 0
+
+
+# ==================== TESTES UNITÁRIOS: PARSERS E EXTRAÇÃO ====================
+
+def test_parse_float_br():
+    """Valida conversão de formatos numéricos monetários brasileiros."""
+    assert parse_float_br("R$ 1.250.340,50") == 1250340.50
+    assert parse_float_br("500.000,00") == 500000.00
+    assert parse_float_br("15.5%") == 15.5
+    assert parse_float_br("(10.000,00)") == -10000.00
+    assert parse_float_br("") == 0.0
+    assert parse_float_br(None) == 0.0
+
+
+def test_identificar_tipo_relatorio_heuristica():
+    """Garante classificação correta a partir de termos e cabeçalhos dos sistemas."""
+    texto_dominio = "DOMINIO SISTEMAS - RESUMO DA FOLHA DE PAGAMENTO - COMPETÊNCIA: 01/2024 a 12/2024 - Total da Folha: R$ 350.000,00"
+    tipo, sist = ReportIngestionService.identificar_tipo_relatorio(texto_dominio, "relatorio.txt")
+    assert tipo == "DOMINIO_FOLHA"
+    assert sist == "DOMINIO"
+
+    texto_jettax = "JETTAX FISCAL - RELATÓRIO DE ENTRADAS ANALÍTICAS POR CFOP - Total Geral das Entradas: R$ 1.200.000,00"
+    tipo, sist = ReportIngestionService.identificar_tipo_relatorio(texto_jettax, "entradas.csv")
+    assert tipo == "JETTAX_ENTRADAS"
+    assert sist == "JETTAX"
+
+    texto_a10 = "A10 TRIBUTÁRIO - RELATÓRIO DE VENDAS E FATURAMENTO POR CLIENTE - Total Faturado: R$ 4.500.000,00"
+    tipo, sist = ReportIngestionService.identificar_tipo_relatorio(texto_a10, "vendas.txt")
+    assert tipo == "A10_FATURAMENTO"
+    assert sist == "A10"
+
+
+def test_extracao_csv_jettax():
+    """Valida extração direta de um arquivo CSV de Entradas do Jettax."""
+    conteudo_csv = (
+        "Sistema;Jettax Fiscal\n"
+        "Relatorio;Entradas Analiticas\n"
+        "Periodo;01/01/2024 a 31/12/2024\n"
+        "Total Geral das Entradas;R$ 850.000,00\n"
+        "Fornecedores Simples;R$ 255.000,00\n"
+    ).encode("utf-8")
+
+    resultado = ReportIngestionService.processar_relatorio(conteudo_csv, "jettax_entradas.csv")
+    assert resultado["sucesso"] is True
+    assert resultado["tipo_relatorio"] == "JETTAX_ENTRADAS"
+    assert resultado["periodo_detectado"] == "01/01/2024 a 31/12/2024"
+    assert resultado["dados_extraidos"]["compras_insumos_com_credito"] == 850000.00
+    assert resultado["dados_extraidos"]["percentual_compras_simples"] == 30.00
+
+
+def test_consolidacao_relatorios_com_e_sem_divergencia_temporal():
+    """Garante que a consolidação une os dados e detecta divergências de período entre arquivos."""
+    rel1 = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_FOLHA",
+        "periodo_detectado": "01/2024 a 12/2024",
+        "dados_extraidos": {"despesas_folha_salarios": 200000.0}
+    }
+    rel2_mesmo_periodo = {
+        "sucesso": True,
+        "tipo_relatorio": "A10_FATURAMENTO",
+        "periodo_detectado": "01/2024 a 12/2024",
+        "dados_extraidos": {"faturamento_anual_total": 1000000.0, "percentual_b2b": 70.0}
+    }
+
+    cons1 = ReportIngestionService.consolidar_relatorios([rel1, rel2_mesmo_periodo])
+    assert cons1["dados_consolidados"]["faturamento_anual_total"] == 1000000.0
+    assert cons1["dados_consolidados"]["despesas_folha_salarios"] == 200000.0
+    assert cons1["dados_consolidados"]["percentual_b2b"] == 70.0
+    assert len(cons1["avisos_inconsistencia"]) == 0
+
+    # Agora simula período conflitante (ex: 2024 vs 2025)
+    rel3_periodo_divergente = {
+        "sucesso": True,
+        "tipo_relatorio": "JETTAX_ENTRADAS",
+        "periodo_detectado": "01/2025 a 06/2025",
+        "dados_extraidos": {"compras_insumos_com_credito": 400000.0}
+    }
+    cons2 = ReportIngestionService.consolidar_relatorios([rel1, rel3_periodo_divergente])
+    assert len(cons2["avisos_inconsistencia"]) > 0
+    assert "Divergência de competência temporal detectada" in cons2["avisos_inconsistencia"][0]
+
+
+# ==================== TESTES DE INTEGRAÇÃO DE ROTAS (FASTAPI) ====================
+
+def test_endpoint_get_checklist_cliente(client, db, ambiente_relatorios):
+    """Testa endpoint GET /reforma-tributaria/cliente/{cliente_id}/checklist-relatorios."""
+    admin = ambiente_relatorios["admin"]
+    cliente = ambiente_relatorios["cliente_presumido"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    res = client.get(f"/reforma-tributaria/cliente/{cliente.id}/checklist-relatorios")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["cliente_id"] == str(cliente.id)
+    assert data["regime"] == "LUCRO PRESUMIDO"
+    assert data["total_obrigatorios"] == 3
+    assert data["checklist_completo"] is False
+    assert len(data["checklist"]) >= 3
+
+
+def test_endpoint_upload_relatorios_com_mock_storage(client, db, ambiente_relatorios):
+    """Testa upload de arquivos múltiplos com mock do Storage (Zero chamadas reais de rede)."""
+    admin = ambiente_relatorios["admin"]
+    cliente = ambiente_relatorios["cliente_presumido"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    csv_fake = (
+        "DOMINIO SISTEMAS\n"
+        "RESUMO DA FOLHA DE PAGAMENTO\n"
+        "Periodo: 01/01/2024 a 31/12/2024\n"
+        "Total Geral da Folha: R$ 380.000,00\n"
+    ).encode("utf-8")
+
+    files = [
+        ("arquivos", ("folha_2024.csv", io.BytesIO(csv_fake), "text/csv"))
+    ]
+
+    with patch("app.core.storage_service.storage_service.upload_file", new_callable=AsyncMock) as mock_upload:
+        mock_upload.return_value = "https://storage.googleapis.com/janio-pontes-saas-docs-us/reforma/folha_mock.csv"
+
+        res = client.post(
+            f"/reforma-tributaria/cliente/{cliente.id}/upload-relatorios",
+            files=files
+        )
+
+        assert res.status_code == 200
+        data = res.json()
+        assert data["status"] == "SUCESSO"
+        assert len(data["novos_processados"]) == 1
+        assert data["novos_processados"][0]["tipo_relatorio"] == "DOMINIO_FOLHA"
+        assert data["proposta_conferencia"]["dados_consolidados"]["despesas_folha_salarios"] == 380000.0
+
+
+def test_endpoint_confirmar_extracao_e_remover_relatorio(client, db, ambiente_relatorios):
+    """Testa salvar números validados na conferência prévia e excluir anexo do dossiê."""
+    admin = ambiente_relatorios["admin"]
+    cliente = ambiente_relatorios["cliente_real"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # Cria dossiê com um anexo prévio
+    rel_id = str(uuid.uuid4())
+    dossie = ClienteDossieReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        regime_apurado="LUCRO REAL",
+        relatorios_anexados=[{
+            "id": rel_id,
+            "tipo_relatorio": "DOMINIO_DRE",
+            "nome_arquivo": "dre_analitica_2024.pdf",
+            "storage_path": "https://storage.googleapis.com/mock.pdf"
+        }]
+    )
+    db.add(dossie)
+    db.commit()
+
+    # Confirma extração
+    payload_conf = {
+        "competencia_base": "2024 Completo",
+        "faturamento_anual_total": 5200000.0,
+        "faturamento_servicos": 1200000.0,
+        "faturamento_produtos": 4000000.0,
+        "percentual_b2b": 85.0,
+        "percentual_b2c": 15.0,
+        "compras_insumos_com_credito": 2100000.0,
+        "despesas_folha_salarios": 950000.0,
+        "percentual_compras_simples": 20.0,
+        "aliquota_iss_atual": 5.0,
+        "aliquota_icms_media_atual": 18.0
+    }
+
+    res_conf = client.post(
+        f"/reforma-tributaria/cliente/{cliente.id}/confirmar-extracao",
+        json=payload_conf
+    )
+    assert res_conf.status_code == 200
+    db.refresh(dossie)
+    assert float(dossie.faturamento_anual_total) == 5200000.0
+    assert float(dossie.despesas_folha_salarios) == 950000.0
+    assert dossie.competencia_base == "2024 Completo"
+
+    # Remove anexo
+    res_del = client.delete(f"/reforma-tributaria/cliente/{cliente.id}/relatorios/{rel_id}")
+    assert res_del.status_code == 200
+    db.refresh(dossie)
+    assert len(dossie.relatorios_anexados) == 0

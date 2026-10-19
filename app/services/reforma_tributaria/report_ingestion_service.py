@@ -1,0 +1,449 @@
+"""
+Serviço de Ingestão e Extração Inteligente de Relatórios Fiscais e Contábeis.
+Suporta relatórios em PDF, Excel (.xlsx) e CSV dos sistemas Domínio, Jettax e A10.
+Executa identificação heurística de cabeçalhos, extração de valores e validação temporal.
+"""
+import io
+import re
+import csv
+import logging
+from typing import Dict, Any, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
+
+
+def parse_float_br(valor_str: Optional[str]) -> float:
+    """Converte strings no padrão brasileiro (ex: 1.250.340,50 ou R$ 10.000,00) em float."""
+    if not valor_str:
+        return 0.0
+    if isinstance(valor_str, (int, float)):
+        return float(valor_str)
+    
+    # Remove R$, espaços, quebras de linha e caracteres invisíveis
+    s = str(valor_str).replace("R$", "").replace("\xa0", "").strip()
+    
+    # Verifica padrão negativo (ex: (1.000,00) ou -1.000,00)
+    is_negativo = False
+    if s.startswith("(") and s.endswith(")"):
+        is_negativo = True
+        s = s[1:-1].strip()
+    elif s.startswith("-"):
+        is_negativo = True
+        s = s[1:].strip()
+
+    # Se contém vírgula como separador decimal (padrão BR: 1.234,56)
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    else:
+        # Se não tem vírgula, pode ser decimal americano (1234.56) ou inteiro
+        pass
+    
+    # Remove qualquer caractere restante que não seja dígito ou ponto
+    s = re.sub(r"[^\d.]", "", s)
+    if not s:
+        return 0.0
+    try:
+        val = float(s)
+        return -val if is_negativo else val
+    except ValueError:
+        return 0.0
+
+
+class ReportIngestionService:
+    """Motor de extração multi-formato para Domínio, Jettax e A10."""
+
+    @classmethod
+    def extrair_texto_arquivo(cls, content: bytes, filename: str) -> str:
+        """Extrai o texto bruto do arquivo de acordo com a extensão."""
+        fn = filename.lower()
+        if fn.endswith(".pdf"):
+            return cls._extrair_texto_pdf(content)
+        elif fn.endswith(".xlsx"):
+            return cls._extrair_texto_xlsx(content)
+        elif fn.endswith(".csv") or fn.endswith(".txt"):
+            return cls._extrair_texto_csv(content)
+        return ""
+
+    @classmethod
+    def _extrair_texto_pdf(cls, content: bytes) -> str:
+        """Extrai texto de todas as páginas de um PDF usando pypdf."""
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(io.BytesIO(content))
+            paginas_texto = []
+            for page in reader.pages:
+                txt = page.extract_text()
+                if txt:
+                    paginas_texto.append(txt)
+            return "\n".join(paginas_texto)
+        except Exception as e:
+            logger.error(f"[INGESTION] Falha ao extrair texto do PDF: {e}")
+            return ""
+
+    @classmethod
+    def _extrair_texto_xlsx(cls, content: bytes) -> str:
+        """Extrai conteúdo tabular de planilha XLSX usando openpyxl."""
+        try:
+            import openpyxl
+            wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+            linhas = []
+            for sheetname in wb.sheetnames:
+                ws = wb[sheetname]
+                linhas.append(f"--- ABA: {sheetname} ---")
+                for row in ws.iter_rows(values_only=True):
+                    # Filtra células não vazias
+                    cols = [str(c).strip() for c in row if c is not None and str(c).strip() != ""]
+                    if cols:
+                        linhas.append(" | ".join(cols))
+            return "\n".join(linhas)
+        except Exception as e:
+            logger.error(f"[INGESTION] Falha ao extrair texto do XLSX: {e}")
+            return ""
+
+    @classmethod
+    def _extrair_texto_csv(cls, content: bytes) -> str:
+        """Lê arquivo CSV/TXT detectando delimitador e codificação."""
+        for enc in ["utf-8", "latin-1", "cp1252"]:
+            try:
+                decoded = content.decode(enc)
+                return decoded
+            except UnicodeDecodeError:
+                continue
+        return content.decode("utf-8", errors="ignore")
+
+    @classmethod
+    def identificar_tipo_relatorio(cls, texto: str, filename: str) -> Tuple[str, str]:
+        """
+        Analisa os cabeçalhos e termos-chave para classificar o relatório.
+        Retorna (tipo_relatorio_id, sistema_origem).
+        """
+        t_up = texto.upper()
+        fn_up = filename.upper()
+
+        # 1. Extrato PGDAS-D
+        if "PGDAS-D" in t_up or "EXTRATO DO SIMPLES NACIONAL" in t_up or "PROGRAMA GERADOR DO DOCUMENTO DE ARRECADACAO" in t_up:
+            return "PGDAS_EXTRATO", "DOMINIO"
+
+        # 2. Domínio Folha de Pagamento
+        if ("DOMINIO" in t_up or "DOMÍNIO" in t_up or "FOLHA" in fn_up) and (
+            "RESUMO DA FOLHA" in t_up or "TOTAL DA FOLHA" in t_up or "TOTAL GERAL DA FOLHA" in t_up or "BASE INSS" in t_up or "SALÁRIO BASE" in t_up or "PRO-LABORE" in t_up
+        ):
+            return "DOMINIO_FOLHA", "DOMINIO"
+
+        # 3. Domínio DRE Analítica
+        if "DEMONSTRAÇÃO DO RESULTADO" in t_up or "DEMONSTRACAO DO RESULTADO" in t_up or ("DRE" in t_up and "RECEITA BRUTA" in t_up):
+            return "DOMINIO_DRE", "DOMINIO"
+
+        # 4. Domínio Balancete
+        if "BALANCETE DE VERIFICAÇÃO" in t_up or "BALANCETE DE VERIFICACAO" in t_up or "BALANCETE ANALITICO" in t_up:
+            return "DOMINIO_BALANCETE", "DOMINIO"
+
+        # 5. Jettax Entradas / Insumos
+        if ("JETTAX" in t_up or "JETTAX" in fn_up) and ("ENTRADA" in t_up or "COMPRA" in t_up or "CFOP" in t_up):
+            return "JETTAX_ENTRADAS", "JETTAX"
+
+        # 6. Jettax Apuração Fiscal
+        if ("JETTAX" in t_up or "JETTAX" in fn_up) and ("APURAÇÃO" in t_up or "APURACAO" in t_up or "PIS" in t_up):
+            return "JETTAX_APURACAO", "JETTAX"
+
+        # 7. A10 Faturamento / Vendas
+        if ("A10" in t_up or "A10" in fn_up) or ("VENDAS POR CLIENTE" in t_up or "RELATORIO DE FATURAMENTO" in t_up or "DESTINATARIO" in t_up):
+            return "A10_FATURAMENTO", "A10"
+
+        # Fallbacks baseados no nome do arquivo se o conteúdo for puramente tabular
+        if "FOLHA" in fn_up:
+            return "DOMINIO_FOLHA", "DOMINIO"
+        if "DRE" in fn_up:
+            return "DOMINIO_DRE", "DOMINIO"
+        if "BALANCETE" in fn_up:
+            return "DOMINIO_BALANCETE", "DOMINIO"
+        if "ENTRADA" in fn_up or "COMPRA" in fn_up:
+            return "JETTAX_ENTRADAS", "JETTAX"
+        if "FATURAMENTO" in fn_up or "VENDA" in fn_up:
+            return "A10_FATURAMENTO", "A10"
+        if "PGDAS" in fn_up or "SIMPLES" in fn_up:
+            return "PGDAS_EXTRATO", "DOMINIO"
+
+        return "OUTROS_DOCUMENTOS", "INDEFINIDO"
+
+    @classmethod
+    def extrair_periodo(cls, texto: str) -> Optional[str]:
+        """Extrai a competência ou período declarado no relatório."""
+        padroes = [
+            r"Per[ií]odo\s*[:|;,\t=]?\s*(\d{2}/\d{2}/\d{4}\s*a\s*\d{2}/\d{2}/\d{4})",
+            r"Compet[êe]ncia\s*[:|;,\t=]?\s*([A-Za-zç]+/\d{4}|\d{2}/\d{4})",
+            r"Exerc[ií]cio\s*[:|;,\t=]?\s*(\d{4})",
+            r"Ano[-\s]*Calend[aá]rio\s*[:|;,\t=]?\s*(\d{4})",
+            r"Per[ií]odo\s*de\s*Apura[çc][aã]o\s*[:|;,\t=]?\s*(\d{2}/\d{4}|\d{2}/\d{2}/\d{4}\s*a\s*\d{2}/\d{2}/\d{4})",
+            r"(\d{2}/\d{4}\s*a\s*\d{2}/\d{4})",
+            r"(\d{2}/\d{2}/\d{4}\s*a\s*\d{2}/\d{2}/\d{4})"
+        ]
+        for padrao in padroes:
+            match = re.search(padrao, texto, re.IGNORECASE)
+            if match:
+                return match.group(1).strip()
+        return None
+
+    @classmethod
+    def processar_relatorio(
+        cls,
+        content: bytes,
+        filename: str,
+        tipo_forcado: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Processa um único relatório: extrai texto, identifica tipo, competência
+        e os valores tributários/financeiros específicos.
+        """
+        texto = cls.extrair_texto_arquivo(content, filename)
+        if not texto:
+            return {
+                "sucesso": False,
+                "erro": "Não foi possível extrair texto do documento ou arquivo está vazio.",
+                "filename": filename
+            }
+
+        tipo_rel, sistema = cls.identificar_tipo_relatorio(texto, filename)
+        if tipo_forcado:
+            tipo_rel = tipo_forcado
+
+        periodo = cls.extrair_periodo(texto)
+        valores_extraidos: Dict[str, float] = {}
+
+        if tipo_rel == "DOMINIO_FOLHA":
+            valores_extraidos = cls._extrair_dados_folha(texto)
+        elif tipo_rel == "DOMINIO_DRE":
+            valores_extraidos = cls._extrair_dados_dre(texto)
+        elif tipo_rel == "DOMINIO_BALANCETE":
+            valores_extraidos = cls._extrair_dados_balancete(texto)
+        elif tipo_rel == "A10_FATURAMENTO":
+            valores_extraidos = cls._extrair_dados_faturamento_a10(texto)
+        elif tipo_rel == "JETTAX_ENTRADAS":
+            valores_extraidos = cls._extrair_dados_jettax_entradas(texto)
+        elif tipo_rel == "JETTAX_APURACAO":
+            valores_extraidos = cls._extrair_dados_jettax_apuracao(texto)
+        elif tipo_rel == "PGDAS_EXTRATO":
+            valores_extraidos = cls._extrair_dados_pgdas(texto)
+
+        return {
+            "sucesso": True,
+            "tipo_relatorio": tipo_rel,
+            "sistema_origem": sistema,
+            "nome_arquivo": filename,
+            "periodo_detectado": periodo,
+            "dados_extraidos": valores_extraidos,
+            "tamanho_bytes": len(content)
+        }
+
+    @classmethod
+    def _extrair_dados_folha(cls, texto: str) -> Dict[str, float]:
+        """Extrai despesas anuais com folha de pagamento, encargos e pró-labore."""
+        valores: Dict[str, float] = {}
+        
+        padroes_folha = [
+            r"Total\s+(?:Geral\s+)?(?:da\s+Folha|Proventos|L[ií]quido)\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
+            r"Total\s+de\s+Sal[aá]rios\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
+            r"Base\s+de\s+C[aá]lculo\s+INSS\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
+            r"Base\s+FGTS\s*[:|;,\t=]?\s*([R$\s\d.,]+)"
+        ]
+        total_folha = 0.0
+        for p in padroes_folha:
+            match = re.search(p, texto, re.IGNORECASE)
+            if match:
+                val = parse_float_br(match.group(1))
+                if val > total_folha:
+                    total_folha = val
+
+        if total_folha > 0:
+            valores["despesas_folha_salarios"] = round(total_folha, 2)
+        return valores
+
+    @classmethod
+    def _extrair_dados_dre(cls, texto: str) -> Dict[str, float]:
+        """Extrai Receita Bruta, Serviços, Produtos e Custos/Insumos da DRE Analítica."""
+        valores: Dict[str, float] = {}
+        
+        m_rec = re.search(r"RECEITA\s+(?:OPERACIONAL\s+)?BRUTA\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_rec:
+            valores["faturamento_anual_total"] = parse_float_br(m_rec.group(1))
+
+        m_serv = re.search(r"(?:Receita\s+de\s+|Prestação\s+de\s+)?Servi[çc]os\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_serv:
+            valores["faturamento_servicos"] = parse_float_br(m_serv.group(1))
+
+        m_prod = re.search(r"(?:Venda\s+de\s+|Com[eé]rcio\s+de\s+)?(?:Mercadorias|Produtos)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_prod:
+            valores["faturamento_produtos"] = parse_float_br(m_prod.group(1))
+
+        m_custo = re.search(r"(?:Custo\s+das\s+Mercadorias|Custo\s+dos\s+Servi[çc]os|Insumos\s+e\s+Mat[eé]rias\s+Primas)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_custo:
+            valores["compras_insumos_com_credito"] = parse_float_br(m_custo.group(1))
+
+        return valores
+
+    @classmethod
+    def _extrair_dados_balancete(cls, texto: str) -> Dict[str, float]:
+        """Extrai contas de custos e despesas operacionais do Balancete."""
+        valores: Dict[str, float] = {}
+        m_despesas = re.search(r"(?:Total\s+de\s+Custos\s+e\s+Despesas|Despesas\s+Operacionais)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_despesas:
+            valores["compras_insumos_com_credito"] = parse_float_br(m_despesas.group(1))
+        return valores
+
+    @classmethod
+    def _extrair_dados_faturamento_a10(cls, texto: str) -> Dict[str, float]:
+        """Extrai faturamento e calcula estimativa de mix B2B vs B2C."""
+        valores: Dict[str, float] = {}
+        
+        m_total = re.search(r"(?:Total\s+Geral\s+Vendas|Total\s+Faturado|Total\s+Geral)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_total:
+            total_fat = parse_float_br(m_total.group(1))
+            valores["faturamento_anual_total"] = total_fat
+
+        m_pj = re.search(r"(?:Pessoas?\s+Jur[ií]dicas?|Vendas\s+PJ|B2B)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        m_pf = re.search(r"(?:Pessoas?\s+F[ií]sicas?|Vendas\s+PF|B2C)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+
+        if m_pj and m_pf:
+            v_pj = parse_float_br(m_pj.group(1))
+            v_pf = parse_float_br(m_pf.group(1))
+            soma = v_pj + v_pf
+            if soma > 0:
+                p_b2b = round((v_pj / soma) * 100, 2)
+                valores["percentual_b2b"] = p_b2b
+                valores["percentual_b2c"] = round(100.0 - p_b2b, 2)
+        elif "CNPJ" in texto and "CPF" not in texto:
+            valores["percentual_b2b"] = 80.0
+            valores["percentual_b2c"] = 20.0
+
+        return valores
+
+    @classmethod
+    def _extrair_dados_jettax_entradas(cls, texto: str) -> Dict[str, float]:
+        """Extrai compras de insumos e percentual estimado de fornecedores Simples."""
+        valores: Dict[str, float] = {}
+        
+        m_entradas = re.search(r"(?:Total\s+(?:Geral\s+)?das\s+Entradas|Total\s+Valor\s+Cont[aá]bil|Total\s+de\s+Compras)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_entradas:
+            valores["compras_insumos_com_credito"] = parse_float_br(m_entradas.group(1))
+
+        m_simples = re.search(r"(?:Fornecedores\s+Simples|Optantes\s+Simples)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_simples and m_entradas:
+            v_simples = parse_float_br(m_simples.group(1))
+            v_total = parse_float_br(m_entradas.group(1))
+            if v_total > 0:
+                valores["percentual_compras_simples"] = round((v_simples / v_total) * 100, 2)
+
+        return valores
+
+    @classmethod
+    def _extrair_dados_jettax_apuracao(cls, texto: str) -> Dict[str, float]:
+        """Extrai alíquotas médias apuradas de ISS e ICMS."""
+        valores: Dict[str, float] = {}
+        m_iss = re.search(r"Al[ií]quota\s+(?:M[eé]dia\s+)?ISS\s*[:|;,\t=]?\s*([\d.,]+)\s*%", texto, re.IGNORECASE)
+        if m_iss:
+            valores["aliquota_iss_atual"] = parse_float_br(m_iss.group(1))
+
+        m_icms = re.search(r"Al[ií]quota\s+(?:M[eé]dia\s+)?ICMS\s*[:|;,\t=]?\s*([\d.,]+)\s*%", texto, re.IGNORECASE)
+        if m_icms:
+            valores["aliquota_icms_media_atual"] = parse_float_br(m_icms.group(1))
+        return valores
+
+    @classmethod
+    def _extrair_dados_pgdas(cls, texto: str) -> Dict[str, float]:
+        """Extrai dados do extrato do PGDAS-D (Receita Bruta Acumulada, Serviços vs Comércio)."""
+        valores: Dict[str, float] = {}
+        
+        m_rpa = re.search(r"Receita\s+Bruta\s+Acumulada\s+(?:nos\s+doze\s+meses\s+anteriores|RPA)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_rpa:
+            valores["faturamento_anual_total"] = parse_float_br(m_rpa.group(1))
+
+        m_serv = re.search(r"(?:Presta[çc][aã]o\s+de\s+Servi[çc]os|Anexo\s+III|Anexo\s+IV|Anexo\s+V)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_serv:
+            valores["faturamento_servicos"] = parse_float_br(m_serv.group(1))
+
+        m_com = re.search(r"(?:Com[eé]rcio|Ind[uú]stria|Anexo\s+I|Anexo\s+II)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_com:
+            valores["faturamento_produtos"] = parse_float_br(m_com.group(1))
+
+        return valores
+
+    @classmethod
+    def consolidar_relatorios(
+        cls,
+        resultados_individuais: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """
+        Consolida as extrações de múltiplos relatórios, detecta períodos conflitantes
+        e gera a proposta unificada de preenchimento para a tela de conferência prévia.
+        """
+        dados_consolidados: Dict[str, float] = {
+            "faturamento_anual_total": 0.0,
+            "faturamento_servicos": 0.0,
+            "faturamento_produtos": 0.0,
+            "compras_insumos_com_credito": 0.0,
+            "despesas_folha_salarios": 0.0,
+            "percentual_b2b": 50.0,
+            "percentual_b2c": 50.0,
+            "percentual_compras_simples": 30.0,
+            "aliquota_iss_atual": 5.0,
+            "aliquota_icms_media_atual": 18.0
+        }
+
+        campos_detectados = set()
+        periodos_encontrados = {}
+        avisos_inconsistencia: List[str] = []
+
+        for item in resultados_individuais:
+            if not item.get("sucesso"):
+                continue
+            
+            tipo = item.get("tipo_relatorio", "OUTROS")
+            periodo = item.get("periodo_detectado")
+            if periodo:
+                periodos_encontrados[tipo] = periodo
+
+            dados = item.get("dados_extraidos", {})
+            for campo, valor in dados.items():
+                if valor is not None and valor > 0:
+                    dados_consolidados[campo] = valor
+                    campos_detectados.add(campo)
+
+        # Se temos faturamento de serviços e produtos mas faturamento anual total não veio explícito, soma
+        if dados_consolidados["faturamento_anual_total"] == 0.0:
+            soma_sp = dados_consolidados["faturamento_servicos"] + dados_consolidados["faturamento_produtos"]
+            if soma_sp > 0:
+                dados_consolidados["faturamento_anual_total"] = soma_sp
+                campos_detectados.add("faturamento_anual_total")
+        # Ou se veio o faturamento total mas não a segregação, distribui
+        elif dados_consolidados["faturamento_servicos"] == 0.0 and dados_consolidados["faturamento_produtos"] == 0.0:
+            # Fica pendente de conferência pelo analista
+            pass
+
+        # Validação temporal entre relatórios
+        periodos_unicos = set(periodos_encontrados.values())
+        if len(periodos_unicos) > 1:
+            detalhes = [f"{tipo}: {p}" for tipo, p in periodos_encontrados.items()]
+            avisos_inconsistencia.append(
+                f"Divergência de competência temporal detectada entre os relatórios: {', '.join(detalhes)}. Verifique se as datas correspondem ao mesmo exercício antes de confirmar."
+            )
+
+        competencia_sugerida = next(iter(periodos_unicos)) if periodos_unicos else "LTM - Últimos 12 Meses"
+
+        campos_principais = [
+            "faturamento_anual_total",
+            "faturamento_servicos",
+            "faturamento_produtos",
+            "compras_insumos_com_credito",
+            "despesas_folha_salarios"
+        ]
+        campos_pendentes = [c for c in campos_principais if c not in campos_detectados or dados_consolidados[c] == 0.0]
+
+        return {
+            "dados_consolidados": dados_consolidados,
+            "competencia_base": competencia_sugerida,
+            "campos_detectados": list(campos_detectados),
+            "campos_pendentes": campos_pendentes,
+            "avisos_inconsistencia": avisos_inconsistencia,
+            "relatorios_processados": resultados_individuais,
+            "total_processados": len(resultados_individuais)
+        }
