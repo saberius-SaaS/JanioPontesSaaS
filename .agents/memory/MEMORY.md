@@ -15,6 +15,7 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-20] Correção Definitiva da Trava Anti-Bot no Typebot Bridge (`/opt/typebot_bridge.py`) e Webhook SaaS: distinção estrita entre Typebot/AgentBot e atendente humano real, liberando a triagem de novos clientes e disparando o menu de departamentos para todos os 8 atendimentos pendentes.
 - [2026-10-15] Fluidez de Atendimento & Sincronização Contextual: auto-reabertura de conversas recentes (<24h), alerta inline discreto no topo do chat e sincronização com preservação da data/hora original.
 - [2026-10-15] Otimização de Pools Cloud SQL (Opção A): Chatwoot Rails/Sidekiq redimensionados para 5 threads/concurrency, estabilizando consumo no PostgreSQL (db-f1-micro) sem PgBouncer.
 - [2026-10-15] Correção da Trava Anti-Bot no Typebot Bridge (`/opt/typebot_bridge.py`): eliminação definitiva de mensagens indevidas do Typebot em templates outbound e atendimentos humanos ativos.

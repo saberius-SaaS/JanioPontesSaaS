@@ -104,7 +104,12 @@ async def processar_evento_chatwoot(payload: dict):
                     is_service_bot = (sender_id == 12 or sender_email == "tecnologia@janiopontes.com.br" or "sistema saas" in sender_name)
 
                     if is_service_bot:
-                        # Mensagem originada do SaaS via API de serviço: apenas garante status open e etiquetas de controle sem alterar atribuição
+                        # Se for na Conta 1 (triagem do bot), NÃO marcar como open/sistema/proativo para não matar o fluxo do Typebot
+                        if int(account_id) == settings.CHATWOOT_ACCOUNT_ID:
+                            logger.info(f"[WEBHOOK] Mensagem do bot na Conta 1 (Triagem). Preservando fluxo do Typebot sem travar.")
+                            return
+
+                        # Mensagem originada do SaaS via API de serviço em departamentos: apenas garante status open e etiquetas de controle sem alterar atribuição
                         await chatwoot_service.toggle_conversation_status(conversation_id, status="open", account_id=account_id)
                         await chatwoot_service.add_conversation_labels(conversation_id, ["sistema", "proativo"], account_id=account_id)
                     else:
