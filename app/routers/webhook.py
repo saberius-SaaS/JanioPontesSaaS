@@ -66,6 +66,17 @@ async def processar_evento_chatwoot(payload: dict):
 
     # 3. Processamento de mensagens criadas ou atualizadas (ex: anexo concluído por download assíncrono)
     if event_type in ("message_created", "message_updated"):
+        # Invalida o cache da conversa para garantir que leituras na Central reflitam a nova mensagem sem delay
+        conv_obj = payload.get("conversation") or {}
+        c_id = conv_obj.get("id") or payload.get("conversation_id")
+        a_id = payload.get("account", {}).get("id") or conv_obj.get("account_id")
+        if c_id and a_id:
+            try:
+                from app.routers.central_atendimento.messages import invalidar_cache_mensagens
+                invalidar_cache_mensagens(a_id, c_id)
+            except Exception:
+                pass
+
         message_type = payload.get("message_type")
 
         # Mensagens enviadas por atendentes (outgoing/template) apenas na criação

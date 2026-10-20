@@ -24,6 +24,19 @@ router = APIRouter()
 _MESSAGES_CACHE: dict[tuple[int, int], tuple[float, list, bool]] = {}
 
 
+def invalidar_cache_mensagens(account_id: int | str, conversation_id: int | str) -> None:
+    """Remove a conversa do cache de mensagens para que a próxima consulta recarregue do Chatwoot imediatamente."""
+    try:
+        _MESSAGES_CACHE.pop((int(account_id), int(conversation_id)), None)
+    except Exception:
+        pass
+
+
+AUDIO_EXTENSIONS = ("mp3", "ogg", "oga", "opus", "m4a", "aac", "wav", "amr", "weba", "flac", "wma", "caf")
+IMAGE_EXTENSIONS = ("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "ico", "tiff")
+VIDEO_EXTENSIONS = ("mp4", "webm", "mov", "avi", "mkv", "3gp")
+
+
 @router.get("/conversas/{account_id}/{conversation_id}/mensagens")
 async def obter_mensagens_conversa(
     account_id: int,
@@ -41,9 +54,16 @@ async def obter_mensagens_conversa(
     # Marca a conversa como visualizada/lida no Chatwoot em background para não bloquear o carregamento das mensagens
     background_tasks.add_task(chatwoot_service.mark_conversation_as_read, conversation_id, account_id=account_id)
 
+    now = time.time()
+    cached = _MESSAGES_CACHE.get((account_id, conversation_id))
+    # Cache curto de alta performance (4s): responde instantaneamente em 0.001s e poupa threads do Chatwoot
+    if cached:
+        cached_time, cached_msgs, cached_can_reply = cached
+        if now - cached_time < 4.0 and cached_msgs:
+            return {"status": "success", "payload": cached_msgs, "can_reply": cached_can_reply}
+
     resp = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
     if not resp:
-        cached = _MESSAGES_CACHE.get((account_id, conversation_id))
         if cached:
             _, cached_msgs, cached_can_reply = cached
             return {"status": "success", "payload": cached_msgs, "can_reply": cached_can_reply}
@@ -80,12 +100,24 @@ async def obter_mensagens_conversa(
                 content_type = (att.get("content_type") or "").lower()
                 ext = (att.get("extension") or "").lower()
 
+                if file_type in ("voice", "voice_note", "audio_file") or file_type.startswith("audio"):
+                    file_type = "audio"
+                elif file_type.startswith("image"):
+                    file_type = "image"
+                elif file_type.startswith("video"):
+                    file_type = "video"
+
+                if not ext and file_url:
+                    ext_match = re.search(r"\.([a-z0-9]{3,4})(?:\?.*)?$", file_url, re.I)
+                    if ext_match:
+                        ext = ext_match.group(1).lower()
+
                 if not file_type or file_type in ("file", "fallback", "location"):
-                    if ext in ("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg") or "image" in content_type or re.search(r"\.(png|jpe?g|gif|webp|bmp|svg)", file_url, re.I):
-                        file_type = "image"
-                    elif ext in ("mp3", "ogg", "wav", "m4a") or "audio" in content_type or re.search(r"\.(mp3|ogg|wav|m4a)", file_url, re.I):
+                    if ext in AUDIO_EXTENSIONS or "audio" in content_type or "opus" in content_type or re.search(r"\.(mp3|ogg|oga|opus|m4a|aac|wav|amr|weba|flac|wma|caf)(?:\?.*)?$", file_url, re.I):
                         file_type = "audio"
-                    elif ext in ("mp4", "webm", "mov") or "video" in content_type or re.search(r"\.(mp4|webm|mov)", file_url, re.I):
+                    elif ext in IMAGE_EXTENSIONS or "image" in content_type or re.search(r"\.(png|jpe?g|gif|webp|bmp|svg|ico)(?:\?.*)?$", file_url, re.I):
+                        file_type = "image"
+                    elif ext in VIDEO_EXTENSIONS or "video" in content_type or re.search(r"\.(mp4|webm|mov|avi|3gp)(?:\?.*)?$", file_url, re.I):
                         file_type = "video"
 
                 formatted_attachments.append({
@@ -114,12 +146,20 @@ async def obter_mensagens_conversa(
                     ext_str = ext_match.group(1).lower() if ext_match else ""
                     
                     f_type = "file"
-                    if ext_str in ("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg") or re.search(r"\.(png|jpe?g|gif|webp|bmp|svg)", clean_url, re.I) or "active_storage" in clean_url or "uploads" in clean_url:
-                        f_type = "image"
-                    elif ext_str in ("mp3", "ogg", "wav", "m4a") or re.search(r"\.(mp3|ogg|wav|m4a)", clean_url, re.I):
+                    if ext_str in AUDIO_EXTENSIONS or re.search(r"\.(mp3|ogg|oga|opus|m4a|aac|wav|amr|weba|flac|wma)(?:\?.*)?$", clean_url, re.I):
                         f_type = "audio"
-                    elif ext_str in ("mp4", "webm", "mov") or re.search(r"\.(mp4|webm|mov)", clean_url, re.I):
+                    elif ext_str in IMAGE_EXTENSIONS or re.search(r"\.(png|jpe?g|gif|webp|bmp|svg)(?:\?.*)?$", clean_url, re.I):
+                        f_type = "image"
+                    elif ext_str in VIDEO_EXTENSIONS or re.search(r"\.(mp4|webm|mov)(?:\?.*)?$", clean_url, re.I):
                         f_type = "video"
+                    elif "active_storage" in clean_url or "uploads" in clean_url:
+                        low_url = clean_url.lower()
+                        if any(kw in low_url for kw in ("audio", "voice", "recording", "gravacao", "ptt")):
+                            f_type = "audio"
+                        elif any(kw in low_url for kw in ("foto", "image", "img", "picture", "photo")):
+                            f_type = "image"
+                        else:
+                            f_type = "file"
                         
                     formatted_attachments.append({
                         "id": None,
@@ -136,7 +176,7 @@ async def obter_mensagens_conversa(
             if formatted_attachments:
                 for raw_url in found_urls:
                     clean_content = clean_content.replace(raw_url, "")
-                clean_content = re.sub(r"📎\s*\[(?:Arquivo\s*\/\s*Foto|Anexo)\s*enviad[ao]\s*pelo\s*cliente\]:?", "", clean_content, flags=re.I)
+                clean_content = re.sub(r"📎\s*\[(?:Arquivo\s*\/\s*Foto|Áudio|Audio|Anexo)\s*enviad[ao]\s*pelo\s*cliente\]:?", "", clean_content, flags=re.I)
                 clean_content = re.sub(r"🔗\s*", "", clean_content)
                 clean_content = re.sub(r"\[https?://[^\]]+\]\(https?://[^\)]+\)", "", clean_content)
                 clean_content = re.sub(r"https?://[^\s<>\"']+", "", clean_content)
@@ -206,7 +246,7 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
     _validar_permissao_conta(user, account_id, db)
     db.close()
 
-    return await messaging_service.enviar_mensagem_central(
+    resultado = await messaging_service.enviar_mensagem_central(
         conversation_id=conversation_id,
         account_id=account_id,
         user=user,
@@ -214,6 +254,11 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
         is_private=is_private,
         files_payload=files_payload
     )
+
+    # Invalida o cache imediatamente para que o recarregamento do chat traga a nova mensagem sem delay
+    invalidar_cache_mensagens(account_id, conversation_id)
+
+    return resultado
 
 
 @router.post("/conversas/{account_id}/{conversation_id}/enviar-template")
@@ -354,6 +399,9 @@ async def enviar_template_conversa(
         )
     except Exception as e:
         logger.warning(f"[SEND TEMPLATE] Erro ao reabrir conversa #{conversation_id}: {e}")
+
+    # Invalida o cache para que a listagem traga o envio do template imediatamente
+    invalidar_cache_mensagens(account_id, conversation_id)
 
     return {
         "status": "success",

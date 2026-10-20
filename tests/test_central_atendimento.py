@@ -297,6 +297,69 @@ def test_normalizacao_anexos_mensagens(mock_get_msgs, mock_perm, mock_user, clie
 
 @patch("app.routers.central_atendimento.messages._obter_usuario_atual")
 @patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.mark_conversation_as_read", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_normalizacao_anexos_audio_whatsapp(mock_get_msgs, mock_mark_read, mock_perm, mock_user, client):
+    """Garante que áudios do WhatsApp (.oga, .opus, voice, etc.) são identificados com file_type='audio' para reprodução inline."""
+    mock_get_msgs.return_value = [
+        {
+            "id": 601,
+            "content": "Segue o áudio enviado",
+            "message_type": 0,
+            "private": False,
+            "created_at": 1600000000,
+            "attachments": [
+                {
+                    "id": 20,
+                    "data_url": "/rails/active_storage/blobs/redirect/audio_1.oga",
+                    "file_type": "file",
+                    "extension": "oga"
+                },
+                {
+                    "id": 21,
+                    "data_url": "https://chat.janiopontes.com.br/rails/active_storage/blobs/redirect/gravacao.opus",
+                    "file_type": "voice",
+                    "content_type": "audio/ogg; codecs=opus"
+                }
+            ]
+        },
+        {
+            "id": 602,
+            "content": "📎 [Áudio enviado pelo cliente]:\n🔗 https://chat.janiopontes.com.br/rails/active_storage/blobs/redirect/rec.oga",
+            "message_type": 0,
+            "private": False,
+            "created_at": 1600000010,
+            "attachments": []
+        }
+    ]
+
+    response = client.get("/api/central/conversas/1/102/mensagens")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+
+    msgs = data["payload"]
+    assert len(msgs) == 2
+
+    # Mensagem 1: dois anexos de áudio (.oga e .opus)
+    atts_msg1 = msgs[0]["attachments"]
+    assert len(atts_msg1) == 2
+    assert atts_msg1[0]["file_type"] == "audio"
+    assert atts_msg1[0]["data_url"].startswith("https://chat.janiopontes.com.br/")
+    assert atts_msg1[1]["file_type"] == "audio"
+
+    # Mensagem 2: áudio relay extraído do texto com URL .oga
+    atts_msg2 = msgs[1]["attachments"]
+    assert len(atts_msg2) == 1
+    assert atts_msg2[0]["file_type"] == "audio"
+    assert atts_msg2[0]["data_url"] == "https://chat.janiopontes.com.br/rails/active_storage/blobs/redirect/rec.oga"
+    # Garante que o texto da mensagem foi limpo sem sobrar marcadores brutos
+    assert "https://" not in msgs[1]["content"]
+    assert "📎" not in msgs[1]["content"]
+
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
 @patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
 @patch("app.core.chatwoot_service.chatwoot_service.send_template_notification", new_callable=AsyncMock)
 @patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock)
@@ -748,6 +811,42 @@ def test_resiliencia_cache_mensagens_quando_chatwoot_oscila(
 
     # Limpa cache do teste
     _MESSAGES_CACHE.pop((1, 555), None)
+
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.mark_conversation_as_read", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+@patch("app.routers.central_atendimento.messages.messaging_service.enviar_mensagem_central", new_callable=AsyncMock)
+def test_invalidacao_cache_ao_enviar_mensagem(
+    mock_send_msg,
+    mock_get_msgs,
+    mock_mark_read,
+    mock_val_perm,
+    mock_user,
+    client
+):
+    """Garante que o envio de uma mensagem invalida o cache para exibição imediata."""
+    import time
+    from app.routers.central_atendimento.messages import _MESSAGES_CACHE
+
+    mock_user.return_value = Usuario(id="admin-uuid", nome="Atendente Teste", email="test@empresa.com", nivel="ADMIN", ativo=True)
+    mock_mark_read.return_value = True
+    mock_send_msg.return_value = {"status": "success", "id": 999}
+
+    # 1. Consulta inicial popula o cache
+    mock_get_msgs.return_value = [
+        {"id": 888, "content": "Primeira mensagem", "message_type": 0, "created_at": int(time.time())}
+    ]
+    resp1 = client.get("/api/central/conversas/1/777/mensagens")
+    assert resp1.status_code == 200
+    assert (1, 777) in _MESSAGES_CACHE
+
+    # 2. Envio de mensagem aciona invalidar_cache_mensagens
+    resp2 = client.post("/api/central/conversas/1/777/responder", json={"content": "Resposta do atendente", "is_private": False})
+    assert resp2.status_code == 200
+    assert (1, 777) not in _MESSAGES_CACHE
+
 
 
 

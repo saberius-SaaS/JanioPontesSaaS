@@ -887,7 +887,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             </a>
                         </div>
                     `;
-                } else if (fileType === 'audio' || ['ogg', 'oga', 'mp3', 'wav', 'm4a', 'aac'].includes(ext)) {
+                } else if (fileType === 'audio' || fileType === 'voice' || ['ogg', 'oga', 'opus', 'mp3', 'wav', 'm4a', 'aac', 'weba', 'flac'].includes(ext) || /\.(mp3|ogg|oga|opus|m4a|aac|wav|amr|weba|flac)(\?.*)?$/i.test(url)) {
                     attsHtml += `
                         <div class="mt-1 p-1 bg-black/10 rounded-xl">
                             <audio controls src="${url}" class="w-full max-w-xs h-9"></audio>

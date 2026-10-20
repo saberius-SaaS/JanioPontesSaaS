@@ -1,5 +1,6 @@
 /**
  * Central de Atendimento — Módulo de Renderização de Mídias e Formatação de Texto (media.js)
+ * Suporte nativo a áudios (.oga, .opus, .ogg, .mp3, .m4a, .wav) com player interativo direto no chat.
  */
 
 window.CentralAtendimento = window.CentralAtendimento || {};
@@ -7,11 +8,202 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 (function(CA) {
     'use strict';
 
+    let _globalAudioEventsAttached = false;
+
+    function formatTime(sec) {
+        if (!sec || !isFinite(sec) || isNaN(sec) || sec < 0) return '0:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function initGlobalAudioEvents() {
+        if (_globalAudioEventsAttached) return;
+        _globalAudioEventsAttached = true;
+
+        // Delegação de cliques para botões do player de áudio
+        document.addEventListener('click', function(e) {
+            // 1. Play / Pause
+            const playBtn = e.target.closest('.ca-audio-play-btn');
+            if (playBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                const player = playBtn.closest('.ca-audio-player');
+                if (!player) return;
+                const audio = player.querySelector('audio.ca-audio-element');
+                if (!audio) return;
+
+                if (audio.paused || audio.ended) {
+                    // Pausa todos os outros áudios para não tocar simultaneamente
+                    document.querySelectorAll('audio.ca-audio-element').forEach(otherAudio => {
+                        if (otherAudio !== audio && !otherAudio.paused) {
+                            otherAudio.pause();
+                        }
+                    });
+
+                    const playPromise = audio.play();
+                    if (playPromise !== undefined) {
+                        playPromise.catch(err => {
+                            console.warn('Erro ao reproduzir áudio diretamente:', err);
+                            const errMsg = player.querySelector('.ca-audio-error-msg');
+                            if (errMsg) errMsg.classList.remove('hidden');
+                        });
+                    }
+                } else {
+                    audio.pause();
+                }
+                return;
+            }
+
+            // 2. Velocidade de Reprodução (1x -> 1.5x -> 2x)
+            const speedBtn = e.target.closest('.ca-audio-speed-btn');
+            if (speedBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                const player = speedBtn.closest('.ca-audio-player');
+                if (!player) return;
+                const audio = player.querySelector('audio.ca-audio-element');
+                if (!audio) return;
+
+                const speeds = [1, 1.5, 2];
+                let currentSpeed = parseFloat(audio.playbackRate) || 1;
+                let nextIdx = speeds.indexOf(currentSpeed) + 1;
+                if (nextIdx >= speeds.length || nextIdx < 0) nextIdx = 0;
+                const nextSpeed = speeds[nextIdx];
+
+                audio.playbackRate = nextSpeed;
+                speedBtn.textContent = `${nextSpeed}x`;
+                return;
+            }
+
+            // 3. Barra de Progresso / Seek
+            const track = e.target.closest('.ca-audio-track');
+            if (track) {
+                e.preventDefault();
+                e.stopPropagation();
+                const player = track.closest('.ca-audio-player');
+                if (!player) return;
+                const audio = player.querySelector('audio.ca-audio-element');
+                if (!audio) return;
+
+                const rect = track.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const percentage = Math.max(0, Math.min(1, clickX / rect.width));
+
+                if (isFinite(audio.duration) && audio.duration > 0) {
+                    audio.currentTime = percentage * audio.duration;
+                }
+                return;
+            }
+        });
+
+        // Captura de eventos HTML5 Media (fase de captura)
+        document.addEventListener('play', function(e) {
+            if (e.target && e.target.matches && e.target.matches('audio.ca-audio-element')) {
+                const player = e.target.closest('.ca-audio-player');
+                if (!player) return;
+                const playBtn = player.querySelector('.ca-audio-play-btn');
+                if (playBtn) {
+                    playBtn.innerHTML = '<i class="fa-solid fa-pause text-xs"></i>';
+                    playBtn.title = 'Pausar áudio';
+                }
+                // Pausa outros áudios
+                document.querySelectorAll('audio.ca-audio-element').forEach(other => {
+                    if (other !== e.target && !other.paused) {
+                        other.pause();
+                    }
+                });
+            }
+        }, true);
+
+        document.addEventListener('pause', function(e) {
+            if (e.target && e.target.matches && e.target.matches('audio.ca-audio-element')) {
+                const player = e.target.closest('.ca-audio-player');
+                if (!player) return;
+                const playBtn = player.querySelector('.ca-audio-play-btn');
+                if (playBtn) {
+                    playBtn.innerHTML = '<i class="fa-solid fa-play ml-0.5 text-xs"></i>';
+                    playBtn.title = 'Reproduzir áudio';
+                }
+            }
+        }, true);
+
+        document.addEventListener('ended', function(e) {
+            if (e.target && e.target.matches && e.target.matches('audio.ca-audio-element')) {
+                const player = e.target.closest('.ca-audio-player');
+                if (!player) return;
+                const playBtn = player.querySelector('.ca-audio-play-btn');
+                if (playBtn) {
+                    playBtn.innerHTML = '<i class="fa-solid fa-play ml-0.5 text-xs"></i>';
+                    playBtn.title = 'Reproduzir áudio';
+                }
+                const progress = player.querySelector('.ca-audio-progress');
+                if (progress) progress.style.width = '0%';
+                const curTime = player.querySelector('.ca-audio-cur-time');
+                if (curTime) curTime.textContent = '0:00';
+            }
+        }, true);
+
+        document.addEventListener('timeupdate', function(e) {
+            if (e.target && e.target.matches && e.target.matches('audio.ca-audio-element')) {
+                const audio = e.target;
+                const player = audio.closest('.ca-audio-player');
+                if (!player) return;
+
+                const curTimeEl = player.querySelector('.ca-audio-cur-time');
+                const durEl = player.querySelector('.ca-audio-duration');
+                const progressEl = player.querySelector('.ca-audio-progress');
+
+                if (curTimeEl) {
+                    curTimeEl.textContent = formatTime(audio.currentTime);
+                }
+
+                if (durEl && isFinite(audio.duration) && audio.duration > 0) {
+                    durEl.textContent = formatTime(audio.duration);
+                }
+
+                if (progressEl && isFinite(audio.duration) && audio.duration > 0) {
+                    const pct = (audio.currentTime / audio.duration) * 100;
+                    progressEl.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+                }
+            }
+        }, true);
+
+        document.addEventListener('loadedmetadata', function(e) {
+            if (e.target && e.target.matches && e.target.matches('audio.ca-audio-element')) {
+                const audio = e.target;
+                const player = audio.closest('.ca-audio-player');
+                if (!player) return;
+
+                const durEl = player.querySelector('.ca-audio-duration');
+                if (durEl && isFinite(audio.duration) && audio.duration > 0) {
+                    durEl.textContent = formatTime(audio.duration);
+                }
+            }
+        }, true);
+
+        document.addEventListener('error', function(e) {
+            if (e.target && e.target.matches && e.target.matches('audio.ca-audio-element')) {
+                const player = e.target.closest('.ca-audio-player');
+                if (!player) return;
+                const errMsg = player.querySelector('.ca-audio-error-msg');
+                if (errMsg) errMsg.classList.remove('hidden');
+            }
+        }, true);
+    }
+
+    // Inicializa captura global de eventos do player
+    initGlobalAudioEvents();
+
     CA.media = {
-        renderAttachmentsHTML(attachments) {
+        renderAttachmentsHTML(attachments, isOutgoing = false, isPrivate = false) {
             if (!attachments || !Array.isArray(attachments) || attachments.length === 0) return '';
             let html = '<div class="mt-2 space-y-1.5 border-t border-slate-200/50 pt-1.5">';
             const chatwootBase = 'https://chat.janiopontes.com.br';
+
+            const AUDIO_EXTS = ['mp3', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'wav', 'amr', 'weba', 'flac', 'wma', 'caf'];
+            const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico'];
+            const VIDEO_EXTS = ['mp4', 'webm', 'mov', 'avi', '3gp', 'mkv'];
 
             attachments.forEach(att => {
                 let fileUrl = att.data_url || att.thumb_url || att.file_url || att.url || '';
@@ -26,19 +218,114 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 const fileType = (att.file_type || '').toLowerCase();
                 const ext = (att.extension || '').toLowerCase();
 
-                const isImage = fileType === 'image' || fileType.startsWith('image/') ||
-                                /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(fileUrl) ||
-                                ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext);
+                // 1. Identificação precisa de áudio (WhatsApp PTT .oga/.opus, .ogg, .mp3, etc.)
+                const isAudio = fileType === 'audio' || fileType === 'voice' || fileType.startsWith('audio/') ||
+                                AUDIO_EXTS.includes(ext) ||
+                                /\.(mp3|ogg|oga|opus|m4a|aac|wav|amr|weba|flac|wma|caf)(\?.*)?$/i.test(fileUrl) ||
+                                /(?:voice_message|audioclip|recording|gravacao)/i.test(fileUrl);
 
-                const isAudio = fileType === 'audio' || fileType.startsWith('audio/') ||
-                                /\.(mp3|ogg|wav|m4a)(\?.*)?$/i.test(fileUrl) ||
-                                ['mp3', 'ogg', 'wav', 'm4a'].includes(ext);
+                // 2. Identificação de imagem (somente se não for áudio)
+                const isImage = !isAudio && (
+                                fileType === 'image' || fileType.startsWith('image/') ||
+                                IMAGE_EXTS.includes(ext) ||
+                                /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(fileUrl)
+                );
 
-                const isVideo = fileType === 'video' || fileType.startsWith('video/') ||
-                                /\.(mp4|webm|mov)(\?.*)?$/i.test(fileUrl) ||
-                                ['mp4', 'webm', 'mov'].includes(ext);
+                // 3. Identificação de vídeo
+                const isVideo = !isAudio && !isImage && (
+                                fileType === 'video' || fileType.startsWith('video/') ||
+                                VIDEO_EXTS.includes(ext) ||
+                                /\.(mp4|webm|mov)(\?.*)?$/i.test(fileUrl)
+                );
 
-                if (isImage) {
+                if (isAudio) {
+                    html += `
+                        <div class="ca-audio-player my-1.5 p-2 sm:p-2.5 rounded-xl border flex flex-col gap-1.5 select-none transition-shadow ${
+                            isOutgoing 
+                                ? 'bg-emerald-700/60 border-emerald-500/40 text-white' 
+                                : (isPrivate 
+                                    ? 'bg-amber-100/90 border-amber-300 text-amber-950' 
+                                    : 'bg-slate-50 border-slate-200 text-slate-800 shadow-2xs')
+                        }" data-audio-src="${fileUrl}">
+                            <div class="flex items-center gap-2.5">
+                                <!-- Play / Pause -->
+                                <button type="button" class="ca-audio-play-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-xs cursor-pointer ${
+                                    isOutgoing 
+                                        ? 'bg-white text-emerald-700 hover:bg-emerald-50' 
+                                        : (isPrivate 
+                                            ? 'bg-amber-600 text-white hover:bg-amber-700' 
+                                            : 'bg-indigo-600 text-white hover:bg-indigo-700')
+                                }" title="Reproduzir áudio" aria-label="Reproduzir áudio">
+                                    <i class="fa-solid fa-play ml-0.5 text-xs"></i>
+                                </button>
+
+                                <!-- Barra de Progresso / Faixa -->
+                                <div class="flex-1 flex flex-col justify-center gap-1 min-w-0">
+                                    <div class="ca-audio-track relative w-full h-2 rounded-full cursor-pointer overflow-hidden ${
+                                        isOutgoing 
+                                            ? 'bg-emerald-900/40 hover:bg-emerald-900/60' 
+                                            : (isPrivate 
+                                                ? 'bg-amber-200 hover:bg-amber-300' 
+                                                : 'bg-slate-200 hover:bg-slate-300')
+                                    }" title="Avançar ou voltar áudio">
+                                        <div class="ca-audio-progress absolute left-0 top-0 bottom-0 rounded-full pointer-events-none transition-all duration-75 ${
+                                            isOutgoing 
+                                                ? 'bg-white' 
+                                                : (isPrivate 
+                                                    ? 'bg-amber-700' 
+                                                    : 'bg-indigo-600')
+                                        }" style="width: 0%;"></div>
+                                    </div>
+                                    <div class="flex items-center justify-between text-[10px] font-mono leading-none ${
+                                        isOutgoing 
+                                            ? 'text-emerald-100' 
+                                            : (isPrivate 
+                                                ? 'text-amber-800' 
+                                                : 'text-slate-500')
+                                    }">
+                                        <span class="ca-audio-cur-time font-semibold">0:00</span>
+                                        <span class="ca-audio-duration">--:--</span>
+                                    </div>
+                                </div>
+
+                                <!-- Multiplicador de Velocidade -->
+                                <button type="button" class="ca-audio-speed-btn px-2 py-0.5 rounded-md text-[10.5px] font-bold shrink-0 transition active:scale-95 cursor-pointer ${
+                                    isOutgoing 
+                                        ? 'bg-emerald-800/60 hover:bg-emerald-800 text-white border border-emerald-400/30' 
+                                        : (isPrivate 
+                                            ? 'bg-amber-200/90 hover:bg-amber-300 text-amber-900 border border-amber-300' 
+                                            : 'bg-slate-200/80 hover:bg-slate-300 text-slate-700 border border-slate-300/80')
+                                }" title="Velocidade de reprodução">1x</button>
+
+                                <!-- Download Direto Opcional -->
+                                <a href="${fileUrl}" target="_blank" download rel="noopener noreferrer" class="ca-audio-download-btn w-6 h-6 rounded flex items-center justify-center shrink-0 transition cursor-pointer ${
+                                    isOutgoing 
+                                        ? 'text-emerald-200 hover:text-white' 
+                                        : (isPrivate 
+                                            ? 'text-amber-700 hover:text-amber-950' 
+                                            : 'text-slate-400 hover:text-indigo-600')
+                                }" title="Baixar arquivo de áudio">
+                                    <i class="fa-solid fa-download text-[11px]"></i>
+                                </a>
+                            </div>
+
+                            <!-- Elemento de áudio nativo com múltiplos codecs -->
+                            <audio class="ca-audio-element hidden" preload="metadata" playsinline>
+                                <source src="${fileUrl}" type="audio/ogg; codecs=opus">
+                                <source src="${fileUrl}" type="audio/ogg">
+                                <source src="${fileUrl}" type="audio/mp4">
+                                <source src="${fileUrl}" type="audio/mpeg">
+                                <source src="${fileUrl}">
+                            </audio>
+
+                            <!-- Aviso caso o formato não seja suportado diretamente -->
+                            <div class="ca-audio-error-msg hidden text-[10px] text-amber-600 font-medium pt-1 border-t border-amber-200 flex items-center justify-between">
+                                <span>⚠️ Formato não reproduzível no navegador</span>
+                                <a href="${fileUrl}" target="_blank" download class="underline font-bold text-indigo-600">Baixar arquivo</a>
+                            </div>
+                        </div>
+                    `;
+                } else if (isImage) {
                     html += `
                         <div class="my-1 max-w-xs overflow-hidden rounded-xl border border-slate-200/90 shadow-2xs bg-slate-100">
                             <a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="block">
@@ -50,12 +337,6 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <i class="fa-solid fa-download"></i> Baixar Imagem
                                 </a>
                             </div>
-                        </div>
-                    `;
-                } else if (isAudio) {
-                    html += `
-                        <div class="my-1">
-                            <audio controls class="w-full h-8 text-xs" src="${fileUrl}"></audio>
                         </div>
                     `;
                 } else if (isVideo) {
@@ -82,7 +363,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         formatMessageText(text) {
             if (!text) return '';
             let cleaned = text
-                .replace(/📎\s*\[(?:Arquivo\s*\/\s*Foto|Anexo)\s*enviad[ao]\s*pelo\s*cliente\]:?/gi, '')
+                .replace(/📎\s*\[(?:Arquivo\s*\/\s*Foto|Áudio|Audio|Anexo)\s*enviad[ao]\s*pelo\s*cliente\]:?/gi, '')
                 .replace(/🔗\s*https?:\/\/[^\s<>"]+/gi, '')
                 .replace(/\[https?:\/\/[^\]]+\]\(https?:\/\/[^\)]+\)/gi, '')
                 .trim();

@@ -83,19 +83,46 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
         },
 
-        async loadMessages(accId, convId, isSilent = false) {
+        async loadMessages(accId, convId, isSilent = false, forceRefresh = false) {
             try {
                 const convKey = `${accId}_${convId}`;
                 const isNewSelection = (convKey !== CA.state.lastLoadedConvKey);
-                if (isNewSelection) {
+                
+                CA.state.messagesClientCache = CA.state.messagesClientCache || {};
+
+                if (forceRefresh) {
+                    delete CA.state.messagesClientCache[convKey];
+                    lastRenderedMessagesCount = -1;
+                    lastRenderedLastMsgId = null;
+                    lastRenderedSignature = null;
+                }
+
+                const cachedEntry = CA.state.messagesClientCache[convKey];
+
+                if (isNewSelection && !forceRefresh) {
                     CA.state.lastLoadedConvKey = convKey;
                     lastRenderedMessagesCount = -1;
                     lastRenderedLastMsgId = null;
                     lastRenderedSignature = null;
-                    isSilent = false;
+
+                    // 1. STALE-WHILE-REVALIDATE: Se já temos mensagens em cache no cliente, renderiza IMEDIATAMENTE (0ms!)
+                    if (cachedEntry && Array.isArray(cachedEntry.msgs) && cachedEntry.msgs.length > 0) {
+                        isSilent = true; // Não precisa exibir spinner
+                        if (cachedEntry.can_reply !== undefined) {
+                            CA.state.windowExpired = (cachedEntry.can_reply === false);
+                            if (CA.state.activeConversation) {
+                                CA.state.activeConversation.can_reply = cachedEntry.can_reply;
+                            }
+                            this.applyWindowExpiredState(CA.state.windowExpired, CA.state.isPrivateNote || false);
+                        }
+                        this.renderMessages(cachedEntry.msgs);
+                    } else {
+                        // Se nunca foi carregada, exibe o indicador de carregamento
+                        isSilent = false;
+                    }
                 }
 
-                // Se for clique explícito do usuário num card, exibe indicador de carregamento
+                // Se não há cache prévio e for clique explícito, exibe indicador de carregamento
                 if (!isSilent) {
                     const banner = document.getElementById('chat-sync-banner');
                     if (banner) banner.classList.add('hidden');
@@ -111,6 +138,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 }
 
                 const data = await CA.api.fetchMessages(accId, convId);
+
+                // Se a requisição foi abortada porque o atendente já clicou em outro card, encerra silenciosamente
+                if (data && data.status === 'aborted') {
+                    return;
+                }
 
                 // Prevenção de race condition: se o usuário já clicou em outro card enquanto esta requisição carregava, descarta
                 if (!CA.state.activeConversation || 
@@ -128,6 +160,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         this.applyWindowExpiredState(CA.state.windowExpired, CA.state.isPrivateNote || false);
                     }
                     const msgs = data.payload || [];
+
+                    // Salva no cache em memória do cliente para alternância instantânea
+                    CA.state.messagesClientCache[convKey] = {
+                        msgs: msgs,
+                        can_reply: data.can_reply,
+                        timestamp: Date.now()
+                    };
+
                     const currentLastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
                     const currentLastId = currentLastMsg ? currentLastMsg.id : null;
                     const totalAtts = msgs.reduce((acc, m) => acc + (m.attachments ? m.attachments.length : 0), 0);
@@ -153,9 +193,51 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     if (!isSilent) {
                         this.verificarSincronizacao(accId, convId);
                     }
+                } else {
+                    // Se falhou e NÃO tínhamos mensagens em cache exibidas, mostra botão de retry
+                    if (!cachedEntry || !cachedEntry.msgs || cachedEntry.msgs.length === 0) {
+                        const messagesContainer = document.getElementById('chat-messages-container');
+                        if (messagesContainer) {
+                            messagesContainer.innerHTML = `
+                                <div class="flex flex-col items-center justify-center h-56 text-slate-500 text-xs py-8 gap-2.5">
+                                    <div class="w-10 h-10 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center text-lg border border-amber-200">
+                                        <i class="fa-solid fa-cloud-arrow-down"></i>
+                                    </div>
+                                    <div class="text-center max-w-xs">
+                                        <p class="font-bold text-slate-700">Instabilidade temporária no servidor</p>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">Não foi possível carregar as mensagens desta conversa no momento.</p>
+                                    </div>
+                                    <button type="button" class="mt-1 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer" onclick="CA.chat.loadMessages('${accId}', '${convId}')">
+                                        <i class="fa-solid fa-rotate-right text-[11px]"></i> Tentar Novamente
+                                    </button>
+                                </div>
+                            `;
+                        }
+                    }
                 }
             } catch (err) {
                 console.error('Erro ao carregar mensagens:', err);
+                const convKey = `${accId}_${convId}`;
+                const cachedEntry = (CA.state.messagesClientCache || {})[convKey];
+                if (!cachedEntry || !cachedEntry.msgs || cachedEntry.msgs.length === 0) {
+                    const messagesContainer = document.getElementById('chat-messages-container');
+                    if (messagesContainer) {
+                        messagesContainer.innerHTML = `
+                            <div class="flex flex-col items-center justify-center h-56 text-slate-500 text-xs py-8 gap-2.5">
+                                <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center text-lg border border-rose-200">
+                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                </div>
+                            <div class="text-center max-w-xs">
+                                <p class="font-bold text-slate-700">Falha na conexão</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Ocorreu um erro ao buscar o histórico.</p>
+                            </div>
+                            <button type="button" class="mt-1 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer" onclick="CA.chat.loadMessages('${accId}', '${convId}')">
+                                <i class="fa-solid fa-rotate-right text-[11px]"></i> Tentar Novamente
+                            </button>
+                        </div>
+                    `;
+                    }
+                }
             }
         },
 
@@ -217,8 +299,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             list.innerHTML = html;
         },
 
-        renderAttachmentsHTML(attachments) {
-            return CA.media ? CA.media.renderAttachmentsHTML(attachments) : '';
+        renderAttachmentsHTML(attachments, isOutgoing = false, isPrivate = false) {
+            return CA.media ? CA.media.renderAttachmentsHTML(attachments, isOutgoing, isPrivate) : '';
         },
 
         formatMessageText(text) {
@@ -573,7 +655,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     const senderName = m.sender && m.sender.name ? m.sender.name : 'Atendente';
                     const createdTime = CA.formatTime(m.created_at);
                     const contentStr = m.content || '';
-                    const attHtml = this.renderAttachmentsHTML(m.attachments);
+                    const attHtml = this.renderAttachmentsHTML(m.attachments, false, true);
                     html += `
                             <div class="px-4 py-2.5 hover:bg-amber-100/40 transition">
                                 <div class="flex items-center justify-between mb-1">
@@ -599,7 +681,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 timelineMessages.forEach(m => {
                     const isOutgoing = m.message_type === 1;
                     const createdTime = CA.formatTime(m.created_at);
-                    const attHtml = this.renderAttachmentsHTML(m.attachments);
+                    const attHtml = this.renderAttachmentsHTML(m.attachments, isOutgoing);
 
                     if (isOutgoing) {
                         const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
@@ -657,8 +739,36 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 html = '<div class="text-center text-slate-400 text-xs py-8">Nenhuma mensagem pública nesta conversa.</div>';
             }
 
+            // Preserva áudio em reprodução caso ocorra atualização em tempo real
+            const activeAudio = Array.from(messagesContainer.querySelectorAll('audio.ca-audio-element')).find(a => !a.paused && !a.ended);
+            let restoreAudioState = null;
+            if (activeAudio) {
+                const player = activeAudio.closest('.ca-audio-player');
+                const audioSrc = player ? player.getAttribute('data-audio-src') : null;
+                if (audioSrc) {
+                    restoreAudioState = {
+                        src: audioSrc,
+                        time: activeAudio.currentTime,
+                        rate: activeAudio.playbackRate
+                    };
+                }
+            }
+
             messagesContainer.innerHTML = html;
-            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            if (restoreAudioState) {
+                const newPlayer = Array.from(messagesContainer.querySelectorAll('.ca-audio-player')).find(p => p.getAttribute('data-audio-src') === restoreAudioState.src);
+                if (newPlayer) {
+                    const newAudio = newPlayer.querySelector('audio.ca-audio-element');
+                    if (newAudio) {
+                        newAudio.currentTime = restoreAudioState.time;
+                        newAudio.playbackRate = restoreAudioState.rate;
+                        newAudio.play().catch(() => {});
+                    }
+                }
+            } else {
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }
         },
 
         expandQuickRepliesInInput() {
@@ -737,7 +847,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         CA.conversations.showDashboardView();
                         await CA.conversations.loadConversations();
                     } else {
-                        await this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id);
+                        await this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id, true, true);
                     }
                 } else {
                     // Restaura o texto, anexos e o modo caso haja erro na requisição

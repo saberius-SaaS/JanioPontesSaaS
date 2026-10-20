@@ -18,9 +18,29 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return await res.json();
         },
 
+        _messagesAbortController: null,
+
         async fetchMessages(accId, convId) {
-            const res = await fetch(`/api/central/conversas/${accId}/${convId}/mensagens`);
-            return await res.json();
+            if (this._messagesAbortController) {
+                try {
+                    this._messagesAbortController.abort();
+                } catch (_) {}
+            }
+            this._messagesAbortController = new AbortController();
+            const signal = this._messagesAbortController.signal;
+
+            try {
+                const res = await fetch(`/api/central/conversas/${accId}/${convId}/mensagens`, { signal });
+                if (!res.ok) {
+                    return { status: 'error', message: `HTTP ${res.status}`, payload: [] };
+                }
+                return await res.json();
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    return { status: 'aborted', message: 'Cancelada por nova seleção', payload: [] };
+                }
+                throw err;
+            }
         },
 
         async sendMessage(accId, convId, content, isPrivate, files = []) {
@@ -62,6 +82,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             status: 'error',
                             detail: data.detail || `Erro no servidor (${res.status})`
                         };
+                    }
+                    if (window.CentralAtendimento && window.CentralAtendimento.state && window.CentralAtendimento.state.messagesClientCache) {
+                        delete window.CentralAtendimento.state.messagesClientCache[`${accId}_${convId}`];
                     }
                     return data;
                 } catch (err) {
@@ -191,7 +214,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-            return await res.json();
+            const data = await res.json();
+            if (data && data.status === 'success') {
+                if (window.CentralAtendimento && window.CentralAtendimento.state && window.CentralAtendimento.state.messagesClientCache) {
+                    delete window.CentralAtendimento.state.messagesClientCache[`${accId}_${convId}`];
+                }
+            }
+            return data;
         },
 
         async cleanExpiredConversations() {

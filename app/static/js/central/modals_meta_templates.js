@@ -118,7 +118,7 @@ window.CentralAtendimento.modals = window.CentralAtendimento.modals || {};
                                 modalMetaTemplates.classList.remove('flex');
                             }
                             if (CA.chat) {
-                                CA.chat.loadMessages(conv.account_id, conv.id);
+                                CA.chat.loadMessages(conv.account_id, conv.id, true, true);
                             }
                             if (CA.conversations) {
                                 CA.conversations.loadConversations(true);
