@@ -315,3 +315,119 @@ def test_endpoint_confirmar_extracao_e_remover_relatorio(client, db, ambiente_re
     assert res_del.status_code == 200
     db.refresh(dossie)
     assert len(dossie.relatorios_anexados) == 0
+
+
+def test_upload_multi_arquivos_dominio_simultaneos(client, db, ambiente_relatorios):
+    """
+    Garante que o envio simultâneo de 3 arquivos do Sistema Domínio (Folha, Balancete e DRE)
+    em uma única requisição processa, classifica e persiste os 3 documentos sem que um sobrescreva o outro.
+    """
+    admin = ambiente_relatorios["admin"]
+    cliente = ambiente_relatorios["cliente_real"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    csv_folha = (
+        "DOMINIO SISTEMAS\n"
+        "RESUMO DA FOLHA DE PAGAMENTO\n"
+        "Periodo: 01/01/2024 a 31/12/2024\n"
+        "Total Geral da Folha: R$ 450.000,00\n"
+    ).encode("utf-8")
+
+    csv_dre = (
+        "DOMINIO SISTEMAS\n"
+        "DEMONSTRAÇÃO DO RESULTADO DO EXERCÍCIO (DRE)\n"
+        "Periodo: 01/01/2024 a 31/12/2024\n"
+        "Receita Operacional Bruta: R$ 3.200.000,00\n"
+        "Prestação de Serviços: R$ 1.200.000,00\n"
+        "Venda de Mercadorias: R$ 2.000.000,00\n"
+    ).encode("utf-8")
+
+    csv_balancete = (
+        "DOMINIO SISTEMAS\n"
+        "BALANCETE DE VERIFICAÇÃO ANALÍTICO\n"
+        "Periodo: 01/01/2024 a 31/12/2024\n"
+        "Total de Custos e Despesas: R$ 1.100.000,00\n"
+    ).encode("utf-8")
+
+    files = [
+        ("arquivos", ("folha_anual.csv", io.BytesIO(csv_folha), "text/csv")),
+        ("arquivos", ("dre_analitica.csv", io.BytesIO(csv_dre), "text/csv")),
+        ("arquivos", ("balancete_verificacao.csv", io.BytesIO(csv_balancete), "text/csv")),
+    ]
+
+    with patch("app.core.storage_service.storage_service.upload_file", new_callable=AsyncMock) as mock_upload:
+        mock_upload.side_effect = lambda f, cliente_nome=None: f"https://storage.googleapis.com/janio-pontes-saas-docs-us/reforma/{f.filename}"
+
+        res = client.post(
+            f"/reforma-tributaria/cliente/{cliente.id}/upload-relatorios",
+            files=files,
+            data={"sistema_origem": "DOMINIO"}
+        )
+
+        assert res.status_code == 200
+        data = res.json()
+        assert data["status"] == "SUCESSO"
+        # 1. Os 3 arquivos devem estar na lista de novos processados
+        assert len(data["novos_processados"]) == 3
+        # 2. Total anexados no dossiê deve ser 3
+        assert data["total_anexados"] == 3
+
+        tipos_processados = {item["tipo_relatorio"] for item in data["novos_processados"]}
+        assert "DOMINIO_FOLHA" in tipos_processados
+        assert "DOMINIO_DRE" in tipos_processados
+        assert "DOMINIO_BALANCETE" in tipos_processados
+
+        # 3. Todos os campos extraídos devem estar consolidados
+        consolidado = data["proposta_conferencia"]["dados_consolidados"]
+        assert consolidado["despesas_folha_salarios"] == 450000.0
+        assert consolidado["faturamento_anual_total"] == 3200000.0
+        assert consolidado["faturamento_servicos"] == 1200000.0
+        assert consolidado["faturamento_produtos"] == 2000000.0
+        assert consolidado["compras_insumos_com_credito"] == 1100000.0
+
+
+def test_upload_multi_arquivos_jettax_e_a10(client, db, ambiente_relatorios):
+    """Garante suporte a múltiplos envios no Jettax e no A10 sem perda de arquivos."""
+    admin = ambiente_relatorios["admin"]
+    cliente = ambiente_relatorios["cliente_presumido"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    csv_jettax_entradas = (
+        "JETTAX FISCAL\n"
+        "ENTRADAS ANALITICAS POR CFOP\n"
+        "Total Geral das Entradas: R$ 800.000,00\n"
+        "Fornecedores Simples: R$ 240.000,00\n"
+    ).encode("utf-8")
+
+    csv_jettax_apuracao = (
+        "JETTAX FISCAL\n"
+        "RESUMO ANUAL DE APURACAO\n"
+        "Aliquota Media ISS: 4.5 %\n"
+        "Aliquota Media ICMS: 17.5 %\n"
+    ).encode("utf-8")
+
+    files = [
+        ("arquivos", ("jettax_entradas.csv", io.BytesIO(csv_jettax_entradas), "text/csv")),
+        ("arquivos", ("jettax_apuracao.csv", io.BytesIO(csv_jettax_apuracao), "text/csv")),
+    ]
+
+    with patch("app.core.storage_service.storage_service.upload_file", new_callable=AsyncMock) as mock_upload:
+        mock_upload.side_effect = lambda f, cliente_nome=None: f"https://storage.googleapis.com/janio-pontes-saas-docs-us/reforma/{f.filename}"
+
+        res = client.post(
+            f"/reforma-tributaria/cliente/{cliente.id}/upload-relatorios",
+            files=files,
+            data={"sistema_origem": "JETTAX"}
+        )
+
+        assert res.status_code == 200
+        data = res.json()
+        assert len(data["novos_processados"]) == 2
+        assert data["total_anexados"] == 2
+
+        tipos = {item["tipo_relatorio"] for item in data["novos_processados"]}
+        assert "JETTAX_ENTRADAS" in tipos
+        assert "JETTAX_APURACAO" in tipos
+

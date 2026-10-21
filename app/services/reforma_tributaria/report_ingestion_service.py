@@ -189,7 +189,8 @@ class ReportIngestionService:
         cls,
         content: bytes,
         filename: str,
-        tipo_forcado: Optional[str] = None
+        tipo_forcado: Optional[str] = None,
+        sistema_sugerido: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Processa um único relatório: extrai texto, identifica tipo, competência
@@ -204,8 +205,38 @@ class ReportIngestionService:
             }
 
         tipo_rel, sistema = cls.identificar_tipo_relatorio(texto, filename)
+
         if tipo_forcado:
             tipo_rel = tipo_forcado
+            if sistema == "INDEFINIDO":
+                if tipo_rel.startswith("DOMINIO") or tipo_rel == "PGDAS_EXTRATO":
+                    sistema = "DOMINIO"
+                elif tipo_rel.startswith("JETTAX"):
+                    sistema = "JETTAX"
+                elif tipo_rel.startswith("A10"):
+                    sistema = "A10"
+        elif sistema_sugerido:
+            if sistema == "INDEFINIDO":
+                sistema = sistema_sugerido
+            # Se não conseguiu identificar tipo específico, mas sabe o sistema de origem, refina pelo nome
+            if tipo_rel == "OUTROS_DOCUMENTOS":
+                fn_up = filename.upper()
+                if sistema_sugerido == "DOMINIO":
+                    if "FOLHA" in fn_up:
+                        tipo_rel = "DOMINIO_FOLHA"
+                    elif "DRE" in fn_up:
+                        tipo_rel = "DOMINIO_DRE"
+                    elif "BALANCETE" in fn_up or "BALANCO" in fn_up:
+                        tipo_rel = "DOMINIO_BALANCETE"
+                    elif "PGDAS" in fn_up or "SIMPLES" in fn_up:
+                        tipo_rel = "PGDAS_EXTRATO"
+                elif sistema_sugerido == "JETTAX":
+                    if "ENTRADA" in fn_up or "COMPRA" in fn_up or "CFOP" in fn_up:
+                        tipo_rel = "JETTAX_ENTRADAS"
+                    elif "APURA" in fn_up or "TRIBUTO" in fn_up:
+                        tipo_rel = "JETTAX_APURACAO"
+                elif sistema_sugerido == "A10":
+                    tipo_rel = "A10_FATURAMENTO"
 
         periodo = cls.extrair_periodo(texto)
         valores_extraidos: Dict[str, float] = {}

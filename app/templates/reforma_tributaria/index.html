@@ -193,7 +193,7 @@
             <span class="text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
               Folha + Insumos + DRE
             </span>
-            <button type="button" onclick="fazerUploadDireto('DOMINIO_FOLHA')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
+            <button type="button" onclick="fazerUploadPorSistema('DOMINIO')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
             </button>
           </div>
@@ -219,7 +219,7 @@
             <span class="text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
               Compras & Insumos com Crédito
             </span>
-            <button type="button" onclick="fazerUploadDireto('JETTAX_ENTRADAS')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
+            <button type="button" onclick="fazerUploadPorSistema('JETTAX')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
             </button>
           </div>
@@ -245,7 +245,7 @@
             <span class="text-[10px] text-emerald-200/80 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
               Faturamento + Mix B2B/B2C
             </span>
-            <button type="button" onclick="fazerUploadDireto('A10_FATURAMENTO')" class="text-xs text-emerald-300 hover:text-emerald-200 font-semibold flex items-center gap-1">
+            <button type="button" onclick="fazerUploadPorSistema('A10')" class="text-xs text-emerald-300 hover:text-emerald-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
             </button>
           </div>
@@ -1609,8 +1609,17 @@ function renderizarArquivosAnexados(relatorios) {
   }).join('');
 }
 
+let sistemaOrigemUpload = null;
+
+function fazerUploadPorSistema(sistema) {
+  sistemaOrigemUpload = sistema;
+  tipoRelatorioForcadoUpload = null;
+  document.getElementById('input-multi-relatorios').click();
+}
+
 function fazerUploadDireto(tipoForcado) {
   tipoRelatorioForcadoUpload = tipoForcado;
+  sistemaOrigemUpload = null;
   document.getElementById('input-multi-relatorios').click();
 }
 
@@ -1629,10 +1638,15 @@ async function aoSelecionarArquivosMulti(inputElement) {
   for (let i = 0; i < files.length; i++) {
     formData.append('arquivos', files[i]);
   }
-  if (tipoRelatorioForcadoUpload) {
+  // Se houver apenas 1 arquivo e tipo específico forçado, envia; se forem múltiplos, cada um será classificado individualmente
+  if (files.length === 1 && tipoRelatorioForcadoUpload) {
     formData.append('tipo_relatorio', tipoRelatorioForcadoUpload);
-    tipoRelatorioForcadoUpload = null;
   }
+  if (sistemaOrigemUpload) {
+    formData.append('sistema_origem', sistemaOrigemUpload);
+  }
+  tipoRelatorioForcadoUpload = null;
+  sistemaOrigemUpload = null;
 
   const btnAnexar = document.getElementById('btn-anexar-relatorios');
   const textoOriginal = btnAnexar.innerHTML;

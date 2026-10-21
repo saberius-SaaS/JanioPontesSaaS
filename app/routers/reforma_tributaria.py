@@ -236,6 +236,7 @@ async def upload_relatorios(
     cliente_id: str,
     arquivos: List[UploadFile] = File(...),
     tipo_relatorio: Optional[str] = Form(None),
+    sistema_origem: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login)
 ):
@@ -269,6 +270,10 @@ async def upload_relatorios(
     relatorios_existentes = list(dossie.relatorios_anexados or [])
     novos_processados = []
 
+    # Se múltiplos arquivos foram enviados de uma vez, nunca forçar tipo único para o lote todo,
+    # permitindo a identificação inteligente individual de cada relatório (ex: Folha + Balancete + DRE).
+    tipo_forcado_lote = tipo_relatorio if len(arquivos) == 1 else None
+
     for arq in arquivos:
         content = await arq.read()
         if not content:
@@ -277,7 +282,8 @@ async def upload_relatorios(
         extracao = ReportIngestionService.processar_relatorio(
             content=content,
             filename=arq.filename,
-            tipo_forcado=tipo_relatorio
+            tipo_forcado=tipo_forcado_lote,
+            sistema_sugerido=sistema_origem
         )
 
         await arq.seek(0)
@@ -287,7 +293,7 @@ async def upload_relatorios(
         item_anexo = {
             "id": relatorio_id,
             "tipo_relatorio": extracao.get("tipo_relatorio", "OUTROS_DOCUMENTOS"),
-            "sistema_origem": extracao.get("sistema_origem", "INDEFINIDO"),
+            "sistema_origem": extracao.get("sistema_origem", sistema_origem or "INDEFINIDO"),
             "nome_arquivo": arq.filename,
             "storage_path": url_storage,
             "periodo_detectado": extracao.get("periodo_detectado"),
@@ -296,13 +302,38 @@ async def upload_relatorios(
             "enviado_por": current_user.nome or current_user.email,
             "sucesso": extracao.get("sucesso", True)
         }
-
-        tipo_item = item_anexo["tipo_relatorio"]
-        relatorios_existentes = [r for r in relatorios_existentes if r.get("tipo_relatorio") != tipo_item or tipo_item == "OUTROS_DOCUMENTOS"]
-        relatorios_existentes.append(item_anexo)
         novos_processados.append(item_anexo)
 
-    dossie.relatorios_anexados = relatorios_existentes
+    # Atualização dos relatórios no dossiê:
+    # 1. Preserva 100% dos relatórios do lote atual recém-enviados (nenhum sobrescreve o outro no lote).
+    # 2. Em relação aos relatórios previamente armazenados, substitui se tiver o mesmo nome de arquivo
+    #    ou se for atualização do mesmo tipo específico com mesma competência.
+    nomes_novos = {item["nome_arquivo"] for item in novos_processados}
+    tipos_especificos_novos = {
+        item["tipo_relatorio"] for item in novos_processados
+        if item["tipo_relatorio"] != "OUTROS_DOCUMENTOS"
+    }
+
+    relatorios_preservados = []
+    for r_antigo in relatorios_existentes:
+        # Se for o mesmo nome de arquivo, será substituído pela nova versão
+        if r_antigo.get("nome_arquivo") in nomes_novos:
+            continue
+        # Se um novo relatório do mesmo tipo específico foi enviado e não há distinção clara de períodos, substitui
+        tipo_ant = r_antigo.get("tipo_relatorio")
+        if tipo_ant in tipos_especificos_novos:
+            novo_corresp = next((n for n in novos_processados if n.get("tipo_relatorio") == tipo_ant), None)
+            per_ant = r_antigo.get("periodo_detectado")
+            per_novo = novo_corresp.get("periodo_detectado") if novo_corresp else None
+            # Se períodos diferem (ex: 1º Semestre vs 2º Semestre), preserva ambos no histórico
+            if per_ant and per_novo and per_ant != per_novo:
+                relatorios_preservados.append(r_antigo)
+            else:
+                continue
+        else:
+            relatorios_preservados.append(r_antigo)
+
+    dossie.relatorios_anexados = relatorios_preservados + novos_processados
     dossie.atualizado_por = current_user.nome or current_user.email
     db.commit()
     db.refresh(dossie)
