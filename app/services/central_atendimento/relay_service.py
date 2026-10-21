@@ -107,8 +107,24 @@ class MessageRelayService:
             return False
 
         content_clean_test = (content or "").strip().lower()
-        if content_clean_test in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria", "diretoria / outros", "diretoria / outros assuntos"):
-            logger.info(f"[RELAY] Ignorando eco de botão de template: '{content}'")
+        content_sem_acento = (
+            content_clean_test
+            .replace("á", "a").replace("à", "a").replace("ã", "a")
+            .replace("é", "e").replace("ê", "e")
+            .replace("í", "i")
+            .replace("ó", "o").replace("ô", "o").replace("õ", "o")
+            .replace("ú", "u")
+        )
+        OPCOES_MENU_TRIAGEM = (
+            "1", "2", "3", "4", "5",
+            "depto fiscal", "setor fiscal", "fiscal",
+            "depto pessoal", "setor pessoal", "pessoal", "dp", "rh",
+            "depto societario", "setor societario", "societario",
+            "depto contabil", "setor contabil", "contabil", "contabilidade",
+            "diretoria", "outros", "outros assuntos", "diretoria / outros", "diretoria / outros assuntos"
+        )
+        if content_sem_acento in OPCOES_MENU_TRIAGEM:
+            logger.info(f"[RELAY] Ignorando escolha de menu de triagem / botão do bot: '{content}'")
             return True
 
         # 1. Se a mensagem já chegou em uma conta de departamento (Contas 2 a 6):

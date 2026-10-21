@@ -98,7 +98,7 @@ async def process_webhook(payload: dict):
             conv = payload.get("conversation") or payload
             c_id = conv.get("id") if isinstance(conv, dict) else None
             c_status = conv.get("status") if isinstance(conv, dict) else None
-            if c_id and c_status in ("open", "resolved"):
+            if c_id and c_status == "resolved":
                 print(f"[BRIDGE] Conversa #{c_id} status={c_status}. Limpando sessao Typebot.", flush=True)
                 delete_session(c_id)
             return

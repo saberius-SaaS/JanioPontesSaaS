@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 import logging
 
 from app.database import get_db
+from app.core.config import settings
 from app.services.central_atendimento.relay_service import relay_service
 from app.services.central_atendimento.command_service import command_service
 from app.services.central_atendimento.lifecycle import lifecycle_service

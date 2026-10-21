@@ -403,4 +403,44 @@ def test_sync_status_e_sincronizacao_contextual(client):
         assert "preciso de ajuda urgente" in injected_content
 
 
+def test_webhook_ignora_escolha_menu_triagem_com_acento(client):
+    """
+    Testa se mensagens que representam escolhas de menu de triagem com ou sem acento
+    (ex: 'Depto Societário', 'Depto Contábil', '1') são ignoradas pelo relay_service
+    para que o Typebot faça o roteamento nativamente sem interferência.
+    """
+    payload = {
+        "event": "message_created",
+        "id": 99999,
+        "message_type": "incoming",
+        "content": "Depto Societário",
+        "account": {"id": 1},
+        "sender": {
+            "id": 50,
+            "type": "Contact",
+            "name": "Janio Pontes",
+            "phone_number": "+5534999721001"
+        },
+        "conversation": {
+            "id": 650,
+            "account_id": 1,
+            "status": "bot",
+            "labels": []
+        }
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle:
+
+        res = client.post("/webhook/chatwoot", json=payload)
+        assert res.status_code == 200
+        assert res.json()["status"] == "success"
+
+        # NÃO deve injetar em outro departamento
+        mock_inject.assert_not_called()
+        # NÃO deve alterar status da conversa Conta 1
+        mock_toggle.assert_not_called()
+
+
+
 
