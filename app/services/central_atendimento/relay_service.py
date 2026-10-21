@@ -11,6 +11,7 @@ from app.core.chatwoot_service import (
     extract_phone_from_conversation
 )
 from .lifecycle import lifecycle_service
+from .helpers import _is_opcao_triagem
 
 logger = logging.getLogger(__name__)
 
@@ -106,24 +107,9 @@ class MessageRelayService:
             logger.warning(f"[RELAY AVISO] Telefone não identificado para a conversa #{conversation_id}.")
             return False
 
-        content_clean_test = (content or "").strip().lower()
-        content_sem_acento = (
-            content_clean_test
-            .replace("á", "a").replace("à", "a").replace("ã", "a")
-            .replace("é", "e").replace("ê", "e")
-            .replace("í", "i")
-            .replace("ó", "o").replace("ô", "o").replace("õ", "o")
-            .replace("ú", "u")
-        )
-        OPCOES_MENU_TRIAGEM = (
-            "1", "2", "3", "4", "5",
-            "depto fiscal", "setor fiscal", "fiscal",
-            "depto pessoal", "setor pessoal", "pessoal", "dp", "rh",
-            "depto societario", "setor societario", "societario",
-            "depto contabil", "setor contabil", "contabil", "contabilidade",
-            "diretoria", "outros", "outros assuntos", "diretoria / outros", "diretoria / outros assuntos"
-        )
-        if content_sem_acento in OPCOES_MENU_TRIAGEM:
+        content_clean = (content or "").strip().lower()
+
+        if _is_opcao_triagem(content):
             logger.info(f"[RELAY] Ignorando escolha de menu de triagem / botão do bot: '{content}'")
             return True
 
@@ -325,7 +311,7 @@ class MessageRelayService:
         except Exception as e:
             logger.error(f"[RELAY ERRO] Erro ao buscar histórico da conversa #{conversation_id}: {e}")
 
-        is_acceptance = content_clean_test in ("ok", "ok!", "sim", "confirmado", "pode ser", "aceito", "certo", "beleza")
+        is_acceptance = content_clean in ("ok", "ok!", "sim", "confirmado", "pode ser", "aceito", "certo", "beleza")
 
         if is_proactive or is_acceptance:
             logger.info(f"[RELAY BYPASS] Conversa #{conversation_id} é proativa ou recebeu aceitação ('{content}'). Abrindo conversa.")

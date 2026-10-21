@@ -19,6 +19,64 @@ MAPA_NOMES_AREAS = {
     "CONTABIL": "Contábil"
 }
 
+OPCOES_MENU_TRIAGEM = {
+    "1", "2", "3", "4", "5",
+    "depto fiscal", "setor fiscal", "fiscal",
+    "depto pessoal", "setor pessoal", "pessoal", "dp", "rh",
+    "depto societario", "setor societario", "societario",
+    "depto contabil", "setor contabil", "contabil", "contabilidade",
+    "diretoria", "outros", "outros assuntos", "diretoria / outros", "diretoria / outros assuntos"
+}
+
+
+def _remover_acentos_e_simbolos(texto: Optional[str]) -> str:
+    """Normaliza texto para minúsculo sem acentuação."""
+    if not texto:
+        return ""
+    nfkd = unicodedata.normalize('NFKD', str(texto))
+    sem_acento = "".join([c for c in nfkd if not unicodedata.combining(c)])
+    return " ".join(sem_acento.lower().split())
+
+
+def _is_opcao_triagem(texto: Optional[str]) -> bool:
+    """
+    Identifica de forma exaustiva se um texto recebido é uma escolha de menu do bot/Typebot
+    (ex: '3', 'Depto Societário', '3. Depto Societário', 'Societário', 'Fiscal', etc.).
+    """
+    if not texto:
+        return False
+    clean = _remover_acentos_e_simbolos(texto)
+    if clean in OPCOES_MENU_TRIAGEM:
+        return True
+    import re
+    # Remove numeração inicial como '3.', '3 -', '3 ', etc.
+    clean_sem_num = re.sub(r'^[0-9]+[\.\-\s:]*', '', clean).strip()
+    if clean_sem_num in OPCOES_MENU_TRIAGEM:
+        return True
+    # Remove pontuações e emojis iniciais
+    clean_alnum = re.sub(r'^[^a-z0-9]+', '', clean).strip()
+    if clean_alnum in OPCOES_MENU_TRIAGEM:
+        return True
+    clean_alnum_sem_num = re.sub(r'^[0-9]+[\.\-\s:]*', '', clean_alnum).strip()
+    if clean_alnum_sem_num in OPCOES_MENU_TRIAGEM:
+        return True
+    return False
+
+
+def _normalizar_texto_comparacao(texto: Optional[str]) -> str:
+    """
+    Remove prefixos de sincronização de data/hora (ex: '🕒 [Enviada pelo cliente em 16/10 09:30]:\n')
+    e espaços/quebras extras e acentos para comparar com precisão se a mensagem do cliente já foi entregue.
+    """
+    if not texto:
+        return ""
+    txt = str(texto).strip().lower()
+    if "]:\n" in txt and ("🕒" in txt or "enviada pelo cliente" in txt):
+        txt = txt.split("]:\n", 1)[-1].strip()
+    elif "]:" in txt and ("🕒" in txt or "enviada pelo cliente" in txt):
+        txt = txt.split("]:", 1)[-1].strip()
+    return _remover_acentos_e_simbolos(txt)
+
 
 def _normalizar_departamento(nome: str) -> str:
     """Normaliza o nome do departamento removendo acentos e convertendo para maiúsculo."""

@@ -13,7 +13,13 @@ from app.core.chatwoot_service import (
 )
 from app.models.usuario import Usuario
 from .lifecycle import lifecycle_service
-from .helpers import MAPA_NOMES_AREAS, _calcular_can_reply_conversa, _parse_timestamp
+from .helpers import (
+    MAPA_NOMES_AREAS,
+    _calcular_can_reply_conversa,
+    _parse_timestamp,
+    _is_opcao_triagem,
+    _normalizar_texto_comparacao
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,21 +34,6 @@ def _format_timestamp_br(val) -> str:
         return dt.strftime("%d/%m/%Y às %H:%M")
     except Exception:
         return ""
-
-
-def _normalizar_texto_comparacao(texto: Optional[str]) -> str:
-    """
-    Remove prefixos de sincronização de data/hora (ex: '🕒 [Enviada pelo cliente em 16/10 09:30]:\\n')
-    e espaços/quebras extras para comparar com precisão se a mensagem do cliente já foi entregue.
-    """
-    if not texto:
-        return ""
-    txt = texto.strip().lower()
-    if "]:\n" in txt and ("🕒" in txt or "enviada pelo cliente" in txt):
-        txt = txt.split("]:\n", 1)[-1].strip()
-    elif "]:" in txt and ("🕒" in txt or "enviada pelo cliente" in txt):
-        txt = txt.split("]:", 1)[-1].strip()
-    return " ".join(txt.split())
 
 
 class ConversationDiagnosticService:
@@ -153,10 +144,16 @@ class ConversationDiagnosticService:
 
         # 4. Detectar mensagens pendentes (recebidas na Conta 1 mas ausentes na conta setorial)
         sector_incoming_texts = {
-            (m.get("content") or "").strip().lower()
+            _normalizar_texto_comparacao(m.get("content"))
             for m in sector_msgs
             if m.get("message_type") in (0, "incoming") and not m.get("private")
         }
+
+        sector_created_ts = _parse_timestamp(s_dict.get("created_at") or s_dict.get("timestamp"))
+        if sector_created_ts == 0 and sector_msgs:
+            valid_ts = [_parse_timestamp(m.get("created_at")) for m in sector_msgs if _parse_timestamp(m.get("created_at")) > 0]
+            if valid_ts:
+                sector_created_ts = min(valid_ts)
 
         missing_messages = []
         if main_msgs:
@@ -166,11 +163,20 @@ class ConversationDiagnosticService:
                 if m.get("message_type") in (0, "incoming") and not m.get("private")
             ]
             for m in main_incoming:
-                c_text = (m.get("content") or "").strip().lower()
+                raw_content = m.get("content") or ""
+                # Ignorar ecos de botões de menu e opções de triagem
+                if _is_opcao_triagem(raw_content):
+                    continue
+
+                # Corte temporal: mensagens anteriores à criação da conversa setorial
+                # pertencem à triagem e já constam no histórico da transferência
+                m_ts = _parse_timestamp(m.get("created_at"))
+                if sector_created_ts > 0 and m_ts > 0 and m_ts < (sector_created_ts - 5):
+                    continue
+
+                c_text = _normalizar_texto_comparacao(raw_content)
                 if c_text and c_text not in sector_incoming_texts:
-                    # Ignorar ecos de botões de menu
-                    if c_text not in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria"):
-                        missing_messages.append(_format_msg(m))
+                    missing_messages.append(_format_msg(m))
 
         # 5. Consultar cache em memória
         cached_dept = chatwoot_service.obter_ativo_departamento(phone) if phone else None
@@ -264,7 +270,7 @@ class ConversationDiagnosticService:
         if missing_messages:
             for m in reversed(missing_messages):
                 content = (m.get("content") or "").strip()
-                if content:
+                if content and not _is_opcao_triagem(content):
                     ts_fmt = m.get("created_at_fmt") or _format_timestamp_br(m.get("created_at"))
                     if ts_fmt and not content.startswith("🕒"):
                         msg_to_inject = f"🕒 [Enviada pelo cliente em {ts_fmt}]:\n{content}"
@@ -383,6 +389,13 @@ class ConversationDiagnosticService:
                         if clean:
                             sector_incoming_texts.add(clean)
 
+            # Obter timestamp de criação da conversa setorial para corte temporal
+            sector_created_ts = _parse_timestamp(s_dict.get("created_at") or s_dict.get("timestamp"))
+            if sector_created_ts == 0 and sector_msgs:
+                valid_ts = [_parse_timestamp(m.get("created_at")) for m in sector_msgs if _parse_timestamp(m.get("created_at")) > 0]
+                if valid_ts:
+                    sector_created_ts = min(valid_ts)
+
             # Mensagens da Conta 1
             main_acc = settings.CHATWOOT_ACCOUNT_ID
             main_conv_id = await chatwoot_service.find_conversation_by_phone(phone, main_acc, only_open=False)
@@ -395,7 +408,18 @@ class ConversationDiagnosticService:
             missing_messages = []
             for m in main_msgs:
                 if m.get("message_type") in (0, "incoming") and not m.get("private"):
-                    raw = (m.get("content") or "").strip().lower()
+                    raw_content = m.get("content") or ""
+                    # 1. Ignorar escolhas de menu de triagem e botões
+                    if _is_opcao_triagem(raw_content):
+                        continue
+
+                    # 2. Corte temporal: mensagens enviadas antes da abertura da conversa no setor
+                    # pertencem à triagem e já constam na nota de transferência
+                    m_ts = _parse_timestamp(m.get("created_at"))
+                    if sector_created_ts > 0 and m_ts > 0 and m_ts < (sector_created_ts - 5):
+                        continue
+
+                    raw = raw_content.strip().lower()
                     clean = _normalizar_texto_comparacao(raw)
                     ja_existe = (
                         clean in sector_incoming_texts or
@@ -403,13 +427,12 @@ class ConversationDiagnosticService:
                         any(clean in s for s in sector_incoming_texts if clean and len(clean) >= 4)
                     )
                     if not ja_existe:
-                        if clean not in ("depto fiscal", "depto pessoal", "depto societario", "depto contabil", "diretoria"):
-                            missing_messages.append({
-                                "id": m.get("id"),
-                                "content": m.get("content") or "",
-                                "created_at": m.get("created_at"),
-                                "created_at_fmt": _format_timestamp_br(m.get("created_at"))
-                            })
+                        missing_messages.append({
+                            "id": m.get("id"),
+                            "content": m.get("content") or "",
+                            "created_at": m.get("created_at"),
+                            "created_at_fmt": _format_timestamp_br(m.get("created_at"))
+                        })
 
             return {
                 "desincronizado": len(missing_messages) > 0,
@@ -469,7 +492,7 @@ class ConversationDiagnosticService:
         if missing_messages:
             for m in reversed(missing_messages):
                 content = (m.get("content") or "").strip()
-                if content:
+                if content and not _is_opcao_triagem(content):
                     ts_fmt = m.get("created_at_fmt") or _format_timestamp_br(m.get("created_at"))
                     if ts_fmt and not content.startswith("🕒"):
                         msg_to_inject = f"🕒 [Enviada pelo cliente em {ts_fmt}]:\n{content}"
