@@ -1,4 +1,5 @@
 import logging
+import asyncio
 from typing import Optional, List, Tuple, Dict, Any
 from fastapi import HTTPException
 
@@ -56,15 +57,45 @@ class MessagingService:
             account_id=account_id
         )
 
-        result = await chatwoot_service.send_message_with_attachments(
-            conversation_id=conversation_id,
-            content=content,
-            is_private=is_private,
-            agent_id=agent_id,
-            account_id=account_id,
-            sender_name=user_nome,
-            files=files_payload
-        )
+        if files_payload and len(files_payload) > 1 and not is_private:
+            # A API da Meta Cloud WhatsApp exige 1 arquivo por payload HTTP. Para garantir que o cliente
+            # receba 100% dos arquivos no WhatsApp, despachamos o primeiro arquivo acompanhado do texto
+            # e os arquivos adicionais em mensagens sequenciais individuais imediatas.
+            first_file = [files_payload[0]]
+            result = await chatwoot_service.send_message_with_attachments(
+                conversation_id=conversation_id,
+                content=content,
+                is_private=is_private,
+                agent_id=agent_id,
+                account_id=account_id,
+                sender_name=user_nome,
+                files=first_file
+            )
+
+            for extra_file in files_payload[1:]:
+                try:
+                    await asyncio.sleep(0.3)
+                    await chatwoot_service.send_message_with_attachments(
+                        conversation_id=conversation_id,
+                        content="",
+                        is_private=is_private,
+                        agent_id=agent_id,
+                        account_id=account_id,
+                        sender_name=user_nome,
+                        files=[extra_file]
+                    )
+                except Exception as e:
+                    logger.warning(f"[MESSAGING] Erro ao despachar anexo sequencial #{extra_file[0]}: {e}")
+        else:
+            result = await chatwoot_service.send_message_with_attachments(
+                conversation_id=conversation_id,
+                content=content,
+                is_private=is_private,
+                agent_id=agent_id,
+                account_id=account_id,
+                sender_name=user_nome,
+                files=files_payload
+            )
 
         if not result or not result.get("id"):
             raise HTTPException(

@@ -120,13 +120,22 @@ async def obter_mensagens_conversa(
                     elif ext in VIDEO_EXTENSIONS or "video" in content_type or re.search(r"\.(mp4|webm|mov|avi|3gp)(?:\?.*)?$", file_url, re.I):
                         file_type = "video"
 
+                raw_filename = att.get("data_filename") or att.get("filename") or att.get("file_name") or ""
+                if not raw_filename and file_url:
+                    clean_path = file_url.split("?")[0].rstrip("/")
+                    url_seg = clean_path.split("/")[-1]
+                    if "." in url_seg and len(url_seg) < 150:
+                        import urllib.parse
+                        raw_filename = urllib.parse.unquote(url_seg)
+
                 formatted_attachments.append({
                     "id": att.get("id"),
                     "file_type": file_type,
                     "data_url": file_url,
                     "thumb_url": file_url,
                     "file_size": att.get("file_size"),
-                    "extension": ext
+                    "extension": ext,
+                    "file_name": raw_filename or ""
                 })
 
             # Se houver URLs de arquivos no texto da mensagem, extrair para formatted_attachments se não estiverem presentes
@@ -160,6 +169,14 @@ async def obter_mensagens_conversa(
                             f_type = "image"
                         else:
                             f_type = "file"
+
+                    inferred_name = ""
+                    if clean_url:
+                        clean_path = clean_url.split("?")[0].rstrip("/")
+                        url_seg = clean_path.split("/")[-1]
+                        if "." in url_seg and len(url_seg) < 150:
+                            import urllib.parse
+                            inferred_name = urllib.parse.unquote(url_seg)
                         
                     formatted_attachments.append({
                         "id": None,
@@ -167,7 +184,8 @@ async def obter_mensagens_conversa(
                         "data_url": clean_url,
                         "thumb_url": clean_url,
                         "file_size": None,
-                        "extension": ext_str
+                        "extension": ext_str,
+                        "file_name": inferred_name or ""
                     })
                     existing_urls.add(clean_url)
             

@@ -346,12 +346,27 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         </div>
                     `;
                 } else {
-                    const fileName = att.file_size ? `${Math.round(att.file_size / 1024)} KB` : 'Download';
+                    const sizeStr = att.file_size ? `${Math.round(att.file_size / 1024)} KB` : '';
+                    let realName = att.file_name || '';
+                    if (!realName || realName === 'Documento') {
+                        try {
+                            const cleanPath = (fileUrl || '').split('?')[0].replace(/\/+$/, '');
+                            const seg = cleanPath.split('/').pop();
+                            if (seg && seg.includes('.') && seg.length < 120) {
+                                realName = decodeURIComponent(seg);
+                            }
+                        } catch (e) {}
+                    }
+                    if (!realName || realName === 'Documento') {
+                        realName = ext ? `Arquivo.${ext}` : 'Documento';
+                    }
+
+                    const safeName = CA.escapeHtml(realName);
                     html += `
-                        <a href="${fileUrl}" target="_blank" download rel="noopener noreferrer" class="flex items-center gap-2 p-2.5 bg-slate-100/90 hover:bg-slate-200 text-slate-800 rounded-xl my-1 border border-slate-200/80 transition text-xs group">
+                        <a href="${fileUrl}" target="_blank" download="${safeName}" rel="noopener noreferrer" class="flex items-center gap-2 p-2.5 bg-slate-100/90 hover:bg-slate-200 text-slate-800 rounded-xl my-1 border border-slate-200/80 transition text-xs group" title="${safeName}">
                             <i class="fa-solid fa-file-arrow-down text-base text-indigo-600 shrink-0"></i>
-                            <span class="truncate font-semibold flex-1">Documento / Arquivo</span>
-                            <span class="text-[10px] text-indigo-600 font-bold group-hover:underline flex items-center gap-1">${fileName} <i class="fa-solid fa-download text-[9px]"></i></span>
+                            <span class="truncate font-semibold flex-1">${safeName}</span>
+                            ${sizeStr ? `<span class="text-[10px] text-indigo-600 font-bold group-hover:underline flex items-center gap-1 shrink-0">${sizeStr} <i class="fa-solid fa-download text-[9px]"></i></span>` : `<span class="text-[10px] text-indigo-600 font-bold group-hover:underline flex items-center gap-1 shrink-0"><i class="fa-solid fa-download text-[9px]"></i></span>`}
                         </a>
                     `;
                 }
@@ -368,6 +383,68 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 .replace(/\[https?:\/\/[^\]]+\]\(https?:\/\/[^\)]+\)/gi, '')
                 .trim();
             if (!cleaned) return '';
+
+            // Card Especial para Contato Compartilhado via WhatsApp
+            if (cleaned.includes('👤 [Contato Compartilhado]')) {
+                const lines = cleaned.split('\n').map(l => l.trim()).filter(Boolean);
+                let contactName = '';
+                let contactPhone = '';
+                let contactEmail = '';
+                let contactCompany = '';
+
+                lines.forEach(l => {
+                    if (l.startsWith('Nome:')) contactName = l.replace(/^Nome:\s*/, '').trim();
+                    else if (l.startsWith('Telefone:')) contactPhone = l.replace(/^Telefone:\s*/, '').trim();
+                    else if (l.startsWith('E-mail:')) contactEmail = l.replace(/^E-mail:\s*/, '').trim();
+                    else if (l.startsWith('Empresa:')) contactCompany = l.replace(/^Empresa:\s*/, '').trim();
+                });
+
+                if (contactName || contactPhone) {
+                    const cleanPhone = (contactPhone || '').replace(/\D/g, '');
+                    const waLink = cleanPhone ? `https://wa.me/${cleanPhone}` : '';
+                    const telLink = cleanPhone ? `tel:+${cleanPhone}` : '';
+
+                    return `
+                        <div class="my-1.5 p-3 rounded-xl border border-indigo-200/90 bg-indigo-50/80 text-slate-800 shadow-2xs max-w-sm">
+                            <div class="flex items-center gap-2 mb-2 pb-2 border-b border-indigo-200/60">
+                                <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs">
+                                    <i class="fa-solid fa-address-card text-xs"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <span class="text-[9.5px] font-extrabold uppercase tracking-wide text-indigo-700">Contato Compartilhado</span>
+                                    <h4 class="text-xs font-bold text-slate-800 truncate">${CA.escapeHtml(contactName || 'Contato')}</h4>
+                                </div>
+                            </div>
+                            <div class="space-y-1.5 text-xs">
+                                ${contactPhone ? `
+                                    <div class="flex items-center justify-between gap-2 py-0.5">
+                                        <span class="text-slate-700 flex items-center gap-1.5 font-medium">
+                                            <i class="fa-solid fa-phone text-[10px] text-indigo-500"></i> ${CA.escapeHtml(contactPhone)}
+                                        </span>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            ${waLink ? `<a href="${waLink}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 transition" title="Conversar no WhatsApp"><i class="fa-brands fa-whatsapp text-xs"></i> WhatsApp</a>` : ''}
+                                            ${telLink ? `<a href="${telLink}" class="p-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] transition" title="Ligar"><i class="fa-solid fa-phone text-xs"></i></a>` : ''}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                                ${contactEmail ? `
+                                    <div class="text-[11px] text-slate-600 flex items-center gap-1.5 py-0.5">
+                                        <i class="fa-solid fa-envelope text-[10px] text-indigo-500"></i>
+                                        <a href="mailto:${CA.escapeHtml(contactEmail)}" class="underline font-semibold text-indigo-600 hover:text-indigo-800 truncate">${CA.escapeHtml(contactEmail)}</a>
+                                    </div>
+                                ` : ''}
+                                ${contactCompany ? `
+                                    <div class="text-[11px] text-slate-600 flex items-center gap-1.5 py-0.5">
+                                        <i class="fa-solid fa-building text-[10px] text-indigo-500"></i>
+                                        <span class="font-medium truncate">${CA.escapeHtml(contactCompany)}</span>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
             const escaped = CA.escapeHtml(cleaned);
             return escaped.replace(/(https?:\/\/[^\s<>"]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline font-bold hover:text-indigo-800 break-all">$1</a>');
         }

@@ -15,6 +15,10 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-21] Central de Atendimento: Envio Sequencial de Múltiplos Arquivos (WhatsApp Meta API), Nomes Reais de Documentos e Card Estruturado de Contatos Compartilhados:
+  - Múltiplos Arquivos: messaging_service despacha anexos individualmente com espaçamento sequencial, contornando a restrição da Meta Cloud API (1 anexo por requisição) e garantindo a entrega de todos os arquivos.
+  - Nome Real: Extração de filename no backend (`messages.py`) e renderização do nome e extensão reais na UI (`media.js`), eliminando o texto estático "Documento / Arquivo".
+  - Contatos Compartilhados: Patch persistente no Chatwoot (`incoming_message_service.rb` via volume mount) para extrair telefones, e-mails e empresa de vCards Meta, integrado com card visual interativo com atalhos de discagem e WhatsApp direto no SaaS.
 - [2026-10-21] Eliminação de Falsos Positivos de Sincronização & Blindagem de Triagem: adicionado corte temporal estrito (mensagens da Conta 1 anteriores à criação da conversa setorial são descartadas pois já constam na nota de transferência) e normalização com exclusão exaustiva de botões e opções de triagem (`_is_opcao_triagem`), impedindo injeções indevidas de botões ("Depto Societário", etc.) e alertas irrelevantes de desincronização.
 - [2026-10-20] Correção Definitiva da Trava Anti-Bot no Typebot Bridge (`/opt/typebot_bridge.py`) e Webhook SaaS: distinção estrita entre Typebot/AgentBot e atendente humano real, liberando a triagem de novos clientes e disparando o menu de departamentos para todos os 8 atendimentos pendentes.
 - [2026-10-15] Fluidez de Atendimento & Sincronização Contextual: auto-reabertura de conversas recentes (<24h), alerta inline discreto no topo do chat e sincronização com preservação da data/hora original.

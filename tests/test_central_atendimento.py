@@ -848,6 +848,53 @@ def test_invalidacao_cache_ao_enviar_mensagem(
     assert (1, 777) not in _MESSAGES_CACHE
 
 
+def test_envio_multiplos_anexos_sequenciais():
+    """Garante que o messaging_service despacha múltiplos arquivos individualmente para o WhatsApp."""
+    import asyncio
+    from unittest.mock import patch, AsyncMock
+    from app.services.central_atendimento.messaging_service import messaging_service
+    from app.models.usuario import Usuario
+
+    mock_user = Usuario(id="admin-uuid", nome="Atendente", email="atendente@empresa.com", nivel="ADMIN", ativo=True)
+    files = [
+        ("doc1.pdf", b"pdf1", "application/pdf"),
+        ("doc2.pdf", b"pdf2", "application/pdf")
+    ]
+
+    with patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock) as mock_get_msgs, \
+         patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock) as mock_agent, \
+         patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock) as mock_send, \
+         patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock), \
+         patch("app.core.chatwoot_service.chatwoot_service.add_conversation_labels", new_callable=AsyncMock), \
+         patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("asyncio.sleep", new_callable=AsyncMock):
+
+        mock_get_msgs.return_value = [{"id": 1, "message_type": 0, "content": "olá"}]
+        mock_agent.return_value = 10
+        mock_send.return_value = {"id": 101}
+        mock_req.return_value = {"id": 55, "meta": {"sender": {"phone_number": "+5534999998888"}}}
+
+        res = asyncio.run(messaging_service.enviar_mensagem_central(
+            conversation_id=55,
+            account_id=2,
+            user=mock_user,
+            content="Segue relatórios",
+            is_private=False,
+            files_payload=files
+        ))
+
+        assert res["status"] == "success"
+        # Deve ter sido chamado 2 vezes (uma vez para cada anexo)
+        assert mock_send.call_count == 2
+        # Primeira chamada com o texto
+        assert mock_send.call_args_list[0].kwargs["content"] == "Segue relatórios"
+        assert mock_send.call_args_list[0].kwargs["files"] == [files[0]]
+        # Segunda chamada com conteúdo vazio
+        assert mock_send.call_args_list[1].kwargs["content"] == ""
+        assert mock_send.call_args_list[1].kwargs["files"] == [files[1]]
+
+
+
 
 
 
