@@ -6,7 +6,9 @@ from app.schemas.central_atendimento import (
     ContatoSchema,
     IniciarConversaSchema,
     AtribuirAgenteRequest,
-    EnviarTemplateConversaRequest
+    EnviarTemplateConversaRequest,
+    DestinatarioDisparoMultiplo,
+    DisparoMultiploRequest
 )
 
 __all__ = [
@@ -17,6 +19,9 @@ __all__ = [
     "ContatoSchema",
     "IniciarConversaSchema",
     "AtribuirAgenteRequest",
-    "EnviarTemplateConversaRequest"
+    "EnviarTemplateConversaRequest",
+    "DestinatarioDisparoMultiplo",
+    "DisparoMultiploRequest"
 ]
+
 

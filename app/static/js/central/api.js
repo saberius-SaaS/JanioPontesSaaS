@@ -252,6 +252,22 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 headers: { 'Content-Type': 'application/json' }
             });
             return await res.json();
+        },
+
+        async executarDisparoMultiplo(payload) {
+            const res = await fetch('/api/central/disparo-multiplo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                return {
+                    status: 'error',
+                    detail: data.detail || `Erro no servidor (${res.status})`
+                };
+            }
+            return data;
         }
     };
 

@@ -324,3 +324,68 @@ def _calcular_can_reply_conversa(conv_dict: Optional[dict] = None, messages: Opt
             return False
 
     return conv_dict.get("can_reply", True)
+
+
+def format_relayed_message_content(content: Optional[str], attachments: Optional[list]) -> str:
+    """
+    Formata o conteúdo de uma mensagem a ser retransmitida ou sincronizada entre contas,
+    garantindo que contatos compartilhados (vCard / Meta contact) e anexos de arquivos
+    sejam integralmente preservados com nomes, telefones e links de mídia.
+    """
+    import re
+    msg_content = (content or "").strip()
+    atts = attachments or []
+    if not isinstance(atts, list):
+        atts = []
+
+    contact_cards = []
+    att_urls = []
+
+    for att in atts:
+        if not isinstance(att, dict):
+            continue
+        file_type = (att.get("file_type") or "").lower()
+
+        # 1. Contato compartilhado via WhatsApp
+        if file_type == "contact" or "contact" in file_type:
+            phone = (att.get("fallback_title") or "").strip()
+            meta = att.get("meta") or {}
+            first_name = (meta.get("firstName") or meta.get("first_name") or "").strip()
+            last_name = (meta.get("lastName") or meta.get("last_name") or "").strip()
+            c_name = f"{first_name} {last_name}".strip()
+            if not c_name:
+                c_name = msg_content if (msg_content and not msg_content.startswith("👤")) else "Contato"
+
+            lines = ["👤 [Contato Compartilhado]"]
+            if c_name:
+                lines.append(f"Nome: {c_name}")
+            if phone:
+                lines.append(f"Telefone: {phone}")
+            contact_cards.append("\n".join(lines))
+            continue
+
+        # 2. Arquivos normais (imagem, documento, áudio, vídeo)
+        url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
+        if url:
+            if url.startswith("/"):
+                url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
+            elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
+                url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
+            elif url.startswith("http://"):
+                url = url.replace("http://", "https://", 1)
+            att_urls.append(url)
+
+    if contact_cards:
+        return "\n\n".join(contact_cards)
+
+    if att_urls:
+        links_str = "\n".join([f"🔗 {u}" for u in att_urls])
+        if not msg_content:
+            return f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
+        return f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
+
+    if not msg_content and atts:
+        return "📎 [Arquivo / Foto enviada pelo cliente]"
+
+    return msg_content
+

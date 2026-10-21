@@ -227,19 +227,22 @@
         <span>🔊</span> <span class="hidden sm:inline">Som</span>
       </button>
       <button id="btn-open-metrics-modal" class="px-2 sm:px-2.5 py-1 bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 text-[11px] sm:text-xs font-bold rounded-xl border border-sky-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0 cursor-pointer" title="Ver Métricas e Alertas de SLA">
-        <span>📊</span> <span class="hidden md:inline">Métricas & </span>SLA
+        <span>📊</span> <span>Métricas</span>
       </button>
       <button id="btn-start-new-chat" class="px-2 sm:px-2.5 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-[11px] sm:text-xs font-bold rounded-xl border border-emerald-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0">
         <span>💬</span> <span class="hidden sm:inline">Nova Conversa</span><span class="sm:hidden">Novo</span>
       </button>
+      <button id="btn-open-disparo-multiplo" class="px-2 sm:px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 text-[11px] sm:text-xs font-bold rounded-xl border border-teal-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0" title="Disparo Múltiplo de mensagens via Templates Meta">
+        <span>📢</span> <span class="hidden md:inline">Disparo Múltiplo</span><span class="md:hidden">Disparo</span>
+      </button>
       <button id="btn-manage-contacts" class="px-2 sm:px-2.5 py-1 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 text-[11px] sm:text-xs font-bold rounded-xl border border-indigo-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0">
-        <span>👥</span> <span class="hidden md:inline">Gestão de </span>Contatos
+        <span>👥</span> <span>Contatos</span>
       </button>
       <button id="btn-manage-quick-replies" class="px-2 sm:px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-[11px] sm:text-xs font-bold rounded-xl border border-amber-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0">
         <span>⚡</span> <span class="hidden sm:inline">Respostas </span>Rápidas
       </button>
       <button id="btn-clean-expired" class="px-2 sm:px-2.5 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-[11px] sm:text-xs font-bold rounded-xl border border-rose-400/30 transition flex items-center gap-1 shadow-2xs backdrop-blur-md shrink-0" title="Encerrar conversas inativas fora da janela de 24h em todas as contas">
-        <span>🧹</span> <span class="hidden lg:inline">Limpar </span>Expiradas (+24h)
+        <span>🧹</span> <span>Limpar (+24h)</span>
       </button>
       <button id="btn-refresh-central" class="p-1 sm:p-1.5 bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white rounded-xl border border-white/15 transition shrink-0" title="Atualizar conversas">
         <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
@@ -470,6 +473,7 @@
 {% include "central_atendimento/partials/modal_meta_templates.html" %}
 {% include "central_atendimento/partials/modal_contacts.html" %}
 {% include "central_atendimento/partials/modal_start_chat.html" %}
+{% include "central_atendimento/partials/modal_disparo_multiplo.html" %}
 {% include "central_atendimento/partials/modal_metrics.html" %}
 {% include "central_atendimento/partials/modal_diagnostico.html" %}
 
@@ -482,7 +486,7 @@
 <script src="/static/js/central/state.js?v=20261014_03"></script>
 <script src="/static/js/central/api.js?v=20261020_02"></script>
 <script src="/static/js/central/audio.js?v=20261013_02"></script>
-<script src="/static/js/central/media.js?v=20261020_02"></script>
+<script src="/static/js/central/media.js?v=20261021_03"></script>
 <script src="/static/js/central/raiox.js?v=20261013_02"></script>
 <script src="/static/js/central/conversations.js?v=20261014_04"></script>
 <script src="/static/js/central/chat.js?v=20261020_02"></script>
@@ -491,6 +495,7 @@
 <script src="/static/js/central/modals_meta_templates.js?v=20261020_02"></script>
 <script src="/static/js/central/modals_contacts.js?v=20261013_02"></script>
 <script src="/static/js/central/modals_start_chat.js?v=20261013_02"></script>
+<script src="/static/js/central/modals_disparo_multiplo.js?v=20261021_01"></script>
 <script src="/static/js/central/modals_diagnostico.js?v=20261013_02"></script>
 <script src="/static/js/central/metrics.js?v=20261013_02"></script>
 <script src="/static/js/central/stream.js?v=20261014_04"></script>

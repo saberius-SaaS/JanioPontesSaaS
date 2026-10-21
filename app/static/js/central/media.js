@@ -218,6 +218,17 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 const fileType = (att.file_type || '').toLowerCase();
                 const ext = (att.extension || '').toLowerCase();
 
+                // 0. Identificação de Contato Compartilhado nativo da Meta WhatsApp Cloud API
+                const isContact = fileType === 'contact' || fileType === 'contacts';
+                if (isContact) {
+                    const cMeta = att.meta || {};
+                    let cName = `${cMeta.firstName || cMeta.first_name || ''} ${cMeta.lastName || cMeta.last_name || ''}`.trim();
+                    const cPhone = att.fallback_title || '';
+                    if (!cName) cName = att.file_name || 'Contato';
+                    html += CA.media.buildContactCardHTML(cName, cPhone, '', '');
+                    return;
+                }
+
                 // 1. Identificação precisa de áudio (WhatsApp PTT .oga/.opus, .ogg, .mp3, etc.)
                 const isAudio = fileType === 'audio' || fileType === 'voice' || fileType.startsWith('audio/') ||
                                 AUDIO_EXTS.includes(ext) ||
@@ -375,6 +386,51 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return html;
         },
 
+        buildContactCardHTML(contactName, contactPhone, contactEmail = '', contactCompany = '') {
+            const cleanPhone = (contactPhone || '').replace(/\D/g, '');
+            const waLink = cleanPhone ? `https://wa.me/${cleanPhone}` : '';
+            const telLink = cleanPhone ? `tel:+${cleanPhone}` : '';
+
+            return `
+                <div class="my-1.5 p-3 rounded-xl border border-indigo-200/90 bg-indigo-50/80 text-slate-800 shadow-2xs max-w-sm">
+                    <div class="flex items-center gap-2 mb-2 pb-2 border-b border-indigo-200/60">
+                        <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs">
+                            <i class="fa-solid fa-address-card text-xs"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <span class="text-[9.5px] font-extrabold uppercase tracking-wide text-indigo-700">Contato Compartilhado</span>
+                            <h4 class="text-xs font-bold text-slate-800 truncate">${CA.escapeHtml(contactName || 'Contato')}</h4>
+                        </div>
+                    </div>
+                    <div class="space-y-1.5 text-xs">
+                        ${contactPhone ? `
+                            <div class="flex items-center justify-between gap-2 py-0.5">
+                                <span class="text-slate-700 flex items-center gap-1.5 font-medium">
+                                    <i class="fa-solid fa-phone text-[10px] text-indigo-500"></i> ${CA.escapeHtml(contactPhone)}
+                                </span>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${waLink ? `<a href="${waLink}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 transition" title="Conversar no WhatsApp"><i class="fa-brands fa-whatsapp text-xs"></i> WhatsApp</a>` : ''}
+                                    ${telLink ? `<a href="${telLink}" class="p-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] transition" title="Ligar"><i class="fa-solid fa-phone text-xs"></i></a>` : ''}
+                                </div>
+                            </div>
+                        ` : ''}
+                        ${contactEmail ? `
+                            <div class="text-[11px] text-slate-600 flex items-center gap-1.5 py-0.5">
+                                <i class="fa-solid fa-envelope text-[10px] text-indigo-500"></i>
+                                <a href="mailto:${CA.escapeHtml(contactEmail)}" class="underline font-semibold text-indigo-600 hover:text-indigo-800 truncate">${CA.escapeHtml(contactEmail)}</a>
+                            </div>
+                        ` : ''}
+                        ${contactCompany ? `
+                            <div class="text-[11px] text-slate-600 flex items-center gap-1.5 py-0.5">
+                                <i class="fa-solid fa-building text-[10px] text-indigo-500"></i>
+                                <span class="font-medium truncate">${CA.escapeHtml(contactCompany)}</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        },
+
         formatMessageText(text) {
             if (!text) return '';
             let cleaned = text
@@ -400,48 +456,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 });
 
                 if (contactName || contactPhone) {
-                    const cleanPhone = (contactPhone || '').replace(/\D/g, '');
-                    const waLink = cleanPhone ? `https://wa.me/${cleanPhone}` : '';
-                    const telLink = cleanPhone ? `tel:+${cleanPhone}` : '';
-
-                    return `
-                        <div class="my-1.5 p-3 rounded-xl border border-indigo-200/90 bg-indigo-50/80 text-slate-800 shadow-2xs max-w-sm">
-                            <div class="flex items-center gap-2 mb-2 pb-2 border-b border-indigo-200/60">
-                                <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs">
-                                    <i class="fa-solid fa-address-card text-xs"></i>
-                                </div>
-                                <div class="min-w-0 flex-1">
-                                    <span class="text-[9.5px] font-extrabold uppercase tracking-wide text-indigo-700">Contato Compartilhado</span>
-                                    <h4 class="text-xs font-bold text-slate-800 truncate">${CA.escapeHtml(contactName || 'Contato')}</h4>
-                                </div>
-                            </div>
-                            <div class="space-y-1.5 text-xs">
-                                ${contactPhone ? `
-                                    <div class="flex items-center justify-between gap-2 py-0.5">
-                                        <span class="text-slate-700 flex items-center gap-1.5 font-medium">
-                                            <i class="fa-solid fa-phone text-[10px] text-indigo-500"></i> ${CA.escapeHtml(contactPhone)}
-                                        </span>
-                                        <div class="flex items-center gap-1 shrink-0">
-                                            ${waLink ? `<a href="${waLink}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 transition" title="Conversar no WhatsApp"><i class="fa-brands fa-whatsapp text-xs"></i> WhatsApp</a>` : ''}
-                                            ${telLink ? `<a href="${telLink}" class="p-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] transition" title="Ligar"><i class="fa-solid fa-phone text-xs"></i></a>` : ''}
-                                        </div>
-                                    </div>
-                                ` : ''}
-                                ${contactEmail ? `
-                                    <div class="text-[11px] text-slate-600 flex items-center gap-1.5 py-0.5">
-                                        <i class="fa-solid fa-envelope text-[10px] text-indigo-500"></i>
-                                        <a href="mailto:${CA.escapeHtml(contactEmail)}" class="underline font-semibold text-indigo-600 hover:text-indigo-800 truncate">${CA.escapeHtml(contactEmail)}</a>
-                                    </div>
-                                ` : ''}
-                                ${contactCompany ? `
-                                    <div class="text-[11px] text-slate-600 flex items-center gap-1.5 py-0.5">
-                                        <i class="fa-solid fa-building text-[10px] text-indigo-500"></i>
-                                        <span class="font-medium truncate">${CA.escapeHtml(contactCompany)}</span>
-                                    </div>
-                                ` : ''}
-                            </div>
-                        </div>
-                    `;
+                    return this.buildContactCardHTML(contactName, contactPhone, contactEmail, contactCompany);
                 }
             }
 

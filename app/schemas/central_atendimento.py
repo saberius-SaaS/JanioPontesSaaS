@@ -50,3 +50,17 @@ class EnviarTemplateConversaRequest(BaseModel):
     template_name: str
     template_params: Optional[List[str]] = []
 
+
+class DestinatarioDisparoMultiplo(BaseModel):
+    contato_id: Optional[str] = None
+    nome: Optional[str] = None
+    telefone: str
+
+
+class DisparoMultiploRequest(BaseModel):
+    area: str  # ex: "FISCAL", "PESSOAL", "CONTABIL", "SOCIETARIO", "DIRETORIA"
+    template_name: str
+    template_params: Optional[List[str]] = []
+    destinatarios: List[DestinatarioDisparoMultiplo]
+
+

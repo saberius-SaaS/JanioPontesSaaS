@@ -15,6 +15,11 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-21] Central de Atendimento: Funcionalidade "Disparo Múltiplo" (Envio em Lote via Templates Oficiais Meta):
+  - Interface dedicada acessível via botão `📢 Disparo Múltiplo` no header executivo da Central (`atendimento.html`).
+  - Modal interativo (`modal_disparo_multiplo.html` e `modals_disparo_multiplo.js`) com busca instantânea de contatos, seleção em lote ("Selecionar Todos" / "Limpar Seleção"), visualizador de templates aprovados por departamento e interpolação dinâmica de parâmetros (ex: `{nome}`).
+  - Backend com `broadcast_service.py` aplicando throttling anti-rajada (0.4s entre envios) e relatório em tempo real com barra de progresso e log de sucessos/falhas.
+  - Testes automatizados 100% isolados em `tests/test_central_atendimento.py` (0 requisições HTTP reais, execução < 50ms).
 - [2026-10-21] Central de Atendimento: Envio Sequencial de Múltiplos Arquivos (WhatsApp Meta API), Nomes Reais de Documentos e Card Estruturado de Contatos Compartilhados:
   - Múltiplos Arquivos: messaging_service despacha anexos individualmente com espaçamento sequencial, contornando a restrição da Meta Cloud API (1 anexo por requisição) e garantindo a entrega de todos os arquivos.
   - Nome Real: Extração de filename no backend (`messages.py`) e renderização do nome e extensão reais na UI (`media.js`), eliminando o texto estático "Documento / Arquivo".

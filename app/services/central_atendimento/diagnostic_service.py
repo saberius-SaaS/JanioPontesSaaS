@@ -18,7 +18,8 @@ from .helpers import (
     _calcular_can_reply_conversa,
     _parse_timestamp,
     _is_opcao_triagem,
-    _normalizar_texto_comparacao
+    _normalizar_texto_comparacao,
+    format_relayed_message_content
 )
 
 logger = logging.getLogger(__name__)
@@ -269,10 +270,12 @@ class ConversationDiagnosticService:
         # 1. Injetar mensagens pendentes da Conta 1
         if missing_messages:
             for m in reversed(missing_messages):
-                content = (m.get("content") or "").strip()
+                raw_content = m.get("content") or ""
+                m_atts = m.get("attachments") or []
+                content = format_relayed_message_content(raw_content, m_atts).strip()
                 if content and not _is_opcao_triagem(content):
                     ts_fmt = m.get("created_at_fmt") or _format_timestamp_br(m.get("created_at"))
-                    if ts_fmt and not content.startswith("🕒"):
+                    if ts_fmt and not content.startswith("🕒") and not content.startswith("👤"):
                         msg_to_inject = f"🕒 [Enviada pelo cliente em {ts_fmt}]:\n{content}"
                     else:
                         msg_to_inject = content
@@ -491,10 +494,12 @@ class ConversationDiagnosticService:
         injected_count = 0
         if missing_messages:
             for m in reversed(missing_messages):
-                content = (m.get("content") or "").strip()
+                raw_content = m.get("content") or ""
+                m_atts = m.get("attachments") or []
+                content = format_relayed_message_content(raw_content, m_atts).strip()
                 if content and not _is_opcao_triagem(content):
                     ts_fmt = m.get("created_at_fmt") or _format_timestamp_br(m.get("created_at"))
-                    if ts_fmt and not content.startswith("🕒"):
+                    if ts_fmt and not content.startswith("🕒") and not content.startswith("👤"):
                         msg_to_inject = f"🕒 [Enviada pelo cliente em {ts_fmt}]:\n{content}"
                     else:
                         msg_to_inject = content

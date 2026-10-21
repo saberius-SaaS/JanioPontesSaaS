@@ -11,7 +11,8 @@ from app.core.chatwoot_service import chatwoot_service
 from app.models.cliente import Cliente
 from app.models.contato import Contato
 from app.services.central_atendimento.outbound_service import outbound_service
-from .schemas import ContatoSchema, IniciarConversaSchema
+from app.services.central_atendimento.broadcast_service import broadcast_service
+from .schemas import ContatoSchema, IniciarConversaSchema, DisparoMultiploRequest
 from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario
 
 logger = logging.getLogger(__name__)
@@ -440,3 +441,13 @@ async def iniciar_conversa_outbound(data: IniciarConversaSchema, request: Reques
     """
     user = _obter_usuario_atual(request, db)
     return await outbound_service.iniciar_conversa_outbound(data=data, user=user, db=db)
+
+
+@router.post("/disparo-multiplo")
+async def executar_disparo_multiplo(data: DisparoMultiploRequest, request: Request, db: Session = Depends(get_db)):
+    """
+    Executa o Disparo Múltiplo de mensagens ativas (Outbound) via Templates Meta WhatsApp para a lista de contatos.
+    """
+    user = _obter_usuario_atual(request, db)
+    return await broadcast_service.executar_disparo_multiplo(data=data, user=user, db=db)
+

@@ -11,7 +11,7 @@ from app.core.chatwoot_service import (
     extract_phone_from_conversation
 )
 from .lifecycle import lifecycle_service
-from .helpers import _is_opcao_triagem
+from .helpers import _is_opcao_triagem, format_relayed_message_content
 
 logger = logging.getLogger(__name__)
 
@@ -236,31 +236,10 @@ class MessageRelayService:
 
                 dept_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(dept_area_key, "+553433186219")
                 customer_name = payload.get('sender', {}).get('name') or "Cliente WhatsApp"
-                msg_content = content
 
-                # Tratar anexos
+                # Tratar anexos e contatos compartilhados de forma estruturada
                 attachments_list = payload.get("attachments") or conversation.get("attachments") or []
-                att_urls = []
-                for att in attachments_list:
-                    if isinstance(att, dict):
-                        url = att.get("data_url") or att.get("file_url") or att.get("thumb_url") or att.get("url") or ""
-                        if url:
-                            if url.startswith("/"):
-                                url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{url}"
-                            elif "chatwoot-server-us" in url or "localhost" in url or "127.0.0.1" in url:
-                                url = re.sub(r"https?://[^/]+", settings.CHATWOOT_BASE_URL.rstrip('/'), url)
-                            elif url.startswith("http://"):
-                                url = url.replace("http://", "https://", 1)
-                            att_urls.append(url)
-
-                if att_urls:
-                    links_str = "\n".join([f"🔗 {u}" for u in att_urls])
-                    if not msg_content:
-                        msg_content = f"📎 [Arquivo / Foto enviada pelo cliente]:\n{links_str}"
-                    else:
-                        msg_content = f"{msg_content}\n\n📎 [Anexo enviado pelo cliente]:\n{links_str}"
-                elif not msg_content and payload.get("attachments"):
-                    msg_content = "📎 [Arquivo / Foto enviada pelo cliente]"
+                msg_content = format_relayed_message_content(content, attachments_list)
 
                 # 1. Injetar mensagem nativa no departamento com prioridade máxima (Janela 24h ativada no milissegundo zero)
                 await chatwoot_service.inject_incoming_whatsapp_message(
