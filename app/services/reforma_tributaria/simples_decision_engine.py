@@ -57,32 +57,38 @@ class SimplesDecisionEngine:
 
         # 3. VEREDITO E ARBITRAGEM
         diferenca_anual = custo_efetivo_tradicional - custo_total_misto
+        economia_direta_tributos = abs(custo_total_misto - custo_das_tradicional)
+        vantagem_liquida_comercial = abs(diferenca_anual)
 
         if percentual_b2b <= 35.0:
             recomendacao = "SIMPLES_TRADICIONAL"
             opcao_recomendada = "TRADICIONAL"
-            economia_anual = abs(custo_total_misto - custo_das_tradicional)
+            economia_anual = economia_direta_tributos
             resumo = (
                 f"Permanecer no Simples Tradicional. Como {100.0 - percentual_b2b:.0f}% das vendas são para pessoas físicas (B2C) "
-                f"ou pequenas empresas, o recolhimento unificado no DAS gera uma economia tributária de "
-                f"R$ {economia_anual:,.2f}/ano sem impacto na competitividade comercial."
+                f"ou pequenas empresas, o recolhimento unificado no DAS gera uma economia tributária direta de "
+                f"R$ {economia_direta_tributos:,.2f}/ano sem impacto na competitividade comercial."
             )
         elif diferenca_anual > 0:
             recomendacao = "SIMPLES_MISTO"
             opcao_recomendada = "MISTO"
             economia_anual = diferenca_anual
             resumo = (
-                f"Optar pelo Simples Misto (IBS/CBS por fora). Com {percentual_b2b:.0f}% de exposição a clientes B2B, "
-                f"destacar a alíquota cheia protege seus contratos corporativos e gera uma vantagem financeira líquida estimada em "
-                f"R$ {economia_anual:,.2f}/ano em relação à pressão por descontos no Simples Tradicional."
+                f"Optar pelo Simples Misto (IBS/CBS por fora). Com {percentual_b2b:.0f}% de vendas para clientes PJ (B2B), "
+                f"destacar a alíquota cheia transfere crédito integral de 26,5% aos compradores. "
+                f"Essa proteção comercial compensa a apuração por fora e gera uma vantagem financeira líquida estimada em "
+                f"R$ {economia_anual:,.2f}/ano frente ao risco de concessão de descontos no Simples Tradicional."
             )
         else:
             recomendacao = "SIMPLES_TRADICIONAL"
             opcao_recomendada = "TRADICIONAL"
-            economia_anual = abs(diferenca_anual)
+            economia_anual = economia_direta_tributos
             resumo = (
-                f"Manter o Simples Tradicional neste momento. O desembolso no regime misto seria superior em R$ {abs(diferenca_anual):,.2f}/ano. "
-                "Recomenda-se reavaliar se as compras com direito a crédito aumentarem ou se clientes B2B exigirem crédito integral."
+                f"Manter o Simples Tradicional. O recolhimento unificado no DAS gera uma economia tributária direta em caixa de "
+                f"R$ {economia_direta_tributos:,.2f}/ano frente ao Simples Misto (R$ {custo_total_misto:,.2f}/ano). "
+                f"Como {percentual_b2b:.0f}% das vendas são para clientes corporativos (B2B) que podem pressionar por descontos comerciais "
+                f"(estimados em até R$ {perda_comercial_b2b:,.2f}/ano pela ausência de crédito pleno de 26,5%), o Simples Tradicional ainda "
+                f"preserva uma vantagem financeira líquida final de R$ {vantagem_liquida_comercial:,.2f}/ano."
             )
 
         return {
@@ -91,6 +97,9 @@ class SimplesDecisionEngine:
             "resumo_executivo": resumo,
             "explicacao": resumo,
             "economia_anual_estimada": round(economia_anual, 2),
+            "economia_tributaria_direta": round(economia_direta_tributos, 2),
+            "risco_comercial_b2b": round(perda_comercial_b2b, 2),
+            "vantagem_liquida_comercial": round(vantagem_liquida_comercial, 2),
             "vantagem_anual_misto": round(diferenca_anual, 2),
             "cenario_tradicional": {
                 "custo_tributario_total": round(custo_das_tradicional, 2),

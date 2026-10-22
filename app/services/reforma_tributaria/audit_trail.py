@@ -6,6 +6,17 @@ valores intermediários e fundamentação legal de cada linha do diagnóstico.
 from typing import Dict, Any, List
 
 
+def _format_brl(val: float) -> str:
+    """Formata valor float no padrão monetário brasileiro R$ 1.234,56."""
+    negativo = val < 0
+    val_abs = abs(val)
+    partes = f"{val_abs:,.2f}".split(".")
+    inteiro = partes[0].replace(",", ".")
+    decimal = partes[1]
+    sinal = "- " if negativo else ""
+    return f"{sinal}R$ {inteiro},{decimal}"
+
+
 class AuditTrail:
     """Montador do memorial de cálculo descritivo e auditável."""
 
@@ -33,58 +44,86 @@ class AuditTrail:
         linhas = [
             {
                 "passo": 1,
+                "titulo": "Base de Cálculo Bruta do Exercício",
                 "item": "Base de Cálculo Bruta do Exercício",
-                "formula": f"R$ {faturamento_bruto:,.2f}",
+                "formula": f"Faturamento Bruto = {_format_brl(faturamento_bruto)}",
                 "valor": round(faturamento_bruto, 2),
+                "subtotal": _format_brl(faturamento_bruto),
+                "fundamento_legal": "Art. 156-A, § 1º, V da CF/88 (Valor da Operação no Destino)",
                 "amparo_legal": "Art. 156-A, § 1º, V da CF/88 (Valor da Operação no Destino)",
-                "observacao": "Faturamento anual bruto declarado extraído dos relatórios contábeis/fiscais."
+                "memoria_calculo": "Faturamento anual bruto declarado extraído dos relatórios contábeis e fiscais da empresa.",
+                "observacao": "Faturamento anual bruto declarado extraído dos relatórios contábeis e fiscais da empresa."
             },
             {
                 "passo": 2,
+                "titulo": "Alíquota de Referência Padrão (CBS + IBS)",
                 "item": "Alíquota de Referência Padrão (CBS + IBS)",
-                "formula": f"{aliquota_padrao:.2f}% (CBS + IBS estimados)",
+                "formula": f"{aliquota_padrao:.2f}% (CBS 8,80% + IBS 17,70% de referência nacional)".replace(".", ","),
                 "valor": aliquota_padrao,
-                "amparo_legal": "Resoluções do Comitê Gestor do IBS e do Ministério da Fazenda / PLP 68/2024",
-                "observacao": "Alíquota padrão consolidada de referência nacional."
+                "subtotal": f"{aliquota_padrao:.2f}%".replace(".", ","),
+                "fundamento_legal": "Resoluções do Comitê Gestor do IBS e Ministério da Fazenda / PLP 68/2024",
+                "amparo_legal": "Resoluções do Comitê Gestor do IBS e Ministério da Fazenda / PLP 68/2024",
+                "memoria_calculo": "Alíquota padrão consolidada de referência nacional estimada para equilíbrio fiscal.",
+                "observacao": "Alíquota padrão consolidada de referência nacional estimada para equilíbrio fiscal."
             },
             {
                 "passo": 3,
+                "titulo": "Benefício Constitucional Setorial",
                 "item": "Benefício Constitucional Setorial",
-                "formula": f"{aliquota_padrao:.2f}% x (100% - {reducao_setorial_pct:.0f}%) = {aliquota_efetiva:.2f}%",
+                "formula": f"{aliquota_padrao:.2f}% x (100% - {reducao_setorial_pct:.0f}%) = {aliquota_efetiva:.2f}%".replace(".", ","),
                 "valor": aliquota_efetiva,
+                "subtotal": f"{aliquota_efetiva:.2f}% (Redução de {reducao_setorial_pct:.0f}%)".replace(".", ","),
+                "fundamento_legal": amparo_legal_setor,
                 "amparo_legal": amparo_legal_setor,
+                "memoria_calculo": f"Aplicação do redutor legal de {reducao_setorial_pct:.0f}% em razão do enquadramento setorial ({setor_chave}).",
                 "observacao": f"Aplicação do redutor legal de {reducao_setorial_pct:.0f}% em razão do enquadramento setorial ({setor_chave})."
             },
             {
                 "passo": 4,
+                "titulo": "Imposto Bruto Apurado (Antes dos Créditos)",
                 "item": "Imposto Bruto Apurado (Antes dos Créditos)",
-                "formula": f"R$ {faturamento_bruto:,.2f} x {aliquota_efetiva:.2f}%",
+                "formula": f"{_format_brl(faturamento_bruto)} x {aliquota_efetiva:.2f}%".replace(".", ","),
                 "valor": round(imposto_bruto, 2),
+                "subtotal": _format_brl(imposto_bruto),
+                "fundamento_legal": "Art. 156-A e Art. 195, V da CF/88",
                 "amparo_legal": "Art. 156-A e Art. 195, V da CF/88",
-                "observacao": "Incidência da alíquota sobre a receita antes de qualquer dedução."
+                "memoria_calculo": "Incidência da alíquota efetiva sobre a receita antes de qualquer dedução de créditos.",
+                "observacao": "Incidência da alíquota efetiva sobre a receita antes de qualquer dedução de créditos."
             },
             {
                 "passo": 5,
+                "titulo": "Créditos Legais sobre Insumos e Aquisições",
                 "item": "Créditos Legais sobre Insumos e Aquisições",
-                "formula": f"Créditos Admitidos = R$ {creditos_apropriados:,.2f}",
+                "formula": f"Créditos Admitidos = {_format_brl(creditos_apropriados)}",
                 "valor": round(creditos_apropriados, 2),
+                "subtotal": _format_brl(creditos_apropriados),
+                "fundamento_legal": "Art. 156-A, § 1º, VIII da CF/88 (Não-cumulatividade plena sobre base financeira)",
                 "amparo_legal": "Art. 156-A, § 1º, VIII da CF/88 (Não-cumulatividade plena sobre base financeira)",
-                "observacao": "Apropriação de créditos sobre insumos, compras de mercadorias, aluguéis PJ e energia elétrica (vedado crédito sobre folha de pagamento)."
+                "memoria_calculo": "Apropriação integral de créditos sobre insumos, compras de mercadorias, aluguéis PJ e energia elétrica (vedado crédito sobre folha de pagamento).",
+                "observacao": "Apropriação integral de créditos sobre insumos, compras de mercadorias, aluguéis PJ e energia elétrica (vedado crédito sobre folha de pagamento)."
             },
             {
                 "passo": 6,
+                "titulo": "Tributo Líquido a Recolher na Reforma",
                 "item": "Tributo Líquido a Recolher na Reforma",
-                "formula": f"R$ {imposto_bruto:,.2f} - R$ {creditos_apropriados:,.2f} = R$ {imposto_liquido:,.2f}",
+                "formula": f"{_format_brl(imposto_bruto)} - {_format_brl(creditos_apropriados)} = {_format_brl(imposto_liquido)}",
                 "valor": round(imposto_liquido, 2),
+                "subtotal": _format_brl(imposto_liquido),
+                "fundamento_legal": "Art. 156-A da CF/88 e Regras de Apuração Periódica do IBS/CBS",
                 "amparo_legal": "Art. 156-A da CF/88 e Regras de Apuração Periódica do IBS/CBS",
-                "observacao": "Desembolso líquido anual definitivo no novo modelo tributário."
+                "memoria_calculo": "Desembolso líquido anual definitivo no novo modelo tributário não-cumulativo.",
+                "observacao": "Desembolso líquido anual definitivo no novo modelo tributário não-cumulativo."
             },
             {
                 "passo": 7,
+                "titulo": "Comparativo com a Carga Tributária Atual",
                 "item": "Comparativo com a Carga Tributária Atual",
-                "formula": f"R$ {imposto_liquido:,.2f} (Reforma) - R$ {tributo_atual:,.2f} ({regime_atual}) = R$ {delta:,.2f} ({variacao_pct:+.2f}%)",
+                "formula": f"{_format_brl(imposto_liquido)} (Reforma) - {_format_brl(tributo_atual)} ({regime_atual}) = {_format_brl(delta)}",
                 "valor": round(delta, 2),
+                "subtotal": f"{_format_brl(delta)} ({variacao_pct:+.2f}%)".replace(".", ","),
+                "fundamento_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal",
                 "amparo_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal",
+                "memoria_calculo": "Variação líquida anual nominal (R$) e percentual sobre o imposto anteriormente suportado.",
                 "observacao": "Variação líquida anual nominal (R$) e percentual sobre o imposto anteriormente suportado."
             }
         ]

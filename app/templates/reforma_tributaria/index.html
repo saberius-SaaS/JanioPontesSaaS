@@ -756,8 +756,12 @@
             </div>
           </div>
 
-          <div class="p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-800/50 text-xs text-indigo-200" id="simples-economia-box">
-            Economia estimada com a opção recomendada: <strong class="text-white" id="simples-valor-economia">R$ 0,00/ano</strong>
+          <div class="p-3 rounded-xl bg-indigo-950/40 border border-indigo-800/50 text-xs text-indigo-200 space-y-1.5" id="simples-economia-box">
+            <div class="flex items-center justify-between">
+              <span>Economia tributária direta:</span>
+              <strong class="text-white font-mono text-sm" id="simples-valor-economia">R$ 0,00/ano</strong>
+            </div>
+            <div id="simples-nota-b2b" class="text-[11px] text-indigo-300/80 pt-1 border-t border-indigo-800/40 hidden"></div>
           </div>
         </div>
 
@@ -1266,9 +1270,9 @@ function renderizarResultados(data) {
 
     const ds = data.decisao_simples;
     const explicacao = ds.explicacao || ds.resumo_executivo || 'Análise de regime do Simples Nacional processada com sucesso.';
-    const custoTrad = ds.cenario_tradicional?.custo_tributario_total ?? ds.cenario_tradicional?.custo_das_anual ?? ds.cenario_tradicional?.custo_efetivo_ponderado ?? 0;
+    const custoTrad = ds.cenario_tradicional?.custo_tributario_total ?? ds.cenario_tradicional?.custo_das_anual ?? 0;
     const custoMisto = ds.cenario_misto?.custo_tributario_total ?? ds.cenario_misto?.custo_total_misto ?? 0;
-    const economia = ds.economia_anual_estimada ?? Math.abs(ds.vantagem_anual_misto || 0);
+    const economia = ds.economia_tributaria_direta ?? ds.economia_anual_estimada ?? Math.abs(custoMisto - custoTrad);
     const isMisto = ds.opcao_recomendada === 'MISTO' || ds.recomendacao === 'SIMPLES_MISTO';
 
     document.getElementById('decisao-simples-explicacao').textContent = explicacao;
@@ -1276,6 +1280,17 @@ function renderizarResultados(data) {
     document.getElementById('simples-custo-misto').textContent = formatarBRL(custoMisto);
     document.getElementById('simples-valor-economia').textContent = `${formatarBRL(economia)}/ano`;
     document.getElementById('badge-estrategia-recomendada').textContent = `Recomendado: ${isMisto ? 'Simples Misto' : 'Simples Tradicional'}`;
+
+    const notaB2B = document.getElementById('simples-nota-b2b');
+    if (notaB2B) {
+      if (ds.risco_comercial_b2b > 0) {
+        notaB2B.classList.remove('hidden');
+        const vLiq = ds.vantagem_liquida_comercial || Math.abs(ds.vantagem_anual_misto || 0);
+        notaB2B.innerHTML = `<i class="fa-solid fa-scale-balanced mr-1 text-amber-300"></i> Ponderando pressão comercial B2B (descontos estimados em até <strong>${formatarBRL(ds.risco_comercial_b2b)}/ano</strong>), a vantagem líquida final é de <strong class="text-white">${formatarBRL(vLiq)}/ano</strong>.`;
+      } else {
+        notaB2B.classList.add('hidden');
+      }
+    }
   } else {
     document.getElementById('conteudo-estrategia-simples').classList.add('hidden');
     document.getElementById('conteudo-estrategia-lucro').classList.remove('hidden');
@@ -1324,27 +1339,35 @@ function renderizarResultados(data) {
   // 6. Memorial Auditável de 7 Passos
   const containerMemorial = document.getElementById('container-memorial-passos');
   containerMemorial.innerHTML = '';
-  data.memorial_auditavel.passos.forEach((p, index) => {
+  const passos = data.memorial_auditavel?.passos || data.memoria_calculo || [];
+  passos.forEach((p, index) => {
+    const passoNum = p.passo || (index + 1);
+    const titulo = p.titulo || p.item || `Passo ${passoNum}`;
+    const fundamento = p.fundamento_legal || p.amparo_legal || 'ADCT / EC 132/2023';
+    const formula = p.formula || '-';
+    const memoria = p.memoria_calculo || p.observacao || '';
+    const subtotal = p.subtotal || (typeof p.valor === 'number' ? formatarBRL(p.valor) : (p.valor || '-'));
+
     const div = document.createElement('div');
     div.className = 'border border-slate-800 rounded-xl overflow-hidden bg-slate-800/40';
     div.innerHTML = `
       <div class="px-4 py-3 bg-slate-800/70 flex items-center justify-between cursor-pointer" onclick="this.nextElementSibling.classList.toggle('hidden')">
         <div class="flex items-center gap-2.5">
-          <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 flex items-center justify-center text-[10px] font-bold font-mono">${p.passo}</span>
-          <span class="text-xs font-bold text-slate-200">${p.titulo}</span>
+          <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/40 flex items-center justify-center text-[10px] font-bold font-mono">${passoNum}</span>
+          <span class="text-xs font-bold text-slate-200">${titulo}</span>
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-[10px] text-amber-300 font-mono bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">${p.fundamento_legal}</span>
+          <span class="text-[10px] text-amber-300 font-mono bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">${fundamento}</span>
           <i class="fa-solid fa-chevron-down text-slate-400 text-xs"></i>
         </div>
       </div>
       <div class="p-4 border-t border-slate-800 text-xs space-y-2 bg-slate-900/60 ${index === 0 ? '' : 'hidden'}">
         <div class="p-2.5 rounded bg-slate-950 font-mono text-[11px] text-sky-300 border border-slate-800">
-          <strong>Fórmula:</strong> ${p.formula}
+          <strong>Fórmula:</strong> ${formula}
         </div>
-        <p class="text-slate-300 leading-relaxed">${p.memoria_calculo}</p>
+        ${memoria ? `<p class="text-slate-300 leading-relaxed">${memoria}</p>` : ''}
         <div class="text-right text-xs font-bold text-emerald-400 pt-1 border-t border-slate-800/50">
-          Subtotal do Passo: ${p.subtotal}
+          Subtotal do Passo: ${subtotal}
         </div>
       </div>
     `;

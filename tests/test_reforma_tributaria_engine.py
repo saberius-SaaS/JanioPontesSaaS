@@ -83,7 +83,8 @@ def test_simples_decision_engine_arbitration():
     assert res_b2c["opcao_recomendada"] == "TRADICIONAL"
     assert res_b2c["cenario_tradicional"]["custo_tributario_total"] == 50000.00
     assert res_b2c["cenario_misto"]["custo_tributario_total"] > 0
-    assert res_b2c["economia_anual_estimada"] > 0
+    assert res_b2c["economia_tributaria_direta"] > 0
+    assert res_b2c["risco_comercial_b2b"] == 0.0
 
     # Caso 2: Empresa B2B (85% para indústrias) e compras de insumos relevantes -> Misto é melhor
     res_b2b = SimplesDecisionEngine.avaliar_cenarios_simples(
@@ -96,7 +97,7 @@ def test_simples_decision_engine_arbitration():
     assert res_b2b["opcao_recomendada"] == "MISTO"
     assert res_b2b["cenario_tradicional"]["custo_tributario_total"] == 240000.00
     assert res_b2b["cenario_misto"]["custo_tributario_total"] > 0
-    assert res_b2b["economia_anual_estimada"] > 0
+    assert res_b2b["risco_comercial_b2b"] > 0
 
 
 def test_transition_timeline():
@@ -150,6 +151,12 @@ def test_diagnostico_completo_hospital_lucro_presumido():
     assert resumo["tributo_futuro_anual"] == 308000.00
     assert resumo["variacao_nominal_anual"] == -124500.00  # Economia de R$ 124.500/ano
     assert len(diag["memoria_calculo"]) == 7
+    passo1 = diag["memoria_calculo"][0]
+    assert passo1["passo"] == 1
+    assert passo1["titulo"] == "Base de Cálculo Bruta do Exercício"
+    assert "Art. 156-A" in passo1["fundamento_legal"]
+    assert "Faturamento anual" in passo1["memoria_calculo"]
+    assert "R$ 5.000.000,00" in passo1["subtotal"]
 
 
 def test_normative_sync_service(db):
