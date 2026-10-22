@@ -998,6 +998,60 @@ def test_format_relayed_message_content_contato_e_anexos():
     assert "🔗 https://chat.janiopontes.com.br/rails/active_storage/doc.pdf" in res2
 
 
+@patch("app.routers.central_atendimento.contacts._obter_usuario_atual")
+@patch("app.core.chatwoot_service.chatwoot_service.find_latest_conversation_by_phone", new_callable=AsyncMock)
+def test_consultar_status_janela_aberta(mock_find_latest, mock_user, client):
+    """Valida a detecção em tempo real de Janela de 24h Meta ativa para um telefone com atendimento recente."""
+    import time
+    now_ts = int(time.time())
+    mock_user.return_value = Usuario(id=1, nome="Admin", nivel="ADMIN", ativo=True)
+
+    # Simular que a subconta Fiscal (Conta 5) possui conversa recente de 2 horas atrás com can_reply=True
+    async def _mock_find(phone_number, account_id, max_age_seconds=86400):
+        if account_id == 5:
+            return {
+                "id": 1050,
+                "status": "resolved",
+                "activity_time": now_ts - 7200,  # 2 horas atrás
+                "is_open": False,
+                "is_recent": True,
+                "can_reply": True
+            }
+        return None
+
+    mock_find_latest.side_effect = _mock_find
+
+    response = client.get("/api/central/janela-status?telefone=%2B5534999991234")
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["status"] == "success"
+    assert data["janela_aberta"] is True
+    assert data["horas_restantes"] >= 21.0
+    assert data["ultima_conversa"]["id"] == 1050
+    assert data["ultima_conversa"]["account_id"] == 5
+    assert data["ultima_conversa"]["area_key"] == "FISCAL"
+    assert data["ultima_conversa"]["area_nome"] == "Fiscal"
+
+
+@patch("app.routers.central_atendimento.contacts._obter_usuario_atual")
+@patch("app.core.chatwoot_service.chatwoot_service.find_latest_conversation_by_phone", new_callable=AsyncMock)
+def test_consultar_status_janela_fechada(mock_find_latest, mock_user, client):
+    """Valida que quando não há conversa recente (<24h), a janela é indicada como fechada."""
+    mock_user.return_value = Usuario(id=1, nome="Admin", nivel="ADMIN", ativo=True)
+    mock_find_latest.return_value = None
+
+    response = client.get("/api/central/janela-status?telefone=%2B5534988887777")
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["status"] == "success"
+    assert data["janela_aberta"] is False
+    assert data["horas_restantes"] == 0.0
+    assert data["ultima_conversa"] is None
+
+
+
 
 
 

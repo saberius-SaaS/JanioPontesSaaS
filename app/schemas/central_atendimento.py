@@ -38,8 +38,9 @@ class IniciarConversaSchema(BaseModel):
     contato_id: Optional[str] = None
     telefone: Optional[str] = None
     nome: Optional[str] = None
-    template_name: str
+    template_name: Optional[str] = None
     template_params: Optional[List[str]] = []
+    mensagem_texto: Optional[str] = None
 
 
 class AtribuirAgenteRequest(BaseModel):

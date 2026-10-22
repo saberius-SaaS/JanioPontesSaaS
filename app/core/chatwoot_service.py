@@ -554,7 +554,8 @@ class ChatwootService:
                             all_candidates.append({
                                 "id": conv["id"],
                                 "status": conv.get("status", "open"),
-                                "activity_time": act_ts
+                                "activity_time": act_ts,
+                                "can_reply": conv.get("can_reply", True)
                             })
 
             if not all_candidates:
@@ -570,7 +571,8 @@ class ChatwootService:
                     "status": top["status"],
                     "activity_time": top["activity_time"],
                     "is_open": True,
-                    "is_recent": True
+                    "is_recent": True,
+                    "can_reply": top.get("can_reply", True)
                 }
 
             # 2. Se todas forem resolved, seleciona a que teve atividade mais recente
@@ -583,7 +585,8 @@ class ChatwootService:
                 "status": top["status"],
                 "activity_time": top["activity_time"],
                 "is_open": False,
-                "is_recent": is_recent
+                "is_recent": is_recent,
+                "can_reply": top.get("can_reply", True)
             }
 
         except Exception as e:

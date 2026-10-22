@@ -15,6 +15,11 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-22] Central de Atendimento: Inteligência de Janela 24h Meta no Modal "Nova Conversa", Mensagens Diretas Livres e Prevenção de Triagem Indevida:
+  - Detecção em Tempo Real: Endpoint `/api/central/janela-status` analisa em paralelo se o cliente possui janela Meta ativa (<24h e can_reply=true) e informa o setor anterior e as horas restantes.
+  - UI Dinâmica no Modal Nova Conversa: Ao escolher o contato ou digitar o telefone, exibe card com status da janela. Se aberta (🟢), remove a obrigatoriedade de template oficial e libera textarea para envio de mensagem de texto direta (ou botão de reabertura rápida do atendimento anterior). Se fechada (⚠️), mantém a exigência de template oficial aprovado.
+  - Vínculo Anti-Bot: Ao iniciar nova conversa ou reabrir conversa existente, o backend registra o departamento ativo (`registrar_ativo_departamento`) e ativa a trava anti-bot na Conta 1, impedindo que respostas do cliente acionem o Typebot pedindo para escolher setor.
+  - Destaque Visual em "Resolvidos": Cards de atendimentos encerrados com janela de 24h ainda válida exibem badge `🟢 Janela Ativa` e botão `🔄 Reabrir (Janela Ativa)`.
 - [2026-10-21] Central de Atendimento: Funcionalidade "Disparo Múltiplo" (Envio em Lote via Templates Oficiais Meta):
   - Interface dedicada acessível via botão `📢 Disparo Múltiplo` no header executivo da Central (`atendimento.html`).
   - Modal interativo (`modal_disparo_multiplo.html` e `modals_disparo_multiplo.js`) com busca instantânea de contatos, seleção em lote ("Selecionar Todos" / "Limpar Seleção"), visualizador de templates aprovados por departamento e interpolação dinâmica de parâmetros (ex: `{nome}`).

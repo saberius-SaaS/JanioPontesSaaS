@@ -354,6 +354,7 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
                     agent_id=agent_id_conta1,
                     agent_email=user_email
                 )
+                chatwoot_service.registrar_ativo_departamento(phone, account_id, conversation_id)
         _CONVERSAS_CACHE.clear()
         return {"status": "success", "new_status": payload.status}
         

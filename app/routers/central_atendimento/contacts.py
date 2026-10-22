@@ -451,3 +451,108 @@ async def executar_disparo_multiplo(data: DisparoMultiploRequest, request: Reque
     user = _obter_usuario_atual(request, db)
     return await broadcast_service.executar_disparo_multiplo(data=data, user=user, db=db)
 
+
+@router.get("/janela-status")
+async def consultar_status_janela(
+    request: Request,
+    telefone: Optional[str] = None,
+    contato_id: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Verifica em tempo real se o contato/telefone possui Janela de 24h Meta ativa
+    e qual foi o último departamento/conversa envolvido.
+    """
+    user = _obter_usuario_atual(request, db)
+    nome_target = None
+    phone_target = telefone
+
+    if contato_id:
+        ct = db.query(Contato).filter(Contato.id == contato_id).first()
+        if ct:
+            nome_target = ct.nome
+            phone_target = ct.telefone
+
+    if not phone_target:
+        raise HTTPException(status_code=400, detail="É necessário informar o telefone ou contato_id.")
+
+    import time
+    import asyncio
+    now_ts = int(time.time())
+
+    contas_map = dict(settings.CHATWOOT_AREA_ACCOUNTS)
+    dept_accounts = [(k, v) for k, v in contas_map.items()]
+    if settings.CHATWOOT_ACCOUNT_ID not in [acc for _, acc in dept_accounts]:
+        dept_accounts.append(("PRINCIPAL", settings.CHATWOOT_ACCOUNT_ID))
+
+    async def _check_acc(area_k: str, acc_id: int):
+        try:
+            latest = await chatwoot_service.find_latest_conversation_by_phone(
+                phone_number=phone_target,
+                account_id=acc_id,
+                max_age_seconds=86400
+            )
+            if latest:
+                return {
+                    "area_key": area_k,
+                    "account_id": acc_id,
+                    "conversation_id": latest.get("id"),
+                    "status": latest.get("status"),
+                    "activity_time": latest.get("activity_time", 0),
+                    "is_open": latest.get("is_open", False),
+                    "is_recent": latest.get("is_recent", False),
+                    "can_reply": latest.get("can_reply", True)
+                }
+        except Exception as e:
+            logger.warning(f"[JANELA STATUS] Falha ao consultar {area_k} (#{acc_id}): {e}")
+        return None
+
+    results = await asyncio.gather(*[_check_acc(k, v) for k, v in dept_accounts], return_exceptions=True)
+    valid_candidates = [r for r in results if isinstance(r, dict) and r.get("conversation_id")]
+
+    if not valid_candidates:
+        return {
+            "status": "success",
+            "phone": phone_target,
+            "name": nome_target,
+            "janela_aberta": False,
+            "horas_restantes": 0.0,
+            "ultima_conversa": None
+        }
+
+    # Priorizar conversa aberta se houver; senão pela mais recente
+    open_candidates = [c for c in valid_candidates if c.get("is_open")]
+    if open_candidates:
+        open_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
+        top = open_candidates[0]
+    else:
+        valid_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
+        top = valid_candidates[0]
+
+    act_time = top.get("activity_time") or 0
+    age_seconds = (now_ts - act_time) if act_time > 0 else 999999
+    is_within_24h = (0 <= age_seconds <= 86400)
+    can_reply = bool(top.get("can_reply", True))
+
+    janela_aberta = is_within_24h and can_reply
+    horas_restantes = max(0.0, round((86400 - age_seconds) / 3600.0, 1)) if is_within_24h else 0.0
+
+    from .helpers import MAPA_NOMES_AREAS
+    area_nome = MAPA_NOMES_AREAS.get(top["area_key"], "Central Geral" if top["area_key"] == "PRINCIPAL" else top["area_key"].capitalize())
+
+    return {
+        "status": "success",
+        "phone": phone_target,
+        "name": nome_target,
+        "janela_aberta": janela_aberta,
+        "horas_restantes": horas_restantes,
+        "ultima_conversa": {
+            "id": top["conversation_id"],
+            "account_id": top["account_id"],
+            "area_key": top["area_key"],
+            "area_nome": area_nome,
+            "status": top["status"],
+            "can_reply": top["can_reply"]
+        }
+    }
+

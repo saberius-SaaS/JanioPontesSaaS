@@ -199,6 +199,14 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             return await res.json();
         },
 
+        async fetchWindowStatus(phone = null, contactId = null) {
+            const params = new URLSearchParams();
+            if (phone) params.append('telefone', phone);
+            if (contactId) params.append('contato_id', contactId);
+            const res = await fetch(`/api/central/janela-status?${params.toString()}`);
+            return await res.json();
+        },
+
         async startOutboundConversation(payload) {
             const res = await fetch('/api/central/iniciar-conversa', {
                 method: 'POST',

@@ -59,8 +59,12 @@ class OutboundService:
         if not phone_target:
             raise HTTPException(status_code=400, detail="É necessário informar um número de telefone ou selecionar um contato válido.")
 
-        if not data.template_name:
-            raise HTTPException(status_code=400, detail="A mensagem inicial deve ser obrigatoriamente um template aprovado do WhatsApp.")
+        tem_texto = bool(data.mensagem_texto and data.mensagem_texto.strip())
+        if not tem_texto and not data.template_name:
+            raise HTTPException(
+                status_code=400,
+                detail="É necessário fornecer uma mensagem de texto (para janela aberta) ou selecionar um template aprovado do WhatsApp."
+            )
 
         clean_digits = re.sub(r'[^0-9]', '', phone_target)
         email_fallback = email_target or f"contato_{clean_digits}@janiopontes.com.br"
@@ -116,7 +120,30 @@ class OutboundService:
             agent_email=user_email
         )
 
-        # 5. Enviar template do WhatsApp
+        # 5. Enviar mensagem direta (se janela aberta) ou template aprovado WhatsApp
+        if tem_texto:
+            msg_res = await chatwoot_service.send_message_with_attachments(
+                conversation_id=conversation_id,
+                content=data.mensagem_texto.strip(),
+                is_private=False,
+                agent_id=agent_id_destino,
+                account_id=target_account,
+                sender_name=user_nome
+            )
+            if not msg_res or not msg_res.get("id"):
+                raise HTTPException(status_code=500, detail="Falha ao despachar mensagem direta no canal de atendimento.")
+
+            # Registrar departamento ativo para que respostas futuras não caiam na triagem do bot
+            chatwoot_service.registrar_ativo_departamento(phone_target, target_account, conversation_id)
+
+            return {
+                "status": "success",
+                "message": "Conversa iniciada com sucesso via mensagem direta.",
+                "conversation_id": conversation_id,
+                "account_id": target_account,
+                "contact_id": contact_id
+            }
+
         params_envio = data.template_params or []
         if not params_envio or not any(str(p).strip() for p in params_envio):
             params_envio = [nome_target]
@@ -138,6 +165,9 @@ class OutboundService:
 
         if not enviado:
             logger.warning(f"[OUTBOUND] O template '{data.template_name}' pode ter falhado no disparo Meta, mas a conversa #{conversation_id} foi iniciada.")
+
+        # Registrar departamento ativo para que respostas ao template não caiam na triagem do bot
+        chatwoot_service.registrar_ativo_departamento(phone_target, target_account, conversation_id)
 
         return {
             "status": "success",

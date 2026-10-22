@@ -315,7 +315,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             <span class="px-1.5 py-0.5 text-[9.5px] font-mono font-bold rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">#${c.id}</span>
                             <div class="flex items-center gap-1 shrink-0">
                                 <span class="sla-badge-slot inline-flex items-center">${sla.badgeHtml}</span>
-                                ${!c.is_template_waiting && c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela</span>' : ''}
+                                ${!c.is_template_waiting && c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela</span>' : (c.status === 'resolved' && c.can_reply === true ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-emerald-50 text-emerald-800 border border-emerald-300 shrink-0" title="Janela de 24h Meta ativa! Permite envio direto sem template.">🟢 Janela Ativa</span>' : '')}
                                 ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                             </div>
                         </div>
@@ -419,9 +419,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                                 const toggleResolveBtn = document.getElementById('btn-toggle-resolve');
                                 if (toggleResolveBtn) {
-                                    toggleResolveBtn.innerText = freshActive.status === 'resolved' ? '🔄 Reabrir' : '✅ Encerrar';
-                                    toggleResolveBtn.className = freshActive.status === 'resolved'
-                                        ? 'px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition'
+                                    const isResolved = freshActive.status === 'resolved';
+                                    const hasActiveWindow = freshActive.can_reply === true;
+                                    toggleResolveBtn.innerText = isResolved ? (hasActiveWindow ? '🔄 Reabrir (Janela Ativa)' : '🔄 Reabrir') : '✅ Encerrar';
+                                    toggleResolveBtn.className = isResolved
+                                        ? (hasActiveWindow ? 'px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition' : 'px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition')
                                         : 'px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition';
                                 }
                             }
@@ -612,7 +614,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200/60 shrink-0">
                                         ${c.area_nome}
                                     </span>
-                                    ${!c.is_template_waiting && c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : ''}
+                                    ${!c.is_template_waiting && c.can_reply === false ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-300 shrink-0" title="Janela de 24h Meta expirada">⏱️ Janela Expirada</span>' : (c.status === 'resolved' && c.can_reply === true ? '<span class="px-1.5 py-0.5 text-[8.5px] font-bold rounded bg-emerald-50 text-emerald-800 border border-emerald-300 shrink-0" title="Janela de 24h Meta ativa! Permite envio direto sem template.">🟢 Janela Ativa</span>' : '')}
                                     ${c.unread_count > 0 ? `<span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500 text-white shrink-0 shadow-2xs">${c.unread_count}</span>` : ''}
                                 </div>
                             </div>
@@ -674,9 +676,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             if (composerContainer) composerContainer.classList.remove('hidden');
 
             if (toggleResolveBtn) {
-                toggleResolveBtn.innerText = conv.status === 'resolved' ? '🔄 Reabrir' : '✅ Encerrar';
-                toggleResolveBtn.className = conv.status === 'resolved'
-                    ? 'px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition'
+                const isResolved = conv.status === 'resolved';
+                const hasActiveWindow = conv.can_reply === true;
+                toggleResolveBtn.innerText = isResolved ? (hasActiveWindow ? '🔄 Reabrir (Janela Ativa)' : '🔄 Reabrir') : '✅ Encerrar';
+                toggleResolveBtn.className = isResolved
+                    ? (hasActiveWindow ? 'px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition' : 'px-3.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition')
                     : 'px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition';
             }
 

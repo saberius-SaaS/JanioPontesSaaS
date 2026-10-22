@@ -85,6 +85,46 @@ def test_outbound_service_fluxo_completo_sucesso(db):
         mock_send.assert_called_once()
 
 
+def test_outbound_service_com_mensagem_direta_sucesso(db):
+    data = IniciarConversaSchema(
+        area="FISCAL",
+        telefone="+5534999991234",
+        nome="Cliente Teste Silva",
+        mensagem_texto="Olá! Retomando seu atendimento fiscal anterior."
+    )
+    user = Usuario(email="teste@janiopontes.com.br", nome="Atendente Teste", nivel="ADMIN", ativo=True)
+
+    with patch("app.core.chatwoot_service.chatwoot_service.get_or_create_contact", new_callable=AsyncMock) as mock_ct, \
+         patch("app.core.chatwoot_service.chatwoot_service.get_or_create_conversation", new_callable=AsyncMock) as mock_conv, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.garantir_conversa_aberta", new_callable=AsyncMock) as mock_open, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_lock, \
+         patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock) as mock_send, \
+         patch("app.core.chatwoot_service.chatwoot_service.registrar_ativo_departamento") as mock_reg:
+
+        mock_ct.return_value = 881
+        mock_conv.return_value = 992
+        mock_open.return_value = True
+        mock_lock.return_value = 101
+        mock_send.return_value = {"id": 555, "content": "Olá! Retomando seu atendimento fiscal anterior."}
+
+        res = asyncio.run(outbound_service.iniciar_conversa_outbound(data, user, db))
+
+        assert res["status"] == "success"
+        assert res["conversation_id"] == 992
+        assert res["account_id"] == 5  # Fiscal
+        assert "mensagem direta" in res["message"]
+
+        mock_send.assert_called_once_with(
+            conversation_id=992,
+            content="Olá! Retomando seu atendimento fiscal anterior.",
+            is_private=False,
+            agent_id=None,
+            account_id=5,
+            sender_name="Atendente Teste"
+        )
+        mock_reg.assert_called_once_with("+5534999991234", 5, 992)
+
+
 def test_send_template_notification_signature_compatibility():
     from app.core.chatwoot_service import chatwoot_service
 
