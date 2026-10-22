@@ -1435,21 +1435,29 @@ async function congelarSnapshotParecer() {
   );
   if (!confirma) return;
 
+  const regimeAtual = document.getElementById('f-regime-atual').value || ultimoResultadoSimulacao.resumo?.regime || 'SIMPLES NACIONAL';
+  const cenarioAtual = document.getElementById('select-cenario')?.value || ultimoResultadoSimulacao.resumo?.cenario || 'BASE';
+
   const payload = {
     cliente_id: clienteId,
     titulo: `Parecer de Impacto Tributário - ${new Date().toLocaleDateString('pt-BR')}`,
-    dados_entrada: {
-      receita: document.getElementById('f-receita-bruta').value,
-      folha: document.getElementById('f-folha-salarios').value,
-      insumos: document.getElementById('f-compras-insumos').value,
-      aliquota_atual: document.getElementById('f-aliquota-atual').value
+    regime_apurado: regimeAtual,
+    cenario_aplicado: cenarioAtual,
+    dados_entrada_snapshot: {
+      regime: regimeAtual,
+      receita_bruta_anual: document.getElementById('f-receita-bruta').value,
+      despesas_folha_salarios: document.getElementById('f-folha-salarios').value,
+      compras_insumos_com_credito: document.getElementById('f-compras-insumos').value,
+      aliquota_efetiva_atual: document.getElementById('f-aliquota-atual').value,
+      percentual_b2b: document.getElementById('f-perc-vendas-b2b').value,
+      percentual_compras_simples: document.getElementById('f-perc-fornecedores-simples').value
     },
-    resultado_apuracao: ultimoResultadoSimulacao,
-    carga_atual_anual: ultimoResultadoSimulacao.carga_atual_anual,
-    carga_nova_anual: ultimoResultadoSimulacao.carga_nova_anual,
-    variacao_anual: ultimoResultadoSimulacao.variacao_nominal_anual,
-    memorial_calculo: ultimoResultadoSimulacao.memorial_auditavel,
-    liberado_portal: false
+    resultado_consolidado: ultimoResultadoSimulacao,
+    cronograma_transicao: ultimoResultadoSimulacao.cronograma_transicao || [],
+    memoria_calculo: ultimoResultadoSimulacao.memoria_calculo || ultimoResultadoSimulacao.memorial_auditavel?.passos || [],
+    indicadores_credito: ultimoResultadoSimulacao.indicadores_credito || null,
+    decisao_simples: ultimoResultadoSimulacao.decisao_simples || null,
+    status_aprovacao: 'RASCUNHO'
   };
 
   const btn = document.getElementById('btn-congelar-snapshot');
@@ -1463,7 +1471,10 @@ async function congelarSnapshotParecer() {
       body: JSON.stringify(payload)
     });
 
-    if (!res.ok) throw new Error('Falha ao congelar snapshot');
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Falha ao congelar snapshot');
+    }
     const data = await res.json();
     showToast('Parecer Congelado', `Versão v${data.versao} criada e gravada no histórico.`, 'success');
     setTimeout(() => window.location.reload(), 1200);

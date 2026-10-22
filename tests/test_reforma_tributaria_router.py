@@ -219,6 +219,49 @@ def test_post_salvar_snapshot_e_governanca(client, db, ambiente_reforma):
     assert data_h["homologado_por"] == str(admin.id)
 
 
+def test_salvar_snapshot_com_aliases_frontend(client, db, ambiente_reforma):
+    """Garante que o backend aceite o payload formatado pelo frontend com dados_entrada, resultado_apuracao, etc."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    payload_frontend = {
+        "cliente_id": str(cliente.id),
+        "titulo": "Parecer de Impacto Tributário - 22/10/2026",
+        "dados_entrada": {
+            "receita": "2937796.87",
+            "folha": "66497.24",
+            "insumos": "679576.81",
+            "aliquota_atual": "8.99"
+        },
+        "resultado_apuracao": {
+            "resumo": {
+                "regime": "SIMPLES NACIONAL",
+                "cenario": "BASE",
+                "tributo_atual_anual": 264107.94,
+                "tributo_futuro_anual": 730482.29
+            },
+            "cronograma_transicao": [
+                {"ano": 2026, "aliquota_cbs_percentual": 0.9, "aliquota_ibs_percentual": 0.1, "valor_estimado_tributo": 264107.94}
+            ],
+            "memorial_auditavel": {
+                "passos": [
+                    {"passo": 1, "titulo": "Base de Cálculo", "subtotal": "R$ 2.937.796,87"}
+                ]
+            }
+        }
+    }
+
+    res = client.post("/reforma-tributaria/salvar-snapshot", json=payload_frontend)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "SUCESSO"
+    assert "snapshot_id" in data
+    assert data["versao"] >= 1
+
+
 
 def test_post_sincronizar_normas_endpoint(client, db, ambiente_reforma):
     """Testa endpoint de sincronização normativa oficial."""

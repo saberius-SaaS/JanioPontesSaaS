@@ -83,16 +83,72 @@ class SalvarDossieInput(BaseModel):
 class SalvarSnapshotInput(BaseModel):
     cliente_id: str
     titulo: str = "Diagnóstico Reforma Tributária"
-    regime_apurado: str
+    regime_apurado: str = "SIMPLES NACIONAL"
     cenario_aplicado: str = "BASE"
-    dados_entrada_snapshot: Dict[str, Any]
-    resultado_consolidado: Dict[str, Any]
-    cronograma_transicao: List[Dict[str, Any]]
-    memoria_calculo: List[Dict[str, Any]]
+    dados_entrada_snapshot: Dict[str, Any] = Field(default_factory=dict)
+    resultado_consolidado: Dict[str, Any] = Field(default_factory=dict)
+    cronograma_transicao: List[Dict[str, Any]] = Field(default_factory=list)
+    memoria_calculo: List[Dict[str, Any]] = Field(default_factory=list)
     indicadores_credito: Optional[Dict[str, Any]] = None
     decisao_simples: Optional[Dict[str, Any]] = None
     status_aprovacao: str = "RASCUNHO"
     observacoes_internas: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def harmonizar_snapshot_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            # Se vier dados_entrada em vez de dados_entrada_snapshot
+            if "dados_entrada" in data and "dados_entrada_snapshot" not in data:
+                data["dados_entrada_snapshot"] = data["dados_entrada"]
+
+            # Se vier resultado_apuracao em vez de resultado_consolidado
+            res_apuracao = data.get("resultado_apuracao") or {}
+            if "resultado_apuracao" in data and "resultado_consolidado" not in data:
+                data["resultado_consolidado"] = res_apuracao
+
+            res_cons = data.get("resultado_consolidado") or res_apuracao
+
+            # Se regime_apurado não foi enviado, infere de resultado_consolidado.resumo ou dados_entrada
+            if "regime_apurado" not in data or not data["regime_apurado"]:
+                reg = res_cons.get("resumo", {}).get("regime") or data.get("dados_entrada_snapshot", {}).get("regime")
+                data["regime_apurado"] = reg or "SIMPLES NACIONAL"
+
+            # Se cenario_aplicado não foi enviado
+            if "cenario_aplicado" not in data or not data["cenario_aplicado"]:
+                cen = res_cons.get("resumo", {}).get("cenario")
+                data["cenario_aplicado"] = cen or "BASE"
+
+            # Se cronograma_transicao não foi enviado no nível raiz
+            if "cronograma_transicao" not in data or not data["cronograma_transicao"]:
+                data["cronograma_transicao"] = res_cons.get("cronograma_transicao") or []
+
+            # Se memoria_calculo não foi enviado ou veio como memorial_auditavel
+            if "memoria_calculo" not in data or not data["memoria_calculo"]:
+                if "memorial_calculo" in data:
+                    mc = data["memorial_calculo"]
+                    if isinstance(mc, dict) and "passos" in mc:
+                        data["memoria_calculo"] = mc["passos"]
+                    elif isinstance(mc, list):
+                        data["memoria_calculo"] = mc
+                elif "memorial_auditavel" in res_cons and isinstance(res_cons["memorial_auditavel"], dict):
+                    data["memoria_calculo"] = res_cons["memorial_auditavel"].get("passos", [])
+                elif "memoria_calculo" in res_cons:
+                    data["memoria_calculo"] = res_cons["memoria_calculo"]
+                else:
+                    data["memoria_calculo"] = []
+            elif isinstance(data["memoria_calculo"], dict) and "passos" in data["memoria_calculo"]:
+                data["memoria_calculo"] = data["memoria_calculo"]["passos"]
+
+            # Indicadores de crédito
+            if "indicadores_credito" not in data or not data["indicadores_credito"]:
+                data["indicadores_credito"] = res_cons.get("indicadores_credito")
+
+            # Decisão Simples
+            if "decisao_simples" not in data or not data["decisao_simples"]:
+                data["decisao_simples"] = res_cons.get("decisao_simples")
+
+        return data
 
 
 class AtualizarParametrosInput(BaseModel):
