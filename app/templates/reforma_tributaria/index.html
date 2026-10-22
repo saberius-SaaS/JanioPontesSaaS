@@ -1265,11 +1265,17 @@ function renderizarResultados(data) {
     document.getElementById('titulo-bloco-estrategia').textContent = 'Decisor: Simples Tradicional vs. Misto';
 
     const ds = data.decisao_simples;
-    document.getElementById('decisao-simples-explicacao').textContent = ds.explicacao;
-    document.getElementById('simples-custo-tradicional').textContent = formatarBRL(ds.cenario_tradicional.custo_tributario_total);
-    document.getElementById('simples-custo-misto').textContent = formatarBRL(ds.cenario_misto.custo_tributario_total);
-    document.getElementById('simples-valor-economia').textContent = formatarBRL(ds.economia_anual_estimada) + '/ano';
-    document.getElementById('badge-estrategia-recomendada').textContent = `Recomendado: ${ds.opcao_recomendada === 'MISTO' ? 'Simples Misto' : 'Simples Tradicional'}`;
+    const explicacao = ds.explicacao || ds.resumo_executivo || 'Análise de regime do Simples Nacional processada com sucesso.';
+    const custoTrad = ds.cenario_tradicional?.custo_tributario_total ?? ds.cenario_tradicional?.custo_das_anual ?? ds.cenario_tradicional?.custo_efetivo_ponderado ?? 0;
+    const custoMisto = ds.cenario_misto?.custo_tributario_total ?? ds.cenario_misto?.custo_total_misto ?? 0;
+    const economia = ds.economia_anual_estimada ?? Math.abs(ds.vantagem_anual_misto || 0);
+    const isMisto = ds.opcao_recomendada === 'MISTO' || ds.recomendacao === 'SIMPLES_MISTO';
+
+    document.getElementById('decisao-simples-explicacao').textContent = explicacao;
+    document.getElementById('simples-custo-tradicional').textContent = formatarBRL(custoTrad);
+    document.getElementById('simples-custo-misto').textContent = formatarBRL(custoMisto);
+    document.getElementById('simples-valor-economia').textContent = `${formatarBRL(economia)}/ano`;
+    document.getElementById('badge-estrategia-recomendada').textContent = `Recomendado: ${isMisto ? 'Simples Misto' : 'Simples Tradicional'}`;
   } else {
     document.getElementById('conteudo-estrategia-simples').classList.add('hidden');
     document.getElementById('conteudo-estrategia-lucro').classList.remove('hidden');
@@ -1283,16 +1289,34 @@ function renderizarResultados(data) {
   // 5. Tabela da Curva de Transição 2026-2033
   const tbodyTransicao = document.getElementById('tabela-transicao-corpo');
   tbodyTransicao.innerHTML = '';
-  data.cronograma_transicao.forEach(item => {
+  (data.cronograma_transicao || []).forEach(item => {
     const tr = document.createElement('tr');
     tr.className = 'hover:bg-slate-800/40 transition-colors';
+
+    let cbs = item.aliquota_cbs_percentual ?? item.aliquota_cbs;
+    let ibs = item.aliquota_ibs_percentual ?? item.aliquota_ibs;
+    let extincao = item.percentual_extincao_tributos_antigos ?? item.percentual_extincao;
+    const valorEstimado = item.valor_estimado_tributo ?? item.total_recolher ?? 0;
+
+    // Fallback defensivo para snapshots históricos gravados anteriormente sem as taxas segregadas
+    if (cbs === undefined || ibs === undefined || extincao === undefined) {
+      if (item.ano === 2026) { cbs = 0.9; ibs = 0.1; extincao = 0; }
+      else if (item.ano === 2027 || item.ano === 2028) { cbs = 8.8; ibs = 0; extincao = 100; }
+      else if (item.ano === 2029) { cbs = 8.8; ibs = 1.77; extincao = 10; }
+      else if (item.ano === 2030) { cbs = 8.8; ibs = 3.54; extincao = 20; }
+      else if (item.ano === 2031) { cbs = 8.8; ibs = 5.31; extincao = 30; }
+      else if (item.ano === 2032) { cbs = 8.8; ibs = 7.08; extincao = 40; }
+      else if (item.ano === 2033) { cbs = 8.8; ibs = 17.7; extincao = 100; }
+      else { cbs = cbs ?? 0; ibs = ibs ?? 0; extincao = extincao ?? 0; }
+    }
+
     tr.innerHTML = `
       <td class="py-2.5 px-3 font-bold text-white font-mono">${item.ano}</td>
-      <td class="py-2.5 px-3 text-slate-300">${item.descricao}</td>
-      <td class="py-2.5 px-3 font-mono text-sky-400">${item.aliquota_cbs_percentual}%</td>
-      <td class="py-2.5 px-3 font-mono text-indigo-400">${item.aliquota_ibs_percentual}%</td>
-      <td class="py-2.5 px-3 font-mono text-amber-400">${item.percentual_extincao_tributos_antigos}%</td>
-      <td class="py-2.5 px-3 font-mono text-right font-semibold text-white">${formatarBRL(item.valor_estimado_tributo)}</td>
+      <td class="py-2.5 px-3 text-slate-300">${item.descricao || item.fase || ''}</td>
+      <td class="py-2.5 px-3 font-mono text-sky-400">${formatarPercentual(cbs)}</td>
+      <td class="py-2.5 px-3 font-mono text-indigo-400">${formatarPercentual(ibs)}</td>
+      <td class="py-2.5 px-3 font-mono text-amber-400">${formatarPercentual(extincao)}</td>
+      <td class="py-2.5 px-3 font-mono text-right font-semibold text-white">${formatarBRL(valorEstimado)}</td>
     `;
     tbodyTransicao.appendChild(tr);
   });

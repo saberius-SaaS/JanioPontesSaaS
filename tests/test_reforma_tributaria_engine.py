@@ -80,6 +80,10 @@ def test_simples_decision_engine_arbitration():
         compras_anuais_com_credito=100000.0
     )
     assert res_b2c["recomendacao"] == "SIMPLES_TRADICIONAL"
+    assert res_b2c["opcao_recomendada"] == "TRADICIONAL"
+    assert res_b2c["cenario_tradicional"]["custo_tributario_total"] == 50000.00
+    assert res_b2c["cenario_misto"]["custo_tributario_total"] > 0
+    assert res_b2c["economia_anual_estimada"] > 0
 
     # Caso 2: Empresa B2B (85% para indústrias) e compras de insumos relevantes -> Misto é melhor
     res_b2b = SimplesDecisionEngine.avaliar_cenarios_simples(
@@ -89,6 +93,10 @@ def test_simples_decision_engine_arbitration():
         compras_anuais_com_credito=1200000.0
     )
     assert res_b2b["recomendacao"] == "SIMPLES_MISTO"
+    assert res_b2b["opcao_recomendada"] == "MISTO"
+    assert res_b2b["cenario_tradicional"]["custo_tributario_total"] == 240000.00
+    assert res_b2b["cenario_misto"]["custo_tributario_total"] > 0
+    assert res_b2b["economia_anual_estimada"] > 0
 
 
 def test_transition_timeline():
@@ -101,7 +109,16 @@ def test_transition_timeline():
     anos = [p["ano"] for p in curva]
     assert anos == [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033]
     assert curva[0]["total_recolher"] == 100000.00  # 2026
+    assert curva[0]["valor_estimado_tributo"] == 100000.00
+    assert curva[0]["aliquota_cbs_percentual"] == 0.90
+    assert curva[0]["aliquota_ibs_percentual"] == 0.10
+    assert curva[0]["percentual_extincao_tributos_antigos"] == 0.00
+
     assert curva[-1]["total_recolher"] == 150000.00 # 2033
+    assert curva[-1]["valor_estimado_tributo"] == 150000.00
+    assert curva[-1]["aliquota_cbs_percentual"] == 8.80
+    assert curva[-1]["aliquota_ibs_percentual"] == 17.70
+    assert curva[-1]["percentual_extincao_tributos_antigos"] == 100.00
 
 
 def test_diagnostico_completo_hospital_lucro_presumido():

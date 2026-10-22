@@ -108,10 +108,10 @@ class ReformaTributariaEngine:
         if "SIMPLES" in regime_norm:
             decisao_simples = SimplesDecisionEngine.avaliar_cenarios_simples(
                 faturamento_anual=faturamento_total,
-                aliquota_das_atual=aliquota_das_atual,
+                aliquota_das_atual=aliquota_das_atual if aliquota_das_atual > 0 else 8.50,
                 percentual_b2b=percentual_b2b,
                 compras_anuais_com_credito=compras_insumos_com_credito,
-                aliquota_padrao_reforma=aliquota_padrao_reforma
+                aliquota_padrao_reforma=aliquota_efetiva_futura
             )
 
         # 7. CRONOGRAMA DE TRANSIÇÃO (2026-2033)
@@ -119,7 +119,8 @@ class ReformaTributariaEngine:
             tributo_antigo_anual=total_atual,
             imposto_futuro_pleno_anual=imposto_liquido_futuro,
             pis_cofins_atual=apuracao_atual.get("pis_cofins", 0.0),
-            icms_iss_atual=apuracao_atual.get("icms_iss", 0.0)
+            icms_iss_atual=apuracao_atual.get("icms_iss", 0.0),
+            aliquota_efetiva_futura=aliquota_efetiva_futura
         )
 
         # 8. MEMORIAL DE CÁLCULO AUDITÁVEL

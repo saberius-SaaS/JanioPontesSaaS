@@ -29,6 +29,9 @@ class SimplesDecisionEngine:
                 "detalhes": {}
             }
 
+        if aliquota_das_atual <= 0:
+            aliquota_das_atual = 8.50
+
         # 1. CENÁRIO A: SIMPLES TRADICIONAL
         # Recolhimento total no DAS
         custo_das_tradicional = faturamento_anual * (aliquota_das_atual / 100.0)
@@ -57,20 +60,26 @@ class SimplesDecisionEngine:
 
         if percentual_b2b <= 35.0:
             recomendacao = "SIMPLES_TRADICIONAL"
+            opcao_recomendada = "TRADICIONAL"
+            economia_anual = abs(custo_total_misto - custo_das_tradicional)
             resumo = (
                 f"Permanecer no Simples Tradicional. Como {100.0 - percentual_b2b:.0f}% das vendas são para pessoas físicas (B2C) "
                 f"ou pequenas empresas, o recolhimento unificado no DAS gera uma economia tributária de "
-                f"R$ {abs(custo_total_misto - custo_das_tradicional):,.2f}/ano sem impacto na competitividade comercial."
+                f"R$ {economia_anual:,.2f}/ano sem impacto na competitividade comercial."
             )
         elif diferenca_anual > 0:
             recomendacao = "SIMPLES_MISTO"
+            opcao_recomendada = "MISTO"
+            economia_anual = diferenca_anual
             resumo = (
                 f"Optar pelo Simples Misto (IBS/CBS por fora). Com {percentual_b2b:.0f}% de exposição a clientes B2B, "
                 f"destacar a alíquota cheia protege seus contratos corporativos e gera uma vantagem financeira líquida estimada em "
-                f"R$ {diferenca_anual:,.2f}/ano em relação à pressão por descontos no Simples Tradicional."
+                f"R$ {economia_anual:,.2f}/ano em relação à pressão por descontos no Simples Tradicional."
             )
         else:
             recomendacao = "SIMPLES_TRADICIONAL"
+            opcao_recomendada = "TRADICIONAL"
+            economia_anual = abs(diferenca_anual)
             resumo = (
                 f"Manter o Simples Tradicional neste momento. O desembolso no regime misto seria superior em R$ {abs(diferenca_anual):,.2f}/ano. "
                 "Recomenda-se reavaliar se as compras com direito a crédito aumentarem ou se clientes B2B exigirem crédito integral."
@@ -78,20 +87,25 @@ class SimplesDecisionEngine:
 
         return {
             "recomendacao": recomendacao,
+            "opcao_recomendada": opcao_recomendada,
             "resumo_executivo": resumo,
+            "explicacao": resumo,
+            "economia_anual_estimada": round(economia_anual, 2),
+            "vantagem_anual_misto": round(diferenca_anual, 2),
             "cenario_tradicional": {
+                "custo_tributario_total": round(custo_das_tradicional, 2),
                 "custo_das_anual": round(custo_das_tradicional, 2),
                 "aliquota_das_efetiva": aliquota_das_atual,
                 "risco_comercial_b2b": round(perda_comercial_b2b, 2),
                 "custo_efetivo_ponderado": round(custo_efetivo_tradicional, 2)
             },
             "cenario_misto": {
+                "custo_tributario_total": round(custo_total_misto, 2),
+                "custo_total_misto": round(custo_total_misto, 2),
                 "custo_das_reduzido": round(custo_das_misto, 2),
                 "aliquota_das_reduzida": round(aliquota_das_reduzida, 2),
                 "ibs_cbs_bruto": round(ibs_cbs_bruto, 2),
                 "creditos_compras": round(creditos_compras, 2),
-                "ibs_cbs_liquido": round(ibs_cbs_liquido, 2),
-                "custo_total_misto": round(custo_total_misto, 2)
-            },
-            "vantagem_anual_misto": round(diferenca_anual, 2)
+                "ibs_cbs_liquido": round(ibs_cbs_liquido, 2)
+            }
         }
