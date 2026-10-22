@@ -431,3 +431,85 @@ def test_upload_multi_arquivos_jettax_e_a10(client, db, ambiente_relatorios):
         assert "JETTAX_ENTRADAS" in tipos
         assert "JETTAX_APURACAO" in tipos
 
+
+def test_extracao_dre_formato_pdf_dominio_real():
+    """Valida extração com o padrão exato da Domínio Sistemas (valor na mesma linha antes do rótulo)."""
+    texto_dre_real = (
+        "JANIO PONTES CONTABILIDADE, SOLUCOES E NEGOCIOS LTDA\n"
+        "DEMONSTRAÇÃO DO RESULTADO DO EXERCÍCIO EM 30/09/2026\n"
+        "1.972.536,65TOTAL RECEITA BRUTA\n"
+        "SERVICOS PRESTADOS\n"
+        "1.972.536,651.972.536,65SERVICOS PRESTADOS A PRAZO\n"
+        "DEDUÇÕES DA RECEITA BRUTA\n"
+        "(1.863,00)(-) ISSQN\n"
+        "(176.636,70)(174.773,70)(-) SIMPLES NACIONAL\n"
+        "(504.634,04)CUSTO\n"
+        "DESPESAS COM PESSOAL\n"
+        "(61.811,98)SALÁRIOS E ORDENADOS\n"
+    )
+
+    tipo, sist = ReportIngestionService.identificar_tipo_relatorio(texto_dre_real, "D. R. E..pdf")
+    assert tipo == "DOMINIO_DRE"
+    assert sist == "DOMINIO"
+
+    dados = ReportIngestionService._extrair_dados_dre(texto_dre_real)
+    assert dados["faturamento_anual_total"] == 1972536.65
+    assert dados["faturamento_servicos"] == 1972536.65
+    assert dados["compras_insumos_com_credito"] == 504634.04
+    assert dados["despesas_folha_salarios"] == 61811.98
+    assert dados["aliquota_iss_atual"] == 8.95  # 176.636,70 / 1.972.536,65 * 100
+
+
+def test_endpoint_reprocessar_relatorios(client, db, ambiente_relatorios):
+    """Testa endpoint POST /reforma-tributaria/cliente/{cliente_id}/reprocessar-relatorios com mock HTTP."""
+    admin = ambiente_relatorios["admin"]
+    cliente = ambiente_relatorios["cliente_simples"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # Cria dossiê prévio com um relatório anexado
+    dossie = ClienteDossieReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        regime_apurado="SIMPLES NACIONAL",
+        relatorios_anexados=[
+            {
+                "id": str(uuid.uuid4()),
+                "tipo_relatorio": "DOMINIO_DRE",
+                "sistema_origem": "DOMINIO",
+                "nome_arquivo": "D. R. E..pdf",
+                "storage_path": "https://storage.googleapis.com/janio-pontes-saas-docs-us/reforma/dre.pdf",
+                "periodo_detectado": None,
+                "dados_extraidos": {},
+                "sucesso": True
+            }
+        ]
+    )
+    db.add(dossie)
+    db.commit()
+
+    conteudo_mock = (
+        "JANIO PONTES CONTABILIDADE\n"
+        "DEMONSTRAÇÃO DO RESULTADO DO EXERCÍCIO EM 30/09/2026\n"
+        "1.972.536,65TOTAL RECEITA BRUTA\n"
+        "(504.634,04)CUSTO\n"
+    ).encode("utf-8")
+
+    from unittest.mock import MagicMock
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.content = conteudo_mock
+    mock_client = AsyncMock()
+    mock_client.get.return_value = mock_resp
+    mock_client.__aenter__.return_value = mock_client
+    mock_client.__aexit__.return_value = None
+
+    with patch("httpx.AsyncClient", return_value=mock_client):
+        res = client.post(f"/reforma-tributaria/cliente/{cliente.id}/reprocessar-relatorios")
+        assert res.status_code == 200
+        data = res.json()
+        assert data["status"] == "SUCESSO"
+        assert data["proposta_conferencia"]["dados_consolidados"]["faturamento_anual_total"] == 1972536.65
+        assert data["proposta_conferencia"]["dados_consolidados"]["compras_insumos_com_credito"] == 504634.04
+
+

@@ -162,6 +162,15 @@
           </button>
 
           <button type="button" 
+                  onclick="reprocessarRelatoriosCliente()" 
+                  id="btn-reprocessar-relatorios"
+                  class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200 hover:text-white transition-all flex items-center gap-2 shadow-sm"
+                  title="Reextrair e atualizar os dados contábeis de todos os relatórios anexados">
+            <i class="fa-solid fa-arrows-rotate text-emerald-400"></i>
+            <span>Reprocessar Anexados</span>
+          </button>
+
+          <button type="button" 
                   onclick="abrirModalConferencia()" 
                   id="btn-abrir-conferencia"
                   class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 border border-indigo-400/40 text-xs font-bold text-white transition-all flex items-center gap-2 shadow-md">
@@ -1670,6 +1679,26 @@ async function aoSelecionarArquivosMulti(inputElement) {
     await carregarChecklistRelatorios(clienteId);
 
     if (data.proposta_conferencia) {
+      const propDados = data.proposta_conferencia.dados_consolidados || {};
+      if (propDados.faturamento_anual_total) {
+        document.getElementById('f-receita-bruta').value = propDados.faturamento_anual_total;
+      }
+      if (propDados.despesas_folha_salarios) {
+        document.getElementById('f-folha-salarios').value = propDados.despesas_folha_salarios;
+      }
+      if (propDados.compras_insumos_com_credito) {
+        document.getElementById('f-compras-insumos').value = propDados.compras_insumos_com_credito;
+      }
+      if (propDados.aliquota_iss_atual) {
+        document.getElementById('f-aliquota-atual').value = propDados.aliquota_iss_atual;
+      }
+      if (propDados.percentual_b2b !== undefined) {
+        document.getElementById('f-perc-vendas-b2b').value = propDados.percentual_b2b;
+        document.getElementById('f-perc-vendas-b2c').value = Math.max(0, 100 - propDados.percentual_b2b);
+      }
+      if (propDados.percentual_compras_simples !== undefined) {
+        document.getElementById('f-perc-fornecedores-simples').value = propDados.percentual_compras_simples;
+      }
       abrirModalConferencia(data.proposta_conferencia);
     }
   } catch (err) {
@@ -1678,6 +1707,67 @@ async function aoSelecionarArquivosMulti(inputElement) {
     btnAnexar.disabled = false;
     btnAnexar.innerHTML = textoOriginal;
     inputElement.value = '';
+  }
+}
+
+async function reprocessarRelatoriosCliente() {
+  const clienteId = document.getElementById('f-cliente-id').value;
+  if (!clienteId) {
+    showToast('Atenção', 'Selecione uma empresa antes de reprocessar relatórios.', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btn-reprocessar-relatorios');
+  const textoOrig = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> Reprocessando...';
+  }
+
+  try {
+    const res = await fetch(`/reforma-tributaria/cliente/${clienteId}/reprocessar-relatorios`, {
+      method: 'POST'
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Falha ao reprocessar relatórios.');
+    }
+
+    const data = await res.json();
+    showToast('Relatórios Reprocessados', data.mensagem, 'success');
+    await carregarChecklistRelatorios(clienteId);
+
+    if (data.proposta_conferencia) {
+      const propDados = data.proposta_conferencia.dados_consolidados || {};
+      if (propDados.faturamento_anual_total) {
+        document.getElementById('f-receita-bruta').value = propDados.faturamento_anual_total;
+      }
+      if (propDados.despesas_folha_salarios) {
+        document.getElementById('f-folha-salarios').value = propDados.despesas_folha_salarios;
+      }
+      if (propDados.compras_insumos_com_credito) {
+        document.getElementById('f-compras-insumos').value = propDados.compras_insumos_com_credito;
+      }
+      if (propDados.aliquota_iss_atual) {
+        document.getElementById('f-aliquota-atual').value = propDados.aliquota_iss_atual;
+      }
+      if (propDados.percentual_b2b !== undefined) {
+        document.getElementById('f-perc-vendas-b2b').value = propDados.percentual_b2b;
+        document.getElementById('f-perc-vendas-b2c').value = Math.max(0, 100 - propDados.percentual_b2b);
+      }
+      if (propDados.percentual_compras_simples !== undefined) {
+        document.getElementById('f-perc-fornecedores-simples').value = propDados.percentual_compras_simples;
+      }
+      abrirModalConferencia(data.proposta_conferencia);
+    }
+  } catch (err) {
+    showToast('Erro ao Reprocessar', err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = textoOrig;
+    }
   }
 }
 

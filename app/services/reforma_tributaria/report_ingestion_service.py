@@ -57,6 +57,8 @@ class ReportIngestionService:
         """Extrai o texto bruto do arquivo de acordo com a extensão."""
         fn = filename.lower()
         if fn.endswith(".pdf"):
+            if not content.startswith(b"%PDF"):
+                return cls._extrair_texto_csv(content)
             return cls._extrair_texto_pdf(content)
         elif fn.endswith(".xlsx"):
             return cls._extrair_texto_xlsx(content)
@@ -119,49 +121,64 @@ class ReportIngestionService:
         """
         t_up = texto.upper()
         fn_up = filename.upper()
+        # Normaliza o nome do arquivo removendo pontuações e espaços para checagem de siglas (ex: "D. R. E..PDF" -> "DREPDF")
+        fn_clean = re.sub(r"[\s._\-]+", "", fn_up)
 
         # 1. Extrato PGDAS-D
-        if "PGDAS-D" in t_up or "EXTRATO DO SIMPLES NACIONAL" in t_up or "PROGRAMA GERADOR DO DOCUMENTO DE ARRECADACAO" in t_up:
+        if "PGDAS-D" in t_up or "EXTRATO DO SIMPLES NACIONAL" in t_up or "PROGRAMA GERADOR DO DOCUMENTO DE ARRECADACAO" in t_up or "PGDAS" in fn_clean:
             return "PGDAS_EXTRATO", "DOMINIO"
 
-        # 2. Domínio Folha de Pagamento
-        if ("DOMINIO" in t_up or "DOMÍNIO" in t_up or "FOLHA" in fn_up) and (
-            "RESUMO DA FOLHA" in t_up or "TOTAL DA FOLHA" in t_up or "TOTAL GERAL DA FOLHA" in t_up or "BASE INSS" in t_up or "SALÁRIO BASE" in t_up or "PRO-LABORE" in t_up
+        # 2. Domínio DRE Analítica
+        if "DEMONSTRAÇÃO DO RESULTADO" in t_up or "DEMONSTRACAO DO RESULTADO" in t_up or "DRE" in fn_clean or (
+            re.search(r"\bDRE\b", t_up) and ("RECEITA BRUTA" in t_up or "CUSTO" in t_up)
+        ):
+            return "DOMINIO_DRE", "DOMINIO"
+
+        # 3. Domínio Balancete
+        if "BALANCETE" in fn_clean or "BALANCETE DE VERIFICAÇÃO" in t_up or "BALANCETE DE VERIFICACAO" in t_up or "BALANCETE ANALITICO" in t_up or (
+            re.search(r"\bBALANCETE\b", t_up) and ("ATIVO" in t_up or "SALDO ATUAL" in t_up or "DÉBITO" in t_up or "DEBITO" in t_up)
+        ):
+            return "DOMINIO_BALANCETE", "DOMINIO"
+
+        # 4. Domínio Folha de Pagamento
+        if "RESUMO DA FOLHA" in t_up or "FOLHA DE PAGAMENTO" in t_up or "TOTAL GERAL DA FOLHA" in t_up or (
+            ("DOMINIO" in t_up or "DOMÍNIO" in t_up or "FOLHA" in fn_clean) and (
+                "BASE INSS" in t_up or "SALÁRIO BASE" in t_up or "PRO-LABORE" in t_up or "PROVENTOS" in t_up
+            )
         ):
             return "DOMINIO_FOLHA", "DOMINIO"
 
-        # 3. Domínio DRE Analítica
-        if "DEMONSTRAÇÃO DO RESULTADO" in t_up or "DEMONSTRACAO DO RESULTADO" in t_up or ("DRE" in t_up and "RECEITA BRUTA" in t_up):
-            return "DOMINIO_DRE", "DOMINIO"
-
-        # 4. Domínio Balancete
-        if "BALANCETE DE VERIFICAÇÃO" in t_up or "BALANCETE DE VERIFICACAO" in t_up or "BALANCETE ANALITICO" in t_up:
-            return "DOMINIO_BALANCETE", "DOMINIO"
-
         # 5. Jettax Entradas / Insumos
-        if ("JETTAX" in t_up or "JETTAX" in fn_up) and ("ENTRADA" in t_up or "COMPRA" in t_up or "CFOP" in t_up):
+        if ("JETTAX" in t_up or "JETTAX" in fn_clean or "ENTRADA" in fn_clean or "COMPRA" in fn_clean) and (
+            "CFOP" in t_up or "ENTRADA" in t_up or "VALOR CONTABIL" in t_up or "COMPRA" in t_up
+        ):
             return "JETTAX_ENTRADAS", "JETTAX"
 
         # 6. Jettax Apuração Fiscal
-        if ("JETTAX" in t_up or "JETTAX" in fn_up) and ("APURAÇÃO" in t_up or "APURACAO" in t_up or "PIS" in t_up):
+        if ("JETTAX" in t_up or "JETTAX" in fn_clean or "APURACAO" in fn_clean) and (
+            "APURAÇÃO" in t_up or "APURACAO" in t_up or "ALIQUOTA" in t_up or "PIS" in t_up
+        ):
             return "JETTAX_APURACAO", "JETTAX"
 
         # 7. A10 Faturamento / Vendas
-        if ("A10" in t_up or "A10" in fn_up) or ("VENDAS POR CLIENTE" in t_up or "RELATORIO DE FATURAMENTO" in t_up or "DESTINATARIO" in t_up):
+        # Usa \bA10\b para evitar falsos positivos com códigos contábeis internos
+        if (re.search(r"\bA10\b", t_up) or "A10" in fn_clean) and (
+            "VENDAS" in t_up or "FATURAMENTO" in t_up or "DESTINATARIO" in t_up
+        ) or ("VENDAS POR CLIENTE" in t_up or "RELATORIO DE FATURAMENTO" in t_up):
             return "A10_FATURAMENTO", "A10"
 
         # Fallbacks baseados no nome do arquivo se o conteúdo for puramente tabular
-        if "FOLHA" in fn_up:
+        if "FOLHA" in fn_clean:
             return "DOMINIO_FOLHA", "DOMINIO"
-        if "DRE" in fn_up:
+        if "DRE" in fn_clean:
             return "DOMINIO_DRE", "DOMINIO"
-        if "BALANCETE" in fn_up:
+        if "BALANCETE" in fn_clean or "BALANCO" in fn_clean:
             return "DOMINIO_BALANCETE", "DOMINIO"
-        if "ENTRADA" in fn_up or "COMPRA" in fn_up:
+        if "ENTRADA" in fn_clean or "COMPRA" in fn_clean:
             return "JETTAX_ENTRADAS", "JETTAX"
-        if "FATURAMENTO" in fn_up or "VENDA" in fn_up:
+        if "FATURAMENTO" in fn_clean or "VENDA" in fn_clean:
             return "A10_FATURAMENTO", "A10"
-        if "PGDAS" in fn_up or "SIMPLES" in fn_up:
+        if "PGDAS" in fn_clean or "SIMPLES" in fn_clean:
             return "PGDAS_EXTRATO", "DOMINIO"
 
         return "OUTROS_DOCUMENTOS", "INDEFINIDO"
@@ -170,13 +187,15 @@ class ReportIngestionService:
     def extrair_periodo(cls, texto: str) -> Optional[str]:
         """Extrai a competência ou período declarado no relatório."""
         padroes = [
-            r"Per[ií]odo\s*[:|;,\t=]?\s*(\d{2}/\d{2}/\d{4}\s*a\s*\d{2}/\d{2}/\d{4})",
+            r"Per[ií]odo\s*[:|;,\t=]?\s*(\d{2}/\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{2}/\d{4})",
+            r"Exerc[ií]cio\s+em\s+(\d{2}/\d{2}/\d{4})",
             r"Compet[êe]ncia\s*[:|;,\t=]?\s*([A-Za-zç]+/\d{4}|\d{2}/\d{4})",
+            r"Per[ií]odo\s*de\s*Apura[çc][aã]o\s*[:|;,\t=]?\s*(\d{2}/\d{4}|\d{2}/\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{2}/\d{4})",
+            r"(\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{4})",
+            r"(\d{2}/\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{2}/\d{4})",
             r"Exerc[ií]cio\s*[:|;,\t=]?\s*(\d{4})",
             r"Ano[-\s]*Calend[aá]rio\s*[:|;,\t=]?\s*(\d{4})",
-            r"Per[ií]odo\s*de\s*Apura[çc][aã]o\s*[:|;,\t=]?\s*(\d{2}/\d{4}|\d{2}/\d{2}/\d{4}\s*a\s*\d{2}/\d{2}/\d{4})",
-            r"(\d{2}/\d{4}\s*a\s*\d{2}/\d{4})",
-            r"(\d{2}/\d{2}/\d{4}\s*a\s*\d{2}/\d{2}/\d{4})"
+            r"\b(\d{2}/\d{4})\b"
         ]
         for padrao in padroes:
             match = re.search(padrao, texto, re.IGNORECASE)
@@ -221,19 +240,20 @@ class ReportIngestionService:
             # Se não conseguiu identificar tipo específico, mas sabe o sistema de origem, refina pelo nome
             if tipo_rel == "OUTROS_DOCUMENTOS":
                 fn_up = filename.upper()
+                fn_clean = re.sub(r"[\s._\-]+", "", fn_up)
                 if sistema_sugerido == "DOMINIO":
-                    if "FOLHA" in fn_up:
+                    if "FOLHA" in fn_clean:
                         tipo_rel = "DOMINIO_FOLHA"
-                    elif "DRE" in fn_up:
+                    elif "DRE" in fn_clean:
                         tipo_rel = "DOMINIO_DRE"
-                    elif "BALANCETE" in fn_up or "BALANCO" in fn_up:
+                    elif "BALANCETE" in fn_clean or "BALANCO" in fn_clean:
                         tipo_rel = "DOMINIO_BALANCETE"
-                    elif "PGDAS" in fn_up or "SIMPLES" in fn_up:
+                    elif "PGDAS" in fn_clean or "SIMPLES" in fn_clean:
                         tipo_rel = "PGDAS_EXTRATO"
                 elif sistema_sugerido == "JETTAX":
-                    if "ENTRADA" in fn_up or "COMPRA" in fn_up or "CFOP" in fn_up:
+                    if "ENTRADA" in fn_clean or "COMPRA" in fn_clean or "CFOP" in fn_clean:
                         tipo_rel = "JETTAX_ENTRADAS"
-                    elif "APURA" in fn_up or "TRIBUTO" in fn_up:
+                    elif "APURA" in fn_clean or "TRIBUTO" in fn_clean:
                         tipo_rel = "JETTAX_APURACAO"
                 elif sistema_sugerido == "A10":
                     tipo_rel = "A10_FATURAMENTO"
@@ -270,14 +290,15 @@ class ReportIngestionService:
     def _extrair_dados_folha(cls, texto: str) -> Dict[str, float]:
         """Extrai despesas anuais com folha de pagamento, encargos e pró-labore."""
         valores: Dict[str, float] = {}
-        
+        total_folha = 0.0
+
+        # 1. Padrões diretos com label seguido de valor (mais específicos primeiro)
         padroes_folha = [
             r"Total\s+(?:Geral\s+)?(?:da\s+Folha|Proventos|L[ií]quido)\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
             r"Total\s+de\s+Sal[aá]rios\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
             r"Base\s+de\s+C[aá]lculo\s+INSS\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
             r"Base\s+FGTS\s*[:|;,\t=]?\s*([R$\s\d.,]+)"
         ]
-        total_folha = 0.0
         for p in padroes_folha:
             match = re.search(p, texto, re.IGNORECASE)
             if match:
@@ -285,40 +306,135 @@ class ReportIngestionService:
                 if val > total_folha:
                     total_folha = val
 
+        # 2. Se não encontrou, busca padrão com valor no início da mesma linha (ex: "4.988,54Total:")
+        if total_folha == 0.0:
+            m_antes = re.search(r"(?m)^\s*([\d.,]+)\s*Total\s*:", texto, re.IGNORECASE)
+            if m_antes:
+                total_folha = parse_float_br(m_antes.group(1))
+
+        # Detecta se é folha mensal (ex: competência 09/2026 com valor mensal < 100.000) e anualiza (x 13.33)
+        is_mensal = bool(re.search(r"Folha\s+Mensal|Compet[êe]ncia\s*:\s*\d{2}/\d{4}", texto, re.IGNORECASE))
         if total_folha > 0:
-            valores["despesas_folha_salarios"] = round(total_folha, 2)
+            if is_mensal and total_folha < 100000.0:
+                valores["despesas_folha_salarios"] = round(total_folha * 13.33, 2)
+            else:
+                valores["despesas_folha_salarios"] = round(total_folha, 2)
         return valores
 
     @classmethod
     def _extrair_dados_dre(cls, texto: str) -> Dict[str, float]:
-        """Extrai Receita Bruta, Serviços, Produtos e Custos/Insumos da DRE Analítica."""
+        """Extrai Receita Bruta, Serviços, Produtos, Custos/Insumos e Folha da DRE Analítica."""
         valores: Dict[str, float] = {}
-        
-        m_rec = re.search(r"RECEITA\s+(?:OPERACIONAL\s+)?BRUTA\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
-        if m_rec:
-            valores["faturamento_anual_total"] = parse_float_br(m_rec.group(1))
 
-        m_serv = re.search(r"(?:Receita\s+de\s+|Prestação\s+de\s+)?Servi[çc]os\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
-        if m_serv:
-            valores["faturamento_servicos"] = parse_float_br(m_serv.group(1))
+        # 1. Receita Bruta: prioriza padrão direto "Receita Bruta: R$ 3.200.000,00"
+        m_rec_depois = re.search(r"RECEITA\s+(?:OPERACIONAL\s+)?BRUTA\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        fat_total = parse_float_br(m_rec_depois.group(1)) if m_rec_depois else 0.0
 
-        m_prod = re.search(r"(?:Venda\s+de\s+|Com[eé]rcio\s+de\s+)?(?:Mercadorias|Produtos)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
-        if m_prod:
-            valores["faturamento_produtos"] = parse_float_br(m_prod.group(1))
+        # Se não encontrou, busca valor no início da mesma linha (ex: "1.972.536,65TOTAL RECEITA BRUTA")
+        if fat_total == 0.0:
+            m_rec_antes = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*(?:TOTAL\s+)?RECEITA\s+(?:OPERACIONAL\s+)?BRUTA", texto, re.IGNORECASE)
+            if m_rec_antes:
+                fat_total = parse_float_br(m_rec_antes.group(1))
 
-        m_custo = re.search(r"(?:Custo\s+das\s+Mercadorias|Custo\s+dos\s+Servi[çc]os|Insumos\s+e\s+Mat[eé]rias\s+Primas)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
-        if m_custo:
-            valores["compras_insumos_com_credito"] = parse_float_br(m_custo.group(1))
+        if fat_total > 0:
+            valores["faturamento_anual_total"] = fat_total
+
+        # 2. Serviços Prestados
+        m_serv_depois = re.search(r"(?:Receita\s+de\s+|Prestação\s+de\s+)?Servi[çc]os\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        serv_total = parse_float_br(m_serv_depois.group(1)) if m_serv_depois else 0.0
+        if serv_total == 0.0:
+            m_serv_antes = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*(?:SERVICOS\s+PRESTADOS|PRESTACAO\s+DE\s+SERVICOS)", texto, re.IGNORECASE)
+            if m_serv_antes:
+                serv_total = parse_float_br(m_serv_antes.group(1))
+        if serv_total > 0:
+            valores["faturamento_servicos"] = serv_total
+        elif fat_total > 0 and ("SERVICOS" in texto.upper() or "SERVIÇOS" in texto.upper()):
+            valores["faturamento_servicos"] = fat_total
+
+        # 3. Comércio / Produtos
+        m_prod_depois = re.search(r"(?:Venda\s+de\s+|Com[eé]rcio\s+de\s+)?(?:Mercadorias|Produtos)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        prod_total = parse_float_br(m_prod_depois.group(1)) if m_prod_depois else 0.0
+        if prod_total == 0.0:
+            m_prod_antes = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*(?:VENDA\s+DE\s+MERCADORIAS|COMERCIO|PRODUTOS)", texto, re.IGNORECASE)
+            if m_prod_antes:
+                prod_total = parse_float_br(m_prod_antes.group(1))
+        if prod_total > 0:
+            valores["faturamento_produtos"] = prod_total
+
+        # 4. Custos e Insumos
+        m_custo_depois = re.search(r"(?:Custo\s+das\s+Mercadorias|Custo\s+dos\s+Servi[çc]os|Insumos\s+e\s+Mat[eé]rias\s+Primas)\s*[:|;,\t=]?\s*\(?([\d.,]+)\)?", texto, re.IGNORECASE)
+        custo_total = parse_float_br(m_custo_depois.group(1)) if m_custo_depois else 0.0
+        if custo_total == 0.0:
+            m_custo_antes = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*(?:TOTAL\s+)?(?:CUSTO(?:S)?\s+DOS\s+SERVI[ÇC]OS|CUSTO(?:S)?\s+DAS\s+MERCADORIAS|CUSTO\b)", texto, re.IGNORECASE)
+            if m_custo_antes:
+                custo_total = parse_float_br(m_custo_antes.group(1))
+        if custo_total > 0:
+            valores["compras_insumos_com_credito"] = custo_total
+
+        # 5. Despesas com Pessoal / Folha
+        m_pes_depois = re.search(r"DESPESAS\s+COM\s+PESSOAL\s*[:|;,\t=]?\s*\(?([\d.,]+)\)?", texto, re.IGNORECASE)
+        pes_total = parse_float_br(m_pes_depois.group(1)) if m_pes_depois else 0.0
+        if pes_total == 0.0:
+            m_pes_antes = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*DESPESAS\s+COM\s+PESSOAL", texto, re.IGNORECASE)
+            if m_pes_antes:
+                pes_total = parse_float_br(m_pes_antes.group(1))
+        if pes_total > 0:
+            valores["despesas_folha_salarios"] = pes_total
+        else:
+            m_prev = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*(?:\([0-9.,]+\))?\s*PREVIDENCIA\s+E\s+SEGUROS", texto, re.IGNORECASE)
+            m_sal = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*SAL[AÁ]RIOS\s+E\s+ORDENADOS", texto, re.IGNORECASE)
+            if m_prev:
+                valores["despesas_folha_salarios"] = parse_float_br(m_prev.group(1))
+            elif m_sal:
+                valores["despesas_folha_salarios"] = parse_float_br(m_sal.group(1))
+
+        # 6. Alíquota Efetiva do Simples Nacional a partir das deduções declaradas na DRE
+        m_sn = re.search(r"(?m)^\s*\(?([\d.,]+)\)?\s*(?:\([0-9.,]+\))?\s*\(-?\)?\s*SIMPLES\s+NACIONAL", texto, re.IGNORECASE)
+        if not m_sn:
+            m_sn = re.search(r"SIMPLES\s+NACIONAL\s*[:|;,\t=]?\s*\(?([\d.,]+)\)?", texto, re.IGNORECASE)
+        if m_sn and fat_total > 0:
+            val_sn = parse_float_br(m_sn.group(1))
+            aliq = round((val_sn / fat_total) * 100, 2)
+            if 0 < aliq < 40:
+                valores["aliquota_iss_atual"] = aliq
 
         return valores
 
     @classmethod
     def _extrair_dados_balancete(cls, texto: str) -> Dict[str, float]:
-        """Extrai contas de custos e despesas operacionais do Balancete."""
+        """Extrai contas de receitas, custos e despesas operacionais do Balancete Analítico."""
         valores: Dict[str, float] = {}
-        m_despesas = re.search(r"(?:Total\s+de\s+Custos\s+e\s+Despesas|Despesas\s+Operacionais)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
-        if m_despesas:
-            valores["compras_insumos_com_credito"] = parse_float_br(m_despesas.group(1))
+
+        # 1. Receita Bruta / Serviços (Saldo credor C ou devedor)
+        m_rec = re.search(r"RECEITA\s+BRUTA\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
+        if not m_rec:
+            m_rec = re.search(r"([\d.,]+)[CD].*RECEITA\s+BRUTA", texto, re.IGNORECASE)
+        if m_rec:
+            fat = parse_float_br(m_rec.group(1))
+            valores["faturamento_anual_total"] = fat
+            valores["faturamento_servicos"] = fat
+
+        # 2. Custos dos Serviços Prestados
+        m_custo = re.search(r"CUSTOS\s+DOS\s+SERVI[ÇC]OS\s+PRESTADOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
+        if not m_custo:
+            m_custo = re.search(r"(?:Total\s+de\s+Custos\s+e\s+Despesas|Despesas\s+Operacionais)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_custo:
+            valores["compras_insumos_com_credito"] = parse_float_br(m_custo.group(1))
+
+        # 3. Despesas com Pessoal
+        m_pes = re.search(r"DESPESAS\s+COM\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
+        if m_pes:
+            valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
+
+        # 4. Alíquota Simples Nacional apurada
+        m_sn = re.search(r"SIMPLES\s+NACIONAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
+        fat_val = valores.get("faturamento_anual_total", 0.0)
+        if m_sn and fat_val > 0:
+            val_sn = parse_float_br(m_sn.group(1))
+            aliq = round((val_sn / fat_val) * 100, 2)
+            if 0 < aliq < 40:
+                valores["aliquota_iss_atual"] = aliq
+
         return valores
 
     @classmethod

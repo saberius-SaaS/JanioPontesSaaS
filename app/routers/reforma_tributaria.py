@@ -335,15 +335,140 @@ async def upload_relatorios(
 
     dossie.relatorios_anexados = relatorios_preservados + novos_processados
     dossie.atualizado_por = current_user.nome or current_user.email
-    db.commit()
-    db.refresh(dossie)
 
     proposta_conferencia = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
+
+    # Atualiza automaticamente o dossiê contínuo com os dados consolidados extraídos
+    dc = proposta_conferencia.get("dados_consolidados", {})
+    if dc.get("faturamento_anual_total", 0.0) > 0:
+        dossie.faturamento_anual_total = dc["faturamento_anual_total"]
+    if dc.get("faturamento_servicos", 0.0) > 0:
+        dossie.faturamento_servicos = dc["faturamento_servicos"]
+    if dc.get("faturamento_produtos", 0.0) > 0:
+        dossie.faturamento_produtos = dc["faturamento_produtos"]
+    if dc.get("compras_insumos_com_credito", 0.0) > 0:
+        dossie.compras_insumos_com_credito = dc["compras_insumos_com_credito"]
+    if dc.get("despesas_folha_salarios", 0.0) > 0:
+        dossie.despesas_folha_salarios = dc["despesas_folha_salarios"]
+    if dc.get("percentual_b2b", 0.0) > 0:
+        dossie.percentual_b2b = dc["percentual_b2b"]
+        dossie.percentual_b2c = dc.get("percentual_b2c", max(0.0, 100.0 - dc["percentual_b2b"]))
+    if dc.get("percentual_compras_simples", 0.0) > 0:
+        dossie.percentual_compras_simples = dc["percentual_compras_simples"]
+    if dc.get("aliquota_iss_atual", 0.0) > 0:
+        dossie.aliquota_iss_atual = dc["aliquota_iss_atual"]
+    if proposta_conferencia.get("competencia_base"):
+        dossie.competencia_base = proposta_conferencia["competencia_base"]
+
+    db.commit()
+    db.refresh(dossie)
 
     return {
         "status": "SUCESSO",
         "mensagem": f"{len(novos_processados)} relatório(s) processado(s) e anexado(s) com sucesso.",
         "novos_processados": novos_processados,
+        "proposta_conferencia": proposta_conferencia,
+        "total_anexados": len(dossie.relatorios_anexados)
+    }
+
+
+@router.post("/cliente/{cliente_id}/reprocessar-relatorios")
+async def reprocessar_relatorios(
+    cliente_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """
+    Reprocessa e reextrai os dados fiscais e contábeis de todos os relatórios
+    já anexados ao dossiê do cliente, atualizando os parâmetros da empresa.
+    """
+    try:
+        c_uuid = uuid.UUID(cliente_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de cliente inválido.")
+
+    cliente = db.execute(
+        select(Cliente).where(Cliente.id == c_uuid, Cliente.tenant_id == current_user.tenant_id)
+    ).scalars().first()
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+    ).scalars().first()
+    if not dossie or not dossie.relatorios_anexados:
+        raise HTTPException(status_code=400, detail="Nenhum relatório anexado encontrado para este cliente.")
+
+    import httpx
+    relatorios_atualizados = []
+
+    async with httpx.AsyncClient(timeout=10.0) as client_http:
+        for rel in dossie.relatorios_anexados:
+            storage_path = rel.get("storage_path")
+            nome_arquivo = rel.get("nome_arquivo", "documento.pdf")
+            conteudo = None
+
+            if storage_path and storage_path.startswith("http"):
+                try:
+                    resp = await client_http.get(storage_path)
+                    if resp.status_code == 200:
+                        conteudo = resp.content
+                except Exception:
+                    try:
+                        nova_url = storage_service.refresh_signed_url(storage_path)
+                        if nova_url and nova_url != storage_path:
+                            rel["storage_path"] = nova_url
+                            resp = await client_http.get(nova_url)
+                            if resp.status_code == 200:
+                                conteudo = resp.content
+                    except Exception:
+                        pass
+
+            if conteudo:
+                extracao = ReportIngestionService.processar_relatorio(
+                    content=conteudo,
+                    filename=nome_arquivo,
+                    sistema_sugerido=rel.get("sistema_origem")
+                )
+                rel["tipo_relatorio"] = extracao.get("tipo_relatorio", rel.get("tipo_relatorio"))
+                rel["sistema_origem"] = extracao.get("sistema_origem", rel.get("sistema_origem"))
+                rel["periodo_detectado"] = extracao.get("periodo_detectado") or rel.get("periodo_detectado")
+                rel["dados_extraidos"] = extracao.get("dados_extraidos", {})
+                rel["sucesso"] = extracao.get("sucesso", True)
+
+            relatorios_atualizados.append(rel)
+
+    dossie.relatorios_anexados = relatorios_atualizados
+    proposta_conferencia = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
+
+    dc = proposta_conferencia.get("dados_consolidados", {})
+    if dc.get("faturamento_anual_total", 0.0) > 0:
+        dossie.faturamento_anual_total = dc["faturamento_anual_total"]
+    if dc.get("faturamento_servicos", 0.0) > 0:
+        dossie.faturamento_servicos = dc["faturamento_servicos"]
+    if dc.get("faturamento_produtos", 0.0) > 0:
+        dossie.faturamento_produtos = dc["faturamento_produtos"]
+    if dc.get("compras_insumos_com_credito", 0.0) > 0:
+        dossie.compras_insumos_com_credito = dc["compras_insumos_com_credito"]
+    if dc.get("despesas_folha_salarios", 0.0) > 0:
+        dossie.despesas_folha_salarios = dc["despesas_folha_salarios"]
+    if dc.get("percentual_b2b", 0.0) > 0:
+        dossie.percentual_b2b = dc["percentual_b2b"]
+        dossie.percentual_b2c = dc.get("percentual_b2c", max(0.0, 100.0 - dc["percentual_b2b"]))
+    if dc.get("percentual_compras_simples", 0.0) > 0:
+        dossie.percentual_compras_simples = dc["percentual_compras_simples"]
+    if dc.get("aliquota_iss_atual", 0.0) > 0:
+        dossie.aliquota_iss_atual = dc["aliquota_iss_atual"]
+    if proposta_conferencia.get("competencia_base"):
+        dossie.competencia_base = proposta_conferencia["competencia_base"]
+
+    dossie.atualizado_por = current_user.nome or current_user.email
+    db.commit()
+    db.refresh(dossie)
+
+    return {
+        "status": "SUCESSO",
+        "mensagem": f"{len(relatorios_atualizados)} relatório(s) reprocessado(s) com sucesso.",
         "proposta_conferencia": proposta_conferencia,
         "total_anexados": len(dossie.relatorios_anexados)
     }
