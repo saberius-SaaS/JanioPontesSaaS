@@ -33,9 +33,9 @@
         <div class="bg-slate-800/80 border border-slate-600/70 rounded-xl px-3 py-1.5 text-xs text-slate-200 flex items-center gap-2 shadow-sm flex-1 sm:flex-none justify-center">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span class="font-semibold text-slate-300">Base Normativa:</span>
-          <span class="text-amber-300 font-mono font-bold" id="badge-versao-norma">{{ parametros.versao if parametros else 'EC 132/2023' }}</span>
+          <span class="text-amber-300 font-mono font-bold" id="badge-versao-norma">EC 132/2023 (Ano {{ parametros.ano_vigencia if parametros else 2026 }})</span>
           <span class="text-slate-400">|</span>
-          <span class="text-sky-300 font-mono" title="IVA Padrão Estimado">IVA: <strong id="badge-iva-padrao">{{ parametros.aliquota_iva_padrao if parametros else 26.5 }}%</strong></span>
+          <span class="text-sky-300 font-mono" title="IVA Padrão Estimado">IVA: <strong id="badge-iva-padrao">{{ parametros.aliquota_total_padrao if parametros else 26.5 }}%</strong></span>
         </div>
 
         <button type="button" 
@@ -884,23 +884,26 @@
           {% for snap in snapshots_recentes %}
           <tr class="hover:bg-slate-800/40 transition-colors">
             <td class="py-3 px-3 font-mono text-[11px] text-slate-400">{{ snap.criado_em.strftime('%d/%m/%Y %H:%M') if snap.criado_em else '-' }}</td>
-            <td class="py-3 px-3 font-semibold text-white">{{ snap.cliente_rel.cliente if snap.cliente_rel else snap.cliente_id }}</td>
+            <td class="py-3 px-3 font-semibold text-white">{{ snap.cliente.cliente if snap.cliente else (snap.cliente_id or '-') }}</td>
             <td class="py-3 px-3">{{ snap.titulo }} <span class="text-[10px] text-slate-500 font-mono">v{{ snap.versao }}</span></td>
             <td class="py-3 px-3">
-              <span class="text-slate-300">R$ {{ '{:,.2f}'.format(snap.carga_atual_anual).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
+              {% set res = snap.resultado_consolidado if (snap.resultado_consolidado is mapping) else {} %}
+              {% set c_atual = res.get('carga_atual_anual', 0) or 0 %}
+              {% set c_nova = res.get('carga_nova_anual', 0) or 0 %}
+              <span class="text-slate-300">R$ {{ '{:,.2f}'.format(c_atual).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
               <i class="fa-solid fa-arrow-right text-[10px] text-slate-500 mx-1"></i>
-              <span class="text-indigo-400 font-semibold">R$ {{ '{:,.2f}'.format(snap.carga_nova_anual).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
+              <span class="text-indigo-400 font-semibold">R$ {{ '{:,.2f}'.format(c_nova).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
             </td>
             <td class="py-3 px-3">
               <button type="button" 
                       onclick="togglePortalCliente('{{ snap.id }}')"
-                      class="px-2 py-0.5 rounded text-[11px] font-semibold border transition-all {% if snap.liberado_portal %}bg-emerald-950/60 text-emerald-300 border-emerald-800{% else %}bg-slate-800 text-slate-400 border-slate-700{% endif %}">
-                {% if snap.liberado_portal %}<i class="fa-solid fa-eye mr-1"></i> Liberado{% else %}<i class="fa-solid fa-eye-slash mr-1"></i> Privado{% endif %}
+                      class="px-2 py-0.5 rounded text-[11px] font-semibold border transition-all {% if snap.liberado_portal_cliente %}bg-emerald-950/60 text-emerald-300 border-emerald-800{% else %}bg-slate-800 text-slate-400 border-slate-700{% endif %}">
+                {% if snap.liberado_portal_cliente %}<i class="fa-solid fa-eye mr-1"></i> Liberado{% else %}<i class="fa-solid fa-eye-slash mr-1"></i> Privado{% endif %}
               </button>
             </td>
             <td class="py-3 px-3">
               {% if snap.homologado_por %}
-              <span class="text-emerald-400 text-[11px] font-semibold" title="Homologado em {{ snap.homologado_em }}">
+              <span class="text-emerald-400 text-[11px] font-semibold" title="Homologado em {{ snap.homologado_em.strftime('%d/%m/%Y %H:%M') if snap.homologado_em else '' }}">
                 <i class="fa-solid fa-certificate mr-1"></i> Homologado
               </span>
               {% else %}

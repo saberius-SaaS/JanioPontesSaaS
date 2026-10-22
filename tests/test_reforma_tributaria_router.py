@@ -55,15 +55,46 @@ def ambiente_reforma(db):
 
 
 def test_get_pagina_reforma_tributaria(client, db, ambiente_reforma):
-    """Garante que a página principal é renderizada com status 200."""
+    """Garante que a página principal é renderizada com status 200, tanto vazia quanto com snapshots."""
     admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
     from app.api.deps import require_login
     client.app.dependency_overrides[require_login] = lambda: admin
 
+    # 1. Renderização sem snapshots prévios
     response = client.get("/reforma-tributaria")
     assert response.status_code == 200
     assert "Reforma Tributária" in response.text
     assert "Clínica Médica Santa Helena" in response.text
+
+    # 2. Renderização com snapshot histórico persistido (garante que tabela de histórico renderiza sem erro 500)
+    simulacao = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=1,
+        titulo="Diagnóstico Modelo",
+        regime_apurado="LUCRO PRESUMIDO",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={"faturamento": 2500000.0},
+        resultado_consolidado={
+            "carga_atual_anual": 264107.94,
+            "carga_nova_anual": 642261.02,
+            "variacao_percentual": 143.18
+        },
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        liberado_portal_cliente=True,
+        homologado_por="Contador Responsável",
+        homologado_em=datetime.now()
+    )
+    db.add(simulacao)
+    db.commit()
+
+    response_com_snap = client.get("/reforma-tributaria")
+    assert response_com_snap.status_code == 200
+    assert "Diagnóstico Modelo" in response_com_snap.text
+    assert "Liberado" in response_com_snap.text
+    assert "Homologado" in response_com_snap.text
 
 
 def test_get_dados_cliente_com_e_sem_dossie(client, db, ambiente_reforma):
