@@ -67,7 +67,7 @@ class SimularReformaInput(BaseModel):
 
 class SalvarDossieInput(BaseModel):
     cliente_id: str
-    regime_apurado: str
+    regime_apurado: str = "SIMPLES NACIONAL"
     setor_atuacao: Optional[str] = "GERAL"
     cnae_principal: Optional[str] = None
     competencia_base: Optional[str] = "LTM - Últimos 12 Meses"
@@ -83,6 +83,54 @@ class SalvarDossieInput(BaseModel):
     aliquota_iss_atual: float = 5.0
     aliquota_icms_media_atual: float = 18.0
     dados_complementares: Optional[Dict[str, Any]] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def harmonizar_dossie_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            # Normalização de regime
+            if not data.get("regime_apurado"):
+                data["regime_apurado"] = data.get("regime_atual") or data.get("regime") or "SIMPLES NACIONAL"
+
+            # Faturamentos
+            if "faturamento_anual" in data and "faturamento_anual_total" not in data:
+                val = float(data["faturamento_anual"] or 0)
+                data["faturamento_anual_total"] = val
+                if "faturamento_servicos" not in data:
+                    data["faturamento_servicos"] = val
+
+            # Folha
+            if "folha_anual" in data and "despesas_folha_salarios" not in data:
+                data["despesas_folha_salarios"] = float(data["folha_anual"] or 0)
+
+            # Insumos
+            if "compras_insumos_anual" in data and "compras_insumos_com_credito" not in data:
+                data["compras_insumos_com_credito"] = float(data["compras_insumos_anual"] or 0)
+
+            # Alíquotas
+            if "aliquota_efetiva_atual" in data and "aliquota_iss_atual" not in data:
+                data["aliquota_iss_atual"] = float(data["aliquota_efetiva_atual"] or 0)
+
+            # Percentuais B2B / B2C
+            if "percentual_vendas_b2b" in data and "percentual_b2b" not in data:
+                b2b = float(data["percentual_vendas_b2b"] or 0)
+                data["percentual_b2b"] = b2b
+                if "percentual_b2c" not in data:
+                    data["percentual_b2c"] = max(0.0, 100.0 - b2b)
+
+            # Fornecedores Simples / MEI
+            if "percentual_fornecedores_simples" in data and "percentual_compras_simples" not in data:
+                data["percentual_compras_simples"] = float(data["percentual_fornecedores_simples"] or 0)
+            if "percentual_fornecedores_mei" in data and "percentual_compras_mei_sem_credito" not in data:
+                data["percentual_compras_mei_sem_credito"] = float(data["percentual_fornecedores_mei"] or 0)
+
+            # CNAE e Setor
+            if "cnae" in data and "cnae_principal" not in data:
+                data["cnae_principal"] = data["cnae"]
+            if "setor" in data and "setor_atuacao" not in data:
+                data["setor_atuacao"] = data["setor"]
+
+        return data
 
 
 class SalvarSnapshotInput(BaseModel):

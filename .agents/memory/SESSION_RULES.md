@@ -58,11 +58,12 @@ Fluxo: `deploy.ps1` -> testes locais -> git push -> `gcloud run deploy --source 
 ## 🧪 VALIDAÇÃO OBRIGATÓRIA DE TESTES E PERFORMANCE (P0)
 - **PROIBIÇÃO TOTAL DE REQUISIÇÕES HTTP REAIS (ZERO NETWORK CALLS)**: Todo e qualquer teste unitário ou de integração DEVE obrigatoriamente mockar 100% de chamadas externas (`chatwoot_service._request`, Meta API, GCP, E-mail). Zero requisições HTTP reais de saída. O guardião global em `tests/conftest.py` intercepta chamadas não mockadas para evitar timeouts de 10s.
 - **Auditoria de Tempo de Execução**: Validar testes novos/modificados com `pytest --durations=10`. Limite máximo por teste individual: **0.50s (500ms)**.
- 
-+## 🎨 PADRÃO DE UI (PROIBIÇÃO DE ALERT/CONFIRM NATIVOS - P0)
-+- **Proibição Absoluta**: Nunca utilizar `alert()`, `confirm()` ou `prompt()` síncronos do navegador.
-+- **Modais de Confirmação**: Usar `await showConfirm(mensagem, titulo)`.
-+- **Toasts e Avisos**: Usar `showToast(titulo, mensagem, tipo)` ('success', 'error', 'warning', 'info') ou `await showAlert(mensagem, titulo)`.
+- **PROIBIÇÃO DE TESTES ASSÍNCRONOS (`async def`) - ZERO ASYNC PLUGINS**: O runner do deploy (`deploy.ps1` no `venv`) roda `pytest` sem garantia de plugin assíncrono. Nunca use `async def test_...()` ou `@pytest.mark.asyncio`. Testes DEVEM ser síncronos (`def test_...()`) executando corrotinas com `asyncio.run()`.
+
+## 🎨 PADRÃO DE UI (PROIBIÇÃO DE ALERT/CONFIRM NATIVOS - P0)
+- **Proibição Absoluta**: Nunca utilizar `alert()`, `confirm()` ou `prompt()` síncronos do navegador.
+- **Modais de Confirmação**: Usar `await showConfirm(mensagem, titulo)`.
+- **Toasts e Avisos**: Usar `showToast(titulo, mensagem, tipo)` ('success', 'error', 'warning', 'info') ou `await showAlert(mensagem, titulo)`.
 
 
 

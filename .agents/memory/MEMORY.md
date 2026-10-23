@@ -12,6 +12,7 @@
 - [central-metrics] Módulo de Analytics & Métricas da Central (SLA 5 min, Alertas, Modal Rápido na Central, Dashboard `/atendimento/metricas` e segregação RBAC ADMIN vs Times) → chatwoot-multiaccount.md
 - [project] Always create a new dedicated branch for major code changes → project-conventions.md
 - [deploy] O usuário sempre executa os deploys manualmente (nunca disparar scripts de deploy de forma autônoma).
+- [testes-sync] **Proibição de Testes Assíncronos (`async def`)**: Todo teste DEVE ser função síncrona `def test_...()` chamando corrotinas com `asyncio.run()`, pois o runner do deploy (`deploy.ps1`) no `venv` roda pytest sem plugin assíncrono.
 
 
 ## Histórico de Conclusões (Arquivado)

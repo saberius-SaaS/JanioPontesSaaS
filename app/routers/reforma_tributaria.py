@@ -716,10 +716,7 @@ async def salvar_dossie_cliente(
     except ValueError:
         raise HTTPException(status_code=400, detail="ID de cliente inválido.")
 
-    stmt = select(ClienteDossieReforma).where(
-        ClienteDossieReforma.cliente_id == c_uuid,
-        ClienteDossieReforma.tenant_id == current_user.tenant_id
-    )
+    stmt = select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
     dossie = db.execute(stmt).scalars().first()
 
     if not dossie:

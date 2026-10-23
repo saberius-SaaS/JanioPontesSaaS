@@ -28,6 +28,11 @@
    - Cada teste novo ou modificado DEVE ser auditado rodando `pytest --durations=10`.
    - Nenhum teste individual pode demorar mais que **0.50s (500ms)**. Se a execução exceder esse limite, a causa (chamada síncrona não mockada ou I/O pesado de rede) DEVE ser tratada e corrigida imediatamente.
 
+3. **PROIBIÇÃO DE TESTES ASSÍNCRONOS NATIVOS (`async def`) E OBRIGATORIEDADE DE `asyncio.run()` (ZERO ASYNC PLUGINS - P0)**:
+   - É terminantemente proibido declarar funções de teste como `async def test_...()` ou utilizar decorators `@pytest.mark.asyncio`.
+   - O ambiente de execução do deploy (`deploy.ps1` no `venv`) roda o `pytest` nativo sem garantia do plugin `pytest-asyncio`, gerando erro fatal: *"async def functions are not natively supported"*.
+   - **Padrão Obrigatório:** Toda e qualquer função de teste DEVE ser declarada de forma síncrona (`def test_...()`). Para executar corrotinas ou serviços assíncronos, utilize obrigatoriamente `asyncio.run(servico.metodo_assincrono())` dentro do corpo do teste.
+
 ## 🎨 Interface e Padrões de UI (Zero Diálogos Nativos - P0)
 
 1. **PROIBIÇÃO TOTAL DE ALERT(), CONFIRM() E PROMPT() NATIVOS DO NAVEGADOR**:

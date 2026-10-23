@@ -1667,18 +1667,35 @@ async function salvarDossieContinuo() {
     return;
   }
 
+  const regimeAtual = document.getElementById('f-regime-atual').value || document.getElementById('select-regime-empresa').value || 'SIMPLES NACIONAL';
+  const cnaeAtual = document.getElementById('f-cnae').value || '';
+  const setorAtual = clienteAtualSelecionado?.cliente?.setor_sugerido || 'GERAL';
+  const receita = parseFloat(document.getElementById('f-receita-bruta').value) || 0;
+  const folha = parseFloat(document.getElementById('f-folha-salarios').value) || 0;
+  const insumos = parseFloat(document.getElementById('f-compras-insumos').value) || 0;
+  const aliq = parseFloat(document.getElementById('f-aliquota-atual').value) || 0;
+  const b2b = parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 0;
+  const simples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
+  const mei = parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0;
+
   const payload = {
     cliente_id: clienteId,
-    faturamento_anual: parseFloat(document.getElementById('f-receita-bruta').value) || 0,
-    folha_anual: parseFloat(document.getElementById('f-folha-salarios').value) || 0,
-    compras_insumos_anual: parseFloat(document.getElementById('f-compras-insumos').value) || 0,
-    aliquota_efetiva_atual: parseFloat(document.getElementById('f-aliquota-atual').value) || 0,
-    percentual_vendas_b2b: parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 0,
-    percentual_fornecedores_simples: parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0,
-    percentual_compras_simples: parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0,
-    percentual_compras_mei_sem_credito: parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0,
-    percentual_fornecedores_mei: parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0,
-    notas_tecnicas: "Dossiê salvo pelo usuário contábil para continuidade de equipe."
+    regime_apurado: regimeAtual,
+    setor_atuacao: setorAtual,
+    cnae_principal: cnaeAtual,
+    faturamento_anual_total: receita,
+    faturamento_servicos: receita,
+    faturamento_produtos: 0.0,
+    despesas_folha_salarios: folha,
+    compras_insumos_com_credito: insumos,
+    aliquota_iss_atual: aliq,
+    percentual_b2b: b2b,
+    percentual_b2c: Math.max(0, 100 - b2b),
+    percentual_compras_simples: simples,
+    percentual_compras_mei_sem_credito: mei,
+    dados_complementares: {
+      notas_tecnicas: "Dossiê salvo pelo usuário contábil para continuidade de equipe."
+    }
   };
 
   const btn = document.getElementById('btn-salvar-dossie');
@@ -1692,7 +1709,10 @@ async function salvarDossieContinuo() {
       body: JSON.stringify(payload)
     });
 
-    if (!res.ok) throw new Error('Falha ao salvar dossiê');
+    if (!res.ok) {
+      const erroData = await res.json().catch(() => ({}));
+      throw new Error(erroData.detail || 'Falha ao salvar dossiê');
+    }
     showToast('Dossiê Salvo', 'Dados consolidados com sucesso. Próximos usuários continuarão daqui.', 'success');
   } catch (err) {
     showToast('Erro', err.message, 'error');
