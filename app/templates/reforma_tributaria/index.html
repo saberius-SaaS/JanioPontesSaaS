@@ -580,45 +580,109 @@
               </div>
             </div>
           </div>
-
-          </div>
         </div>
 
-        <!-- Linha 3: Perfil da Cadeia de Fornecedores e Prestadores Terceirizados -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-800/80">
-          <div>
-            <label for="f-perc-fornecedores-simples" class="block text-xs font-semibold text-slate-300 mb-1.5">
-              % Aquisições do Simples Nacional
-            </label>
-            <div class="relative">
-              <input type="number" step="1" min="0" max="100" id="f-perc-fornecedores-simples" value="30"
-                     class="w-full bg-slate-800/90 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
-              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+        <!-- Linha 3: Perfil da Cadeia de Custos e Fornecedores (Totalização 100%) -->
+        <div class="space-y-3 pt-3 border-t border-slate-800/80">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-chart-pie text-indigo-400 text-sm"></i>
+              <span class="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                Perfil de Custos & Aproveitamento de Créditos
+              </span>
+              <span class="text-[11px] text-slate-400 hidden sm:inline">(Base Total: 100%)</span>
             </div>
-            <span class="text-[11px] text-slate-400 mt-1 block">Crédito restrito do DAS (~3% a 5%)</span>
+            <div class="flex items-center gap-2">
+              <span id="badge-total-creditos" class="text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-emerald-950 text-emerald-300 border border-emerald-700">
+                Total: 100.0%
+              </span>
+            </div>
           </div>
 
-          <div>
-            <label for="f-perc-fornecedores-mei" class="block text-xs font-semibold text-slate-300 mb-1.5">
-              % Serviços Terceiros MEI / Sem Crédito
-            </label>
-            <div class="relative">
-              <input type="number" step="1" min="0" max="100" id="f-perc-fornecedores-mei" value="0"
-                     class="w-full bg-slate-800/90 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
-              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+          <!-- Barra Visual de Composição Segmentada (100%) -->
+          <div class="w-full bg-slate-950 rounded-xl p-1 border border-slate-700/80">
+            <div class="h-3.5 w-full rounded-lg overflow-hidden flex bg-slate-800">
+              <div id="bar-folha" class="bg-rose-500 transition-all duration-300 h-full" style="width: 0%" title="Folha CLT (Sem Crédito)"></div>
+              <div id="bar-mei" class="bg-amber-500 transition-all duration-300 h-full" style="width: 0%" title="MEI / Terceiros (Sem Crédito)"></div>
+              <div id="bar-simples" class="bg-sky-500 transition-all duration-300 h-full" style="width: 30%" title="Simples Nacional (Crédito Restrito DAS)"></div>
+              <div id="bar-integral" class="bg-emerald-500 transition-all duration-300 h-full" style="width: 70%" title="Regime Normal (Crédito Integral 26,50%)"></div>
             </div>
-            <span class="text-[11px] text-slate-400 mt-1 block">MEI / PF sem aproveitamento de créditos</span>
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-              Trava de Créditos da Reforma (EC 132)
-            </label>
-            <div class="w-full bg-slate-800/50 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-rose-300 font-semibold flex items-center gap-2">
-              <i class="fa-solid fa-triangle-exclamation"></i>
-              <span>Folha CLT e MEI: 0% de crédito</span>
+          <!-- Grid com os 4 Componentes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <!-- 1. Folha CLT / Sem Crédito -->
+            <div class="p-3 rounded-xl bg-slate-800/60 border border-rose-900/40 relative">
+              <div class="flex items-center justify-between mb-1">
+                <label for="f-perc-folha-custo" class="text-xs font-semibold text-rose-300 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
+                  % Folha / Pessoal
+                </label>
+                <span class="text-[10px] text-rose-400 font-mono font-bold">0% Crédito</span>
+              </div>
+              <div class="relative">
+                <input type="number" step="0.1" min="0" max="100" id="f-perc-folha-custo" value="0"
+                       class="w-full bg-slate-900 border border-rose-800/60 rounded-lg px-3 py-1.5 text-sm font-mono font-bold text-white focus:outline-none focus:border-rose-400">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+              </div>
+              <span class="text-[10px] text-slate-400 mt-1 block truncate">Vedação EC 132 (CLT / Pró-labore)</span>
             </div>
-            <span class="text-[11px] text-slate-400 mt-1 block">Insumos Regime Normal geram 26,50% pleno</span>
+
+            <!-- 2. Terceiros MEI / Sem Crédito -->
+            <div class="p-3 rounded-xl bg-slate-800/60 border border-amber-900/40 relative">
+              <div class="flex items-center justify-between mb-1">
+                <label for="f-perc-fornecedores-mei" class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
+                  % Serviços MEI / PF
+                </label>
+                <span class="text-[10px] text-amber-400 font-mono font-bold">0% Crédito</span>
+              </div>
+              <div class="relative">
+                <input type="number" step="0.1" min="0" max="100" id="f-perc-fornecedores-mei" value="0"
+                       class="w-full bg-slate-900 border border-amber-800/60 rounded-lg px-3 py-1.5 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-400">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+              </div>
+              <span class="text-[10px] text-slate-400 mt-1 block truncate">Sem crédito no IBS/CBS</span>
+            </div>
+
+            <!-- 3. Simples Nacional / Crédito Restrito -->
+            <div class="p-3 rounded-xl bg-slate-800/60 border border-sky-900/40 relative">
+              <div class="flex items-center justify-between mb-1">
+                <label for="f-perc-fornecedores-simples" class="text-xs font-semibold text-sky-300 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span>
+                  % Simples Nacional
+                </label>
+                <span class="text-[10px] text-sky-400 font-mono font-bold">~3% a 5%</span>
+              </div>
+              <div class="relative">
+                <input type="number" step="0.1" min="0" max="100" id="f-perc-fornecedores-simples" value="30"
+                       class="w-full bg-slate-900 border border-sky-800/60 rounded-lg px-3 py-1.5 text-sm font-mono font-bold text-white focus:outline-none focus:border-sky-400">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+              </div>
+              <span class="text-[10px] text-slate-400 mt-1 block truncate">Crédito restrito da guia DAS</span>
+            </div>
+
+            <!-- 4. Regime Normal / Crédito Integral -->
+            <div class="p-3 rounded-xl bg-slate-800/60 border border-emerald-900/40 relative">
+              <div class="flex items-center justify-between mb-1">
+                <label for="f-perc-credito-integral" class="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                  % Crédito Integral
+                </label>
+                <span class="text-[10px] text-emerald-400 font-mono font-bold">26,50% Pleno</span>
+              </div>
+              <div class="relative">
+                <input type="number" step="0.1" min="0" max="100" id="f-perc-credito-integral" value="70" readonly
+                       class="w-full bg-slate-900/90 border border-emerald-800/60 rounded-lg px-3 py-1.5 text-sm font-mono font-bold text-emerald-300 cursor-not-allowed">
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
+              </div>
+              <span class="text-[10px] text-emerald-400/80 mt-1 block truncate">Fechamento automático (100%)</span>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-400 flex items-center gap-1.5 pt-1">
+            <i class="fa-solid fa-circle-info text-indigo-400"></i>
+            <span>Os percentuais são extraídos prioritariamente dos relatórios (DRE / Jettax). Quando ausentes, você pode editá-los livremente nos campos acima.</span>
           </div>
         </div>
 
@@ -1164,7 +1228,103 @@ function preencherFormularioComDossie(dossie) {
   if (comprasMei !== undefined && comprasMei !== null) {
     document.getElementById('f-perc-fornecedores-mei').value = comprasMei;
   }
+
+  // Recalcula composição 100% de créditos e custos
+  recalcularComposicaoCreditos('valores_reais');
 }
+
+// Recalcular e Balancear Composição de Custos e Fornecedores (Total: 100%)
+function recalcularComposicaoCreditos(origem) {
+  const folhaInput = document.getElementById('f-perc-folha-custo');
+  const simplesInput = document.getElementById('f-perc-fornecedores-simples');
+  const meiInput = document.getElementById('f-perc-fornecedores-mei');
+  const integralInput = document.getElementById('f-perc-credito-integral');
+
+  if (!folhaInput || !simplesInput || !meiInput || !integralInput) return;
+
+  const folhaVal = parseFloat(document.getElementById('f-folha-salarios')?.value) || 0;
+  const insumosVal = parseFloat(document.getElementById('f-compras-insumos')?.value) || 0;
+  const custoTotal = folhaVal + insumosVal;
+
+  // Se a alteração veio dos valores em R$ da Linha 1 e há custo total > 0
+  if (origem === 'valores_reais' && custoTotal > 0) {
+    const folhaCalculada = Math.round((folhaVal / custoTotal) * 1000) / 10;
+    folhaInput.value = folhaCalculada;
+
+    const saldoInsumos = Math.max(0, 100 - folhaCalculada);
+    let s = parseFloat(simplesInput.value) || 0;
+    let m = parseFloat(meiInput.value) || 0;
+    if (s + m > saldoInsumos) {
+      const totalMix = s + m;
+      if (totalMix > 0) {
+        s = Math.round((s / totalMix) * saldoInsumos * 10) / 10;
+        m = Math.round(Math.max(0, saldoInsumos - s) * 10) / 10;
+        simplesInput.value = s;
+        meiInput.value = m;
+      } else {
+        simplesInput.value = 0;
+        meiInput.value = 0;
+      }
+    }
+  }
+
+  let folhaPct = parseFloat(folhaInput.value) || 0;
+  let simplesPct = parseFloat(simplesInput.value) || 0;
+  let meiPct = parseFloat(meiInput.value) || 0;
+
+  if (folhaPct > 100) { folhaPct = 100; folhaInput.value = 100; }
+  if (folhaPct < 0) { folhaPct = 0; folhaInput.value = 0; }
+  if (simplesPct < 0) { simplesPct = 0; simplesInput.value = 0; }
+  if (meiPct < 0) { meiPct = 0; meiInput.value = 0; }
+
+  // Se folha + simples + mei > 100, ajusta o campo que gerou o estouro
+  if (folhaPct + simplesPct + meiPct > 100) {
+    const excesso = (folhaPct + simplesPct + meiPct) - 100;
+    if (origem === 'simples') {
+      simplesPct = Math.max(0, Math.round((simplesPct - excesso) * 10) / 10);
+      simplesInput.value = simplesPct;
+    } else if (origem === 'mei') {
+      meiPct = Math.max(0, Math.round((meiPct - excesso) * 10) / 10);
+      meiInput.value = meiPct;
+    } else if (origem === 'folha') {
+      folhaPct = Math.max(0, Math.round((folhaPct - excesso) * 10) / 10);
+      folhaInput.value = folhaPct;
+    }
+  }
+
+  // Complemento automático para fechar exatamente 100%
+  const integralPct = Math.max(0, Math.round((100 - folhaPct - simplesPct - meiPct) * 10) / 10);
+  integralInput.value = integralPct;
+
+  // Atualiza a barra segmentada visualmente
+  const barFolha = document.getElementById('bar-folha');
+  const barMei = document.getElementById('bar-mei');
+  const barSimples = document.getElementById('bar-simples');
+  const barIntegral = document.getElementById('bar-integral');
+  const badgeTotal = document.getElementById('badge-total-creditos');
+
+  if (barFolha) barFolha.style.width = `${folhaPct}%`;
+  if (barMei) barMei.style.width = `${meiPct}%`;
+  if (barSimples) barSimples.style.width = `${simplesPct}%`;
+  if (barIntegral) barIntegral.style.width = `${integralPct}%`;
+
+  const totalSoma = Math.round((folhaPct + meiPct + simplesPct + integralPct) * 10) / 10;
+  if (badgeTotal) {
+    badgeTotal.textContent = `Total: ${totalSoma.toFixed(1)}%`;
+    if (Math.abs(totalSoma - 100) < 0.2) {
+      badgeTotal.className = 'text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-emerald-950 text-emerald-300 border border-emerald-700';
+    } else {
+      badgeTotal.className = 'text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-amber-950 text-amber-300 border border-amber-700';
+    }
+  }
+}
+
+// Conectar listeners de eventos para recálculo automático em tempo real
+document.getElementById('f-folha-salarios')?.addEventListener('input', () => recalcularComposicaoCreditos('valores_reais'));
+document.getElementById('f-compras-insumos')?.addEventListener('input', () => recalcularComposicaoCreditos('valores_reais'));
+document.getElementById('f-perc-folha-custo')?.addEventListener('input', () => recalcularComposicaoCreditos('folha'));
+document.getElementById('f-perc-fornecedores-simples')?.addEventListener('input', () => recalcularComposicaoCreditos('simples'));
+document.getElementById('f-perc-fornecedores-mei')?.addEventListener('input', () => recalcularComposicaoCreditos('mei'));
 
 // Atualizar percentual B2C automaticamente
 document.getElementById('f-perc-vendas-b2b')?.addEventListener('input', function(e) {
@@ -1184,8 +1344,17 @@ async function executarSimulacao() {
   const insumos = parseFloat(document.getElementById('f-compras-insumos').value) || 0;
   const aliqAtual = parseFloat(document.getElementById('f-aliquota-atual').value) || 0;
   const b2b = parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 50;
-  const fornecedoresSimples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
-  const fornecedoresMei = parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0;
+
+  const folhaPct = parseFloat(document.getElementById('f-perc-folha-custo').value) || 0;
+  let fornecedoresSimples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
+  let fornecedoresMei = parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0;
+
+  // Converte a proporção do Simples e MEI para a base de insumos se especificados sobre o custo total
+  const saldoInsumos = Math.max(0, 100 - folhaPct);
+  if (saldoInsumos > 0 && (fornecedoresSimples + fornecedoresMei <= saldoInsumos)) {
+    fornecedoresSimples = Math.round((fornecedoresSimples / saldoInsumos) * 100 * 10) / 10;
+    fornecedoresMei = Math.round((fornecedoresMei / saldoInsumos) * 100 * 10) / 10;
+  }
 
   if (receita <= 0) {
     showToast('Atenção', 'Informe uma Receita Bruta maior que zero.', 'warning');
@@ -1435,6 +1604,9 @@ async function salvarDossieContinuo() {
     aliquota_efetiva_atual: parseFloat(document.getElementById('f-aliquota-atual').value) || 0,
     percentual_vendas_b2b: parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 0,
     percentual_fornecedores_simples: parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0,
+    percentual_compras_simples: parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0,
+    percentual_compras_mei_sem_credito: parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0,
+    percentual_fornecedores_mei: parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0,
     notas_tecnicas: "Dossiê salvo pelo usuário contábil para continuidade de equipe."
   };
 
@@ -1999,6 +2171,8 @@ async function confirmarExtracaoModal() {
     document.getElementById('f-perc-fornecedores-simples').value = payload.percentual_compras_simples;
     document.getElementById('f-perc-fornecedores-mei').value = payload.percentual_compras_mei_sem_credito;
 
+    recalcularComposicaoCreditos('valores_reais');
+
     fecharModalConferencia();
     showToast('Dossiê Atualizado', 'Dados validados com sucesso e aplicados no formulário de apuração.', 'success');
   } catch (err) {
@@ -2034,5 +2208,10 @@ async function removerRelatorioAnexado(relatorioId) {
     showToast('Erro', err.message, 'error');
   }
 }
+
+// Inicialização automática ao carregar a página
+window.addEventListener('DOMContentLoaded', () => {
+  recalcularComposicaoCreditos('init');
+});
 </script>
 {% endblock %}
