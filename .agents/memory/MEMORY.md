@@ -15,6 +15,10 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-23] Central de Atendimento: Ativação Automática da Janela 24h Meta no Outbound via Mensagem Direta:
+  - Causa Raiz: Ao iniciar nova conversa ativa via mensagem direta com janela aberta na Meta, o Chatwoot gerava conversa vazia na sub-conta (sem mensagens incoming), avaliando `can_reply: False` e bloqueando o envio de texto livre com erro "Message not sent because the WhatsApp 24-hour customer service window is closed".
+  - Correção Definitiva (`outbound_service.py`): Adicionada a injeção do webhook incoming (`inject_incoming_whatsapp_message`) para a caixa do departamento de destino antes da abertura e despacho do texto, ativando `can_reply: True` no Chatwoot e permitindo a entrega imediata pela Meta Cloud API.
+  - Testes: Testes automatizados em `tests/test_outbound_service.py` 100% isolados e validados (< 0.35s).
 - [2026-10-22] Central de Atendimento: Inteligência de Janela 24h Meta no Modal "Nova Conversa", Mensagens Diretas Livres e Prevenção de Triagem Indevida:
   - Detecção em Tempo Real: Endpoint `/api/central/janela-status` analisa em paralelo se o cliente possui janela Meta ativa (<24h e can_reply=true) e informa o setor anterior e as horas restantes.
   - UI Dinâmica no Modal Nova Conversa: Ao escolher o contato ou digitar o telefone, exibe card com status da janela. Se aberta (🟢), remove a obrigatoriedade de template oficial e libera textarea para envio de mensagem de texto direta (ou botão de reabertura rápida do atendimento anterior). Se fechada (⚠️), mantém a exigência de template oficial aprovado.

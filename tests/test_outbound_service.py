@@ -95,6 +95,7 @@ def test_outbound_service_com_mensagem_direta_sucesso(db):
     user = Usuario(email="teste@janiopontes.com.br", nome="Atendente Teste", nivel="ADMIN", ativo=True)
 
     with patch("app.core.chatwoot_service.chatwoot_service.get_or_create_contact", new_callable=AsyncMock) as mock_ct, \
+         patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
          patch("app.core.chatwoot_service.chatwoot_service.get_or_create_conversation", new_callable=AsyncMock) as mock_conv, \
          patch("app.services.central_atendimento.lifecycle.lifecycle_service.garantir_conversa_aberta", new_callable=AsyncMock) as mock_open, \
          patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_lock, \
@@ -102,6 +103,7 @@ def test_outbound_service_com_mensagem_direta_sucesso(db):
          patch("app.core.chatwoot_service.chatwoot_service.registrar_ativo_departamento") as mock_reg:
 
         mock_ct.return_value = 881
+        mock_inject.return_value = True
         mock_conv.return_value = 992
         mock_open.return_value = True
         mock_lock.return_value = 101
@@ -113,6 +115,13 @@ def test_outbound_service_com_mensagem_direta_sucesso(db):
         assert res["conversation_id"] == 992
         assert res["account_id"] == 5  # Fiscal
         assert "mensagem direta" in res["message"]
+
+        mock_inject.assert_called_once_with(
+            inbox_phone_number="+5534331862195",
+            customer_phone="+5534999991234",
+            customer_name="Cliente Teste Silva",
+            content="Atendimento iniciado pela equipe"
+        )
 
         mock_send.assert_called_once_with(
             conversation_id=992,

@@ -80,6 +80,20 @@ class OutboundService:
         if not contact_id:
             raise HTTPException(status_code=500, detail="Falha ao sincronizar/criar contato na conta de atendimento.")
 
+        # Se for envio de mensagem direta (janela de 24h Meta ativa), injeta webhook incoming
+        # na caixa do departamento de destino para que o Chatwoot ative can_reply: True
+        # e libere o envio do texto comum pelo canal WhatsApp
+        if tem_texto:
+            target_inbox_phone = settings.CHATWOOT_AREA_INBOX_PHONES.get(area_key, "+553433186219")
+            await chatwoot_service.inject_incoming_whatsapp_message(
+                inbox_phone_number=target_inbox_phone,
+                customer_phone=phone_target,
+                customer_name=nome_target,
+                content="Atendimento iniciado pela equipe"
+            )
+            import asyncio
+            await asyncio.sleep(0.3)
+
         # 2. Obter ou abrir conversa na conta de destino
         conversation_id = await chatwoot_service.get_or_create_conversation(
             contact_id=contact_id,
