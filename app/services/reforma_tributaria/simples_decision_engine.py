@@ -94,6 +94,7 @@ class SimplesDecisionEngine:
         return {
             "recomendacao": recomendacao,
             "opcao_recomendada": opcao_recomendada,
+            "percentual_b2b": percentual_b2b,
             "resumo_executivo": resumo,
             "explicacao": resumo,
             "economia_anual_estimada": round(economia_anual, 2),

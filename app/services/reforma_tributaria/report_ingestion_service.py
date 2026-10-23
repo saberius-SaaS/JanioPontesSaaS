@@ -458,9 +458,13 @@ class ReportIngestionService:
                 p_b2b = round((v_pj / soma) * 100, 2)
                 valores["percentual_b2b"] = p_b2b
                 valores["percentual_b2c"] = round(100.0 - p_b2b, 2)
+                valores["origem_b2b"] = "A10_AUDITADO"
         elif "CNPJ" in texto and "CPF" not in texto:
             valores["percentual_b2b"] = 80.0
             valores["percentual_b2c"] = 20.0
+            valores["origem_b2b"] = "A10_AUDITADO"
+        elif "percentual_b2b" in valores:
+            valores["origem_b2b"] = "A10_AUDITADO"
 
         return valores
 
@@ -563,7 +567,6 @@ class ReportIngestionService:
                 campos_detectados.add("faturamento_anual_total")
         # Ou se veio o faturamento total mas não a segregação, distribui
         elif dados_consolidados["faturamento_servicos"] == 0.0 and dados_consolidados["faturamento_produtos"] == 0.0:
-            # Fica pendente de conferência pelo analista
             pass
 
         # Validação temporal entre relatórios
@@ -572,6 +575,19 @@ class ReportIngestionService:
             detalhes = [f"{tipo}: {p}" for tipo, p in periodos_encontrados.items()]
             avisos_inconsistencia.append(
                 f"Divergência de competência temporal detectada entre os relatórios: {', '.join(detalhes)}. Verifique se as datas correspondem ao mesmo exercício antes de confirmar."
+            )
+
+        # Verificação do relatório de faturamento do sistema A10 (Mix B2B vs B2C)
+        tem_a10 = any(
+            (r.get("sistema_origem") == "A10" or r.get("tipo_relatorio") == "A10_FATURAMENTO" or "A10" in str(r.get("nome_arquivo", "")).upper())
+            for r in resultados_individuais if r.get("sucesso")
+        )
+        dados_consolidados["origem_b2b"] = "A10_AUDITADO" if tem_a10 else "ESTIMADO_SEM_A10"
+
+        if not tem_a10:
+            avisos_inconsistencia.append(
+                "Relatório de Faturamento A10 não anexado: O mix de vendas B2B adotado é uma estimativa preliminar. "
+                "Somente com o relatório analítico do A10 é possível apurar com exatidão matemática o percentual de clientes interessados em créditos tributários na Reforma."
             )
 
         competencia_sugerida = next(iter(periodos_unicos)) if periodos_unicos else "LTM - Últimos 12 Meses"

@@ -156,6 +156,7 @@ async def obter_dados_cliente(
             "compras_insumos_com_credito": float(dossie.compras_insumos_com_credito),
             "despesas_folha_salarios": float(dossie.despesas_folha_salarios),
             "percentual_compras_simples": float(dossie.percentual_compras_simples),
+            "percentual_compras_mei_sem_credito": float(getattr(dossie, "percentual_compras_mei_sem_credito", 0.0) or 0.0),
             "aliquota_iss_atual": float(dossie.aliquota_iss_atual),
             "aliquota_icms_media_atual": float(dossie.aliquota_icms_media_atual),
             "relatorios_anexados": dossie.relatorios_anexados or [],
@@ -355,6 +356,8 @@ async def upload_relatorios(
         dossie.percentual_b2c = dc.get("percentual_b2c", max(0.0, 100.0 - dc["percentual_b2b"]))
     if dc.get("percentual_compras_simples", 0.0) > 0:
         dossie.percentual_compras_simples = dc["percentual_compras_simples"]
+    if dc.get("percentual_compras_mei_sem_credito", 0.0) > 0:
+        dossie.percentual_compras_mei_sem_credito = dc["percentual_compras_mei_sem_credito"]
     if dc.get("aliquota_iss_atual", 0.0) > 0:
         dossie.aliquota_iss_atual = dc["aliquota_iss_atual"]
     if proposta_conferencia.get("competencia_base"):
@@ -457,6 +460,8 @@ async def reprocessar_relatorios(
         dossie.percentual_b2c = dc.get("percentual_b2c", max(0.0, 100.0 - dc["percentual_b2b"]))
     if dc.get("percentual_compras_simples", 0.0) > 0:
         dossie.percentual_compras_simples = dc["percentual_compras_simples"]
+    if dc.get("percentual_compras_mei_sem_credito", 0.0) > 0:
+        dossie.percentual_compras_mei_sem_credito = dc["percentual_compras_mei_sem_credito"]
     if dc.get("aliquota_iss_atual", 0.0) > 0:
         dossie.aliquota_iss_atual = dc["aliquota_iss_atual"]
     if proposta_conferencia.get("competencia_base"):
@@ -503,6 +508,7 @@ async def confirmar_extracao(
     dossie.compras_insumos_com_credito = payload.compras_insumos_com_credito
     dossie.despesas_folha_salarios = payload.despesas_folha_salarios
     dossie.percentual_compras_simples = payload.percentual_compras_simples
+    dossie.percentual_compras_mei_sem_credito = payload.percentual_compras_mei_sem_credito
     dossie.aliquota_iss_atual = payload.aliquota_iss_atual
     dossie.aliquota_icms_media_atual = payload.aliquota_icms_media_atual
     dossie.atualizado_por = current_user.nome or current_user.email
@@ -570,6 +576,23 @@ async def simular_impacto_reforma(
     elif payload.aliquota_padrao_reforma and payload.aliquota_padrao_reforma > 0:
         aliquota_padrao = payload.aliquota_padrao_reforma
 
+    origem_b2b = "ESTIMADO_SEM_A10"
+    if payload.cliente_id:
+        try:
+            c_uuid = uuid.UUID(payload.cliente_id)
+            dossie_check = db.execute(
+                select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
+            ).scalars().first()
+            if dossie_check and dossie_check.relatorios_anexados:
+                tem_a10 = any(
+                    (r.get("sistema_origem") == "A10" or r.get("tipo_relatorio") == "A10_FATURAMENTO" or "A10" in str(r.get("nome_arquivo", "")).upper())
+                    for r in dossie_check.relatorios_anexados if r.get("sucesso")
+                )
+                if tem_a10:
+                    origem_b2b = "A10_AUDITADO"
+        except Exception:
+            pass
+
     try:
         diagnostico = ReformaTributariaEngine.calcular_diagnostico_completo(
             regime=payload.regime,
@@ -579,13 +602,15 @@ async def simular_impacto_reforma(
             despesas_folha_salarios=payload.despesas_folha_salarios,
             percentual_b2b=payload.percentual_b2b,
             percentual_compras_simples=payload.percentual_compras_simples,
+            percentual_compras_mei_sem_credito=payload.percentual_compras_mei_sem_credito,
             setor_chave=payload.setor_chave,
             cnae=payload.cnae,
             aliquota_iss_atual=payload.aliquota_iss_atual,
             aliquota_icms_atual=payload.aliquota_icms_atual,
             aliquota_das_atual=payload.aliquota_das_atual,
             aliquota_padrao_reforma=aliquota_padrao,
-            cenario=payload.cenario
+            cenario=payload.cenario,
+            origem_b2b=origem_b2b
         )
 
         # Campos de conveniência no nível raiz para a interface e relatórios
@@ -647,6 +672,7 @@ async def salvar_dossie_cliente(
             compras_insumos_com_credito=payload.compras_insumos_com_credito,
             despesas_folha_salarios=payload.despesas_folha_salarios,
             percentual_compras_simples=payload.percentual_compras_simples,
+            percentual_compras_mei_sem_credito=payload.percentual_compras_mei_sem_credito,
             aliquota_iss_atual=payload.aliquota_iss_atual,
             aliquota_icms_media_atual=payload.aliquota_icms_media_atual,
             dados_complementares=payload.dados_complementares,
@@ -666,6 +692,7 @@ async def salvar_dossie_cliente(
         dossie.compras_insumos_com_credito = payload.compras_insumos_com_credito
         dossie.despesas_folha_salarios = payload.despesas_folha_salarios
         dossie.percentual_compras_simples = payload.percentual_compras_simples
+        dossie.percentual_compras_mei_sem_credito = payload.percentual_compras_mei_sem_credito
         dossie.aliquota_iss_atual = payload.aliquota_iss_atual
         dossie.aliquota_icms_media_atual = payload.aliquota_icms_media_atual
         dossie.dados_complementares = payload.dados_complementares
@@ -861,13 +888,28 @@ async def baixar_parecer_pdf(
     cnpj = cliente.cnpj if cliente else ""
     cnae = simulacao.dados_entrada_snapshot.get("cnae") if simulacao.dados_entrada_snapshot else ""
 
+    resultado_apuracao = dict(simulacao.resultado_consolidado or {})
+    if "decisao_simples" not in resultado_apuracao and simulacao.decisao_simples:
+        resultado_apuracao["decisao_simples"] = simulacao.decisao_simples
+    if "indicadores_credito" not in resultado_apuracao and simulacao.indicadores_credito:
+        resultado_apuracao["indicadores_credito"] = simulacao.indicadores_credito
+
+    # Determinar origem_b2b se não estiver explicitada
+    if "origem_b2b" not in resultado_apuracao:
+        origem = "ESTIMADO_SEM_A10"
+        dossie = db.execute(select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == simulacao.cliente_id)).scalars().first()
+        if dossie and dossie.relatorios_anexados:
+            if any((r.get("sistema_origem") == "A10" or r.get("tipo_relatorio") == "A10_FATURAMENTO" or "A10" in str(r.get("nome_arquivo", "")).upper()) for r in dossie.relatorios_anexados if r.get("sucesso")):
+                origem = "A10_AUDITADO"
+        resultado_apuracao["origem_b2b"] = origem
+
     pdf_buffer = ReformaPdfGenerator.gerar_parecer_pdf(
         razao_social=razao_social,
         cnpj=cnpj,
         regime_atual=simulacao.regime_apurado,
         cnae=cnae,
         versao_parecer=simulacao.versao,
-        resultado_apuracao=simulacao.resultado_consolidado,
+        resultado_apuracao=resultado_apuracao,
         homologado_por=simulacao.homologado_por,
         homologado_em=simulacao.homologado_em
     )

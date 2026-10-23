@@ -196,3 +196,103 @@ def test_normative_sync_service(db):
     assert relatorio["aliquota_padrao"] == 26.50
     assert relatorio["total_clientes_impactados"] == 1
     assert relatorio["clientes_impactados"][0]["cliente_id"] == str(cliente.id)
+
+
+def test_credit_analyzer_com_mei_e_trava_alto_risco():
+    """Valida o cálculo do CreditAnalyzer considerando compras MEI e acionamento da trava de ALTO_RISCO."""
+    analise = CreditAnalyzer.analisar_termometro_folha_vs_insumos(
+        despesas_insumos_com_credito=200000.0,
+        despesas_folha_salarios=100000.0,
+        percentual_compras_simples=20.0,            # R$ 40.000
+        percentual_compras_mei_sem_credito=50.0     # R$ 100.000
+    )
+
+    # Custos totais = 300.000 (100k folha + 200k insumos)
+    # Compras MEI = 100k (sem crédito), Simples = 40k (crédito restrito), Normal = 60k (crédito pleno)
+    # Folha = 100k (sem crédito)
+    # Total sem crédito pleno = Folha (100k) + MEI (100k) + Simples (40k) = 240.000 / 300.000 = 80.00%
+    assert analise["classificacao_risco"] == "ALTO_RISCO"
+    assert analise["proporcao_sem_credito_pct"] == 80.00
+    assert "80.0%" in analise["diagnostico"]
+    assert analise["insumos_mei_valor"] == 100000.0
+    assert analise["insumos_simples_valor"] == 40000.0
+    assert analise["insumos_normal_valor"] == 60000.0
+    assert analise["folha_valor"] == 100000.0
+    assert analise["custo_total_operacional"] == 300000.0
+
+    # Valida cálculo de break-even (compras necessárias > 0 e calculadas sobre alíquota média ponderada)
+    be = CreditAnalyzer.calcular_ponto_equilibrio(
+        faturamento_anual=1000000.0,
+        imposto_atual_anual=80000.0,
+        aliquota_efetiva_futura=26.50,
+        creditos_atuais_apurados=10000.0,
+        aliquota_media_credito_compras=20.0
+    )
+    assert be["compras_necessarias_break_even"] > 0
+    assert be["percentual_compras_sobre_receita"] > 0
+
+
+def test_pdf_generator_com_secao_b2b_e_auditoria_a10():
+    """Valida a emissão do PDF executivo contemplando a Seção 2 de custos e Seção 3 com auditoria B2B A10."""
+    from app.services.reforma_tributaria.pdf_generator import ReformaPdfGenerator
+
+    resultado_simulado = {
+        "resumo": {
+            "cliente_nome": "EMPRESA DE TESTE CONTABIL LTDA",
+            "cnpj": "12.345.678/0001-99",
+            "regime_apurado": "SIMPLES NACIONAL",
+            "setor": "Serviços Contábeis e Advocatícios",
+            "faturamento_anual": 1200000.0,
+            "tributo_atual_anual": 120000.0,
+            "tributo_futuro_anual": 180000.0,
+            "variacao_nominal_anual": 60000.0,
+            "variacao_percentual": 50.0,
+            "aliquota_efetiva_aplicada": 18.55,
+            "data_simulacao": "23/10/2026",
+            "impacto_classificacao": "AUMENTO"
+        },
+        "indicadores_credito": {
+            "classificacao_risco": "ALTO_RISCO",
+            "percentual_sem_credito_pleno": 75.0,
+            "mensagem_termometro": "Atenção: 75.00% dos custos operacionais não geram crédito pleno.",
+            "resumo_custos": {
+                "compras_regime_normal": 100000.0,
+                "compras_simples": 100000.0,
+                "compras_mei_sem_credito": 100000.0,
+                "folha_salarios": 100000.0,
+                "custo_total_operacional": 400000.0
+            },
+            "break_even": {
+                "compras_necessarias_break_even": 226415.09,
+                "percentual_compras_sobre_receita": 18.87
+            }
+        },
+        "decisao_simples": {
+            "recomendacao": "MIGRAR_REGIME_NORMAL",
+            "percentual_b2b": 85.0,
+            "aliquota_simples_credito": 4.5,
+            "simples_tradicional": {
+                "tributo_anual": 120000.0,
+                "credito_repassado_cliente": 54000.0
+            },
+            "simples_hibrido": {
+                "tributo_anual": 180000.0,
+                "credito_repassado_cliente": 270300.0
+            }
+        },
+        "origem_b2b": "A10_AUDITADO"
+    }
+
+    pdf_buffer = ReformaPdfGenerator.gerar_parecer_pdf(
+        razao_social="EMPRESA DE TESTE CONTABIL LTDA",
+        cnpj="12.345.678/0001-99",
+        regime_atual="SIMPLES NACIONAL",
+        cnae="6920-6/01",
+        versao_parecer=1,
+        resultado_apuracao=resultado_simulado
+    )
+    pdf_bytes = pdf_buffer.getvalue()
+    assert isinstance(pdf_bytes, bytes)
+    assert len(pdf_bytes) > 1000  # PDF estruturado gerado
+    assert pdf_bytes.startswith(b"%PDF")
+

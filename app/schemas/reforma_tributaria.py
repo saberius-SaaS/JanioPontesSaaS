@@ -17,6 +17,7 @@ class SimularReformaInput(BaseModel):
     despesas_folha_salarios: float = 0.0
     percentual_b2b: float = 50.0
     percentual_compras_simples: float = 30.0
+    percentual_compras_mei_sem_credito: float = 0.0
     aliquota_iss_atual: float = 5.0
     aliquota_icms_atual: float = 18.0
     aliquota_das_atual: float = 10.0
@@ -51,6 +52,9 @@ class SimularReformaInput(BaseModel):
             if "percentual_fornecedores_simples" in data and "percentual_compras_simples" not in data:
                 data["percentual_compras_simples"] = float(data.get("percentual_fornecedores_simples") or 0.0)
 
+            if "percentual_fornecedores_mei" in data and "percentual_compras_mei_sem_credito" not in data:
+                data["percentual_compras_mei_sem_credito"] = float(data.get("percentual_fornecedores_mei") or 0.0)
+
             if "aliquota_efetiva_atual" in data:
                 aliq = float(data.get("aliquota_efetiva_atual") or 0.0)
                 reg_str = str(data.get("regime", "")).upper()
@@ -75,6 +79,7 @@ class SalvarDossieInput(BaseModel):
     compras_insumos_com_credito: float = 0.0
     despesas_folha_salarios: float = 0.0
     percentual_compras_simples: float = 30.0
+    percentual_compras_mei_sem_credito: float = 0.0
     aliquota_iss_atual: float = 5.0
     aliquota_icms_media_atual: float = 18.0
     dados_complementares: Optional[Dict[str, Any]] = None
@@ -171,5 +176,6 @@ class ConfirmarExtracaoInput(BaseModel):
     compras_insumos_com_credito: float = 0.0
     despesas_folha_salarios: float = 0.0
     percentual_compras_simples: float = 30.0
+    percentual_compras_mei_sem_credito: float = 0.0
     aliquota_iss_atual: float = 5.0
     aliquota_icms_media_atual: float = 18.0

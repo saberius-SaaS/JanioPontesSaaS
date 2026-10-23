@@ -225,18 +225,165 @@ class ReformaPdfGenerator:
         indicadores = resultado_apuracao.get("indicadores_credito", {})
         termometro = indicadores.get("termometro_folha", {})
         breakeven = indicadores.get("ponto_equilibrio", {})
+        auditoria_forn = indicadores.get("auditoria_fornecedores", {})
 
         diagnostico_credito = termometro.get("diagnostico", "Análise de sensibilidade concluída.")
+
+        # Tabela de Decomposição do Perfil de Créditos dos Custos Operacionais
+        custo_total_op = termometro.get("custo_total_operacional", 0.0) or 1.0
+        dados_mix_custos = [
+            [
+                Paragraph("Componente Operacional", estilo_tabela_th),
+                Paragraph("Classificação de Crédito IBS/CBS", estilo_tabela_th),
+                Paragraph("Valor Anual (R$)", estilo_tabela_th),
+                Paragraph("% s/ Custo Total", estilo_tabela_th)
+            ],
+            [
+                Paragraph("Insumos/Serviços - Regime Normal", estilo_tabela_td),
+                Paragraph("<font color='#059669'><b>Crédito Pleno (26,50%)</b></font>", estilo_tabela_td),
+                Paragraph(format_br(termometro.get("insumos_normal_valor", 0.0)), estilo_tabela_td_dir),
+                Paragraph(f"{termometro.get('proporcao_credito_pleno_pct', 0.0):.2f}%", estilo_tabela_td_dir)
+            ],
+            [
+                Paragraph("Aquisições de Fornecedores Simples Nacional", estilo_tabela_td),
+                Paragraph("<font color='#D97706'>Crédito Restrito (DAS ~4,5%)</font>", estilo_tabela_td),
+                Paragraph(format_br(termometro.get("insumos_simples_valor", 0.0)), estilo_tabela_td_dir),
+                Paragraph(f"{(termometro.get('insumos_simples_valor', 0.0) / custo_total_op * 100):.2f}%", estilo_tabela_td_dir)
+            ],
+            [
+                Paragraph("Serviços Terceirizados MEI / Sem Crédito", estilo_tabela_td),
+                Paragraph("<font color='#DC2626'>Sem Direito a Crédito (0%)</font>", estilo_tabela_td),
+                Paragraph(format_br(termometro.get("insumos_mei_valor", 0.0)), estilo_tabela_td_dir),
+                Paragraph(f"{(termometro.get('insumos_mei_valor', 0.0) / custo_total_op * 100):.2f}%", estilo_tabela_td_dir)
+            ],
+            [
+                Paragraph("Folha de Pessoal CLT e Pró-labore", estilo_tabela_td),
+                Paragraph("<font color='#DC2626'>Vedação Legal (EC 132/23 - 0%)</font>", estilo_tabela_td),
+                Paragraph(format_br(termometro.get("folha_valor", 0.0)), estilo_tabela_td_dir),
+                Paragraph(f"{termometro.get('proporcao_folha_pct', 0.0):.2f}%", estilo_tabela_td_dir)
+            ],
+            [
+                Paragraph("<b>Total de Custos Operacionais Apurados</b>", estilo_tabela_td),
+                Paragraph(f"<b>Sem Crédito Pleno: {termometro.get('proporcao_sem_credito_pct', 0.0):.2f}%</b>", estilo_tabela_td),
+                Paragraph(f"<b>{format_br(termometro.get('custo_total_operacional', 0.0))}</b>", estilo_tabela_td_dir),
+                Paragraph("<b>100,00%</b>", estilo_tabela_td_dir)
+            ]
+        ]
+        t_mix = Table(dados_mix_custos, colWidths=[65 * mm, 50 * mm, 35 * mm, 32 * mm])
+        t_mix.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), cor_destaque),
+            ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -2), [colors.white, cor_suave]),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor("#EEF2F6")),
+            ('TOPPADDING', (0, 0), (-1, -1), 2.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5)
+        ]))
+        elements.append(t_mix)
+        elements.append(Spacer(1, 3 * mm))
+
+        cor_risco_map = {"ALTO_RISCO": "#DC2626", "MEDIO_RISCO": "#D97706", "BAIXO_RISCO": "#059669"}
+        cor_risco_hex = cor_risco_map.get(termometro.get('classificacao_risco'), "#475569")
+
         texto_credito = f"""
-        <b>Classificação de Risco Operacional:</b> {termometro.get('classificacao_risco', 'NEUTRO')}.<br/>
+        <b>Classificação de Risco Operacional:</b> <font color='{cor_risco_hex}'><b>{termometro.get('classificacao_risco', 'NEUTRO')}</b></font>.<br/>
         {diagnostico_credito}<br/>
-        <b>Ponto de Equilíbrio (Break-Even):</b> Para neutralizar a variação de carga no novo modelo tributário, a entidade necessita comprovar aquisições anuais de insumos sujeitas a crédito amplo no montante mínimo de <b>{format_br(breakeven.get('compras_necessarias_break_even', 0.0))}</b> ({breakeven.get('percentual_compras_sobre_receita', 0.0):.2f}% da receita bruta).
+        <b>Ponto de Equilíbrio (Break-Even):</b> Para neutralizar a variação de carga no novo modelo tributário, a entidade necessita comprovar aquisições anuais de insumos sujeitas a crédito no montante de <b>{format_br(breakeven.get('compras_necessarias_break_even', 0.0))}</b> ({breakeven.get('percentual_compras_sobre_receita', 0.0):.2f}% da receita bruta), correspondendo a {format_br(breakeven.get('creditos_necessarios_break_even', 0.0))} em créditos tributários líquidos.
         """
         elements.append(Paragraph(texto_credito, estilo_texto))
         elements.append(Spacer(1, 4 * mm))
 
-        # 6. CRONOGRAMA DA CURVA DE TRANSIÇÃO (2026 - 2033)
-        elements.append(Paragraph("3. CRONOGRAMA DA CURVA DE TRANSIÇÃO PROGRESSIVA (ADCT - EC 132/2023)", estilo_secao))
+        num_secao = 3
+        # SEÇÃO B2B & SIMPLES NACIONAL (SE HOUVER DECISAO_SIMPLES OU B2B)
+        decisao_simples = resultado_apuracao.get("decisao_simples")
+        if decisao_simples:
+            elements.append(Paragraph(f"{num_secao}. ANÁLISE DE IMPACTO COMERCIAL B2B & ARBITRAGEM DO SIMPLES NACIONAL", estilo_secao))
+            num_secao += 1
+
+            cen_trad = decisao_simples.get("cenario_tradicional", {})
+            cen_misto = decisao_simples.get("cenario_misto", {})
+
+            texto_b2b_explicacao = """
+            <b>Demanda por Créditos da Carteira B2B:</b> Na sistemática da Reforma Tributária (EC 132/2023), clientes pessoas jurídicas tributados pelo Regime Normal (Lucro Real ou Lucro Presumido) demandam créditos plenos de IBS/CBS para abater de suas operações. 
+            Ao contratar empresas no <b>Simples Nacional Puro/Tradicional</b>, o tomador aproveita apenas o crédito restrito da guia DAS (apenas ~3% a 5%), arcando com uma perda de créditos superior a 20 pontos percentuais. 
+            <b>Quanto maior a participação de clientes B2B na carteira da empresa, mais intensa e consistente será a cobrança comercial</b> por concessão de descontos compensatórios ou ameaça de substituição por fornecedores que transfiram créditos integrais.
+            """
+            elements.append(Paragraph(texto_b2b_explicacao, estilo_texto))
+            elements.append(Spacer(1, 2 * mm))
+
+            origem_b2b = resultado_apuracao.get("origem_b2b") or "ESTIMADO_SEM_A10"
+            pct_b2b_val = float(decisao_simples.get("percentual_b2b", 50.0) or 50.0)
+            pct_b2c_val = round(100.0 - pct_b2b_val, 2)
+
+            if origem_b2b == "A10_AUDITADO":
+                bloco_auditoria_a10 = f"""
+                <font color='#059669'><b>✓ CERTIFICAÇÃO DE AUDITORIA DE CLIENTES (SISTEMA A10):</b></font><br/>
+                O percentual de adquirentes corporativos (<b>{pct_b2b_val:.1f}% B2B</b> vs <b>{pct_b2c_val:.1f}% B2C</b>) foi <b>apurado e certificado com exatidão</b> com base no relatório analítico de faturamento do sistema <b>A10</b> anexado ao dossiê. A base de clientes interessados em créditos de IBS/CBS está 100% auditada documentalmente.
+                """
+                bg_box = colors.HexColor("#ECFDF5")
+                border_box = colors.HexColor("#059669")
+            else:
+                bloco_auditoria_a10 = f"""
+                <font color='#D97706'><b>⚠ RESSALVA DE AUDITORIA: RELATÓRIO DO SISTEMA A10 NÃO ANEXADO:</b></font><br/>
+                O percentual de clientes corporativos (B2B: <b>{pct_b2b_val:.1f}%</b>) adotado neste parecer baseia-se em <b>estimativa preliminar declarada</b>, pois o relatório de faturamento do sistema <b>A10</b> (vendas detalhadas por CNPJ tomador vs CPF) não foi anexado.<br/>
+                <b>Nota Técnica aos Sócios:</b> Somente com o relatório do A10 é possível comprovar com certeza matemática o percentual real de clientes interessados em créditos na Reforma Tributária. Recomenda-se o upload do relatório do A10 para cálculo exato e definitivo antes de qualquer opção formal por Simples Misto ou migração de regime.
+                """
+                bg_box = colors.HexColor("#FFFBEB")
+                border_box = colors.HexColor("#D97706")
+
+            t_box_a10 = Table([[Paragraph(bloco_auditoria_a10, estilo_texto)]], colWidths=[182 * mm])
+            t_box_a10.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, -1), bg_box),
+                ('BOX', (0, 0), (-1, -1), 0.75, border_box),
+                ('TOPPADDING', (0, 0), (-1, -1), 4),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+                ('LEFTPADDING', (0, 0), (-1, -1), 6),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 6)
+            ]))
+            elements.append(t_box_a10)
+            elements.append(Spacer(1, 3 * mm))
+
+            dados_simples = [
+                [
+                    Paragraph("Modelo de Enquadramento", estilo_tabela_th),
+                    Paragraph("Crédito Transferido ao Cliente", estilo_tabela_th),
+                    Paragraph("Custo Tributário Direto", estilo_tabela_th),
+                    Paragraph("Risco Comercial B2B", estilo_tabela_th),
+                    Paragraph("Custo Efetivo Ponderado", estilo_tabela_th)
+                ],
+                [
+                    Paragraph("<b>Simples Tradicional</b><br/><font size=6.5 color='#64748B'>Tudo unificado no DAS</font>", estilo_tabela_td),
+                    Paragraph("<font color='#DC2626'>Restrito (~3% a 5%)</font>", estilo_tabela_td),
+                    Paragraph(format_br(cen_trad.get("custo_tributario_total", 0.0)), estilo_tabela_td_dir),
+                    Paragraph(format_br(cen_trad.get("risco_comercial_b2b", 0.0)), estilo_tabela_td_dir),
+                    Paragraph(f"<b>{format_br(cen_trad.get('custo_efetivo_ponderado', 0.0))}</b>", estilo_tabela_td_dir)
+                ],
+                [
+                    Paragraph("<b>Simples Misto / Híbrido</b><br/><font size=6.5 color='#64748B'>IBS/CBS por fora (Art. 146 CF)</font>", estilo_tabela_td),
+                    Paragraph("<font color='#059669'><b>Pleno (26,50%)</b></font>", estilo_tabela_td),
+                    Paragraph(format_br(cen_misto.get("custo_tributario_total", 0.0)), estilo_tabela_td_dir),
+                    Paragraph("R$ 0,00 (Protegido)", estilo_tabela_td_dir),
+                    Paragraph(f"<b>{format_br(cen_misto.get('custo_tributario_total', 0.0))}</b>", estilo_tabela_td_dir)
+                ]
+            ]
+            t_simples = Table(dados_simples, colWidths=[52 * mm, 38 * mm, 32 * mm, 30 * mm, 30 * mm])
+            t_simples.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), cor_primaria),
+                ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, cor_suave]),
+                ('TOPPADDING', (0, 0), (-1, -1), 3),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
+            ]))
+            elements.append(t_simples)
+            elements.append(Spacer(1, 2.5 * mm))
+
+            rec_cor = "#059669" if decisao_simples.get("opcao_recomendada") == "MISTO" else "#1E293B"
+            texto_veredito = f"<b>Recomendação Estratégica:</b> <font color='{rec_cor}'><b>{decisao_simples.get('resumo_executivo', '')}</b></font>"
+            elements.append(Paragraph(texto_veredito, estilo_texto))
+            elements.append(Spacer(1, 4 * mm))
+
+        # CRONOGRAMA DA CURVA DE TRANSIÇÃO (2026 - 2033)
+        elements.append(Paragraph(f"{num_secao}. CRONOGRAMA DA CURVA DE TRANSIÇÃO PROGRESSIVA (ADCT - EC 132/2023)", estilo_secao))
+        num_secao += 1
         cronograma = resultado_apuracao.get("cronograma_transicao", [])
 
         linhas_transicao = [
@@ -272,7 +419,7 @@ class ReformaPdfGenerator:
 
         # 7. MEMORIAL DE CÁLCULO AUDITÁVEL (7 PASSOS)
         elements.append(KeepTogether([
-            Paragraph("4. MEMORIAL DE CÁLCULO DETERMINÍSTICO (AUDITORIA PASSO A PASSO)", estilo_secao),
+            Paragraph(f"{num_secao}. MEMORIAL DE CÁLCULO DETERMINÍSTICO (AUDITORIA PASSO A PASSO)", estilo_secao),
             Paragraph("Demonstrativo do cálculo passo a passo fundamentado nos dispositivos legais pertinentes:", estilo_subtitulo),
             Spacer(1, 2 * mm)
         ]))

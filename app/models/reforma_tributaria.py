@@ -78,6 +78,7 @@ class ClienteDossieReforma(TenantMixin, Base):
     compras_insumos_com_credito = Column(Numeric(15, 2), default=0.00, nullable=False, comment="Total anual de despesas/insumos que geram crédito")
     despesas_folha_salarios = Column(Numeric(15, 2), default=0.00, nullable=False, comment="Total anual de salários, pró-labore e encargos (sem crédito)")
     percentual_compras_simples = Column(Numeric(5, 2), default=30.00, nullable=False, comment="% Compras de fornecedores do Simples Nacional")
+    percentual_compras_mei_sem_credito = Column(Numeric(5, 2), default=0.00, nullable=False, comment="% Compras/Serviços de MEI ou Terceiros sem crédito")
 
     # Alíquotas Atuais de Referência
     aliquota_iss_atual = Column(Numeric(5, 2), default=5.00, nullable=False, comment="Alíquota média de ISS atual (%)")

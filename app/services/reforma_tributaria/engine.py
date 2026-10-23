@@ -24,13 +24,15 @@ class ReformaTributariaEngine:
         despesas_folha_salarios: float = 0.0,
         percentual_b2b: float = 50.0,
         percentual_compras_simples: float = 30.0,
+        percentual_compras_mei_sem_credito: float = 0.0,
         setor_chave: Optional[str] = "GERAL",
         cnae: Optional[str] = None,
         aliquota_iss_atual: float = 5.0,
         aliquota_icms_atual: float = 18.0,
         aliquota_das_atual: float = 10.0,
         aliquota_padrao_reforma: float = 26.50,
-        cenario: str = "BASE"
+        cenario: str = "BASE",
+        origem_b2b: Optional[str] = "ESTIMADO_SEM_A10"
     ) -> Dict[str, Any]:
         """
         Executa a apuração tributária de ponta a ponta com rigor matemático e jurídico.
@@ -70,10 +72,11 @@ class ReformaTributariaEngine:
         imposto_bruto_futuro = faturamento_total * (aliquota_efetiva_futura / 100.0)
 
         # Créditos sobre insumos no novo modelo (não-cumulatividade plena sobre aquisições)
-        # Pondera o mix de fornecedores do Simples
+        # Pondera o mix de fornecedores do Regime Normal, Simples Nacional e MEI/Sem Crédito
         auditoria_fornecedores = CreditAnalyzer.auditar_mix_fornecedores_simples(
             total_compras=compras_insumos_com_credito,
             percentual_compras_simples=percentual_compras_simples,
+            percentual_compras_mei_sem_credito=percentual_compras_mei_sem_credito,
             aliquota_padrao=aliquota_padrao_reforma
         )
         creditos_apropriados = auditoria_fornecedores["credito_real_apurado"]
@@ -93,14 +96,17 @@ class ReformaTributariaEngine:
         # 5. FERRAMENTAS ANALÍTICAS DE CRÉDITO
         termometro_folha = CreditAnalyzer.analisar_termometro_folha_vs_insumos(
             despesas_insumos_com_credito=compras_insumos_com_credito,
-            despesas_folha_salarios=despesas_folha_salarios
+            despesas_folha_salarios=despesas_folha_salarios,
+            percentual_compras_simples=percentual_compras_simples,
+            percentual_compras_mei_sem_credito=percentual_compras_mei_sem_credito
         )
 
         ponto_equilibrio = CreditAnalyzer.calcular_ponto_equilibrio(
             faturamento_anual=faturamento_total,
             imposto_atual_anual=total_atual,
             aliquota_efetiva_futura=aliquota_efetiva_futura,
-            creditos_atuais_apurados=creditos_apropriados
+            creditos_atuais_apurados=creditos_apropriados,
+            aliquota_media_credito_compras=auditoria_fornecedores.get("aliquota_media_credito_ponderada", aliquota_padrao_reforma)
         )
 
         # 6. DECISÃO SIMPLES NACIONAL (SE APLICÁVEL)
@@ -168,6 +174,7 @@ class ReformaTributariaEngine:
                 "ponto_equilibrio": ponto_equilibrio
             },
             "decisao_simples": decisao_simples,
+            "origem_b2b": origem_b2b,
             "cronograma_transicao": cronograma_transicao,
             "memoria_calculo": memoria_calculo
         }

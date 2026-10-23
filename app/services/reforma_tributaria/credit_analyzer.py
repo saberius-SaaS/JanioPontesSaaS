@@ -15,49 +15,85 @@ class CreditAnalyzer:
     def analisar_termometro_folha_vs_insumos(
         cls,
         despesas_insumos_com_credito: float,
-        despesas_folha_salarios: float
+        despesas_folha_salarios: float,
+        percentual_compras_simples: float = 0.0,
+        percentual_compras_mei_sem_credito: float = 0.0
     ) -> Dict[str, Any]:
         """
-        Analisa a vulnerabilidade da empresa em relação à vedação de créditos sobre folha de salários.
+        Analisa a vulnerabilidade da empresa em relação a custos que NÃO geram crédito pleno de IBS/CBS:
+        - Folha de salários CLT e pró-labore (crédito vedado pela EC 132/2023).
+        - Terceirizações/serviços de MEI ou PF (sem crédito).
+        - Fornecedores/prestadores optantes pelo Simples Nacional (crédito restrito de ~3% a 5%).
         """
         custo_total_operacional = despesas_insumos_com_credito + despesas_folha_salarios
 
         if custo_total_operacional <= 0:
             return {
                 "proporcao_insumos_pct": 0.0,
+                "proporcao_credito_pleno_pct": 0.0,
                 "proporcao_folha_pct": 0.0,
+                "proporcao_sem_credito_pct": 0.0,
+                "insumos_normal_valor": 0.0,
+                "insumos_simples_valor": 0.0,
+                "insumos_mei_valor": 0.0,
+                "folha_valor": 0.0,
+                "custo_total_operacional": 0.0,
                 "classificacao_risco": "NEUTRO",
-                "diagnostico": "Sem despesas informadas para análise de folha.",
+                "diagnostico": "Sem despesas informadas para análise de créditos operacionais.",
                 "cor_alerta": "slate"
             }
 
-        pct_insumos = round((despesas_insumos_com_credito / custo_total_operacional) * 100.0, 2)
-        pct_folha = round((despesas_folha_salarios / custo_total_operacional) * 100.0, 2)
+        # Ponderação do mix de compras/insumos
+        pct_simples = min(100.0, max(0.0, float(percentual_compras_simples or 0.0)))
+        pct_mei = min(100.0 - pct_simples, max(0.0, float(percentual_compras_mei_sem_credito or 0.0)))
+        pct_normal = max(0.0, 100.0 - pct_simples - pct_mei)
 
-        if pct_folha >= 65.0:
+        insumos_normal_valor = despesas_insumos_com_credito * (pct_normal / 100.0)
+        insumos_simples_valor = despesas_insumos_com_credito * (pct_simples / 100.0)
+        insumos_mei_valor = despesas_insumos_com_credito * (pct_mei / 100.0)
+
+        # Custos que NÃO geram crédito pleno (Folha CLT + MEI/PF + Simples Nacional)
+        custos_sem_credito_pleno = despesas_folha_salarios + insumos_mei_valor + insumos_simples_valor
+
+        pct_sem_credito = round((custos_sem_credito_pleno / custo_total_operacional) * 100.0, 2)
+        pct_credito_pleno = round((insumos_normal_valor / custo_total_operacional) * 100.0, 2)
+        pct_folha = round((despesas_folha_salarios / custo_total_operacional) * 100.0, 2)
+        pct_mei_custo = round((insumos_mei_valor / custo_total_operacional) * 100.0, 2)
+        pct_simples_custo = round((insumos_simples_valor / custo_total_operacional) * 100.0, 2)
+
+        if pct_sem_credito >= 60.0:
             risco = "ALTO_RISCO"
             diagnostico = (
-                f"Forte pressão sobre a margem: {pct_folha}% dos custos operacionais concentram-se em folha de pagamento, "
-                "a qual NÃO gerará créditos de IBS/CBS na Reforma Tributária."
+                f"Forte pressão sobre a margem: {pct_sem_credito}% dos custos operacionais não geram crédito pleno de IBS/CBS "
+                f"(folha CLT: {pct_folha}%, serviços MEI/sem crédito: {pct_mei_custo}%, Simples com crédito restrito: {pct_simples_custo}%). "
+                "Risco elevado de compressão de margem no novo modelo tributário."
             )
             cor = "rose"
-        elif pct_folha >= 40.0:
+        elif pct_sem_credito >= 40.0:
             risco = "MEDIO_RISCO"
             diagnostico = (
-                f"Atenção moderada: {pct_folha}% dos custos estão em pessoal. "
-                "Será essencial maximizar os créditos sobre aluguéis PJ, energia e insumos operacionais."
+                f"Atenção moderada: {pct_sem_credito}% dos custos não possuem crédito pleno de IBS/CBS "
+                f"(folha de pessoal e prestadores MEI/Simples Nacional). Apenas {pct_credito_pleno}% das despesas geram crédito amplo do Regime Normal."
             )
             cor = "amber"
         else:
             risco = "BAIXO_RISCO"
             diagnostico = (
-                f"Excelente perfil de crédito: {pct_insumos}% dos custos são geradores de créditos plenos de IBS/CBS."
+                f"Bom perfil de crédito: {pct_credito_pleno}% dos custos operacionais são geradores de créditos plenos de IBS/CBS "
+                "(aquisições de fornecedores do Regime Normal)."
             )
             cor = "emerald"
 
         return {
-            "proporcao_insumos_pct": pct_insumos,
+            "proporcao_insumos_pct": pct_credito_pleno,
+            "proporcao_credito_pleno_pct": pct_credito_pleno,
             "proporcao_folha_pct": pct_folha,
+            "proporcao_sem_credito_pct": pct_sem_credito,
+            "insumos_normal_valor": round(insumos_normal_valor, 2),
+            "insumos_simples_valor": round(insumos_simples_valor, 2),
+            "insumos_mei_valor": round(insumos_mei_valor, 2),
+            "folha_valor": round(despesas_folha_salarios, 2),
+            "custo_total_operacional": round(custo_total_operacional, 2),
             "classificacao_risco": risco,
             "diagnostico": diagnostico,
             "cor_alerta": cor
@@ -68,41 +104,62 @@ class CreditAnalyzer:
         cls,
         total_compras: float,
         percentual_compras_simples: float,
+        percentual_compras_mei_sem_credito: float = 0.0,
         aliquota_padrao: float = 26.50,
         aliquota_media_credito_simples: float = 5.00
     ) -> Dict[str, Any]:
         """
-        Calcula o crédito aproveitado vs o crédito que seria aproveitado se 100% das compras fossem do Regime Normal.
+        Calcula o crédito aproveitado considerando fornecedores do Regime Normal, Simples Nacional e MEI/Sem Crédito.
         """
         if total_compras <= 0:
             return {
+                "total_compras": 0.0,
+                "percentual_compras_simples": 0.0,
+                "percentual_compras_mei": 0.0,
+                "percentual_compras_normal": 0.0,
                 "credito_potencial_total": 0.0,
                 "credito_real_apurado": 0.0,
+                "aliquota_media_credito_ponderada": aliquota_padrao,
                 "perda_anual_creditos": 0.0,
                 "diagnostico": "Sem compras cadastradas para auditoria de fornecedores."
             }
 
-        compras_simples = total_compras * (percentual_compras_simples / 100.0)
-        compras_normal = total_compras - compras_simples
+        pct_simples = min(100.0, max(0.0, float(percentual_compras_simples or 0.0)))
+        pct_mei = min(100.0 - pct_simples, max(0.0, float(percentual_compras_mei_sem_credito or 0.0)))
+        pct_normal = max(0.0, 100.0 - pct_simples - pct_mei)
+
+        compras_simples = total_compras * (pct_simples / 100.0)
+        compras_mei = total_compras * (pct_mei / 100.0)
+        compras_normal = total_compras * (pct_normal / 100.0)
 
         # Crédito gerado na hipótese ideal (tudo regime normal)
         credito_ideal = total_compras * (aliquota_padrao / 100.0)
 
-        # Crédito real: normal gera alíquota cheia; simples gera crédito restrito ao DAS (ex: 5%)
+        # Crédito real: normal gera alíquota cheia; simples gera crédito restrito ao DAS; MEI gera zero
         credito_normal = compras_normal * (aliquota_padrao / 100.0)
         credito_simples = compras_simples * (aliquota_media_credito_simples / 100.0)
-        credito_real = credito_normal + credito_simples
+        credito_mei = 0.0
+        credito_real = credito_normal + credito_simples + credito_mei
 
         perda_anual = max(0.0, credito_ideal - credito_real)
+        aliq_media_ponderada = round((credito_real / total_compras * 100.0), 2) if total_compras > 0 else aliquota_padrao
 
         diagnostico = (
-            f"Ao adquirir {percentual_compras_simples}% de fornecedores optantes pelo Simples Nacional sem regime híbrido, "
-            f"a empresa deixa de tomar R$ {perda_anual:,.2f}/ano em créditos plenos de IBS/CBS."
+            f"Mix de aquisições: {pct_normal:.1f}% Regime Normal (crédito pleno), "
+            f"{pct_simples:.1f}% Simples Nacional (crédito restrito de {aliquota_media_credito_simples}%) e "
+            f"{pct_mei:.1f}% MEI/sem crédito (0%). "
+            f"Perda anual estimada em relação ao crédito pleno integral: R$ {perda_anual:,.2f}/ano."
         )
 
         return {
             "total_compras": round(total_compras, 2),
-            "percentual_compras_simples": percentual_compras_simples,
+            "percentual_compras_simples": pct_simples,
+            "percentual_compras_mei": pct_mei,
+            "percentual_compras_normal": pct_normal,
+            "compras_simples": round(compras_simples, 2),
+            "compras_mei": round(compras_mei, 2),
+            "compras_normal": round(compras_normal, 2),
+            "aliquota_media_credito_ponderada": aliq_media_ponderada,
             "credito_potencial_total": round(credito_ideal, 2),
             "credito_real_apurado": round(credito_real, 2),
             "perda_anual_creditos": round(perda_anual, 2),
@@ -115,7 +172,8 @@ class CreditAnalyzer:
         faturamento_anual: float,
         imposto_atual_anual: float,
         aliquota_efetiva_futura: float,
-        creditos_atuais_apurados: float
+        creditos_atuais_apurados: float,
+        aliquota_media_credito_compras: float = 26.50
     ) -> Dict[str, Any]:
         """
         Calcula o volume de créditos e o reajuste nos preços de venda necessários para manter a margem líquida.
@@ -125,10 +183,14 @@ class CreditAnalyzer:
         delta_imposto = imposto_liquido_futuro - imposto_atual_anual
 
         # 1. Volume de créditos necessário para empatar com o imposto atual
-        # Imposto Bruto Futuro - Créditos Necessários = Imposto Atual
         creditos_necessarios_break_even = max(0.0, imposto_bruto_futuro - imposto_atual_anual)
 
-        # 2. Reajuste de preços necessário para absorver o aumento de imposto
+        # 2. Volume de compras anuais necessárias para neutralizar o impacto
+        aliq_cred = aliquota_media_credito_compras if aliquota_media_credito_compras > 0 else 26.50
+        compras_necessarias_break_even = (creditos_necessarios_break_even / (aliq_cred / 100.0)) if aliq_cred > 0 else 0.0
+        pct_compras_sobre_receita = (compras_necessarias_break_even / faturamento_anual * 100.0) if faturamento_anual > 0 else 0.0
+
+        # 3. Reajuste de preços necessário para absorver o aumento de imposto
         if delta_imposto > 0 and faturamento_anual > 0:
             reajuste_preco_pct = round((delta_imposto / faturamento_anual) * 100.0, 2)
         else:
@@ -139,5 +201,8 @@ class CreditAnalyzer:
             "imposto_liquido_futuro": round(imposto_liquido_futuro, 2),
             "delta_imposto": round(delta_imposto, 2),
             "creditos_necessarios_break_even": round(creditos_necessarios_break_even, 2),
+            "compras_necessarias_break_even": round(compras_necessarias_break_even, 2),
+            "percentual_compras_sobre_receita": round(pct_compras_sobre_receita, 2),
+            "aliquota_media_credito_compras": round(aliq_cred, 2),
             "reajuste_preco_necessario_pct": reajuste_preco_pct
         }

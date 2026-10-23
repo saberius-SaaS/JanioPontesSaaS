@@ -349,8 +349,10 @@ def _run_schema_migrations(logger):
                     END
                     $$;
                     """))
+                # Coluna de terceiros MEI/sem crédito
+                conn.execute(text("ALTER TABLE clientes_dossies_reforma ADD COLUMN IF NOT EXISTS percentual_compras_mei_sem_credito NUMERIC(5, 2) DEFAULT 0.00;"))
                 conn.commit()
-            logger.info("[SCHEMA] Tabelas da Reforma Tributária e RLS verificados/criados com sucesso.")
+            logger.info("[SCHEMA] Tabelas da Reforma Tributária, colunas e RLS verificados/criados com sucesso.")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas da Reforma Tributária: {e}")
                 
