@@ -749,23 +749,43 @@
         </div>
       </div>
 
-      <!-- Card Carga Reforma (2033) -->
-      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md">
-        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Nova Carga Tributária (2033)</span>
+      <!-- Card Carga Reforma (2033 ou Ano Selecionado) -->
+      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md transition-all" id="card-box-reforma">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block" id="res-titulo-reforma">Nova Carga Tributária</span>
+          <span id="tag-ano-card-reforma" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono font-bold">2033 (Pleno)</span>
+        </div>
         <div class="text-xl font-black text-indigo-300" id="res-valor-reforma">
           R$ 0,00
         </div>
-        <div class="mt-2 text-xs text-slate-300">
+        <div class="mt-2 text-xs text-slate-300" id="res-linha-aliq-reforma">
           Alíquota Efetiva Líquida: <span id="res-aliq-reforma" class="font-bold text-indigo-400">0,00%</span>
         </div>
-        <div class="mt-1 text-[11px] text-slate-400">
+        <div class="mt-1 text-[11px] text-slate-400" id="res-desc-reforma">
           IBS + CBS após créditos amplos
+        </div>
+
+        <!-- Alerta de Saldo Credor / Cash Refund (Art. 156-A CF) -->
+        <div id="box-saldo-credor-alerta" class="hidden mt-2.5 p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-600/60 shadow-inner">
+          <div class="flex items-center gap-1.5 text-emerald-300 text-xs font-bold">
+            <i class="fa-solid fa-hand-holding-dollar text-emerald-400"></i>
+            <span>Superávit de Créditos (Cash Refund)</span>
+          </div>
+          <div class="text-lg font-black text-emerald-400 mt-0.5" id="res-valor-saldo-credor">
+            R$ 0,00
+          </div>
+          <p class="text-[10px] text-emerald-300/90 mt-1 leading-tight">
+            Créditos superam os débitos futuros. Direito a ressarcimento em dinheiro em até 60 dias (PLP 68/2024).
+          </p>
         </div>
       </div>
 
       <!-- Card Variação de Custo / Impacto -->
-      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md" id="card-box-impacto">
-        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Impacto Financeiro Anual</span>
+      <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md transition-all" id="card-box-impacto">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block" id="res-titulo-impacto">Impacto Financeiro Anual</span>
+          <span id="tag-ano-card-impacto" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono font-bold">vs. Atual</span>
+        </div>
         <div class="text-xl font-black" id="res-valor-variacao">
           R$ 0,00
         </div>
@@ -775,6 +795,34 @@
         <div class="mt-1 text-[11px] text-slate-400" id="res-percentual-variacao">
           Variação: 0%
         </div>
+      </div>
+    </div>
+
+    <!-- PAINEL DA PROGRESSIVIDADE DO IMPACTO (2026 - 2033) -->
+    <div class="card-premium p-4 sm:p-5 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-800 gap-2">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-chart-line text-indigo-400"></i>
+          <div>
+            <h4 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">Progressividade do Impacto Tributário (2026 a 2033)</h4>
+            <p class="text-[11px] text-slate-400">Evolução progressiva ano a ano do desembolso e da variação vs. regime atual durante a transição constitucional</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <button type="button" 
+                  onclick="selecionarAnoTransicao(2033)"
+                  class="px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors border border-slate-700">
+            <i class="fa-solid fa-rotate-left mr-1 text-slate-400"></i> Regime Pleno (2033)
+          </button>
+          <span id="badge-ano-ativo" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-950 text-indigo-300 border border-indigo-700">
+            2033 (Pleno)
+          </span>
+        </div>
+      </div>
+
+      <!-- Grade dos 8 anos da transição -->
+      <div id="grid-progressividade-anos" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+        <!-- Preenchido dinamicamente via JS com cards de 2026 a 2033 -->
       </div>
     </div>
 
@@ -872,6 +920,10 @@
               <span class="text-slate-400">Débito Bruto de IBS/CBS:</span>
               <span class="text-rose-400 font-bold" id="lucro-debito-bruto">R$ 0,00</span>
             </div>
+            <div class="flex justify-between pt-2 border-t border-slate-700">
+              <span class="text-white font-semibold" id="lucro-rotulo-resultado">Imposto Líquido Anual:</span>
+              <span class="text-indigo-300 font-bold" id="lucro-valor-resultado">R$ 0,00</span>
+            </div>
           </div>
         </div>
       </div>
@@ -895,10 +947,12 @@
             <tr class="border-b border-slate-700/80 bg-slate-800/50 text-slate-300 font-semibold">
               <th class="py-2.5 px-3">Ano</th>
               <th class="py-2.5 px-3">Marco Legal</th>
-              <th class="py-2.5 px-3">CBS (%)</th>
-              <th class="py-2.5 px-3">IBS (%)</th>
-              <th class="py-2.5 px-3">Extinção Antiga</th>
-              <th class="py-2.5 px-3 text-right">Tributo Estimado (R$)</th>
+              <th class="py-2.5 px-3 font-mono">CBS (%)</th>
+              <th class="py-2.5 px-3 font-mono">IBS (%)</th>
+              <th class="py-2.5 px-3 font-mono">Extinção Antiga</th>
+              <th class="py-2.5 px-3 text-right">Desembolso Estimado</th>
+              <th class="py-2.5 px-3 text-right">Variação vs Atual (R$)</th>
+              <th class="py-2.5 px-3 text-right">Impacto (%)</th>
             </tr>
           </thead>
           <tbody id="tabela-transicao-corpo" class="divide-y divide-slate-800 text-slate-300">
@@ -1484,6 +1538,107 @@ async function executarSimulacao() {
   }
 }
 
+// Variável de controle do ano atualmente em foco na análise de progressividade
+let anoTransicaoAtivo = 2033;
+
+// Função para selecionar e inspecionar um ano específico da progressividade
+function selecionarAnoTransicao(ano) {
+  if (!ultimoResultadoSimulacao) return;
+  anoTransicaoAtivo = ano;
+  const data = ultimoResultadoSimulacao;
+  const cronograma = data.cronograma_transicao || [];
+  const itemAno = cronograma.find(c => c.ano === ano);
+
+  // 1. Atualizar Badge de Ano Ativo
+  const badgeAno = document.getElementById('badge-ano-ativo');
+  if (badgeAno) {
+    badgeAno.textContent = ano === 2033 ? '2033 (Pleno)' : `Ano ${ano}`;
+    badgeAno.className = ano === 2033 
+      ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-950 text-indigo-300 border border-indigo-700'
+      : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-950 text-amber-300 border border-amber-700';
+  }
+
+  // 2. Atualizar Card 3 (Nova Carga / Desembolso do Ano)
+  const tagReforma = document.getElementById('tag-ano-card-reforma');
+  const tituloReforma = document.getElementById('res-titulo-reforma');
+  const valorReforma = document.getElementById('res-valor-reforma');
+  const aliqReforma = document.getElementById('res-aliq-reforma');
+  const descReforma = document.getElementById('res-desc-reforma');
+
+  if (ano === 2033 || !itemAno) {
+    if (tagReforma) tagReforma.textContent = '2033 (Pleno)';
+    if (tituloReforma) tituloReforma.textContent = 'Nova Carga Tributária (2033)';
+    if (valorReforma) valorReforma.textContent = formatarBRL(data.carga_nova_anual);
+    if (aliqReforma) aliqReforma.textContent = formatarPercentual(data.aliquota_efetiva_reforma);
+    if (descReforma) descReforma.textContent = 'IBS + CBS após créditos amplos (Regime Definitivo)';
+  } else {
+    const valAno = itemAno.valor_estimado_tributo ?? itemAno.total_recolher ?? 0;
+    const fatTotal = data.resumo?.faturamento_anual || data.dados_entrada?.faturamento_servicos || 1;
+    const aliqAno = (valAno / fatTotal) * 100;
+
+    if (tagReforma) tagReforma.textContent = `Ano ${ano}`;
+    if (tituloReforma) tituloReforma.textContent = `Desembolso Projetado (${ano})`;
+    if (valorReforma) valorReforma.textContent = formatarBRL(valAno);
+    if (aliqReforma) aliqReforma.textContent = formatarPercentual(aliqAno);
+    if (descReforma) descReforma.textContent = `${itemAno.fase || itemAno.descricao || 'Fase de Transição'} (CBS ${formatarPercentual(itemAno.aliquota_cbs_percentual)} | IBS ${formatarPercentual(itemAno.aliquota_ibs_percentual)})`;
+  }
+
+  // 3. Atualizar Card 4 (Impacto Financeiro no Ano Selecionado)
+  const tagImpacto = document.getElementById('tag-ano-card-impacto');
+  const tituloImpacto = document.getElementById('res-titulo-impacto');
+  const cardImpacto = document.getElementById('card-box-impacto');
+  const resVariacao = document.getElementById('res-valor-variacao');
+  const resStatus = document.getElementById('res-status-impacto');
+  const resPercVariacao = document.getElementById('res-percentual-variacao');
+
+  let variacaoValor = data.variacao_nominal_anual;
+  let variacaoPerc = data.variacao_percentual;
+
+  if (ano !== 2033 && itemAno) {
+    const valAno = itemAno.valor_estimado_tributo ?? itemAno.total_recolher ?? 0;
+    variacaoValor = itemAno.delta_nominal ?? (valAno - (data.carga_atual_anual || 0));
+    variacaoPerc = itemAno.variacao_percentual ?? ((variacaoValor / (data.carga_atual_anual || 1)) * 100);
+    if (tagImpacto) tagImpacto.textContent = `vs. Atual (${ano})`;
+    if (tituloImpacto) tituloImpacto.textContent = `Impacto no Fluxo de Caixa (${ano})`;
+  } else {
+    if (tagImpacto) tagImpacto.textContent = 'vs. Atual (2033)';
+    if (tituloImpacto) tituloImpacto.textContent = 'Impacto Financeiro Anual (2033)';
+  }
+
+  if (variacaoValor > 0) {
+    resVariacao.textContent = `+ ${formatarBRL(variacaoValor)}`;
+    resVariacao.className = 'text-xl font-black text-rose-400';
+    resStatus.textContent = `Aumento de Carga em ${ano}`;
+    resStatus.className = 'mt-2 text-xs font-semibold text-rose-300';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-rose-500/40 rounded-2xl shadow-md transition-all';
+  } else if (variacaoValor < 0) {
+    resVariacao.textContent = `- ${formatarBRL(Math.abs(variacaoValor))}`;
+    resVariacao.className = 'text-xl font-black text-emerald-400';
+    resStatus.textContent = `Economia Tributária em ${ano}`;
+    resStatus.className = 'mt-2 text-xs font-semibold text-emerald-300';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-emerald-500/40 rounded-2xl shadow-md transition-all';
+  } else {
+    resVariacao.textContent = formatarBRL(0);
+    resVariacao.className = 'text-xl font-black text-slate-300';
+    resStatus.textContent = `Carga Neutra em ${ano}`;
+    resStatus.className = 'mt-2 text-xs font-semibold text-slate-300';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md transition-all';
+  }
+  if (resPercVariacao) {
+    resPercVariacao.textContent = `Variação: ${formatarPercentual(variacaoPerc)}`;
+  }
+
+  // 4. Atualizar destaque visual nos mini-cards da grade
+  document.querySelectorAll('.card-ano-progressao').forEach(c => {
+    const anoCard = parseInt(c.dataset.ano);
+    if (anoCard === ano) {
+      c.className = 'card-ano-progressao p-2.5 rounded-xl border text-center transition-all cursor-pointer ring-2 ring-indigo-400 bg-indigo-950/70 border-indigo-500 shadow-lg';
+    } else {
+      c.className = 'card-ano-progressao p-2.5 rounded-xl border border-slate-800 bg-slate-900/80 hover:bg-slate-800/60 hover:border-slate-700 text-center transition-all cursor-pointer';
+    }
+  });
+}
+
 // Renderizar painel de resultados na tela
 function renderizarResultados(data) {
   document.getElementById('secao-resultados').classList.remove('hidden');
@@ -1493,6 +1648,22 @@ function renderizarResultados(data) {
   document.getElementById('res-aliq-atual').textContent = formatarPercentual(data.aliquota_efetiva_atual);
   document.getElementById('res-valor-reforma').textContent = formatarBRL(data.carga_nova_anual);
   document.getElementById('res-aliq-reforma').textContent = formatarPercentual(data.aliquota_efetiva_reforma);
+
+  // Alerta de Saldo Credor Acumulado (Cash Refund)
+  const boxSaldoCredor = document.getElementById('box-saldo-credor-alerta');
+  const resValorSaldoCredor = document.getElementById('res-valor-saldo-credor');
+  const temSaldoCredor = data.tem_saldo_credor || (data.saldo_credor_acumulado && data.saldo_credor_acumulado > 0);
+
+  if (boxSaldoCredor) {
+    if (temSaldoCredor) {
+      boxSaldoCredor.classList.remove('hidden');
+      if (resValorSaldoCredor) {
+        resValorSaldoCredor.textContent = formatarBRL(data.saldo_credor_acumulado);
+      }
+    } else {
+      boxSaldoCredor.classList.add('hidden');
+    }
+  }
 
   const variacaoValor = data.variacao_nominal_anual;
   const variacaoPerc = data.variacao_percentual;
@@ -1505,19 +1676,19 @@ function renderizarResultados(data) {
     resVariacao.className = 'text-xl font-black text-rose-400';
     resStatus.textContent = 'Aumento de Carga Tributária';
     resStatus.className = 'mt-2 text-xs font-semibold text-rose-300';
-    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-rose-500/40 rounded-2xl shadow-md';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-rose-500/40 rounded-2xl shadow-md transition-all';
   } else if (variacaoValor < 0) {
     resVariacao.textContent = `- ${formatarBRL(Math.abs(variacaoValor))}`;
     resVariacao.className = 'text-xl font-black text-emerald-400';
     resStatus.textContent = 'Economia Tributária Anual';
     resStatus.className = 'mt-2 text-xs font-semibold text-emerald-300';
-    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-emerald-500/40 rounded-2xl shadow-md';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-emerald-500/40 rounded-2xl shadow-md transition-all';
   } else {
     resVariacao.textContent = formatarBRL(0);
     resVariacao.className = 'text-xl font-black text-slate-300';
     resStatus.textContent = 'Carga Neutra';
     resStatus.className = 'mt-2 text-xs font-semibold text-slate-300';
-    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md';
+    cardImpacto.className = 'card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md transition-all';
   }
   document.getElementById('res-percentual-variacao').textContent = `Variação: ${formatarPercentual(variacaoPerc)}`;
 
@@ -1527,7 +1698,57 @@ function renderizarResultados(data) {
   document.getElementById('res-desc-setor').textContent = setor.descricao || 'Regra padrão sem redução';
   document.getElementById('res-red-setor').textContent = `Redução: ${setor.percentual_reducao}% (${setor.fundamento_legal || 'Art. 156-A'})`;
 
-  // 3. Termômetro de Sensibilidade
+  // 3. Grade da Progressividade do Impacto (2026 - 2033)
+  const gridProgressao = document.getElementById('grid-progressividade-anos');
+  if (gridProgressao) {
+    gridProgressao.innerHTML = '';
+    const cronograma = data.cronograma_transicao || [];
+    cronograma.forEach(item => {
+      const valorEstimado = item.valor_estimado_tributo ?? item.total_recolher ?? 0;
+      const delta = item.delta_nominal ?? (valorEstimado - (data.carga_atual_anual || 0));
+      const varPerc = item.variacao_percentual ?? ((delta / (data.carga_atual_anual || 1)) * 100);
+      const isAtivo = item.ano === anoTransicaoAtivo;
+
+      const card = document.createElement('div');
+      card.dataset.ano = item.ano;
+      card.className = `card-ano-progressao p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+        isAtivo 
+          ? 'ring-2 ring-indigo-400 bg-indigo-950/70 border-indigo-500 shadow-lg' 
+          : 'border-slate-800 bg-slate-900/80 hover:bg-slate-800/60 hover:border-slate-700'
+      }`;
+      card.onclick = () => selecionarAnoTransicao(item.ano);
+
+      // Rótulo curto da fase
+      let faseCurta = 'Fase ' + item.ano;
+      if (item.ano === 2026) faseCurta = 'Teste (0,9/0,1%)';
+      else if (item.ano === 2027) faseCurta = 'Início CBS (100%)';
+      else if (item.ano === 2028) faseCurta = 'CBS Plena';
+      else if (item.ano === 2029) faseCurta = 'IBS 10% / -10% Ant';
+      else if (item.ano === 2030) faseCurta = 'IBS 20% / -20% Ant';
+      else if (item.ano === 2031) faseCurta = 'IBS 30% / -30% Ant';
+      else if (item.ano === 2032) faseCurta = 'IBS 40% / -40% Ant';
+      else if (item.ano === 2033) faseCurta = 'Regime Pleno';
+
+      const badgeDelta = delta < 0 
+        ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800 truncate max-w-full">- ${formatarBRL(Math.abs(delta))}</span>`
+        : (delta > 0 
+            ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-800 truncate max-w-full">+ ${formatarBRL(delta)}</span>`
+            : `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">Neutro</span>`);
+
+      card.innerHTML = `
+        <div class="text-xs font-mono font-bold text-white flex items-center justify-center gap-1">
+          <span>${item.ano}</span>
+          ${item.ano === 2033 ? '<i class="fa-solid fa-flag-checkered text-[10px] text-indigo-400"></i>' : ''}
+        </div>
+        <div class="text-[9px] text-slate-400 truncate mt-0.5" title="${item.descricao || ''}">${faseCurta}</div>
+        <div class="text-xs font-extrabold text-white mt-1.5 truncate">${formatarBRL(valorEstimado)}</div>
+        <div class="truncate">${badgeDelta}</div>
+      `;
+      gridProgressao.appendChild(card);
+    });
+  }
+
+  // 4. Termômetro de Sensibilidade
   const term = data.analise_creditos.termometro_folha_insumos;
   document.getElementById('termometro-badge-nivel').textContent = term.nivel_sensibilidade;
   document.getElementById('termometro-badge-nivel').className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${
@@ -1543,7 +1764,7 @@ function renderizarResultados(data) {
   const be = data.analise_creditos.ponto_equilibrio;
   document.getElementById('break-even-texto').innerHTML = `Para manter a carga tributária atual sem aumento, a empresa precisa registrar um volume anual de insumos com crédito de no mínimo <strong>${formatarBRL(be.compras_necessarias_break_even)}</strong> (${formatarPercentual(be.percentual_compras_sobre_receita)} da receita).`;
 
-  // 4. Estratégia Simples ou Lucro
+  // 5. Estratégia Simples ou Lucro Real/Presumido
   if (data.decisao_simples) {
     document.getElementById('conteudo-estrategia-simples').classList.remove('hidden');
     document.getElementById('conteudo-estrategia-lucro').classList.add('hidden');
@@ -1575,14 +1796,29 @@ function renderizarResultados(data) {
   } else {
     document.getElementById('conteudo-estrategia-simples').classList.add('hidden');
     document.getElementById('conteudo-estrategia-lucro').classList.remove('hidden');
-    document.getElementById('titulo-bloco-estrategia').textContent = 'Estratégia de Não-Cumulatividade Plena';
+    document.getElementById('titulo-bloco-estrategia').textContent = 'Estratégia de Não-Cumulatividade Plena (Lucro Real / Presumido)';
     document.getElementById('estrategia-lucro-texto').textContent = 'Aproveitamento integral de créditos de bens e serviços adquiridos. O fornecimento por empresas do Simples gera créditos correspondentes ao imposto recolhido no regime unificado.';
     document.getElementById('lucro-total-creditos').textContent = formatarBRL(data.credito_total_anual);
     document.getElementById('lucro-debito-bruto').textContent = formatarBRL(data.debito_bruto_anual);
+    
+    // Imposto líquido ou saldo credor do lucro real
+    const rotuloLucro = document.getElementById('lucro-rotulo-resultado');
+    const valorLucro = document.getElementById('lucro-valor-resultado');
+    if (rotuloLucro && valorLucro) {
+      if (temSaldoCredor) {
+        rotuloLucro.textContent = 'Saldo Credor a Ressarcir:';
+        valorLucro.textContent = formatarBRL(data.saldo_credor_acumulado);
+        valorLucro.className = 'text-emerald-400 font-bold';
+      } else {
+        rotuloLucro.textContent = 'Imposto Líquido Anual:';
+        valorLucro.textContent = formatarBRL(data.carga_nova_anual);
+        valorLucro.className = 'text-indigo-300 font-bold';
+      }
+    }
     document.getElementById('badge-estrategia-recomendada').textContent = 'Crédito Amplo Ativo';
   }
 
-  // 5. Tabela da Curva de Transição 2026-2033
+  // 6. Tabela da Curva de Transição 2026-2033 com Variações
   const tbodyTransicao = document.getElementById('tabela-transicao-corpo');
   tbodyTransicao.innerHTML = '';
   (data.cronograma_transicao || []).forEach(item => {
@@ -1593,6 +1829,8 @@ function renderizarResultados(data) {
     let ibs = item.aliquota_ibs_percentual ?? item.aliquota_ibs;
     let extincao = item.percentual_extincao_tributos_antigos ?? item.percentual_extincao;
     const valorEstimado = item.valor_estimado_tributo ?? item.total_recolher ?? 0;
+    const delta = item.delta_nominal ?? (valorEstimado - (data.carga_atual_anual || 0));
+    const variacao = item.variacao_percentual ?? ((delta / (data.carga_atual_anual || 1)) * 100);
 
     // Fallback defensivo para snapshots históricos gravados anteriormente sem as taxas segregadas
     if (cbs === undefined || ibs === undefined || extincao === undefined) {
@@ -1606,6 +1844,10 @@ function renderizarResultados(data) {
       else { cbs = cbs ?? 0; ibs = ibs ?? 0; extincao = extincao ?? 0; }
     }
 
+    const deltaClass = delta < 0 ? 'text-emerald-400' : (delta > 0 ? 'text-rose-400' : 'text-slate-400');
+    const deltaSinal = delta < 0 ? '- ' : (delta > 0 ? '+ ' : '');
+    const varSinal = variacao < 0 ? '-' : (variacao > 0 ? '+' : '');
+
     tr.innerHTML = `
       <td class="py-2.5 px-3 font-bold text-white font-mono">${item.ano}</td>
       <td class="py-2.5 px-3 text-slate-300">${item.descricao || item.fase || ''}</td>
@@ -1613,6 +1855,8 @@ function renderizarResultados(data) {
       <td class="py-2.5 px-3 font-mono text-indigo-400">${formatarPercentual(ibs)}</td>
       <td class="py-2.5 px-3 font-mono text-amber-400">${formatarPercentual(extincao)}</td>
       <td class="py-2.5 px-3 font-mono text-right font-semibold text-white">${formatarBRL(valorEstimado)}</td>
+      <td class="py-2.5 px-3 font-mono text-right font-bold ${deltaClass}">${deltaSinal}${formatarBRL(Math.abs(delta))}</td>
+      <td class="py-2.5 px-3 font-mono text-right font-bold ${deltaClass}">${varSinal}${formatarPercentual(Math.abs(variacao))}</td>
     `;
     tbodyTransicao.appendChild(tr);
   });

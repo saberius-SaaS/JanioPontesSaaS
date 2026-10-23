@@ -686,6 +686,8 @@ async def simular_impacto_reforma(
 
         diagnostico["carga_atual_anual"] = resumo.get("tributo_atual_anual", 0.0)
         diagnostico["carga_nova_anual"] = resumo.get("tributo_futuro_anual", 0.0)
+        diagnostico["saldo_credor_acumulado"] = resumo.get("saldo_credor_acumulado", 0.0)
+        diagnostico["tem_saldo_credor"] = resumo.get("tem_saldo_credor", False)
         diagnostico["variacao_nominal_anual"] = resumo.get("variacao_nominal_anual", 0.0)
         diagnostico["variacao_percentual"] = resumo.get("variacao_percentual_imposto", 0.0)
         diagnostico["aliquota_efetiva_atual"] = resumo.get("carga_atual_percentual", 0.0)

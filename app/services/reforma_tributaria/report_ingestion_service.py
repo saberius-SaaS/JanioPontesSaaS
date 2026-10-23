@@ -405,12 +405,52 @@ class ReportIngestionService:
         """Extrai contas de receitas, custos e despesas operacionais do Balancete Analítico."""
         valores: Dict[str, float] = {}
 
-        # 1. Receita Bruta / Serviços (Saldo credor C ou devedor)
-        m_rec = re.search(r"RECEITA\s+BRUTA\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
-        if not m_rec:
-            m_rec = re.search(r"([\d.,]+)[CD].*RECEITA\s+BRUTA", texto, re.IGNORECASE)
-        if m_rec:
-            fat = parse_float_br(m_rec.group(1))
+        # 1. Receita Bruta / Serviços (Saldo credor C - ignora deduções/abatimentos/devoluções)
+        candidatos_c: List[float] = []
+        candidatos_gerais: List[float] = []
+
+        palavras_exclusao = ["DEDUC", "DEDUÇ", "ABATIMENT", "DEVOLUC", "DEVOLUÇ", "IMPOSTOS INCIDENTES", "(-)"]
+        palavras_receita = [
+            "RECEITA BRUTA", "RECEITAS BRUTAS", "RECEITAS OPERACIONAIS BRUTAS",
+            "RECEITA OPERACIONAL BRUTA", "RECEITA DE SERVICOS", "RECEITA DE SERVIÇOS",
+            "PRESTACAO DE SERVICOS", "PRESTAÇÃO DE SERVIÇOS", "SERVICOS PRESTADOS",
+            "SERVIÇOS PRESTADOS", "RECEITA OPERACIONAL", "RECEITAS OPERACIONAIS"
+        ]
+
+        for linha in texto.split("\n"):
+            linha_up = linha.upper()
+            # Descarta linhas com deduções ou sinais de subtração
+            if any(exc in linha_up for exc in palavras_exclusao):
+                continue
+
+            if any(rec in linha_up for rec in palavras_receita):
+                # Saldo Credor 'C' (padrão contábil indiscutível para receita)
+                m_c = re.findall(r"([\d.,]+)\s*C", linha_up)
+                for v_str in m_c:
+                    v = parse_float_br(v_str)
+                    if v > 0:
+                        candidatos_c.append(v)
+
+                # Se não achou 'C', verifica se não é saldo devedor 'D'
+                if not m_c and not re.search(r"[\d.,]+\s*D", linha_up):
+                    m_num = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up)
+                    for v_str in m_num:
+                        v = parse_float_br(v_str)
+                        if v > 0:
+                            candidatos_gerais.append(v)
+
+        fat = 0.0
+        if candidatos_c:
+            fat = max(candidatos_c)
+        elif candidatos_gerais:
+            fat = max(candidatos_gerais)
+        else:
+            # Fallback defensivo: regex amplo com exclusão de DEDUCOES
+            m_rec = re.search(r"(?<!DEDUÇÕES DA )(?<!DEDUCOES DA )RECEITA\s+BRUTA\s*\d*\s*[\d.]*\s*([\d.,]+)C", texto, re.IGNORECASE)
+            if m_rec:
+                fat = parse_float_br(m_rec.group(1))
+
+        if fat > 0:
             valores["faturamento_anual_total"] = fat
             valores["faturamento_servicos"] = fat
 

@@ -82,6 +82,8 @@ class ReformaTributariaEngine:
         creditos_apropriados = auditoria_fornecedores["credito_real_apurado"]
 
         imposto_liquido_futuro = max(0.0, imposto_bruto_futuro - creditos_apropriados)
+        saldo_credor_acumulado = round(max(0.0, creditos_apropriados - imposto_bruto_futuro), 2)
+        tem_saldo_credor = saldo_credor_acumulado > 0.0
 
         # 4. COMPARAÇÃO E IMPACTO ECONÔMICO
         total_atual = apuracao_atual["total_tributos_atuais"]
@@ -153,6 +155,8 @@ class ReformaTributariaEngine:
                 "tributo_atual_anual": round(total_atual, 2),
                 "carga_atual_percentual": round(carga_atual_pct, 2),
                 "tributo_futuro_anual": round(imposto_liquido_futuro, 2),
+                "saldo_credor_acumulado": saldo_credor_acumulado,
+                "tem_saldo_credor": tem_saldo_credor,
                 "carga_futura_percentual": round(carga_futura_pct, 2),
                 "variacao_nominal_anual": round(delta_nominal, 2),
                 "variacao_percentual_imposto": round(variacao_tributo_pct, 2),
@@ -166,7 +170,9 @@ class ReformaTributariaEngine:
                 "aliquota_efetiva": aliquota_efetiva_futura,
                 "imposto_bruto": round(imposto_bruto_futuro, 2),
                 "creditos_insumos": round(creditos_apropriados, 2),
-                "imposto_liquido": round(imposto_liquido_futuro, 2)
+                "imposto_liquido": round(imposto_liquido_futuro, 2),
+                "saldo_credor_acumulado": saldo_credor_acumulado,
+                "tem_saldo_credor": tem_saldo_credor
             },
             "indicadores_credito": {
                 "termometro_folha": termometro_folha,

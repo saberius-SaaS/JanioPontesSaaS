@@ -513,3 +513,75 @@ def test_endpoint_reprocessar_relatorios(client, db, ambiente_relatorios):
         assert data["proposta_conferencia"]["dados_consolidados"]["compras_insumos_com_credito"] == 504634.04
 
 
+def test_extracao_balancete_ignora_deducoes_e_captura_receita_credora():
+    """Garante que contas de deduções com saldo 'D' são ignoradas e a receita credora 'C' é extraída."""
+    texto_balancete_hospital = (
+        "HOSPITAL SAO MARCOS DE UBERABA\n"
+        "BALANCETE DE VERIFICAÇÃO DE 01/08/2025 A 30/09/2026\n"
+        "3 - RECEITAS\n"
+        "3.1 - RECEITAS OPERACIONAIS\n"
+        "3.1.1 - RECEITA BRUTA\n"
+        "3.1.1.01 - RECEITA DE PRESTAÇÃO DE SERVIÇOS HOSPITALARES ...... 41.467.159,79C\n"
+        "3.1.2 - (-) DEDUÇÕES DA RECEITA BRUTA .......................... 2.350.733,55D\n"
+        "3.1.2.01 - (-) PIS SOBRE O FATURAMENTO ........................... 350.000,00D\n"
+        "3.1.2.02 - (-) COFINS SOBRE O FATURAMENTO ...................... 1.200.000,00D\n"
+        "4 - CUSTOS DOS SERVIÇOS PRESTADOS .............................. 19.386.512,09D\n"
+        "5 - DESPESAS COM PESSOAL ....................................... 16.457.287,47D\n"
+    )
+
+    dados = ReportIngestionService._extrair_dados_balancete(texto_balancete_hospital)
+    assert dados["faturamento_anual_total"] == 41467159.79
+    assert dados["faturamento_servicos"] == 41467159.79
+    assert dados["compras_insumos_com_credito"] == 19386512.09
+    assert dados["despesas_folha_salarios"] == 16457287.47
+
+
+def test_simulacao_lucro_real_sensibilidade_creditos_e_saldo_credor():
+    """Valida que no Lucro Real o imposto não zera indevidamente e reage a alterações nos créditos."""
+    from app.services.reforma_tributaria.engine import ReformaTributariaEngine
+
+    # 1. Caso Hospital São Marcos com faturamento real
+    res_30 = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO REAL",
+        faturamento_servicos=41467159.79,
+        compras_insumos_com_credito=19386512.09,
+        despesas_folha_salarios=16457287.47,
+        percentual_compras_simples=30.0,
+        setor_chave="SAUDE",
+        aliquota_iss_atual=5.0,
+        aliquota_padrao_reforma=26.50
+    )
+
+    resumo_30 = res_30["resumo"]
+    # Imposto líquido deve ser em torno de 508 mil (não zerado!)
+    assert resumo_30["tributo_futuro_anual"] > 500000.0
+    assert resumo_30["tem_saldo_credor"] is False
+
+    # 2. Alteração no quadro de créditos: fornecedores 100% Simples (crédito menor -> imposto maior)
+    res_100 = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO REAL",
+        faturamento_servicos=41467159.79,
+        compras_insumos_com_credito=19386512.09,
+        despesas_folha_salarios=16457287.47,
+        percentual_compras_simples=100.0,
+        setor_chave="SAUDE",
+        aliquota_iss_atual=5.0,
+        aliquota_padrao_reforma=26.50
+    )
+    # Com menos créditos do Simples, o imposto a pagar deve aumentar
+    assert res_100["resumo"]["tributo_futuro_anual"] > resumo_30["tributo_futuro_anual"]
+
+    # 3. Caso em que créditos superam débitos: deve gerar saldo_credor_acumulado
+    res_superavit = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO REAL",
+        faturamento_servicos=1000000.0,  # 1M
+        compras_insumos_com_credito=2000000.0,  # 2M (crédito superior ao débito)
+        percentual_compras_simples=0.0,
+        aliquota_padrao_reforma=26.50
+    )
+    assert res_superavit["resumo"]["tributo_futuro_anual"] == 0.0
+    assert res_superavit["resumo"]["tem_saldo_credor"] is True
+    assert res_superavit["resumo"]["saldo_credor_acumulado"] > 0.0
+
+
+
