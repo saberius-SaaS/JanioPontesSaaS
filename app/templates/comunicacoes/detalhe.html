@@ -84,10 +84,45 @@
     <!-- Coluna Esquerda: Fio de Mensagens (Thread) -->
     <div class="lg:col-span-2 space-y-4">
         
-        <!-- Linha do Tempo de Mensagens -->
+        <!-- Formulário de Resposta Rápida (Se aberto) no Topo para acesso imediato -->
+        {% if comunicacao.status.value == 'ABERTO' %}
+        <div class="card-premium p-5 border-indigo-100 bg-white shadow-sm">
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-reply text-indigo-500"></i>
+                <span>Responder no Tópico</span>
+            </h3>
+
+            <form id="formResposta" onsubmit="enviarResposta(event)" class="space-y-3">
+                <textarea name="conteudo" required rows="3" placeholder="Digite sua resposta, esclarecimento ou réplica..." 
+                          class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-indigo-500 text-slate-800 placeholder-slate-400 outline-none"></textarea>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                    <div>
+                        <label class="inline-flex items-center gap-2 text-xs text-slate-500 cursor-pointer bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-medium transition">
+                            <i class="fa-solid fa-paperclip text-slate-500"></i>
+                            <span>Anexar Arquivos</span>
+                            <input type="file" name="arquivos" multiple class="hidden" onchange="mostrarNomesArquivos(this)">
+                        </label>
+                        <span id="nomeArquivosSelecionados" class="text-xs text-slate-500 ml-2"></span>
+                    </div>
+
+                    <button type="submit" id="btnEnviarResposta" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>Enviar Resposta</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% else %}
+        <div class="p-4 bg-slate-100 rounded-xl text-center text-slate-500 text-xs font-medium">
+            <i class="fa-solid fa-lock mr-1"></i> Esta comunicação está concluída. Reabra o tópico caso deseje enviar novas respostas.
+        </div>
+        {% endif %}
+
+        <!-- Linha do Tempo de Mensagens (Mais recentes primeiro) -->
         <div class="space-y-4">
             {% for msg in comunicacao.mensagens %}
-            <div class="card-premium p-5 transition {% if msg.usuario_id == user.id %}border-indigo-200 bg-white{% else %}bg-white{% endif %}">
+            <div class="card-premium p-5 transition {% if loop.first and comunicacao.mensagens|length > 1 %}border-emerald-300 ring-1 ring-emerald-200 bg-white{% elif msg.usuario_id == user.id %}border-indigo-200 bg-white{% else %}bg-white{% endif %}">
                 
                 <!-- Cabeçalho da Mensagem -->
                 <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
@@ -101,6 +136,15 @@
                                 <span class="font-bold text-sm text-slate-800">{{ msg.usuario.nome }}</span>
                                 {% if msg.usuario_id == comunicacao.criado_por_id %}
                                 <span class="bg-indigo-100 text-indigo-700 text-[10px] font-extrabold px-1.5 py-0.2 rounded">Autor</span>
+                                {% endif %}
+                                {% if loop.first and comunicacao.mensagens|length > 1 %}
+                                <span class="bg-emerald-100 text-emerald-700 text-[10px] font-extrabold px-1.5 py-0.2 rounded flex items-center gap-1">
+                                    <i class="fa-solid fa-bolt text-[9px]"></i> Mais recente
+                                </span>
+                                {% elif loop.last and comunicacao.mensagens|length > 1 %}
+                                <span class="bg-slate-100 text-slate-600 text-[10px] font-semibold px-1.5 py-0.2 rounded">
+                                    Mensagem de Abertura
+                                </span>
                                 {% endif %}
                             </div>
                             <div class="text-[11px] text-slate-400">
@@ -140,41 +184,6 @@
             </div>
             {% endfor %}
         </div>
-
-        <!-- Formulário de Resposta Rápida (Se aberto) -->
-        {% if comunicacao.status.value == 'ABERTO' %}
-        <div class="card-premium p-5">
-            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <i class="fa-solid fa-reply text-indigo-500"></i>
-                <span>Responder no Tópico</span>
-            </h3>
-
-            <form id="formResposta" onsubmit="enviarResposta(event)" class="space-y-3">
-                <textarea name="conteudo" required rows="3" placeholder="Digite sua resposta, esclarecimento ou réplica..." 
-                          class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-indigo-500 text-slate-800 placeholder-slate-400 outline-none"></textarea>
-
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                    <div>
-                        <label class="inline-flex items-center gap-2 text-xs text-slate-500 cursor-pointer bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-medium transition">
-                            <i class="fa-solid fa-paperclip text-slate-500"></i>
-                            <span>Anexar Arquivos</span>
-                            <input type="file" name="arquivos" multiple class="hidden" onchange="mostrarNomesArquivos(this)">
-                        </label>
-                        <span id="nomeArquivosSelecionados" class="text-xs text-slate-500 ml-2"></span>
-                    </div>
-
-                    <button type="submit" id="btnEnviarResposta" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-paper-plane"></i>
-                        <span>Enviar Resposta</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-        {% else %}
-        <div class="p-4 bg-slate-100 rounded-xl text-center text-slate-500 text-xs font-medium">
-            <i class="fa-solid fa-lock mr-1"></i> Esta comunicação está concluída. Reabra o tópico caso deseje enviar novas respostas.
-        </div>
-        {% endif %}
     </div>
 
     <!-- Coluna Direita: Quadro de Ciência & Metadados -->

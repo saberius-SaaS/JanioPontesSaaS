@@ -56,7 +56,7 @@ class ComunicacaoInterna(TenantMixin, Base):
     cliente = relationship("Cliente", foreign_keys=[cliente_id])
     criado_por = relationship("Usuario", foreign_keys=[criado_por_id])
     participantes = relationship("ComunicacaoParticipante", back_populates="comunicacao", cascade="all, delete-orphan")
-    mensagens = relationship("ComunicacaoMensagem", back_populates="comunicacao", order_by="ComunicacaoMensagem.criado_em.asc()", cascade="all, delete-orphan")
+    mensagens = relationship("ComunicacaoMensagem", back_populates="comunicacao", order_by="ComunicacaoMensagem.criado_em.desc()", cascade="all, delete-orphan")
 
     @property
     def total_participantes(self) -> int:
