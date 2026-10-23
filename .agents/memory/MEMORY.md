@@ -15,6 +15,11 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-23] Reforma Tributária: Consulta Automática de CNAE via CNPJ e Enquadramento Setorial Inteligente:
+  - Serviço CNPJService (`app/services/cnpj_service.py`): Consulta assíncrona da base pública (BrasilAPI), formatação de CNAE (`0000-0/00`) e mapeamento automático de CNAE principal e secundários.
+  - Enquadramento Setorial Automático: Vínculo com `SectorRulesEngine` para atribuir instantaneamente o setor (Saúde -60%, Educação -60%, Profissões Regulamentadas -30%, Imobiliário redutor 20% ou Geral) com persistência no dossiê contínuo (`ClienteDossieReforma.cnae_principal`).
+  - Interface Interativa: Cabeçalho da Reforma Tributária (`index.html`) com badge visual colorido da redução legal, tooltip de amparo constitucional e dropdown para alternância entre CNAEs secundários se necessário.
+  - Testes: Suite `tests/test_cnpj_service.py` com 100% de isolamento de rede externa e execução estritamente auditada (< 0.40s).
 - [2026-10-23] Central de Atendimento: Ativação Automática da Janela 24h Meta no Outbound via Mensagem Direta:
   - Causa Raiz: Ao iniciar nova conversa ativa via mensagem direta com janela aberta na Meta, o Chatwoot gerava conversa vazia na sub-conta (sem mensagens incoming), avaliando `can_reply: False` e bloqueando o envio de texto livre com erro "Message not sent because the WhatsApp 24-hour customer service window is closed".
   - Correção Definitiva (`outbound_service.py`): Adicionada a injeção do webhook incoming (`inject_incoming_whatsapp_message`) para a caixa do departamento de destino antes da abertura e despacho do texto, ativando `can_reply: True` no Chatwoot e permitindo a entrega imediata pela Meta Cloud API.

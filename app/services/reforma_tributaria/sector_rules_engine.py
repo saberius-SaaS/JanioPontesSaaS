@@ -83,7 +83,11 @@ class SectorRulesEngine:
             else:
                 setor_chave = "GERAL"
 
-        return SETORES_CONFIG.get(setor_chave, SETORES_CONFIG["GERAL"])
+        base_cfg = SETORES_CONFIG.get(setor_chave, SETORES_CONFIG["GERAL"])
+        regras = dict(base_cfg)
+        regras["setor"] = setor_chave
+        regras["percentual_reducao"] = regras.get("reducao_aliquota", 0.0)
+        return regras
 
     @classmethod
     def calcular_aliquota_efetiva(cls, aliquota_padrao: float, setor_chave: str) -> Dict[str, Any]:

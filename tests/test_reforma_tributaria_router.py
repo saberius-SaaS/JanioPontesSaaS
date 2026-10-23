@@ -103,33 +103,42 @@ def test_get_dados_cliente_com_e_sem_dossie(client, db, ambiente_reforma):
     cliente = ambiente_reforma["cliente"]
 
     from app.api.deps import require_login
+    from app.services.cnpj_service import CNPJService
+    from unittest.mock import AsyncMock
     client.app.dependency_overrides[require_login] = lambda: admin
 
-    # 1. Sem dossiê
-    res1 = client.get(f"/reforma-tributaria/cliente/{cliente.id}")
-    assert res1.status_code == 200
-    data1 = res1.json()
-    assert data1["cliente"]["razao_social"] == cliente.cliente
-    assert data1["dossie"] is None
+    # Mock explícito de CNPJService para garantir zero requisições HTTP reais e tempo < 0.5s
+    with patch.object(CNPJService, "consultar_cnpj", new_callable=AsyncMock) as mock_cnpj:
+        mock_cnpj.return_value = None
 
-    # 2. Criar dossiê prévio
-    dossie = ClienteDossieReforma(
-        tenant_id=admin.tenant_id,
-        cliente_id=cliente.id,
-        regime_apurado="LUCRO PRESUMIDO",
-        faturamento_anual_total=2500000.0,
-        faturamento_servicos=2500000.0,
-        compras_insumos_com_credito=400000.0,
-        despesas_folha_salarios=900000.0
-    )
-    db.add(dossie)
-    db.commit()
+        # 1. Sem dossiê
+        res1 = client.get(f"/reforma-tributaria/cliente/{cliente.id}")
+        assert res1.status_code == 200
+        data1 = res1.json()
+        assert data1["cliente"]["razao_social"] == cliente.cliente
+        assert data1["dossie"] is None
 
-    res2 = client.get(f"/reforma-tributaria/cliente/{cliente.id}")
-    assert res2.status_code == 200
-    data2 = res2.json()
-    assert data2["dossie"] is not None
-    assert data2["dossie"]["faturamento_anual_total"] == 2500000.0
+        # 2. Criar dossiê prévio com CNAE já definido
+        dossie = ClienteDossieReforma(
+            tenant_id=admin.tenant_id,
+            cliente_id=cliente.id,
+            cnae_principal="8610-1/01",
+            setor_atuacao="SAUDE",
+            regime_apurado="LUCRO PRESUMIDO",
+            faturamento_anual_total=2500000.0,
+            faturamento_servicos=2500000.0,
+            compras_insumos_com_credito=400000.0,
+            despesas_folha_salarios=900000.0
+        )
+        db.add(dossie)
+        db.commit()
+
+        res2 = client.get(f"/reforma-tributaria/cliente/{cliente.id}")
+        assert res2.status_code == 200
+        data2 = res2.json()
+        assert data2["dossie"] is not None
+        assert data2["dossie"]["faturamento_anual_total"] == 2500000.0
+        assert data2["cliente"]["cnae"] == "8610-1/01"
 
 
 def test_post_simular_reforma(client, db, ambiente_reforma):

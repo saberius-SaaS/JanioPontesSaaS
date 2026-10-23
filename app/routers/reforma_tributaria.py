@@ -25,6 +25,7 @@ from app.services.reforma_tributaria import (
     ReportIngestionService
 )
 from app.services.reforma_tributaria.pdf_generator import ReformaPdfGenerator
+from app.services.cnpj_service import CNPJService
 from app.core.storage_service import storage_service
 
 from app.schemas.reforma_tributaria import (
@@ -138,7 +139,68 @@ async def obter_dados_cliente(
         for s in simulacoes
     ]
 
-    setor_sugerido = SectorRulesEngine.identificar_setor_por_cnae(None)  # fallback geral
+    # Normalização de regime tributário cadastral
+    regime_cliente = cliente.regime
+    regime_normalizado = "SIMPLES NACIONAL"
+    if regime_cliente:
+        r_up = regime_cliente.strip().upper()
+        if "SIMPLES" in r_up:
+            regime_normalizado = "SIMPLES NACIONAL"
+        elif "REAL" in r_up:
+            regime_normalizado = "LUCRO REAL"
+        elif "PRESUMIDO" in r_up:
+            regime_normalizado = "LUCRO PRESUMIDO"
+        elif "MEI" in r_up:
+            regime_normalizado = "MEI"
+        else:
+            regime_normalizado = regime_cliente.strip()
+
+    # Identificação do CNAE e Enquadramento Setorial
+    dados_cnpj = None
+    cnaes_secundarios = []
+    cnae_descricao = ""
+    cnae_identificado = None
+
+    if dossie and dossie.cnae_principal:
+        cnae_identificado = dossie.cnae_principal
+        setor_sugerido = dossie.setor_atuacao or SectorRulesEngine.identificar_setor_por_cnae(cnae_identificado)
+    else:
+        # Se não há CNAE gravado no dossiê, busca automaticamente via CNPJ na Receita Federal
+        if cliente.cnpj:
+            try:
+                dados_cnpj = await CNPJService.consultar_cnpj(cliente.cnpj)
+            except Exception:
+                dados_cnpj = None
+
+            if dados_cnpj and dados_cnpj.get("cnae_principal"):
+                cnae_identificado = dados_cnpj["cnae_principal"]
+                cnae_descricao = dados_cnpj.get("cnae_principal_descricao", "")
+                setor_sugerido = dados_cnpj.get("setor_sugerido") or SectorRulesEngine.identificar_setor_por_cnae(cnae_identificado)
+                cnaes_secundarios = dados_cnpj.get("cnaes_secundarios", [])
+
+                # Persiste no dossiê contínuo para evitar consultas redundantes no futuro
+                if dossie:
+                    dossie.cnae_principal = cnae_identificado
+                    if not dossie.setor_atuacao:
+                        dossie.setor_atuacao = setor_sugerido
+                    dossie.atualizado_por = "Receita Federal (Automático)"
+                    db.commit()
+                else:
+                    dossie = ClienteDossieReforma(
+                        tenant_id=cliente.tenant_id,
+                        cliente_id=c_uuid,
+                        cnae_principal=cnae_identificado,
+                        setor_atuacao=setor_sugerido,
+                        regime_apurado=regime_normalizado,
+                        atualizado_por="Receita Federal (Automático)"
+                    )
+                    db.add(dossie)
+                    db.commit()
+                    db.refresh(dossie)
+            else:
+                setor_sugerido = SectorRulesEngine.identificar_setor_por_cnae(None)
+        else:
+            setor_sugerido = SectorRulesEngine.identificar_setor_por_cnae(None)
 
     dossie_data = None
     if dossie:
@@ -164,34 +226,38 @@ async def obter_dados_cliente(
             "atualizado_em": dossie.atualizado_em.strftime("%d/%m/%Y %H:%M") if dossie.atualizado_em else "-"
         }
 
-    regime_cliente = cliente.regime
-    regime_normalizado = "SIMPLES NACIONAL"
-    if regime_cliente:
-        r_up = regime_cliente.strip().upper()
-        if "SIMPLES" in r_up:
-            regime_normalizado = "SIMPLES NACIONAL"
-        elif "REAL" in r_up:
-            regime_normalizado = "LUCRO REAL"
-        elif "PRESUMIDO" in r_up:
-            regime_normalizado = "LUCRO PRESUMIDO"
-        elif "MEI" in r_up:
-            regime_normalizado = "MEI"
-        else:
-            regime_normalizado = regime_cliente.strip()
-
     return {
         "cliente": {
             "id": str(cliente.id),
             "razao_social": cliente.cliente,
             "nome_fantasia": cliente.nome_fantasia or cliente.cliente,
             "cnpj": cliente.cnpj or "",
+            "cnae": dossie.cnae_principal if dossie else (cnae_identificado or ""),
+            "cnae_descricao": cnae_descricao,
             "regime": regime_normalizado,
             "regime_cadastral": cliente.regime or "",
-            "setor_sugerido": setor_sugerido
+            "setor_sugerido": setor_sugerido,
+            "regras_setor": SectorRulesEngine.obter_regras_setor(setor_sugerido),
+            "cnaes_secundarios": cnaes_secundarios
         },
         "dossie": dossie_data,
         "historico_simulacoes": simulacoes_data
     }
+
+
+@router.get("/cnpj/{cnpj}/consultar")
+async def consultar_dados_cnpj(
+    cnpj: str,
+    current_user: Usuario = Depends(require_login)
+):
+    """Consulta dados cadastrais, CNAE principal e secundários de um CNPJ na base pública."""
+    resultado = await CNPJService.consultar_cnpj(cnpj)
+    if not resultado:
+        raise HTTPException(
+            status_code=404,
+            detail="CNPJ não localizado na base pública ou serviço temporariamente indisponível."
+        )
+    return resultado
 
 
 @router.get("/cliente/{cliente_id}/checklist-relatorios")
