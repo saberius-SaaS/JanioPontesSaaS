@@ -121,15 +121,17 @@ def test_resolve_other_conversations_for_phone_encerra_duplicadas():
          patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
          patch.object(chatwoot_service, "add_conversation_labels", new_callable=AsyncMock) as mock_labels:
 
-        mock_req.side_effect = [
-            # contacts/search na Conta 2 (Diretoria)
-            {"payload": [{"id": 20, "phone_number": "+5534999991234"}]},
-            # contacts/20/conversations na Conta 2 (Diretoria) com conversas 67 e 70
-            {"payload": [
-                {"id": 67, "status": "open"},
-                {"id": 70, "status": "open"}
-            ]}
-        ]
+        async def fake_req(method, endpoint, data=None, account_id=None):
+            if "contacts/search" in endpoint:
+                return {"payload": [{"id": 20, "phone_number": "+5534999991234"}]}
+            elif "contacts/20/conversations" in endpoint:
+                return {"payload": [
+                    {"id": 67, "status": "open"},
+                    {"id": 70, "status": "open"}
+                ]}
+            return {}
+
+        mock_req.side_effect = fake_req
         mock_toggle.return_value = True
         mock_labels.return_value = True
 
@@ -213,6 +215,38 @@ def test_webhook_processa_message_updated_incoming():
 
         asyncio.run(processar_evento_chatwoot(payload))
         mock_incoming.assert_called_once_with(payload)
+
+
+def test_find_conversation_by_phone_suporta_variantes_9_digito_e_fixo():
+    """
+    Garante que find_conversation_by_phone não interrompe a busca na primeira variante
+    quando existem contatos duplicados (ex: fixo sem 9 e histórico antigo com 9).
+    """
+    from app.core.chatwoot_service import chatwoot_service
+
+    # Simular:
+    # 1ª busca (5534935220822): acha contato #1008, mas contato #1008 só tem conversa resolved (#85).
+    # 2ª busca (34935220822): acha contato #1008.
+    # 3ª busca (3435220822): acha contato #2024, e contato #2024 tem conversa open (#126).
+    async def fake_request(method, endpoint, data=None, account_id=None):
+        if "contacts/search?q=" in endpoint:
+            if "935220822" in endpoint:
+                return [{"id": 1008, "phone_number": "+5534935220822"}]
+            elif "35220822" in endpoint:
+                return [{"id": 2024, "phone_number": "+553435220822"}]
+            return []
+        elif "contacts/1008/conversations" in endpoint:
+            return [{"id": 85, "status": "resolved"}]
+        elif "contacts/2024/conversations" in endpoint:
+            return [{"id": 126, "status": "open"}]
+        return []
+
+    with patch.object(chatwoot_service, "_request", side_effect=fake_request):
+        conv_id = asyncio.run(chatwoot_service.find_conversation_by_phone("+5534935220822", account_id=2, only_open=True))
+        assert conv_id == 126
+
+        conv_id_fixo = asyncio.run(chatwoot_service.find_conversation_by_phone("+553435220822", account_id=2, only_open=True))
+        assert conv_id_fixo == 126
 
 
 

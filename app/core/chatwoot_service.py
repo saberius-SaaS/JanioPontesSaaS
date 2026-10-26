@@ -549,8 +549,6 @@ class ChatwootService:
                             c_phone = c.get("phone_number")
                             if not c_phone or _phones_match(c_phone, phone_number):
                                 found_contact_ids.add(c.get("id"))
-                if found_contact_ids:
-                    break
 
             for contact_id in found_contact_ids:
                 c_convs = await self._request("GET", f"contacts/{contact_id}/conversations", account_id=account_id)
@@ -593,8 +591,6 @@ class ChatwootService:
                             c_phone = c.get("phone_number")
                             if not c_phone or _phones_match(c_phone, phone_number):
                                 found_contact_ids.add(c.get("id"))
-                if found_contact_ids:
-                    break
 
             all_candidates = []
             for contact_id in found_contact_ids:
@@ -782,8 +778,6 @@ class ChatwootService:
                             c_phone = c.get("phone_number")
                             if not c_phone or _phones_match(c_phone, phone_number):
                                 found_contact_ids.add(c.get("id"))
-                if found_contact_ids:
-                    break
 
             for c_id in found_contact_ids:
                 c_convs = await self._request("GET", f"contacts/{c_id}/conversations", account_id=account_id)
