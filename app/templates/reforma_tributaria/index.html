@@ -1068,6 +1068,14 @@
                    class="p-1.5 rounded-lg bg-indigo-900/40 hover:bg-indigo-800 text-indigo-300 hover:text-white transition-colors" title="Baixar Parecer em PDF">
                   <i class="fa-solid fa-file-pdf"></i>
                 </a>
+                {% if not snap.homologado_por %}
+                <button type="button"
+                        onclick="excluirParecer('{{ snap.id }}', '{{ snap.titulo }}', '{{ snap.versao }}')"
+                        class="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/80 text-rose-400 hover:text-rose-200 border border-rose-800/50 transition-colors"
+                        title="Excluir Parecer Não Homologado">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+                {% endif %}
               </div>
             </td>
           </tr>
@@ -2093,6 +2101,27 @@ async function homologarParecer(simulacaoId) {
     const res = await fetch(`/reforma-tributaria/simulacao/${simulacaoId}/homologar`, { method: 'POST' });
     if (!res.ok) throw new Error('Falha ao homologar parecer');
     showToast('Parecer Homologado', 'Parecer certificado e assinado digitalmente.', 'success');
+    setTimeout(() => window.location.reload(), 800);
+  } catch (err) {
+    showToast('Erro', err.message, 'error');
+  }
+}
+
+// Excluir Parecer Técnico Não Homologado
+async function excluirParecer(simulacaoId, titulo, versao) {
+  const confirma = await showConfirm(
+    `Deseja realmente excluir o parecer "${titulo || 'Diagnóstico'}" (v${versao})? Esta ação não poderá ser desfeita.`,
+    'Excluir Parecer'
+  );
+  if (!confirma) return;
+
+  try {
+    const res = await fetch(`/reforma-tributaria/simulacao/${simulacaoId}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Falha ao excluir parecer');
+    }
+    showToast('Parecer Excluído', 'O parecer foi removido com sucesso.', 'success');
     setTimeout(() => window.location.reload(), 800);
   } catch (err) {
     showToast('Erro', err.message, 'error');

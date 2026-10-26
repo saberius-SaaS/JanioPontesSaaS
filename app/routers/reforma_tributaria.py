@@ -905,6 +905,49 @@ async def homologar_simulacao(
     }
 
 
+@router.delete("/simulacao/{simulacao_id}")
+async def excluir_simulacao(
+    simulacao_id: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """
+    Exclui um parecer/snapshot técnico não homologado.
+    Pareceres homologados possuem validade jurídica formal e são estritamente imutáveis.
+    """
+    if current_user.nivel not in ["ADMIN", "MASTER"]:
+        raise HTTPException(status_code=403, detail="Apenas administradores podem excluir pareceres.")
+
+    try:
+        s_uuid = uuid.UUID(simulacao_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID de simulação inválido.")
+
+    simulacao = db.execute(
+        select(SimulacaoReforma).where(
+            SimulacaoReforma.id == s_uuid,
+            SimulacaoReforma.tenant_id == current_user.tenant_id
+        )
+    ).scalars().first()
+
+    if not simulacao:
+        raise HTTPException(status_code=404, detail="Simulação não encontrada.")
+
+    if simulacao.homologado_por or simulacao.status_aprovacao == "HOMOLOGADO_ADMIN":
+        raise HTTPException(
+            status_code=400,
+            detail="Pareceres homologados possuem validade jurídica formal e não podem ser excluídos."
+        )
+
+    db.delete(simulacao)
+    db.commit()
+
+    return {
+        "status": "SUCESSO",
+        "mensagem": "Parecer excluído com sucesso."
+    }
+
+
 @router.post("/sincronizar-normas")
 async def sincronizar_normas_oficiais(
     db: Session = Depends(get_db),

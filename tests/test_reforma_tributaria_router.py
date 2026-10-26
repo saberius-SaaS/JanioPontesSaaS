@@ -369,3 +369,182 @@ def test_get_baixar_parecer_pdf(client, db, ambiente_reforma):
     assert "inline; filename=" in res.headers["content-disposition"]
     assert res.content.startswith(b"%PDF")
 
+
+def test_delete_simulacao_nao_homologada_sucesso(client, db, ambiente_reforma):
+    """Garante que pareceres não homologados podem ser excluídos com sucesso pelo admin."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # Criar parecer em rascunho (não homologado)
+    snap = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=1,
+        titulo="Diagnóstico Provisório Rascunho",
+        regime_apurado="LUCRO PRESUMIDO",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={"faturamento": 100000.0},
+        resultado_consolidado={"carga_atual_anual": 10000.0},
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        status_aprovacao="RASCUNHO",
+        homologado_por=None,
+        homologado_em=None
+    )
+    db.add(snap)
+    db.commit()
+    snap_id = snap.id
+
+    # Excluir via endpoint
+    res = client.delete(f"/reforma-tributaria/simulacao/{snap_id}")
+    assert res.status_code == 200
+    assert res.json()["status"] == "SUCESSO"
+
+    # Verificar que foi removido do banco
+    db.expire_all()
+    buscado = db.query(SimulacaoReforma).filter(SimulacaoReforma.id == snap_id).first()
+    assert buscado is None
+
+
+def test_delete_simulacao_homologada_bloqueada(client, db, ambiente_reforma):
+    """Garante que pareceres já homologados NÃO podem ser excluídos, preservando a validade jurídica."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # Criar parecer já homologado
+    snap = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=2,
+        titulo="Diagnóstico Oficial Certificado",
+        regime_apurado="LUCRO REAL",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={"faturamento": 5000000.0},
+        resultado_consolidado={"carga_atual_anual": 500000.0},
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        status_aprovacao="HOMOLOGADO_ADMIN",
+        homologado_por="Contador Responsável",
+        homologado_em=datetime.now()
+    )
+    db.add(snap)
+    db.commit()
+    snap_id = snap.id
+
+    # Tentar excluir via endpoint
+    res = client.delete(f"/reforma-tributaria/simulacao/{snap_id}")
+    assert res.status_code == 400
+    assert "homologados" in res.json()["detail"].lower()
+
+    # Verificar que permaneceu intacto no banco
+    db.expire_all()
+    buscado = db.query(SimulacaoReforma).filter(SimulacaoReforma.id == snap_id).first()
+    assert buscado is not None
+
+
+def test_delete_simulacao_inexistente_retorna_404(client, db, ambiente_reforma):
+    """Garante que tentar excluir ID inexistente retorna 404."""
+    admin = ambiente_reforma["admin"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    fake_id = uuid.uuid4()
+    res = client.delete(f"/reforma-tributaria/simulacao/{fake_id}")
+    assert res.status_code == 404
+
+
+def test_delete_simulacao_usuario_sem_permissao_retorna_403(client, db, ambiente_reforma):
+    """Garante que usuários que não são ADMIN/MASTER não podem excluir pareceres."""
+    tenant = ambiente_reforma["tenant"]
+    cliente = ambiente_reforma["cliente"]
+
+    usuario_comum = Usuario(
+        id=uuid.uuid4(),
+        tenant_id=tenant.id,
+        nome="Assistente",
+        email=f"assistente_{uuid.uuid4().hex[:6]}@escritorio.com",
+        nivel="USER",
+        ativo=True
+    )
+    db.add(usuario_comum)
+
+    snap = SimulacaoReforma(
+        tenant_id=tenant.id,
+        cliente_id=cliente.id,
+        versao=1,
+        titulo="Diagnóstico Qualquer",
+        regime_apurado="SIMPLES",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={},
+        resultado_consolidado={},
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        homologado_por=None
+    )
+    db.add(snap)
+    db.commit()
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: usuario_comum
+
+    res = client.delete(f"/reforma-tributaria/simulacao/{snap.id}")
+    assert res.status_code == 403
+
+
+def test_render_tabela_historico_exibe_botao_excluir_somente_quando_nao_homologado(client, db, ambiente_reforma):
+    """Garante que a UI renderiza o botão de excluir somente para pareceres não homologados."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # 1. Parecer não homologado
+    snap_nao_homologado = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=1,
+        titulo="Parecer Rascunho Teste",
+        regime_apurado="LUCRO PRESUMIDO",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={},
+        resultado_consolidado={},
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        homologado_por=None
+    )
+    # 2. Parecer homologado
+    snap_homologado = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=2,
+        titulo="Parecer Homologado Teste",
+        regime_apurado="LUCRO PRESUMIDO",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={},
+        resultado_consolidado={},
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        homologado_por="Contador Responsável",
+        homologado_em=datetime.now()
+    )
+    db.add_all([snap_nao_homologado, snap_homologado])
+    db.commit()
+
+    res = client.get("/reforma-tributaria")
+    assert res.status_code == 200
+    html = res.text
+
+    # O botão com onclick excluirParecer para o não homologado deve estar presente
+    assert f"excluirParecer('{snap_nao_homologado.id}'" in html
+    # O botão com onclick excluirParecer para o homologado NÃO deve estar presente
+    assert f"excluirParecer('{snap_homologado.id}'" not in html
+
+
