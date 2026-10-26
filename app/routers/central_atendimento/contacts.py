@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from typing import Optional
@@ -14,6 +14,7 @@ from app.services.central_atendimento.outbound_service import outbound_service
 from app.services.central_atendimento.broadcast_service import broadcast_service
 from .schemas import ContatoSchema, IniciarConversaSchema, DisparoMultiploRequest
 from .helpers import _obter_usuario_atual, _obter_contas_permitidas_usuario
+from .conversations import invalidar_cache_telefones_central, _CONVERSAS_CACHE
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -71,10 +72,11 @@ def listar_contatos(
 def criar_contato(
     payload: ContatoSchema,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """
-    Cadastra um novo contato (vinculado a um cliente ou avulso).
+    Cadastra um novo contato (vinculado a um cliente ou avulso) e sincroniza com o Chatwoot.
     """
     user = _obter_usuario_atual(request, db)
     tenant_id = user.tenant_id if user else None
@@ -106,6 +108,25 @@ def criar_contato(
     db.commit()
     db.refresh(novo_contato)
 
+    # Identificar nome da empresa vinculada para padronização
+    nome_empresa = None
+    if novo_contato.cliente_id:
+        cli = db.query(Cliente).filter(Cliente.id == novo_contato.cliente_id).first()
+        if cli:
+            nome_empresa = (cli.nome_fantasia.strip() if cli.nome_fantasia else None) or (cli.cliente.strip() if cli.cliente else None)
+    nome_chatwoot = f"{novo_contato.nome.strip()} ({nome_empresa})" if nome_empresa else novo_contato.nome.strip()
+
+    # Sincronizar em background com todas as contas do Chatwoot
+    background_tasks.add_task(
+        chatwoot_service.atualizar_contato_em_todas_as_contas,
+        phone_number=novo_contato.telefone,
+        new_name=nome_chatwoot,
+        email=novo_contato.email
+    )
+
+    invalidar_cache_telefones_central()
+    _CONVERSAS_CACHE.clear()
+
     return {
         "status": "success",
         "contato": {
@@ -126,10 +147,11 @@ def atualizar_contato(
     id: str,
     payload: ContatoSchema,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """
-    Atualiza dados de um contato existente.
+    Atualiza dados de um contato existente e sincroniza com o Chatwoot.
     """
     import uuid
     try:
@@ -157,6 +179,26 @@ def atualizar_contato(
     ct.observacoes = payload.observacoes.strip() if payload.observacoes else None
 
     db.commit()
+
+    # Identificar nome da empresa vinculada para padronização
+    nome_empresa = None
+    if ct.cliente_id:
+        cli = db.query(Cliente).filter(Cliente.id == ct.cliente_id).first()
+        if cli:
+            nome_empresa = (cli.nome_fantasia.strip() if cli.nome_fantasia else None) or (cli.cliente.strip() if cli.cliente else None)
+    nome_chatwoot = f"{ct.nome.strip()} ({nome_empresa})" if nome_empresa else ct.nome.strip()
+
+    # Sincronizar em background com todas as contas do Chatwoot
+    background_tasks.add_task(
+        chatwoot_service.atualizar_contato_em_todas_as_contas,
+        phone_number=ct.telefone,
+        new_name=nome_chatwoot,
+        email=ct.email
+    )
+
+    invalidar_cache_telefones_central()
+    _CONVERSAS_CACHE.clear()
+
     return {"status": "success", "message": "Contato atualizado com sucesso"}
 
 
@@ -181,6 +223,8 @@ def deletar_contato(
 
     db.delete(ct)
     db.commit()
+    invalidar_cache_telefones_central()
+    _CONVERSAS_CACHE.clear()
     return {"status": "success", "message": "Contato excluído com sucesso"}
 
 

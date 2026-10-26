@@ -148,3 +148,126 @@ def test_listar_clientes_simplificados(client):
     assert "nome" in primeiro
     assert "cnpj" in primeiro
 
+
+def test_resolucao_nome_cliente_whatsapp_na_listagem_conversas(client, db):
+    """Valida que conversas marcadas como 'Cliente WhatsApp' no Chatwoot têm seu nome resolvido pelo SaaS."""
+    from unittest.mock import patch, AsyncMock
+    from app.routers.central_atendimento.conversations import invalidar_cache_telefones_central, _CONVERSAS_CACHE
+
+    user = db.query(Usuario).filter(Usuario.ativo == True).first()
+    assert user is not None
+
+    # 1. Cadastrar empresa e contato no SaaS
+    cli = Cliente(
+        id=gerar_uuid(),
+        cliente="Supermercado Alfa LTDA",
+        nome_fantasia="Supermercado Alfa",
+        cnpj="11222333000144",
+        telefone="+5534991110000",
+        status="ATIVO",
+        tenant_id=user.tenant_id
+    )
+    db.add(cli)
+    db.commit()
+
+    ct = Contato(
+        id=gerar_uuid(),
+        nome="Mariana Diretora",
+        telefone="+5534991112222",
+        tipo="CLIENTE_VINCULADO",
+        cliente_id=cli.id,
+        tenant_id=user.tenant_id
+    )
+    db.add(ct)
+    db.commit()
+
+    invalidar_cache_telefones_central()
+    _CONVERSAS_CACHE.clear()
+
+    # 2. Mockar retorno do Chatwoot com 'Cliente WhatsApp' para esse telefone
+    mock_conversations = {
+        "data": {
+            "payload": [
+                {
+                    "id": 8844,
+                    "account_id": 1,
+                    "inbox_id": 1,
+                    "status": "open",
+                    "unread_count": 0,
+                    "last_activity_at": 1729000000,
+                    "meta": {
+                        "sender": {
+                            "id": 9991,
+                            "name": "Cliente WhatsApp",
+                            "phone_number": "+5534991112222"
+                        }
+                    },
+                    "messages": []
+                }
+            ]
+        }
+    }
+
+    async def mock_request(method, endpoint, *args, **kwargs):
+        if "conversations" in endpoint:
+            return mock_conversations
+        return {}
+
+    with patch("app.core.chatwoot_service.chatwoot_service._request", side_effect=mock_request):
+        resp = client.get("/api/central/conversas?area=ALL&status_filter=open")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "success"
+        convs = data["conversations"]
+        target = next((c for c in convs if c["id"] == 8844), None)
+        assert target is not None
+        # O nome DEVE ser resolvido para o contato com a empresa entre parênteses
+        assert target["client_name"] == "Mariana Diretora (Supermercado Alfa)"
+        assert target["client_phone"] == "+5534991112222"
+
+    # Limpeza
+    db.delete(ct)
+    db.delete(cli)
+    db.commit()
+    invalidar_cache_telefones_central()
+    _CONVERSAS_CACHE.clear()
+
+
+def test_atualizar_contato_em_todas_as_contas_chatwoot_service():
+    """Valida o método de sincronização com o Chatwoot em background."""
+    import asyncio
+    from unittest.mock import patch, AsyncMock
+    from app.core.chatwoot_service import chatwoot_service
+
+    put_calls = []
+
+    async def mock_request(method, endpoint, data=None, account_id=None, **kwargs):
+        if method == "GET" and "contacts/search" in endpoint:
+            return {
+                "payload": [
+                    {
+                        "id": 555,
+                        "name": "Cliente WhatsApp",
+                        "phone_number": "+5534991112222"
+                    }
+                ]
+            }
+        elif method == "PUT" and "contacts/555" in endpoint:
+            put_calls.append((endpoint, data, account_id))
+            return {"payload": {"contact": {"id": 555, "name": data.get("name")}}}
+        return {}
+
+    with patch.object(chatwoot_service, "_request", side_effect=mock_request):
+        atualizados = asyncio.run(
+            chatwoot_service.atualizar_contato_em_todas_as_contas(
+                phone_number="+5534991112222",
+                new_name="Mariana Diretora (Supermercado Alfa)",
+                email="mariana@alfa.com"
+            )
+        )
+        assert atualizados > 0
+        assert len(put_calls) > 0
+        assert put_calls[0][1]["name"] == "Mariana Diretora (Supermercado Alfa)"
+        assert put_calls[0][1]["email"] == "mariana@alfa.com"
+
+

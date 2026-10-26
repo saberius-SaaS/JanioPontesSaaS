@@ -203,6 +203,9 @@ window.CentralAtendimento.modals = window.CentralAtendimento.modals || {};
                     if (CA.state.activeConversation && CA.chat) {
                         CA.chat.loadClientRaioX(CA.state.activeConversation.client_phone);
                     }
+                    if (CA.conversations && typeof CA.conversations.loadConversations === 'function') {
+                        CA.conversations.loadConversations(true);
+                    }
                 } else {
                     if (typeof showToast === 'function') {
                         showToast('Erro ao salvar', data.detail || 'Falha ao salvar contato', 'error');
@@ -223,6 +226,9 @@ window.CentralAtendimento.modals = window.CentralAtendimento.modals || {};
                     await this.loadContacts();
                     if (CA.state.activeConversation && CA.chat) {
                         CA.chat.loadClientRaioX(CA.state.activeConversation.client_phone);
+                    }
+                    if (CA.conversations && typeof CA.conversations.loadConversations === 'function') {
+                        CA.conversations.loadConversations(true);
                     }
                 } else {
                     if (typeof showToast === 'function') {

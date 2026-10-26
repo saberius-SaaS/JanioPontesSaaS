@@ -1,10 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from typing import Optional
+from sqlalchemy import func, or_
+from typing import Optional, Any
 import logging
+import re
+import time
 
 from app.database import get_db
 from app.core.config import settings
+from app.models.cliente import Cliente
+from app.models.contato import Contato
 from app.core.chatwoot_service import (
     chatwoot_service,
     extract_phone_from_conversation,
@@ -13,7 +18,6 @@ from app.core.chatwoot_service import (
 from app.services.central_atendimento.lifecycle import lifecycle_service
 from app.services.central_atendimento.command_service import command_service
 from app.services.central_atendimento.diagnostic_service import diagnostic_service
-import time
 from .schemas import StatusRequest, TransferirRequest, AtribuirAgenteRequest
 from .helpers import (
     _obter_usuario_atual,
@@ -32,6 +36,90 @@ router = APIRouter()
 # Cache em memória por chave de filtro (TTL = 5 segundos)
 _CONVERSAS_CACHE = {}
 _CACHE_TTL = 6.0
+
+# Cache em memória do mapa de telefones (últimos 8 dígitos -> Nome resolvido)
+_TELEFONES_MAPA_CACHE: tuple[float, dict[str, str]] = (0.0, {})
+_TELEFONES_MAPA_TTL = 30.0
+
+
+def invalidar_cache_telefones_central() -> None:
+    """Invalida o cache de telefones e nomes de clientes do SaaS."""
+    global _TELEFONES_MAPA_CACHE
+    _TELEFONES_MAPA_CACHE = (0.0, {})
+
+
+def _obter_mapa_telefones_saas(db: Session, tenant_id=None) -> dict[str, str]:
+    """
+    Constrói um dicionário rápido em memória indexado pelos últimos 8 dígitos do telefone
+    para resolver o nome do contato e empresa salva no SaaS com zero overhead.
+    """
+    global _TELEFONES_MAPA_CACHE
+    now = time.time()
+    cached_time, cached_map = _TELEFONES_MAPA_CACHE
+    if now - cached_time < _TELEFONES_MAPA_TTL and cached_map:
+        return cached_map
+
+    mapa: dict[str, str] = {}
+    try:
+        # 1. Carregar Clientes ativos (para telefones da empresa e vínculo com contatos)
+        q_cli = db.query(Cliente.id, Cliente.cliente, Cliente.nome_fantasia, Cliente.telefone).filter(
+            or_(Cliente.status.is_(None), func.upper(Cliente.status) != "INATIVO")
+        )
+        if tenant_id:
+            q_cli = q_cli.filter(Cliente.tenant_id == tenant_id)
+        clientes = q_cli.all()
+
+        mapa_empresas: dict[Any, str] = {}
+        for c in clientes:
+            empresa_nome = (c.nome_fantasia.strip() if c.nome_fantasia else None) or (c.cliente.strip() if c.cliente else "")
+            if c.id:
+                mapa_empresas[c.id] = empresa_nome
+                mapa_empresas[str(c.id)] = empresa_nome
+
+            # Telefones diretos da empresa
+            if c.telefone and empresa_nome:
+                for tel_part in re.split(r'[,;/]', str(c.telefone)):
+                    d = re.sub(r'[^0-9]', '', tel_part)
+                    if len(d) >= 8:
+                        mapa[d[-8:]] = empresa_nome
+
+        # 2. Carregar Contatos (têm precedência sobre o telefone genérico da empresa)
+        q_ct = db.query(Contato.nome, Contato.telefone, Contato.cliente_id)
+        if tenant_id:
+            q_ct = q_ct.filter(Contato.tenant_id == tenant_id)
+        contatos = q_ct.all()
+
+        for ct in contatos:
+            if not ct.telefone or not ct.nome:
+                continue
+            nome_contato = ct.nome.strip()
+            if not nome_contato:
+                continue
+
+            empresa = mapa_empresas.get(ct.cliente_id) or (mapa_empresas.get(str(ct.cliente_id)) if ct.cliente_id else None)
+            nome_exibicao = f"{nome_contato} ({empresa})" if empresa else nome_contato
+
+            for tel_part in re.split(r'[,;/]', str(ct.telefone)):
+                d = re.sub(r'[^0-9]', '', tel_part)
+                if len(d) >= 8:
+                    mapa[d[-8:]] = nome_exibicao
+
+        _TELEFONES_MAPA_CACHE = (now, mapa)
+    except Exception as e:
+        logger.warning(f"[CENTRAL] Erro ao construir mapa de telefones do SaaS: {e}")
+
+    return mapa
+
+
+def _resolver_nome_por_telefone(phone: str, mapa_telefones: dict[str, str]) -> Optional[str]:
+    """Recupera o nome do contato salvo no SaaS usando os últimos 8 dígitos do telefone."""
+    if not phone or not mapa_telefones:
+        return None
+    d = re.sub(r'[^0-9]', '', str(phone))
+    if len(d) >= 8:
+        return mapa_telefones.get(d[-8:])
+    return None
+
 
 # Último estado válido conhecido por conta para garantir que nunca zere por oscilação de rede
 _LAST_KNOWN_ACCOUNT_CONVS = {}
@@ -54,6 +142,8 @@ async def listar_conversas(
     user_name = user.nome if user else "Atendente"
     user_is_admin = (user.nivel in ("ADMIN", "MASTER")) if user else False
     user_id_str = str(user.id) if user else "anon"
+    tenant_id = user.tenant_id if user else None
+    mapa_telefones = _obter_mapa_telefones_saas(db, tenant_id=tenant_id)
     db.close()
 
     if not contas_permitidas:
@@ -126,8 +216,17 @@ async def listar_conversas(
 
                     meta = conv.get("meta", {})
                     sender = meta.get("sender", {})
-                    sender_name = sender.get("name") or "Cliente WhatsApp"
+                    raw_sender_name = (sender.get("name") or "").strip()
                     sender_phone = sender.get("phone_number") or ""
+                    
+                    # Resolução prioritária do nome com base nos Contatos/Clientes salvos no SaaS
+                    resolved_name = _resolver_nome_por_telefone(sender_phone, mapa_telefones)
+                    if resolved_name:
+                        sender_name = resolved_name
+                    elif raw_sender_name and raw_sender_name not in ("Cliente WhatsApp", "Contato Chatwoot") and not raw_sender_name.startswith("+"):
+                        sender_name = raw_sender_name
+                    else:
+                        sender_name = raw_sender_name or "Cliente WhatsApp"
                     
                     if q_norm:
                         n = sender_name.lower()

@@ -360,8 +360,17 @@ class ChatwootService:
                     if isinstance(contact, dict):
                         contact_phone = contact.get("phone_number", "")
                         if (not normalized_phone) or _phones_match(contact_phone, phone_number):
-                            logger.info(f"Contato encontrado na conta {target_account}: {contact.get('name')} (ID: {contact.get('id')})")
-                            return contact.get("id")
+                            contact_id = contact.get("id")
+                            current_name = (contact.get("name") or "").strip()
+                            logger.info(f"Contato encontrado na conta {target_account}: {current_name} (ID: {contact_id})")
+                            # Se o nome atual for genérico e um nome específico foi informado, atualiza o contato no Chatwoot
+                            if name and name not in ("Cliente WhatsApp", "Contato Chatwoot", "Cliente/Contato", "") and (current_name in ("Cliente WhatsApp", "Contato Chatwoot", "", None) or current_name.startswith("+")):
+                                try:
+                                    await self._request("PUT", f"contacts/{contact_id}", data={"name": name}, account_id=target_account)
+                                    logger.info(f"Nome do contato #{contact_id} atualizado no Chatwoot de '{current_name}' para '{name}'")
+                                except Exception as e:
+                                    logger.warning(f"Não foi possível atualizar nome do contato #{contact_id} no Chatwoot: {e}")
+                            return contact_id
 
         # 2. Criar novo contato com telefone normalizado
         contact_data = {
@@ -383,6 +392,53 @@ class ChatwootService:
             return new_id
             
         return None
+
+    async def atualizar_contato_em_todas_as_contas(
+        self,
+        phone_number: str,
+        new_name: str,
+        email: Optional[str] = None
+    ) -> int:
+        """
+        Atualiza o nome (e email se fornecido) do contato em todas as contas do Chatwoot (Conta 1 e Contas Setoriais)
+        correspondente ao telefone informado.
+        """
+        if not phone_number or not new_name:
+            return 0
+
+        all_accounts = list(set([self.account_id] + list(settings.CHATWOOT_AREA_ACCOUNTS.values())))
+        search_queries = _get_phone_search_variants(phone_number)
+        updated_count = 0
+
+        for acc_id in all_accounts:
+            try:
+                found_contact_id = None
+                for query in search_queries:
+                    safe_query = query.replace('+', '%2B') if query.startswith('+') else query
+                    search_res = await self._request("GET", f"contacts/search?q={safe_query}", account_id=acc_id)
+                    payload = extract_conversations_payload(search_res)
+                    if payload and isinstance(payload, list):
+                        for c in payload:
+                            if isinstance(c, dict):
+                                c_phone = c.get("phone_number", "")
+                                if _phones_match(c_phone, phone_number):
+                                    found_contact_id = c.get("id")
+                                    break
+                    if found_contact_id:
+                        break
+
+                if found_contact_id:
+                    update_payload = {"name": new_name}
+                    if email and "@" in email:
+                        update_payload["email"] = email
+                    res = await self._request("PUT", f"contacts/{found_contact_id}", data=update_payload, account_id=acc_id)
+                    if res:
+                        updated_count += 1
+                        logger.info(f"[CHATWOOT CONTACT SYNC] Contato #{found_contact_id} na conta {acc_id} atualizado para '{new_name}'")
+            except Exception as e:
+                logger.warning(f"[CHATWOOT CONTACT SYNC] Falha ao atualizar contato na Conta #{acc_id}: {e}")
+
+        return updated_count
 
     async def list_all_contacts(self, account_id: Optional[int] = None) -> list:
         """

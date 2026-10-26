@@ -83,6 +83,42 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const ct = data.contato;
             const c = data.cliente;
 
+            // Sincronização reativa do nome do cliente no cabeçalho ativo e na lista lateral
+            try {
+                let resolvedDisplayName = '';
+                if (ct && ct.nome) {
+                    const empresa = (c && (c.nome_fantasia || c.razao_social)) ? (c.nome_fantasia || c.razao_social) : '';
+                    resolvedDisplayName = empresa ? `${ct.nome} (${empresa})` : ct.nome;
+                } else if (c && (c.razao_social || c.nome_fantasia)) {
+                    resolvedDisplayName = (c.nome_fantasia && c.nome_fantasia !== c.razao_social) ? `${c.razao_social} (${c.nome_fantasia})` : (c.nome_fantasia || c.razao_social);
+                }
+
+                if (resolvedDisplayName) {
+                    const nameEl = document.getElementById('active-client-name');
+                    const avatarEl = document.getElementById('active-client-avatar');
+                    if (nameEl) {
+                        const curName = (nameEl.innerText || '').trim();
+                        if (!curName || curName === 'Cliente WhatsApp' || curName === 'Contato Chatwoot' || curName.startsWith('+') || curName === '--') {
+                            nameEl.innerText = resolvedDisplayName;
+                            if (avatarEl) avatarEl.innerText = resolvedDisplayName.charAt(0).toUpperCase();
+                        }
+                    }
+
+                    if (CA.state && CA.state.activeConversation) {
+                        CA.state.activeConversation.client_name = resolvedDisplayName;
+                        const activeCard = document.querySelector(`.conv-card[data-id="${CA.state.activeConversation.id}"][data-acc="${CA.state.activeConversation.account_id}"] .conv-title`);
+                        if (activeCard) {
+                            const curCardTitle = (activeCard.innerText || '').trim();
+                            if (!curCardTitle || curCardTitle === 'Cliente WhatsApp' || curCardTitle === 'Contato Chatwoot' || curCardTitle.startsWith('+')) {
+                                activeCard.innerText = resolvedDisplayName;
+                            }
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn('[RAIOX] Falha na atualização reativa do cabeçalho:', err);
+            }
+
             let html = `${mobileHeaderHtml}<div class="space-y-4 text-xs">`;
 
             if (ct) {

@@ -16,6 +16,12 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-26] Central de Atendimento: Resolução e Identificação Automática de Clientes (Eliminação de "Cliente WhatsApp"):
+  - Causa Raiz: Central listava conversas lendo exclusivamente `meta.sender.name` da API do Chatwoot sem lookup cruzado com o SaaS. Além disso, o cadastro de contatos no SaaS não propagava atualizações para o Chatwoot.
+  - Camada 1 (Backend Central): Em [`conversations.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/conversations.py), adicionado cache em memória de alta performance `_obter_mapa_telefones_saas` indexado pelos últimos 8 dígitos. Atendimentos marcados com "Cliente WhatsApp" ou nomes genéricos passam a ser automaticamente identificados no formato `"Nome do Contato (Nome da Empresa)"` ou `"Nome do Contato"`.
+  - Camada 2 (Sincronização Chatwoot): Em [`contacts.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/contacts.py) e [`chatwoot_service.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/chatwoot_service.py), operações de cadastro/edição de contato disparam via `BackgroundTasks` o método `atualizar_contato_em_todas_as_contas`, mantendo paridade em todas as contas do Chatwoot e invalidando os caches de conversa.
+  - Camada 3 (UI Reativa): Em [`raiox.js`](file:///g:/Meu%20Drive/JanioPontesSaas/app/static/js/central/raiox.js), ao carregar a ficha do cliente, a UI sincroniza imediatamente o cabeçalho ativo (`#active-client-name`), o avatar e o card da lista lateral, eliminando qualquer delay perceptível.
+  - Testes: Suite [`test_contatos_central.py`](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_contatos_central.py) com novos testes unitários e de integração mockados (0 network calls, execução em 0.16s).
 - [2026-10-23] Reforma Tributária: Consulta Automática de CNAE via CNPJ e Enquadramento Setorial Inteligente:
   - Serviço CNPJService (`app/services/cnpj_service.py`): Consulta assíncrona da base pública (BrasilAPI), formatação de CNAE (`0000-0/00`) e mapeamento automático de CNAE principal e secundários.
   - Enquadramento Setorial Automático: Vínculo com `SectorRulesEngine` para atribuir instantaneamente o setor (Saúde -60%, Educação -60%, Profissões Regulamentadas -30%, Imobiliário redutor 20% ou Geral) com persistência no dossiê contínuo (`ClienteDossieReforma.cnae_principal`).
