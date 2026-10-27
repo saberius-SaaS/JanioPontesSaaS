@@ -779,6 +779,8 @@ class ChatwootService:
                             if not c_phone or _phones_match(c_phone, phone_number):
                                 found_contact_ids.add(c.get("id"))
 
+            import time
+            agora = time.time()
             for c_id in found_contact_ids:
                 c_convs = await self._request("GET", f"contacts/{c_id}/conversations", account_id=account_id)
                 convs_list = extract_conversations_payload(c_convs)
@@ -787,7 +789,19 @@ class ChatwootService:
                         if isinstance(conv, dict):
                             c_id_num = conv.get("id")
                             if c_id_num and c_id_num != keep_conversation_id and conv.get("status") in ("open", "pending", "bot"):
-                                logger.info(f"[UNISYNC] Encerrando conversa duplicada #{c_id_num} (Conta {account_id}) mantendo #{keep_conversation_id} ativa.")
+                                # Blindagem contra race condition: nunca encerrar conversas ativas ou recém-criadas (< 120s)
+                                act_time = conv.get("last_activity_at") or conv.get("timestamp") or conv.get("created_at") or 0
+                                if isinstance(act_time, (str, float, int)):
+                                    try:
+                                        ts = int(act_time)
+                                        if ts > 100_000_000_000:
+                                            ts = ts // 1000
+                                        if ts > 0 and (agora - ts) < 120:
+                                            logger.info(f"[UNISYNC SKIP] Preservando conversa recente #{c_id_num} (última atividade há {int(agora - ts)}s).")
+                                            continue
+                                    except Exception:
+                                        pass
+                                logger.info(f"[UNISYNC] Encerrando conversa duplicada residual #{c_id_num} (Conta {account_id}) mantendo #{keep_conversation_id} ativa.")
                                 await self.toggle_conversation_status(c_id_num, status="resolved", account_id=account_id)
                                 await self.add_conversation_labels(c_id_num, [], account_id=account_id)
                                 closed_count += 1
