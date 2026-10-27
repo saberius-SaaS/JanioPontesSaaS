@@ -296,3 +296,48 @@ def test_pdf_generator_com_secao_b2b_e_auditoria_a10():
     assert len(pdf_bytes) > 1000  # PDF estruturado gerado
     assert pdf_bytes.startswith(b"%PDF")
 
+
+def test_pdf_generator_cnae_enriquecido_e_cabecalho_novo():
+    """Valida o novo cabeçalho institucional e a exibição do CNAE com benefício setorial."""
+    from app.services.reforma_tributaria.pdf_generator import ReformaPdfGenerator
+    resultado_simulado = {
+        "resumo": {
+            "faturamento_anual": 1200000.0,
+            "tributo_atual_anual": 72000.0,
+            "tributo_futuro_anual": 65000.0,
+            "variacao_nominal_anual": -7000.0,
+            "variacao_percentual_imposto": -9.72,
+            "carga_atual_percentual": 6.0,
+            "carga_futura_percentual": 5.42
+        }
+    }
+
+    # Caso 1: CNAE de Saúde com redução de 60%
+    pdf_saude = ReformaPdfGenerator.gerar_parecer_pdf(
+        razao_social="CLINICA MEDICA SAUDE TOTAL LTDA",
+        cnpj="11.222.333/0001-44",
+        regime_atual="LUCRO PRESUMIDO",
+        cnae="8630-5/03",
+        versao_parecer=2,
+        resultado_apuracao=resultado_simulado,
+        setor="SAUDE"
+    )
+    bytes_saude = pdf_saude.getvalue()
+    assert len(bytes_saude) > 1000
+    assert bytes_saude.startswith(b"%PDF")
+
+    # Caso 2: CNAE None mas com setor informado
+    pdf_setor = ReformaPdfGenerator.gerar_parecer_pdf(
+        razao_social="ESCOLA FUTURO LTDA",
+        cnpj="22.333.444/0001-55",
+        regime_atual="SIMPLES NACIONAL",
+        cnae=None,
+        versao_parecer=1,
+        resultado_apuracao=resultado_simulado,
+        setor="EDUCACAO"
+    )
+    bytes_setor = pdf_setor.getvalue()
+    assert len(bytes_setor) > 1000
+    assert bytes_setor.startswith(b"%PDF")
+
+

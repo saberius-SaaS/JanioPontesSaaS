@@ -798,6 +798,10 @@ async def salvar_snapshot(
     ).scalars().first()
 
     dados_entrada = dict(payload.dados_entrada_snapshot)
+    if ("cnae" not in dados_entrada or not dados_entrada["cnae"]) and dossie and dossie.cnae_principal:
+        dados_entrada["cnae"] = dossie.cnae_principal
+    if ("setor" not in dados_entrada or not dados_entrada["setor"]) and dossie and dossie.setor_atuacao:
+        dados_entrada["setor"] = dossie.setor_atuacao
     if dossie and dossie.relatorios_anexados:
         dados_entrada["relatorios_fontes"] = dossie.relatorios_anexados
 
@@ -994,7 +998,23 @@ async def baixar_parecer_pdf(
 
     razao_social = cliente.cliente if cliente else "Contribuinte"
     cnpj = cliente.cnpj if cliente else ""
-    cnae = simulacao.dados_entrada_snapshot.get("cnae") if simulacao.dados_entrada_snapshot else ""
+    dossie = db.execute(
+        select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == simulacao.cliente_id)
+    ).scalars().first()
+
+    dados_snap = simulacao.dados_entrada_snapshot or {}
+    cnae = (
+        dados_snap.get("cnae")
+        or dados_snap.get("cnae_principal")
+        or (dossie.cnae_principal if dossie else None)
+        or ""
+    )
+    setor = (
+        dados_snap.get("setor")
+        or dados_snap.get("setor_atuacao")
+        or (dossie.setor_atuacao if dossie else None)
+        or SectorRulesEngine.identificar_setor_por_cnae(cnae)
+    )
 
     resultado_apuracao = dict(simulacao.resultado_consolidado or {})
     if "decisao_simples" not in resultado_apuracao and simulacao.decisao_simples:
@@ -1005,7 +1025,6 @@ async def baixar_parecer_pdf(
     # Determinar origem_b2b se não estiver explicitada
     if "origem_b2b" not in resultado_apuracao:
         origem = "ESTIMADO_SEM_A10"
-        dossie = db.execute(select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == simulacao.cliente_id)).scalars().first()
         if dossie and dossie.relatorios_anexados:
             if any((r.get("sistema_origem") == "A10" or r.get("tipo_relatorio") == "A10_FATURAMENTO" or "A10" in str(r.get("nome_arquivo", "")).upper()) for r in dossie.relatorios_anexados if r.get("sucesso")):
                 origem = "A10_AUDITADO"
@@ -1019,7 +1038,8 @@ async def baixar_parecer_pdf(
         versao_parecer=simulacao.versao,
         resultado_apuracao=resultado_apuracao,
         homologado_por=simulacao.homologado_por,
-        homologado_em=simulacao.homologado_em
+        homologado_em=simulacao.homologado_em,
+        setor=setor
     )
 
     import re

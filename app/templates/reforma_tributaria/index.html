@@ -2001,6 +2001,8 @@ async function congelarSnapshotParecer() {
     cenario_aplicado: cenarioAtual,
     dados_entrada_snapshot: {
       regime: regimeAtual,
+      cnae: document.getElementById('f-cnae')?.value || '',
+      setor: clienteAtualSelecionado?.cliente?.setor_sugerido || '',
       receita_bruta_anual: document.getElementById('f-receita-bruta').value,
       despesas_folha_salarios: document.getElementById('f-folha-salarios').value,
       compras_insumos_com_credito: document.getElementById('f-compras-insumos').value,
