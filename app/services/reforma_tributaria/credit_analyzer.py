@@ -31,6 +31,7 @@ class CreditAnalyzer:
             return {
                 "proporcao_insumos_pct": 0.0,
                 "proporcao_credito_pleno_pct": 0.0,
+                "intensidade_insumos_percentual": 0.0,
                 "proporcao_folha_pct": 0.0,
                 "proporcao_sem_credito_pct": 0.0,
                 "insumos_normal_valor": 0.0,
@@ -39,7 +40,9 @@ class CreditAnalyzer:
                 "folha_valor": 0.0,
                 "custo_total_operacional": 0.0,
                 "classificacao_risco": "NEUTRO",
+                "nivel_sensibilidade": "NEUTRO",
                 "diagnostico": "Sem despesas informadas para análise de créditos operacionais.",
+                "diagnostico_estrategico": "Sem despesas informadas para análise de créditos operacionais.",
                 "cor_alerta": "slate"
             }
 
@@ -87,6 +90,7 @@ class CreditAnalyzer:
         return {
             "proporcao_insumos_pct": pct_credito_pleno,
             "proporcao_credito_pleno_pct": pct_credito_pleno,
+            "intensidade_insumos_percentual": pct_credito_pleno,
             "proporcao_folha_pct": pct_folha,
             "proporcao_sem_credito_pct": pct_sem_credito,
             "insumos_normal_valor": round(insumos_normal_valor, 2),
@@ -95,7 +99,9 @@ class CreditAnalyzer:
             "folha_valor": round(despesas_folha_salarios, 2),
             "custo_total_operacional": round(custo_total_operacional, 2),
             "classificacao_risco": risco,
+            "nivel_sensibilidade": risco,
             "diagnostico": diagnostico,
+            "diagnostico_estrategico": diagnostico,
             "cor_alerta": cor
         }
 

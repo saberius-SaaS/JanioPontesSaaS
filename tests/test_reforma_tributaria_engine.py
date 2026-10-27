@@ -54,7 +54,11 @@ def test_credit_analyzer_thermometer_and_breakeven():
         despesas_folha_salarios=700000.0
     )
     assert res_termometro["classificacao_risco"] == "ALTO_RISCO"
+    assert res_termometro["nivel_sensibilidade"] == "ALTO_RISCO"
     assert res_termometro["proporcao_folha_pct"] == 70.00
+    assert res_termometro["intensidade_insumos_percentual"] == res_termometro["proporcao_insumos_pct"]
+    assert res_termometro["intensidade_insumos_percentual"] == 30.00
+    assert res_termometro["diagnostico_estrategico"] == res_termometro["diagnostico"]
 
     # Break-even
     res_be = CreditAnalyzer.calcular_ponto_equilibrio(
