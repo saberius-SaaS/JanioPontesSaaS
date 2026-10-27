@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, Request, Form, UploadFile, File
+import asyncio
+from fastapi import APIRouter, Depends, Request, Form, UploadFile, File, BackgroundTasks
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -85,9 +86,42 @@ async def trigger_gerador(
     return RedirectResponse(url="/ferramentas", status_code=303)
 
 
+async def _disparar_comunicado_background(
+    destinatarios: list,
+    assunto: str,
+    corpo: str,
+    imagens_inline: Optional[list],
+    remetente_nome: str
+):
+    """Executa o envio em massa em background sem prender conexões do banco nem o event loop."""
+    total = len(destinatarios)
+    logger.info(f"[COMUNICADO BATCH] Iniciando envio de '{assunto}' para {total} destinatários por {remetente_nome}...")
+    sucessos = 0
+    falhas = 0
+
+    for idx, dest in enumerate(destinatarios, start=1):
+        try:
+            ok = await email_service.enviar_email(dest, assunto, corpo, imagens_inline=imagens_inline)
+            if ok:
+                sucessos += 1
+            else:
+                falhas += 1
+        except Exception as ex:
+            falhas += 1
+            logger.error(f"[COMUNICADO BATCH] Erro ao enviar para {dest}: {ex}")
+
+        # Pequeno throttle defensivo para respeitar quotas da API sem congelar workers
+        if idx % 10 == 0:
+            logger.info(f"[COMUNICADO BATCH] Progresso: {idx}/{total} processados...")
+        await asyncio.sleep(0.05)
+
+    logger.info(f"[COMUNICADO BATCH] Concluído! Total: {total} | Sucessos: {sucessos} | Falhas: {falhas}")
+
+
 @router.post("/ferramentas/comunicado", response_class=HTMLResponse)
 async def trigger_comunicado(
     request: Request,
+    background_tasks: BackgroundTasks,
     assunto: str = Form(...),
     mensagem: str = Form(""),
     alvo: str = Form(...),
@@ -97,7 +131,8 @@ async def trigger_comunicado(
     current_user: models.Usuario = Depends(require_login)
 ):
     """
-    Dispara comunicado oficial para os clientes.
+    Dispara comunicado oficial para os clientes de forma assíncrona em background.
+    Libera a conexão do banco de dados imediatamente antes do disparo dos e-mails.
     """
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         return RedirectResponse(url="/", status_code=303)
@@ -125,13 +160,23 @@ async def trigger_comunicado(
         ).first()
         if cli and cli.email:
             clientes_emails = [cli.email]
+
+    # Deduplicação e normalização rigorosa de e-mails
+    destinatarios_set = set()
+    for raw in clientes_emails:
+        if raw:
+            for parte in raw.replace(";", ",").split(","):
+                clean = parte.strip().lower()
+                if clean and "@" in clean:
+                    destinatarios_set.add(clean)
+
+    destinatarios_unicos = sorted(list(destinatarios_set))
             
-    if not clientes_emails:
+    if not destinatarios_unicos:
         logger.warning("Comunicado não enviado: Nenhum e-mail de destino válido encontrado.")
-        return RedirectResponse(url="/ferramentas", status_code=303)
+        return RedirectResponse(url="/ferramentas?aviso=sem_destinatarios", status_code=303)
 
     imagens_inline = None
-
     if tipo == "imagem" and imagem and imagem.size:
         conteudo = await imagem.read()
         mime = imagem.content_type or "image/png"
@@ -175,12 +220,18 @@ async def trigger_comunicado(
     </div>
     """
 
-    for email in clientes_emails:
-        await email_service.enviar_email(email, assunto, corpo, imagens_inline=imagens_inline)
+    # Enfileira o envio em background e libera a requisição HTTP imediatamente
+    background_tasks.add_task(
+        _disparar_comunicado_background,
+        destinatarios=destinatarios_unicos,
+        assunto=assunto,
+        corpo=corpo,
+        imagens_inline=imagens_inline,
+        remetente_nome=current_user.nome
+    )
 
-    logger.info(f"Comunicado '{assunto}' enviado para {len(clientes_emails)} emails.")
-    
-    return RedirectResponse(url="/ferramentas", status_code=303)
+    logger.info(f"Comunicado '{assunto}' agendado em background para {len(destinatarios_unicos)} e-mails únicos por {current_user.nome}.")
+    return RedirectResponse(url=f"/ferramentas?status=enviando&total={len(destinatarios_unicos)}", status_code=303)
 
 
 # --- DIAGNÓSTICO DE PERFIS E TAREFAS ---

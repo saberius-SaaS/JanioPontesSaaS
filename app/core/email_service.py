@@ -6,6 +6,7 @@ Utiliza Service Account com delegação de domínio para enviar e-mails
 em nome de um usuário do Google Workspace (ex: sistema@janiopontes.com.br).
 """
 import os
+import asyncio
 import base64
 import logging
 from email.message import EmailMessage
@@ -92,9 +93,12 @@ class EmailService:
             corpo_html = f"<div style='background-color:#fff3cd; padding:10px; border:1px solid #ffe69c; color:#664d03; margin-bottom:20px; border-radius:5px;'><strong>Modo de Interceptação de Teste (Homologação)</strong><br>Este e-mail seria enviado originalmente para: <b>{para}</b><br>Reply-To configurado: <b>{reply_to}</b></div>" + corpo_html
 
         try:
-            service = self._get_service()
-            body = self._build_message(destino_final, assunto, corpo_html, anexos, imagens_inline, reply_to)
-            service.users().messages().send(userId='me', body=body).execute()
+            def _send_sync():
+                service = self._get_service()
+                body = self._build_message(destino_final, assunto, corpo_html, anexos, imagens_inline, reply_to)
+                return service.users().messages().send(userId='me', body=body).execute()
+
+            await asyncio.to_thread(_send_sync)
             logger.info(f"[EMAIL ENVIADO] Para: {destino_final} | Assunto: {assunto} | Reply-To: {reply_to} | Anexos: {len(anexos) if anexos else 0}")
             return True
         except Exception as e:

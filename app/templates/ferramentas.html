@@ -75,7 +75,7 @@
             </div>
         </div>
         
-        <form action="/ferramentas/comunicado" method="POST" enctype="multipart/form-data" class="space-y-4" onsubmit="event.preventDefault(); showConfirm('Confirmar o envio do Comunicado Oficial?').then(res => { if(res) this.submit(); });">
+        <form action="/ferramentas/comunicado" method="POST" enctype="multipart/form-data" class="space-y-4" id="form-comunicado" onsubmit="event.preventDefault(); showConfirm('Confirmar o envio do Comunicado Oficial?').then(res => { if(res) { const btn = this.querySelector('button[type=\'submit\']'); if(btn){ btn.disabled = true; btn.innerHTML = '<i class=\'fa-solid fa-spinner fa-spin mr-2\'></i> Agendando envio...'; } this.submit(); } });">
             <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Público Alvo</label>
                 <select name="alvo" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">
@@ -195,7 +195,17 @@ if (fi) fi.addEventListener('change', function() {
         const r = new FileReader();
         r.onload = e => { im.src = e.target.result; p.classList.remove('hidden'); };
         r.readAsDataURL(this.files[0]);
-    } else { p.classList.add('hidden'); }
+// Feedback visual baseado no retorno da requisição
+document.addEventListener('DOMContentLoaded', function() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('status') === 'enviando') {
+        const total = params.get('total') || '';
+        showToast('Disparo Agendado', `O comunicado foi agendado e está sendo enviado em segundo plano para ${total} e-mail(s) único(s).`, 'success');
+        window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('aviso') === 'sem_destinatarios') {
+        showToast('Aviso', 'Nenhum e-mail de destino válido encontrado para os clientes selecionados.', 'warning');
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
 });
 </script>
 {% endblock %}
