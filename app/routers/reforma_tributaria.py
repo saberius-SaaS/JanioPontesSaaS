@@ -680,7 +680,11 @@ async def simular_impacto_reforma(
         )
 
         # Campos de conveniência no nível raiz para a interface e relatórios
-        setor_identificado = SectorRulesEngine.identificar_setor_por_cnae(payload.cnae)
+        setor_identificado = (
+            payload.setor_chave
+            if payload.setor_chave and payload.setor_chave != "GERAL"
+            else SectorRulesEngine.identificar_setor_por_cnae(payload.cnae)
+        )
         diagnostico["enquadramento_setorial"] = SectorRulesEngine.calcular_aliquota_efetiva(aliquota_padrao, setor_identificado)
         resumo = diagnostico.get("resumo", {})
 

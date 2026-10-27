@@ -103,9 +103,14 @@ class SectorRulesEngine:
 
         return {
             "setor": setor_chave,
+            "nome": regras["nome"],
             "nome_setor": regras["nome"],
+            "nome_regra": regras["nome"],
+            "descricao": regras.get("descricao", "Regra padrão sem redução"),
             "aliquota_padrao": aliquota_padrao,
             "percentual_reducao": reducao,
+            "reducao_aliquota": reducao,
             "aliquota_efetiva": aliquota_efetiva,
-            "amparo_legal": regras["amparo_legal"]
+            "amparo_legal": regras["amparo_legal"],
+            "fundamento_legal": regras["amparo_legal"]
         }

@@ -341,3 +341,21 @@ def test_pdf_generator_cnae_enriquecido_e_cabecalho_novo():
     assert bytes_setor.startswith(b"%PDF")
 
 
+def test_enquadramento_setorial_hospital_cnae_86101():
+    """Valida que o CNAE 8610-1/01 (Hospital) retorna as chaves corretas para a UI pós-cálculo."""
+    from app.services.reforma_tributaria.sector_rules_engine import SectorRulesEngine
+    
+    setor_chave = SectorRulesEngine.identificar_setor_por_cnae("8610-1/01")
+    assert setor_chave == "SAUDE"
+    
+    info = SectorRulesEngine.calcular_aliquota_efetiva(26.50, setor_chave)
+    assert info["setor"] == "SAUDE"
+    assert info["percentual_reducao"] == 60.0
+    assert info["aliquota_efetiva"] == 10.60
+    # Validação estrita das chaves esperadas pela interface
+    assert info["nome_regra"] == "Serviços de Saúde e Hospitais"
+    assert "hospitalar" in info["descricao"].lower() or "saúde" in info["descricao"].lower()
+    assert "132" in info["fundamento_legal"] or "68" in info["fundamento_legal"]
+
+
+

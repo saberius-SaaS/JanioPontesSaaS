@@ -1497,6 +1497,7 @@ async function executarSimulacao() {
   const payload = {
     cliente_id: clienteId,
     cnae: cnae,
+    setor_chave: clienteAtualSelecionado?.cliente?.setor_sugerido || 'GERAL',
     regime: regime,
     regime_atual: regime,
     receita_bruta_anual: receita,
@@ -1701,10 +1702,41 @@ function renderizarResultados(data) {
   document.getElementById('res-percentual-variacao').textContent = `Variação: ${formatarPercentual(variacaoPerc)}`;
 
   // 2. Enquadramento Setorial
-  const setor = data.enquadramento_setorial;
-  document.getElementById('res-badge-setor').textContent = setor.nome_regra || 'Geral';
-  document.getElementById('res-desc-setor').textContent = setor.descricao || 'Regra padrão sem redução';
-  document.getElementById('res-red-setor').textContent = `Redução: ${setor.percentual_reducao}% (${setor.fundamento_legal || 'Art. 156-A'})`;
+  const setor = data.enquadramento_setorial || {};
+  const nomeSetor = setor.nome_regra || setor.nome_setor || setor.nome || 'Geral';
+  const descSetor = setor.descricao || (setor.percentual_reducao > 0 ? `Benefício setorial constitucional (${nomeSetor})` : 'Regra padrão sem redução');
+  const amparo = setor.fundamento_legal || setor.amparo_legal || 'Art. 156-A';
+  const chaveSetor = setor.setor || '';
+
+  const badgeSetor = document.getElementById('res-badge-setor');
+  if (badgeSetor) {
+    badgeSetor.textContent = nomeSetor;
+    if (chaveSetor === 'SAUDE') {
+      badgeSetor.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-600 truncate';
+    } else if (chaveSetor === 'EDUCACAO') {
+      badgeSetor.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-950 text-sky-300 border border-sky-600 truncate';
+    } else if (chaveSetor === 'PROFISSAO_REGULAMENTADA') {
+      badgeSetor.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-950 text-amber-300 border border-amber-600 truncate';
+    } else if (chaveSetor === 'IMOBILIARIO') {
+      badgeSetor.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-950 text-indigo-300 border border-indigo-600 truncate';
+    } else {
+      badgeSetor.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 truncate';
+    }
+  }
+
+  const descElem = document.getElementById('res-desc-setor');
+  if (descElem) descElem.textContent = descSetor;
+
+  const redElem = document.getElementById('res-red-setor');
+  if (redElem) {
+    const reducaoVal = setor.percentual_reducao ?? 0;
+    redElem.textContent = `Redução: ${reducaoVal}% (${amparo})`;
+    if (reducaoVal > 0) {
+      redElem.className = 'mt-1 text-[11px] text-emerald-300 font-mono font-semibold';
+    } else {
+      redElem.className = 'mt-1 text-[11px] text-slate-400 font-mono font-semibold';
+    }
+  }
 
   // 3. Grade da Progressividade do Impacto (2026 - 2033)
   const gridProgressao = document.getElementById('grid-progressividade-anos');
