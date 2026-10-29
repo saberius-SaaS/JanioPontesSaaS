@@ -393,5 +393,45 @@ def test_lucro_real_setor_saude_pis_cofins_cumulativo_6_65():
     assert det["total_tributos_atuais"] == 2213247.44
 
 
+def test_pdf_generator_com_cronograma_transicao_e_impacto_anual():
+    """Valida a renderização do PDF com o quadro de transição contendo a nova coluna de Impacto Anual (Ganho/Perda)."""
+    from app.services.reforma_tributaria.pdf_generator import ReformaPdfGenerator
+    from app.services.reforma_tributaria.transition_timeline import TransitionTimeline
 
+    tributo_antigo = 2213247.44
+    imposto_futuro = 2500000.00
+    cronograma = TransitionTimeline.gerar_curva_transicao(
+        tributo_antigo_anual=tributo_antigo,
+        imposto_futuro_pleno_anual=imposto_futuro,
+        pis_cofins_atual=1214789.95,
+        icms_iss_atual=998457.49,
+        aliquota_efetiva_futura=10.60
+    )
 
+    resultado_simulado = {
+        "resumo": {
+            "faturamento_anual": 33281916.33,
+            "tributo_atual_anual": tributo_antigo,
+            "tributo_futuro_anual": imposto_futuro,
+            "variacao_nominal_anual": imposto_futuro - tributo_antigo,
+            "variacao_percentual_imposto": ((imposto_futuro - tributo_antigo) / tributo_antigo) * 100.0,
+            "carga_atual_percentual": 6.65,
+            "carga_futura_percentual": 7.51
+        },
+        "cronograma_transicao": cronograma
+    }
+
+    pdf_buffer = ReformaPdfGenerator.gerar_parecer_pdf(
+        razao_social="HOSPITAL TESTE REGIONAL LTDA",
+        cnpj="44.555.666/0001-77",
+        regime_atual="LUCRO REAL",
+        cnae="8610-1/01",
+        versao_parecer=3,
+        resultado_apuracao=resultado_simulado,
+        setor="SAUDE"
+    )
+
+    pdf_bytes = pdf_buffer.getvalue()
+    assert isinstance(pdf_bytes, bytes)
+    assert len(pdf_bytes) > 2000
+    assert pdf_bytes.startswith(b"%PDF")

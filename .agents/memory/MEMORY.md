@@ -16,6 +16,12 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-29] Reforma Tributária: Coluna de Impacto Anual (Ganho/Perda) no Parecer PDF (ADCT - EC 132/2023):
+  - Solicitação: Adição de coluna no quadro de transição do Dossiê demonstrando o impacto financeiro anual (ganho/perda).
+  - Implementação (`ReformaPdfGenerator.gerar_parecer_pdf` em `pdf_generator.py`):
+    - Nova coluna `"Impacto Anual (Ganho/Perda)"` com 35mm na tabela ReportLab (largura total redistribuída em 182mm exatos da página A4).
+    - Exibição combinada de valor nominal e percentual vs Carga Atual: Verde para economia/ganho (`- R$ XX (-X,X%)`) e Vermelho para aumento de custo (`+ R$ XX (+X,X%)`), com alinhamento vertical elegante e fallback para snapshots antigos.
+  - Testes: Adicionado `test_pdf_generator_com_cronograma_transicao_e_impacto_anual` em `tests/test_reforma_tributaria_engine.py` (12 passed, 0 network calls, tempo 0.09s).
 - [2026-10-29] Reforma Tributária: Regime Cumulativo Setorial no Lucro Real (Saúde, Educação e Imobiliário - Art. 10 da Lei 10.833/2003):
   - Fundamento Legal: Empresas de Serviços Médico-Hospitalares (Art. 10, XXX), Serviços de Educação (Art. 10, V) e Construção Civil/Imobiliário (Art. 10, XX) permanecem no regime cumulativo de PIS (0,65%) e COFINS (3,00%) sem créditos, mesmo no Lucro Real.
   - Implementação (`SectorRulesEngine` e `ReformaTributariaEngine`): Se a empresa for do Lucro Real e pertencer a esses setores, a apuração dos tributos atuais calcula PIS 0,65% e COFINS 3,00% (em vez de 1,65% e 7,60% com créditos de insumos).

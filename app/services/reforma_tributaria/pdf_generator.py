@@ -416,26 +416,51 @@ class ReformaPdfGenerator:
                 Paragraph("CBS (%)", estilo_tabela_th),
                 Paragraph("IBS (%)", estilo_tabela_th),
                 Paragraph("Extinção Antiga", estilo_tabela_th),
-                Paragraph("Custo Anual Estimado", estilo_tabela_th)
+                Paragraph("Custo Anual Estimado", estilo_tabela_th),
+                Paragraph("Impacto Anual<br/>(Ganho/Perda)", estilo_tabela_th)
             ]
         ]
         for item in cronograma:
+            valor_estimado = float(item.get("valor_estimado_tributo") or item.get("total_recolher") or 0.0)
+            delta = item.get("delta_nominal")
+            if delta is None:
+                delta = valor_estimado - tributo_atual
+            else:
+                delta = float(delta)
+
+            var_pct = item.get("variacao_percentual")
+            if var_pct is None:
+                var_pct = (delta / tributo_atual * 100.0) if tributo_atual > 0 else 0.0
+            else:
+                var_pct = float(var_pct)
+
+            if abs(delta) < 0.01:
+                txt_impacto = "<font color='#64748B'><b>R$ 0,00</b><br/><font size=6.5>(0,0%)</font></font>"
+            elif delta < 0:
+                str_pct = f"{abs(var_pct):.1f}%".replace(".", ",")
+                txt_impacto = f"<font color='#047857'><b>- {format_br(abs(delta))}</b><br/><font size=6.5>(-{str_pct})</font></font>"
+            else:
+                str_pct = f"{abs(var_pct):.1f}%".replace(".", ",")
+                txt_impacto = f"<font color='#991B1B'><b>+ {format_br(abs(delta))}</b><br/><font size=6.5>(+{str_pct})</font></font>"
+
             linhas_transicao.append([
                 Paragraph(str(item.get("ano")), estilo_tabela_td),
                 Paragraph(item.get("descricao", ""), estilo_tabela_td),
                 Paragraph(f"{item.get('aliquota_cbs_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
                 Paragraph(f"{item.get('aliquota_ibs_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
                 Paragraph(f"{item.get('percentual_extincao_tributos_antigos', 0.0):.1f}%", estilo_tabela_td_dir),
-                Paragraph(format_br(item.get("valor_estimado_tributo", 0.0)), estilo_tabela_td_dir)
+                Paragraph(format_br(valor_estimado), estilo_tabela_td_dir),
+                Paragraph(txt_impacto, estilo_tabela_td_dir)
             ])
 
-        t_trans = Table(linhas_transicao, colWidths=[15 * mm, 62 * mm, 23 * mm, 23 * mm, 27 * mm, 32 * mm])
+        t_trans = Table(linhas_transicao, colWidths=[13 * mm, 48 * mm, 18 * mm, 18 * mm, 22 * mm, 28 * mm, 35 * mm])
         t_trans.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), cor_destaque),
             ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, cor_suave]),
             ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')
         ]))
         elements.append(t_trans)
         elements.append(Spacer(1, 5 * mm))
