@@ -27,7 +27,8 @@ from .helpers import (
     _calcular_can_reply_conversa,
     _is_incoming_message,
     _is_outgoing_message,
-    _is_template_message
+    _is_template_message,
+    formatar_mensagem_com_atendente
 )
 
 logger = logging.getLogger(__name__)
@@ -392,9 +393,14 @@ async def alterar_status_conversa(account_id: int, conversation_id: int, payload
                 user_name=user_nome,
                 account_id=account_id
             )
+            msg_encerramento = formatar_mensagem_com_atendente(
+                content=MENSAGEM_PADRAO_ENCERRAMENTO,
+                user=user,
+                account_id=account_id
+            )
             await chatwoot_service.send_message_with_attachments(
                 conversation_id=conversation_id,
-                content=MENSAGEM_PADRAO_ENCERRAMENTO,
+                content=msg_encerramento,
                 is_private=False,
                 agent_id=agent_id,
                 account_id=account_id,

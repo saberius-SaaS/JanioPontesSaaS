@@ -886,8 +886,8 @@ def test_envio_multiplos_anexos_sequenciais():
         assert res["status"] == "success"
         # Deve ter sido chamado 2 vezes (uma vez para cada anexo)
         assert mock_send.call_count == 2
-        # Primeira chamada com o texto
-        assert mock_send.call_args_list[0].kwargs["content"] == "Segue relatórios"
+        # Primeira chamada com o texto e cabeçalho de atendente
+        assert mock_send.call_args_list[0].kwargs["content"] == "*Atendente - Diretoria:*\nSegue relatórios"
         assert mock_send.call_args_list[0].kwargs["files"] == [files[0]]
         # Segunda chamada com conteúdo vazio
         assert mock_send.call_args_list[1].kwargs["content"] == ""
@@ -1049,6 +1049,85 @@ def test_consultar_status_janela_fechada(mock_find_latest, mock_user, client):
     assert data["janela_aberta"] is False
     assert data["horas_restantes"] == 0.0
     assert data["ultima_conversa"] is None
+
+
+def test_formatar_mensagem_com_atendente_setores():
+    """Valida a formatação de cabeçalho de atendente e setor para cada área do SaaS."""
+    from app.services.central_atendimento.helpers import formatar_mensagem_com_atendente, resolver_nome_setor
+    from app.models.usuario import Usuario
+    from app.core.config import settings
+
+    user_janio = Usuario(id="u1", nome="Janio Pontes", nivel="ADMIN", ativo=True)
+    user_lucas = Usuario(id="u2", nome="Lucas Fernandes", nivel="USER", ativo=True)
+
+    # 1. Diretoria (Conta 2)
+    msg1 = formatar_mensagem_com_atendente("Olá, bom dia!", user_janio, account_id=settings.CHATWOOT_ACCOUNT_DIRETORIA)
+    assert msg1 == "*Janio Pontes - Diretoria:*\nOlá, bom dia!"
+
+    # 2. Fiscal (Conta 5)
+    msg2 = formatar_mensagem_com_atendente("Segue guia DAS em anexo.", user_lucas, account_id=settings.CHATWOOT_ACCOUNT_FISCAL)
+    assert msg2 == "*Lucas Fernandes - Fiscal:*\nSegue guia DAS em anexo."
+
+    # 3. Societário (Conta 3)
+    msg3 = formatar_mensagem_com_atendente("Contrato social protocolado.", user_lucas, account_id=settings.CHATWOOT_ACCOUNT_SOCIETARIO)
+    assert msg3 == "*Lucas Fernandes - Societário:*\nContrato social protocolado."
+
+    # 4. Pessoal (Conta 4)
+    msg4 = formatar_mensagem_com_atendente("Folha processada.", user_lucas, account_id=settings.CHATWOOT_ACCOUNT_PESSOAL)
+    assert msg4 == "*Lucas Fernandes - Pessoal:*\nFolha processada."
+
+    # 5. Contábil (Conta 6)
+    msg5 = formatar_mensagem_com_atendente("Balancete fechado.", user_lucas, account_id=settings.CHATWOOT_ACCOUNT_CONTABIL)
+    assert msg5 == "*Lucas Fernandes - Contábil:*\nBalancete fechado."
+
+    # 6. Via parâmetro explícito 'area'
+    msg6 = formatar_mensagem_com_atendente("Teste de área", user_janio, area="FISCAL")
+    assert msg6 == "*Janio Pontes - Fiscal:*\nTeste de área"
+
+
+def test_formatar_mensagem_com_atendente_regras_blindagem():
+    """Valida preservação de atalhos de comando (#f, #s), notas privadas e prevenção de duplicação."""
+    from app.services.central_atendimento.helpers import formatar_mensagem_com_atendente
+    from app.services.central_atendimento.messaging_service import messaging_service
+    from app.models.usuario import Usuario
+    from unittest.mock import patch, AsyncMock
+    import asyncio
+
+    user = Usuario(id="u1", nome="Janio Pontes", nivel="ADMIN", ativo=True)
+
+    # 1. Atalhos de transferência não devem receber cabeçalho para não quebrar parser de comandos
+    assert formatar_mensagem_com_atendente("#f", user, account_id=2) == "#f"
+    assert formatar_mensagem_com_atendente("#fiscal", user, account_id=2) == "#fiscal"
+    assert formatar_mensagem_com_atendente("#societario", user, account_id=2) == "#societario"
+
+    # 2. Prevenção de duplicação de cabeçalho
+    msg_ja_formatada = "*Janio Pontes - Diretoria:*\nOlá, já respondi anteriormente."
+    assert formatar_mensagem_com_atendente(msg_ja_formatada, user, account_id=2) == msg_ja_formatada
+
+    # 3. Textos vazios
+    assert formatar_mensagem_com_atendente("", user, account_id=2) == ""
+    assert formatar_mensagem_com_atendente(None, user, account_id=2) == ""
+
+    # 4. Nota Privada via messaging_service não deve injetar cabeçalho
+    with patch("app.core.chatwoot_service.chatwoot_service.get_agent_by_email", new_callable=AsyncMock) as mock_agent, \
+         patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock) as mock_send:
+
+        mock_agent.return_value = 10
+        mock_send.return_value = {"id": 200}
+
+        res = asyncio.run(messaging_service.enviar_mensagem_central(
+            conversation_id=99,
+            account_id=2,
+            user=user,
+            content="Nota interna sigilosa da equipe",
+            is_private=True
+        ))
+
+        assert res["status"] == "success"
+        # Conteúdo em nota privada permanece inalterado (sem prefixo público de WhatsApp)
+        assert mock_send.call_args.kwargs["content"] == "Nota interna sigilosa da equipe"
+        assert mock_send.call_args.kwargs["is_private"] is True
+
 
 
 

@@ -1,3 +1,4 @@
+import re
 import unicodedata
 from fastapi import Request, HTTPException
 from sqlalchemy.orm import Session
@@ -388,4 +389,61 @@ def format_relayed_message_content(content: Optional[str], attachments: Optional
         return "📎 [Arquivo / Foto enviada pelo cliente]"
 
     return msg_content
+
+
+def resolver_nome_setor(
+    account_id: Optional[int] = None,
+    user: Optional[Usuario] = None,
+    area: Optional[str] = None
+) -> str:
+    """
+    Resolve o nome amigável do setor (ex: 'Diretoria', 'Fiscal', 'Societário', 'Pessoal', 'Contábil').
+    """
+    if area:
+        area_norm = _normalizar_departamento(area)
+        if area_norm in MAPA_NOMES_AREAS:
+            return MAPA_NOMES_AREAS[area_norm]
+
+    if account_id:
+        for k, acc in settings.CHATWOOT_AREA_ACCOUNTS.items():
+            if acc == account_id:
+                norm = _normalizar_departamento(k)
+                return MAPA_NOMES_AREAS.get(norm, k.capitalize())
+
+    # Fallback se for Conta 1 ou sem conta/área definida
+    if user and (user.nivel or "").upper() in ("ADMIN", "MASTER"):
+        return "Diretoria"
+
+    return "Diretoria"
+
+
+def formatar_mensagem_com_atendente(
+    content: str,
+    user: Optional[Usuario],
+    account_id: Optional[int] = None,
+    area: Optional[str] = None
+) -> str:
+    """
+    Injeta o cabeçalho do atendente e setor no padrão do WhatsApp:
+    *Nome Sobrenome - Setor:*
+    Mensagem...
+    """
+    texto = (content or "").strip()
+    if not texto:
+        return ""
+
+    # Preserva comandos de atalho de chat (ex: #f, #fiscal, #s, #p, #c, #d)
+    if texto.startswith("#"):
+        return texto
+
+    # Evita dupla injeção se a mensagem já possuir cabeçalho formatado
+    if re.match(r"^\*[^\*\n]+ - (?:Diretoria|Societário|Societario|Pessoal|Fiscal|Contábil|Contabil|Atendimento):\*\s*\n?", texto, re.I):
+        return texto
+
+    user_nome = (user.nome if user and user.nome else "Atendente").strip()
+    setor = resolver_nome_setor(account_id=account_id, user=user, area=area)
+
+    header = f"*{user_nome} - {setor}:*"
+    return f"{header}\n{texto}"
+
 

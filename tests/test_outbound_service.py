@@ -125,7 +125,7 @@ def test_outbound_service_com_mensagem_direta_sucesso(db):
 
         mock_send.assert_called_once_with(
             conversation_id=992,
-            content="Olá! Retomando seu atendimento fiscal anterior.",
+            content="*Atendente Teste - Fiscal:*\nOlá! Retomando seu atendimento fiscal anterior.",
             is_private=False,
             agent_id=None,
             account_id=5,

@@ -11,7 +11,7 @@ from app.core.chatwoot_service import (
 )
 from app.models.usuario import Usuario
 from .lifecycle import lifecycle_service
-from .helpers import _calcular_can_reply_conversa
+from .helpers import _calcular_can_reply_conversa, formatar_mensagem_com_atendente
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +57,14 @@ class MessagingService:
             account_id=account_id
         )
 
+        content_para_envio = content
+        if not is_private and content:
+            content_para_envio = formatar_mensagem_com_atendente(
+                content=content,
+                user=user,
+                account_id=account_id
+            )
+
         if files_payload and len(files_payload) > 1 and not is_private:
             # A API da Meta Cloud WhatsApp exige 1 arquivo por payload HTTP. Para garantir que o cliente
             # receba 100% dos arquivos no WhatsApp, despachamos o primeiro arquivo acompanhado do texto
@@ -64,7 +72,7 @@ class MessagingService:
             first_file = [files_payload[0]]
             result = await chatwoot_service.send_message_with_attachments(
                 conversation_id=conversation_id,
-                content=content,
+                content=content_para_envio,
                 is_private=is_private,
                 agent_id=agent_id,
                 account_id=account_id,
@@ -89,7 +97,7 @@ class MessagingService:
         else:
             result = await chatwoot_service.send_message_with_attachments(
                 conversation_id=conversation_id,
-                content=content,
+                content=content_para_envio,
                 is_private=is_private,
                 agent_id=agent_id,
                 account_id=account_id,

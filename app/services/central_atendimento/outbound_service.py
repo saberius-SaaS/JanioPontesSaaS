@@ -9,7 +9,7 @@ from app.core.chatwoot_service import chatwoot_service
 from app.models.contato import Contato
 from app.models.usuario import Usuario
 from app.schemas.central_atendimento import IniciarConversaSchema
-from .helpers import _obter_contas_permitidas_usuario
+from .helpers import _obter_contas_permitidas_usuario, formatar_mensagem_com_atendente
 from .lifecycle import lifecycle_service
 
 logger = logging.getLogger(__name__)
@@ -136,9 +136,15 @@ class OutboundService:
 
         # 5. Enviar mensagem direta (se janela aberta) ou template aprovado WhatsApp
         if tem_texto:
+            texto_formatado = formatar_mensagem_com_atendente(
+                content=data.mensagem_texto.strip(),
+                user=user,
+                account_id=target_account,
+                area=data.area
+            )
             msg_res = await chatwoot_service.send_message_with_attachments(
                 conversation_id=conversation_id,
-                content=data.mensagem_texto.strip(),
+                content=texto_formatado,
                 is_private=False,
                 agent_id=agent_id_destino,
                 account_id=target_account,
