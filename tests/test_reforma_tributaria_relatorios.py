@@ -584,4 +584,78 @@ def test_simulacao_lucro_real_sensibilidade_creditos_e_saldo_credor():
     assert res_superavit["resumo"]["saldo_credor_acumulado"] > 0.0
 
 
+def test_extracao_folha_multi_competencia_soma_meses():
+    """Valida que um relatório de folha com múltiplos meses soma todas as competências e detecta o período de 12 meses."""
+    meses = [
+        ("10/2025", 848743.79, 212185.95),  # Proventos, Encargos
+        ("11/2025", 850000.00, 212500.00),
+        ("12/2025", 860000.00, 215000.00),
+        ("01/2026", 870000.00, 217500.00),
+        ("02/2026", 870000.00, 217500.00),
+        ("03/2026", 880000.00, 220000.00),
+        ("04/2026", 880000.00, 220000.00),
+        ("05/2026", 890000.00, 222500.00),
+        ("06/2026", 890000.00, 222500.00),
+        ("07/2026", 900000.00, 225000.00),
+        ("08/2026", 900000.00, 225000.00),
+        ("09/2026", 910000.00, 227500.00),
+    ]
+    blocos = []
+    soma_esperada = 0.0
+    for comp, prov, enc in meses:
+        soma_esperada += (prov + enc)
+        prov_str = f"{prov:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        enc_str = f"{enc:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        bloco = (
+            f"DOMINIO SISTEMAS - RESUMO DA FOLHA\n"
+            f"Competência: {comp}\n"
+            f"Total de Proventos: R$ {prov_str}\n"
+            f"Encargos da Empresa: R$ {enc_str}\n"
+        )
+        blocos.append(bloco)
+
+    texto_folha = "\n--- PÁGINA ---\n".join(blocos)
+
+    periodo = ReportIngestionService.extrair_periodo(texto_folha)
+    assert periodo == "10/2025 a 09/2026 (12 meses)"
+
+    dados = ReportIngestionService._extrair_dados_folha(texto_folha)
+    assert dados["despesas_folha_salarios"] == round(soma_esperada, 2)
+
+
+def test_consolidacao_balancete_prevalece_soberanamente_sobre_folha():
+    """Valida a regra P0 de prevalência soberana do Balancete Consolidado de 12 meses sobre a Folha."""
+    balancete = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_BALANCETE",
+        "nome_arquivo": "BALANCETE 102025 A 092026.pdf",
+        "periodo_detectado": "01/10/2025 - 30/09/2026",
+        "dados_extraidos": {
+            "faturamento_anual_total": 33281916.33,
+            "faturamento_servicos": 33281916.33,
+            "compras_insumos_com_credito": 15520194.92,
+            "despesas_folha_salarios": 13394565.48
+        }
+    }
+    folha_parcial = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_FOLHA",
+        "nome_arquivo": "Resumo Mensal HSMU 10.2025 A 09.2026.pdf",
+        "periodo_detectado": "10/2025",
+        "dados_extraidos": {
+            "despesas_folha_salarios": 848743.79
+        }
+    }
+
+    # Mesmo com a folha enviada após o balancete, o balancete prevalece
+    proposta = ReportIngestionService.consolidar_relatorios([balancete, folha_parcial])
+    dc = proposta["dados_consolidados"]
+
+    assert dc["despesas_folha_salarios"] == 13394565.48  # Balancete soberano!
+    assert dc["faturamento_anual_total"] == 33281916.33
+    assert dc["compras_insumos_com_credito"] == 15520194.92
+    assert proposta["competencia_base"] == "01/10/2025 - 30/09/2026"
+
+
+
 

@@ -186,8 +186,20 @@ class ReportIngestionService:
     @classmethod
     def extrair_periodo(cls, texto: str) -> Optional[str]:
         """Extrai a competência ou período declarado no relatório."""
+        if not texto:
+            return None
+
+        # 1. Se detectou múltiplas competências explícitas no documento (ex: 10/2025 até 09/2026):
+        comps = re.findall(r"(?:Compet[êe]ncia|M[êe]s/Ano)\s*[:|;,\t=]?\s*(\d{2}/\d{4})", texto, re.IGNORECASE)
+        comps_unicas = list(dict.fromkeys(comps))
+        if len(comps_unicas) > 1:
+            return f"{comps_unicas[0]} a {comps_unicas[-1]} ({len(comps_unicas)} meses)"
+
+        # 2. Padrões de intervalo temporal e competências
         padroes = [
             r"Per[ií]odo\s*[:|;,\t=]?\s*(\d{2}/\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{2}/\d{4})",
+            r"Per[ií]odo\s*[:|;,\t=]?\s*(\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{4})",
+            r"Compet[êe]ncia\s*[:|;,\t=]?\s*(\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{4})",
             r"Exerc[ií]cio\s+em\s+(\d{2}/\d{2}/\d{4})",
             r"Compet[êe]ncia\s*[:|;,\t=]?\s*([A-Za-zç]+/\d{4}|\d{2}/\d{4})",
             r"Per[ií]odo\s*de\s*Apura[çc][aã]o\s*[:|;,\t=]?\s*(\d{2}/\d{4}|\d{2}/\d{2}/\d{4}\s*(?:a|-|at[eé])\s*\d{2}/\d{2}/\d{4})",
@@ -287,35 +299,149 @@ class ReportIngestionService:
         }
 
     @classmethod
-    def _extrair_dados_folha(cls, texto: str) -> Dict[str, float]:
-        """Extrai despesas anuais com folha de pagamento, encargos e pró-labore."""
-        valores: Dict[str, float] = {}
-        total_folha = 0.0
+    def _extrair_total_bloco_folha(cls, bloco: str) -> float:
+        """
+        Extrai o total de proventos + encargos de um bloco mensal de folha.
+        Prioridades:
+        1. Custo Total da Empresa (já inclui salários e encargos patronais).
+        2. Proventos + Encargos da Empresa (INSS patronal + FGTS + Terceiros/RAT).
+        3. Total Geral da Folha / Total de Proventos.
+        4. Base de Cálculo INSS / FGTS / Salários.
+        5. Total Líquido.
+        """
+        # 1. Custo Total da Empresa
+        m_custo = re.search(r"(?:Custo\s+Total(?:\s+da\s+Empresa)?|Total\s+Custo\s+Empresa)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", bloco, re.IGNORECASE)
+        if m_custo:
+            val = parse_float_br(m_custo.group(1))
+            if val > 0:
+                return val
 
-        # 1. Padrões diretos com label seguido de valor (mais específicos primeiro)
-        padroes_folha = [
-            r"Total\s+(?:Geral\s+)?(?:da\s+Folha|Proventos|L[ií]quido)\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
+        # 2. Total de Proventos / Total da Folha
+        proventos = 0.0
+        padroes_proventos = [
+            r"Total\s+(?:Geral\s+)?(?:da\s+Folha|de\s+Proventos|Proventos|de\s+Vencimentos|Vencimentos)\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
             r"Total\s+de\s+Sal[aá]rios\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
-            r"Base\s+de\s+C[aá]lculo\s+INSS\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
-            r"Base\s+FGTS\s*[:|;,\t=]?\s*([R$\s\d.,]+)"
+            r"Sal[aá]rio\s+Base\s*[:|;,\t=]?\s*([R$\s\d.,]+)"
         ]
-        for p in padroes_folha:
-            match = re.search(p, texto, re.IGNORECASE)
-            if match:
-                val = parse_float_br(match.group(1))
-                if val > total_folha:
-                    total_folha = val
+        for p in padroes_proventos:
+            m = re.search(p, bloco, re.IGNORECASE)
+            if m:
+                val = parse_float_br(m.group(1))
+                if val > proventos:
+                    proventos = val
 
-        # 2. Se não encontrou, busca padrão com valor no início da mesma linha (ex: "4.988,54Total:")
-        if total_folha == 0.0:
-            m_antes = re.search(r"(?m)^\s*([\d.,]+)\s*Total\s*:", texto, re.IGNORECASE)
-            if m_antes:
-                total_folha = parse_float_br(m_antes.group(1))
+        # 3. Encargos da Empresa (INSS Empresa, FGTS, RAT, Outras Entidades)
+        encargos = 0.0
+        padroes_encargos = [
+            r"(?:Total\s+(?:Geral\s+)?(?:de\s+)?Encargos(?:\s+da\s+Empresa)?|Encargos\s+da\s+Empresa|Total\s+da\s+Guia\s+INSS)\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
+            r"Total\s+Empresa\s*[:|;,\t=]?\s*([R$\s\d.,]+)"
+        ]
+        for p in padroes_encargos:
+            m = re.search(p, bloco, re.IGNORECASE)
+            if m:
+                val = parse_float_br(m.group(1))
+                if val > encargos:
+                    encargos = val
 
-        # Detecta se é folha mensal (ex: competência 09/2026 com valor mensal < 100.000) e anualiza (x 13.33)
+        # Se encontrou encargos explícitos, soma com os proventos
+        if proventos > 0 and encargos > 0:
+            return proventos + encargos
+        elif proventos > 0:
+            return proventos
+
+        # 4. Fallback: Base de Cálculo INSS ou FGTS
+        m_base_inss = re.search(r"Base\s+(?:de\s+C[aá]lculo\s+)?INSS\s*[:|;,\t=]?\s*([R$\s\d.,]+)", bloco, re.IGNORECASE)
+        if m_base_inss:
+            val = parse_float_br(m_base_inss.group(1))
+            if val > 0:
+                return val
+
+        m_base_fgts = re.search(r"Base\s+FGTS\s*[:|;,\t=]?\s*([R$\s\d.,]+)", bloco, re.IGNORECASE)
+        if m_base_fgts:
+            val = parse_float_br(m_base_fgts.group(1))
+            if val > 0:
+                return val
+
+        # 5. Fallback: Total Líquido
+        m_liq = re.search(r"Total\s+L[ií]quido\s*[:|;,\t=]?\s*([R$\s\d.,]+)", bloco, re.IGNORECASE)
+        if m_liq:
+            val = parse_float_br(m_liq.group(1))
+            if val > 0:
+                return val
+
+        # 6. Fallback: Padrão com valor no início da linha (ex: "4.988,54Total:")
+        m_antes = re.search(r"(?m)^\s*([\d.,]+)\s*Total\s*:", bloco, re.IGNORECASE)
+        if m_antes:
+            return parse_float_br(m_antes.group(1))
+
+        return 0.0
+
+    @classmethod
+    def _extrair_dados_folha(cls, texto: str) -> Dict[str, float]:
+        """
+        Extrai despesas anuais com folha de pagamento, encargos e pró-labore.
+        Suporta:
+        1. Resumo consolidado do período no final do documento.
+        2. Relatórios multi-competência / multi-mês (iteração e soma de todos os meses).
+        3. Folha de mês avulso (anualização por 13.33).
+        """
+        valores: Dict[str, float] = {}
+        if not texto:
+            return valores
+
+        # 1. Procura por resumo consolidado anual explícito no final do relatório
+        padroes_consolidado_anual = [
+            r"(?:Total\s+Geral\s+do\s+Per[ií]odo|Total\s+Consolidado|Acumulado\s+(?:do\s+Ano|do\s+Exerc[ií]cio|do\s+Per[ií]odo))\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
+            r"(?:Custo\s+Total\s+do\s+Per[ií]odo|Total\s+Anual\s+da\s+Folha)\s*[:|;,\t=]?\s*([R$\s\d.,]+)"
+        ]
+        for p in padroes_consolidado_anual:
+            m = re.search(p, texto, re.IGNORECASE)
+            if m:
+                val = parse_float_br(m.group(1))
+                if val > 0:
+                    valores["despesas_folha_salarios"] = round(val, 2)
+                    return valores
+
+        # 2. Identificação de múltiplas competências (ex: 10/2025, 11/2025, ..., 09/2026)
+        comps_encontradas = re.findall(
+            r"(?:Compet[êe]ncia|M[êe]s/Ano|Folha\s+Mensal)\s*[:|;,\t=]?\s*(\d{2}/\d{4})",
+            texto,
+            re.IGNORECASE
+        )
+        comps_unicas = list(dict.fromkeys(comps_encontradas))
+
+        if len(comps_unicas) > 1:
+            padrao_divisao = r"(?=(?:Compet[êe]ncia|M[êe]s/Ano|Folha\s+Mensal)\s*[:|;,\t=]?\s*\d{2}/\d{4})"
+            blocos = re.split(padrao_divisao, texto, flags=re.IGNORECASE)
+
+            soma_competencias = 0.0
+            meses_computados = 0
+
+            for bloco in blocos:
+                if not bloco.strip():
+                    continue
+                m_comp = re.search(r"(?:Compet[êe]ncia|M[êe]s/Ano|Folha\s+Mensal)\s*[:|;,\t=]?\s*(\d{2}/\d{4})", bloco, re.IGNORECASE)
+                if not m_comp:
+                    continue
+
+                val_bloco = cls._extrair_total_bloco_folha(bloco)
+                if val_bloco > 0:
+                    soma_competencias += val_bloco
+                    meses_computados += 1
+
+            if soma_competencias > 0:
+                valores["despesas_folha_salarios"] = round(soma_competencias, 2)
+                return valores
+
+        # 3. Caso não tenha conseguido dividir por competências ou seja relatório de bloco único:
+        total_folha = cls._extrair_total_bloco_folha(texto)
+
+        # 4. Anualização para folha declaradamente mensal de competência única
         is_mensal = bool(re.search(r"Folha\s+Mensal|Compet[êe]ncia\s*:\s*\d{2}/\d{4}", texto, re.IGNORECASE))
+        is_periodo_longo = bool(re.search(r"(?:a|-|at[eé])\s*\d{2}/\d{4}|Anual|12\s*Meses|Exerc[ií]cio", texto, re.IGNORECASE))
+
         if total_folha > 0:
-            if is_mensal and total_folha < 100000.0:
+            if is_mensal and not is_periodo_longo:
                 valores["despesas_folha_salarios"] = round(total_folha * 13.33, 2)
             else:
                 valores["despesas_folha_salarios"] = round(total_folha, 2)
@@ -462,9 +588,20 @@ class ReportIngestionService:
             valores["compras_insumos_com_credito"] = parse_float_br(m_custo.group(1))
 
         # 3. Despesas com Pessoal
-        m_pes = re.search(r"DESPESAS\s+COM\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
-        if m_pes:
-            valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
+        padroes_pessoal_balancete = [
+            r"DESPESAS\s+(?:COM|DE)\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+            r"PESSOAL\s+E\s+ENCARGOS\s+SOCIAIS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+            r"ORDENADOS\s+E\s+SAL[AÁ]RIOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+            r"REMUNERA[ÇC][AÃ]O\s+A\s+EMPREGADOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+            r"CUSTOS?\s+COM\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+            r"DESPESAS\s+COM\s+PESSOAL\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
+            r"PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]"
+        ]
+        for p in padroes_pessoal_balancete:
+            m_pes = re.search(p, texto, re.IGNORECASE)
+            if m_pes:
+                valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
+                break
 
         # 4. Alíquota Simples Nacional apurada
         m_sn = re.search(r"SIMPLES\s+NACIONAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
@@ -566,6 +703,12 @@ class ReportIngestionService:
         """
         Consolida as extrações de múltiplos relatórios, detecta períodos conflitantes
         e gera a proposta unificada de preenchimento para a tela de conferência prévia.
+        
+        Regras de Precedência (P0):
+        1. Balancete Consolidado (12 meses): Valor de Despesas com Pessoal DEVE PREVALECER
+           como fechamento contábil oficial, não sendo sobrescrito por extrações parciais de folha.
+        2. DRE / Balancete: Precedência para Faturamento Anual Total e Insumos Operacionais.
+        3. A10: Precedência para apuração auditada do mix B2B vs B2C.
         """
         dados_consolidados: Dict[str, float] = {
             "faturamento_anual_total": 0.0,
@@ -584,6 +727,12 @@ class ReportIngestionService:
         periodos_encontrados = {}
         avisos_inconsistencia: List[str] = []
 
+        # 1. Identifica relatórios por tipo estrutural
+        balancete_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "DOMINIO_BALANCETE"), None)
+        dre_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "DOMINIO_DRE"), None)
+        folha_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "DOMINIO_FOLHA"), None)
+
+        # 2. Varredura base de todos os relatórios válidos
         for item in resultados_individuais:
             if not item.get("sucesso"):
                 continue
@@ -599,15 +748,30 @@ class ReportIngestionService:
                     dados_consolidados[campo] = valor
                     campos_detectados.add(campo)
 
-        # Se temos faturamento de serviços e produtos mas faturamento anual total não veio explícito, soma
+        # 3. REGRA SOBERANA DE CONSOLIDAÇÃO DE FOLHA (P0):
+        # Quando houver Balancete Consolidado com Despesas com Pessoal apuradas:
+        # O Balancete Consolidado DEVE PREVALECER soberanamente sobre relatórios de folha!
+        if balancete_rel:
+            bal_dados = balancete_rel.get("dados_extraidos", {})
+            folha_balancete = bal_dados.get("despesas_folha_salarios", 0.0)
+            if folha_balancete > 0:
+                dados_consolidados["despesas_folha_salarios"] = folha_balancete
+                campos_detectados.add("despesas_folha_salarios")
+
+        # 4. Faturamento Anual: se Balancete ou DRE tem faturamento oficial, assegura a precedência
+        if balancete_rel and balancete_rel.get("dados_extraidos", {}).get("faturamento_anual_total", 0.0) > 0:
+            dados_consolidados["faturamento_anual_total"] = balancete_rel["dados_extraidos"]["faturamento_anual_total"]
+            campos_detectados.add("faturamento_anual_total")
+        elif dre_rel and dre_rel.get("dados_extraidos", {}).get("faturamento_anual_total", 0.0) > 0:
+            dados_consolidados["faturamento_anual_total"] = dre_rel["dados_extraidos"]["faturamento_anual_total"]
+            campos_detectados.add("faturamento_anual_total")
+
+        # 5. Se temos faturamento de serviços e produtos mas faturamento anual total não veio explícito, soma
         if dados_consolidados["faturamento_anual_total"] == 0.0:
             soma_sp = dados_consolidados["faturamento_servicos"] + dados_consolidados["faturamento_produtos"]
             if soma_sp > 0:
                 dados_consolidados["faturamento_anual_total"] = soma_sp
                 campos_detectados.add("faturamento_anual_total")
-        # Ou se veio o faturamento total mas não a segregação, distribui
-        elif dados_consolidados["faturamento_servicos"] == 0.0 and dados_consolidados["faturamento_produtos"] == 0.0:
-            pass
 
         # Validação temporal entre relatórios
         periodos_unicos = set(periodos_encontrados.values())
@@ -630,7 +794,17 @@ class ReportIngestionService:
                 "Somente com o relatório analítico do A10 é possível apurar com exatidão matemática o percentual de clientes interessados em créditos tributários na Reforma."
             )
 
-        competencia_sugerida = next(iter(periodos_unicos)) if periodos_unicos else "LTM - Últimos 12 Meses"
+        # Competência sugerida: prioriza período do Balancete Consolidado ou DRE se disponível
+        if balancete_rel and balancete_rel.get("periodo_detectado"):
+            competencia_sugerida = balancete_rel["periodo_detectado"]
+        elif dre_rel and dre_rel.get("periodo_detectado"):
+            competencia_sugerida = dre_rel["periodo_detectado"]
+        elif folha_rel and folha_rel.get("periodo_detectado"):
+            competencia_sugerida = folha_rel["periodo_detectado"]
+        elif periodos_unicos:
+            competencia_sugerida = next(iter(periodos_unicos))
+        else:
+            competencia_sugerida = "LTM - Últimos 12 Meses"
 
         campos_principais = [
             "faturamento_anual_total",

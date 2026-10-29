@@ -16,6 +16,11 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-29] Reforma Tributária: Ingestão de Folha Multi-Competência (69 páginas / 12 meses) e Prevalência Soberana do Balancete Consolidado:
+  - Causa Raiz: `_extrair_dados_folha` parava no primeiro mês encontrado (Out/2025: 848k) e não somava as demais páginas do relatório extenso. Além disso, havia trava de anualização (`< 100k`) inadequada para grandes folhas e a consolidação sobrescrevia cegamente o Balancete Consolidado.
+  - Correção Multi-Mês: Parser segmenta por competências únicas e soma proventos + encargos patronais (INSS Empresa, FGTS, RAT, Terceiros) de todos os meses, ou aproveita o total consolidado final quando existente.
+  - Prevalência Soberana do Balancete (P0): Na consolidação (`ReportIngestionService.consolidar_relatorios`), havendo Balancete Consolidado de 12 meses, a conta de Despesas com Pessoal (R$ 13.394.565,48 no caso Hospital São Marcos) prevalece soberanamente como fechamento contábil auditado, eliminando conflitos na Conferência Prévia.
+  - Testes: Novos testes automatizados em `test_reforma_tributaria_relatorios.py` (17 passed, 100% isolamento de rede, tempo < 0.10s por teste).
 - [2026-10-29] Central de Atendimento: Injeção Automática de Cabeçalho do Atendente e Setor nas Mensagens WhatsApp e Exibição Limpa no Painel:
   - Formato WhatsApp (Cliente): Mensagens públicas enviadas para o WhatsApp permanecem 100% formatadas com `*Nome Sobrenome - Setor:*\nMensagem...` (ex: `*Janio Pontes - Diretoria:*\nOlá, bom dia!`).
   - Painel SaaS (Atendente): Eliminação da redundância no painel (`remover_cabecalho_atendente`). Como a bolha da Central já exibe o avatar e nome do atendente (`👤 Alriane`), o texto é limpo no backend (`messages.py`, `conversations.py`) e no frontend (`media.js`, `chat.js`, `conversations.js`), impedindo que o prefixo apareça duplicado na timeline e no card lateral.
