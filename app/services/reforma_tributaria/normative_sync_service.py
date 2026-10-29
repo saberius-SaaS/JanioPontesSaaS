@@ -7,6 +7,7 @@ import datetime
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
+from app.core.timezone import agora_br
 from app.models.reforma_tributaria import ParametrosReforma, ClienteDossieReforma, SimulacaoReforma
 from app.models.cliente import Cliente
 
@@ -85,7 +86,7 @@ class NormativeSyncService:
             "status": "SUCESSO",
             "pacote_versao": PACOTE_NORMATIVO_PADRAO["versao"],
             "titulo_normativo": PACOTE_NORMATIVO_PADRAO["titulo"],
-            "data_sincronizacao": datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            "data_sincronizacao": agora_br().strftime("%d/%m/%Y %H:%M:%S"),
             "aliquota_padrao": float(params.aliquota_total_padrao),
             "resumo_alteracoes": PACOTE_NORMATIVO_PADRAO["resumo_alteracoes"],
             "total_clientes_impactados": len(clientes_impactados),

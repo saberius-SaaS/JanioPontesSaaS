@@ -19,7 +19,8 @@ FROM python:3.12-slim
 # Variáveis de ambiente para o Python
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8080
+    PORT=8080 \
+    TZ=America/Sao_Paulo
 
 WORKDIR /app
 
@@ -27,6 +28,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
+    tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 # Instalar dependências Python

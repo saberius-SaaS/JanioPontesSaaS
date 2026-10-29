@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from datetime import datetime
+from app.core.timezone import agora_br
 
 from app.database import get_db
 from app.api.deps import require_login
@@ -188,7 +189,7 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
             # Validação em cascata: aprova os rascunhos antigos automaticamente
             if not b.disponibilizado_cliente:
                 b.disponibilizado_cliente = True
-                b.disponibilizado_em = datetime.now()
+                b.disponibilizado_em = agora_br()
                 if not b.resumo_ia:
                     b.resumo_ia = "<p>Dados validados em lote.</p>"
     
@@ -196,7 +197,7 @@ async def disponibilizar_balancete(request: Request, id: str, db: Session = Depe
     
     balancete.resumo_ia = resumo_ia
     balancete.disponibilizado_cliente = True
-    balancete.disponibilizado_em = datetime.now()
+    balancete.disponibilizado_em = agora_br()
     
     # Enviar e-mail para o cliente (Acesso Sensível)
     cliente_obj = db.query(Cliente).filter(Cliente.id == balancete.cliente_id).first()

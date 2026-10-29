@@ -27,6 +27,7 @@ from app.services.reforma_tributaria import (
 from app.services.reforma_tributaria.pdf_generator import ReformaPdfGenerator
 from app.services.cnpj_service import CNPJService
 from app.core.storage_service import storage_service
+from app.core.timezone import agora_br, formatar_brasilia
 
 from app.schemas.reforma_tributaria import (
     SimularReformaInput,
@@ -38,6 +39,7 @@ from app.schemas.reforma_tributaria import (
 
 router = APIRouter(prefix="/reforma-tributaria", tags=["Reforma Tributária"])
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["brasilia"] = formatar_brasilia
 
 
 def _obter_ou_criar_parametros(db: Session, tenant_id: uuid.UUID) -> ParametrosReforma:
@@ -365,7 +367,7 @@ async def upload_relatorios(
             "storage_path": url_storage,
             "periodo_detectado": extracao.get("periodo_detectado"),
             "dados_extraidos": extracao.get("dados_extraidos", {}),
-            "enviado_em": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "enviado_em": agora_br().strftime("%d/%m/%Y %H:%M"),
             "enviado_por": current_user.nome or current_user.email,
             "sucesso": extracao.get("sucesso", True)
         }
@@ -650,11 +652,17 @@ async def simular_impacto_reforma(
                 select(ClienteDossieReforma).where(ClienteDossieReforma.cliente_id == c_uuid)
             ).scalars().first()
             if dossie_check and dossie_check.relatorios_anexados:
+                tem_dom_servicos = any(
+                    (r.get("tipo_relatorio") == "DOMINIO_SERVICOS" or "SERVIC" in str(r.get("nome_arquivo", "")).upper())
+                    for r in dossie_check.relatorios_anexados if r.get("sucesso")
+                )
                 tem_a10 = any(
                     (r.get("sistema_origem") == "A10" or r.get("tipo_relatorio") == "A10_FATURAMENTO" or "A10" in str(r.get("nome_arquivo", "")).upper())
                     for r in dossie_check.relatorios_anexados if r.get("sucesso")
                 )
-                if tem_a10:
+                if tem_dom_servicos:
+                    origem_b2b = "DOMINIO_SERVICOS_AUDITADO"
+                elif tem_a10:
                     origem_b2b = "A10_AUDITADO"
         except Exception:
             pass
@@ -901,7 +909,7 @@ async def homologar_simulacao(
 
     simulacao.status_aprovacao = "HOMOLOGADO_ADMIN"
     simulacao.homologado_por = current_user.nome or current_user.email
-    simulacao.homologado_em = datetime.now()
+    simulacao.homologado_em = agora_br()
     db.commit()
 
     return {

@@ -83,7 +83,10 @@ from app.database import get_db
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case, or_
 
+from app.core.timezone import formatar_brasilia
+
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["brasilia"] = formatar_brasilia
 
 # Health check endpoint (leve, sem DB — usado pelo Cloud Run startup probe)
 @app.get("/health")

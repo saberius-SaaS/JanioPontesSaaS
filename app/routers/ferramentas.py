@@ -11,6 +11,7 @@ from app.database import get_db
 from app.api.deps import require_login
 from app.core.email_service import email_service
 from app.core.task_engine import run_task_engine
+from app.core.timezone import agora_br
 import logging
 
 logger = logging.getLogger(__name__)
@@ -299,7 +300,7 @@ async def diagnostico_cliente(
         return HTMLResponse("Cliente não encontrado", status_code=404)
 
     if not mes_ref:
-        mes_ref = datetime.now().strftime("%m/%Y")
+        mes_ref = agora_br().strftime("%m/%Y")
 
     # Todas as regras ativas
     regras = db.query(models.RegraObrigacao).filter(

@@ -19,8 +19,11 @@ from app.schemas.processo_interno import ProcessoInternoCreate, ProcessoAtuacaoC
 from app.services.processo_interno_service import criar_processo_interno, registrar_atuacao, editar_processo_interno, usuario_tem_acesso_processo
 from app.models.processo_interno import StatusProcesso, PrioridadeProcesso, VisibilidadeProcesso
 
+from app.core.timezone import agora_br, formatar_brasilia
+
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["brasilia"] = formatar_brasilia
 
 
 @router.get("/processos-internos", response_class=HTMLResponse)

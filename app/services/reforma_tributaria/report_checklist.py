@@ -37,6 +37,16 @@ CATALOGO_RELATORIOS = {
         "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
         "campos_alimentados": ["compras_insumos_com_credito", "faturamento_anual_total"]
     },
+    "DOMINIO_SERVICOS": {
+        "id": "DOMINIO_SERVICOS",
+        "sistema": "Domínio Sistemas",
+        "codigo_sistema": "DOMINIO",
+        "titulo": "Acompanhamento de Serviços Prestados (Auditoria de Tomadores B2B/B2C)",
+        "descricao": "Relatório analítico de serviços emitidos discriminando notas fiscais, tomadores por CNPJ/CPF e valor contábil. Determina matematicamente o mix B2B (Pessoas Jurídicas) vs B2C (Pessoas Físicas) e o faturamento anual de serviços.",
+        "caminho_exportacao": "Domínio Escrita Fiscal > Relatórios > Acompanhamentos > Serviços Prestados",
+        "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
+        "campos_alimentados": ["faturamento_servicos", "percentual_b2b", "percentual_b2c"]
+    },
     "A10_FATURAMENTO": {
         "id": "A10_FATURAMENTO",
         "sistema": "A10",
@@ -117,6 +127,7 @@ class ReportChecklistService:
                 {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": True, "ordem": 2},
                 {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": True, "ordem": 3},
                 {**CATALOGO_RELATORIOS["JETTAX_ENTRADAS"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Recomendado para simulação precisa da decisão Tradicional vs Misto no IBS/CBS."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Recomendado para prestadores de serviços: apura com precisão matemática o mix B2B vs B2C e faturamento a partir do Domínio Escrita Fiscal."},
             ]
 
         elif regime_norm == "LUCRO PRESUMIDO":
@@ -127,6 +138,7 @@ class ReportChecklistService:
                 {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": True, "ordem": 3},
                 {**CATALOGO_RELATORIOS["DOMINIO_DRE"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Útil para conciliar a margem líquida e despesas dedutíveis."},
                 {**CATALOGO_RELATORIOS["JETTAX_APURACAO"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Facilita captura das alíquotas médias atuais de ISS e ICMS."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Recomendado para prestadores de serviços: apura com precisão matemática o mix B2B vs B2C e faturamento de serviços."},
             ]
 
         else:  # LUCRO REAL
@@ -137,6 +149,7 @@ class ReportChecklistService:
                 {**CATALOGO_RELATORIOS["JETTAX_ENTRADAS"], "obrigatorio": True, "ordem": 3},
                 {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": True, "ordem": 4},
                 {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Recomendado para apurar com exatidão o mix B2B vs B2C."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Recomendado para prestadores de serviços: apura com precisão matemática o mix B2B vs B2C e faturamento de serviços a partir do Domínio Escrita Fiscal."},
             ]
 
         return sorted(checklist, key=lambda x: x.get("ordem", 99))

@@ -16,8 +16,11 @@ from app.api.deps import require_login
 from app.core.storage_service import storage_service
 from app.core.email_service import email_service
 
+from app.core.timezone import agora_br, formatar_brasilia
+
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["brasilia"] = formatar_brasilia
 
 PAGE_SIZE = 25
 

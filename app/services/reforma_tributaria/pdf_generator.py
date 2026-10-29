@@ -6,6 +6,8 @@ import io
 from datetime import datetime
 from typing import Dict, Any, Optional
 
+from app.core.timezone import agora_br, para_brasilia
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
@@ -127,11 +129,12 @@ class ReformaPdfGenerator:
 
         elements = []
 
+        agora = agora_br()
         # 1. CABEÇALHO INSTITUCIONAL
         cabecalho_dados = [
             [
                 Paragraph("<b>JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</b><br/><font size=7 color='#64748B'>NCE - NÚCLEO DE CONSULTORIA ESTRATÉGICA</font>", estilo_subtitulo),
-                Paragraph(f"<b>PARECER TÉCNICO Nº {versao_parecer:03d}/{datetime.now().year}</b><br/><font size=7 color='#64748B'>Data de Emissão: {datetime.now().strftime('%d/%m/%Y')}</font>", ParagraphStyle('CabDir', parent=estilo_subtitulo, alignment=TA_RIGHT))
+                Paragraph(f"<b>PARECER TÉCNICO Nº {versao_parecer:03d}/{agora.year}</b><br/><font size=7 color='#64748B'>Data de Emissão: {agora.strftime('%d/%m/%Y')}</font>", ParagraphStyle('CabDir', parent=estilo_subtitulo, alignment=TA_RIGHT))
             ]
         ]
         t_cab = Table(cabecalho_dados, colWidths=[122 * mm, 60 * mm])
@@ -337,7 +340,14 @@ class ReformaPdfGenerator:
             pct_b2b_val = float(decisao_simples.get("percentual_b2b", 50.0) or 50.0)
             pct_b2c_val = round(100.0 - pct_b2b_val, 2)
 
-            if origem_b2b == "A10_AUDITADO":
+            if origem_b2b == "DOMINIO_SERVICOS_AUDITADO":
+                bloco_auditoria_a10 = f"""
+                <font color='#059669'><b>✓ CERTIFICAÇÃO DE AUDITORIA DE CLIENTES (DOMÍNIO SISTEMAS - SERVIÇOS PRESTADOS):</b></font><br/>
+                O percentual de adquirentes corporativos (<b>{pct_b2b_val:.1f}% B2B</b> vs <b>{pct_b2c_val:.1f}% B2C</b>) foi <b>apurado e certificado com exatidão matemática</b> com base no relatório analítico de Serviços Prestados do sistema <b>Domínio</b> anexado ao dossiê, discriminando nota por nota os tomadores pessoa jurídica (CNPJ) e pessoa física (CPF). A base de clientes aptos a créditos de IBS/CBS está 100% auditada documentalmente.
+                """
+                bg_box = colors.HexColor("#ECFDF5")
+                border_box = colors.HexColor("#059669")
+            elif origem_b2b == "A10_AUDITADO":
                 bloco_auditoria_a10 = f"""
                 <font color='#059669'><b>✓ CERTIFICAÇÃO DE AUDITORIA DE CLIENTES (SISTEMA A10):</b></font><br/>
                 O percentual de adquirentes corporativos (<b>{pct_b2b_val:.1f}% B2B</b> vs <b>{pct_b2c_val:.1f}% B2C</b>) foi <b>apurado e certificado com exatidão</b> com base no relatório analítico de faturamento do sistema <b>A10</b> anexado ao dossiê. A base de clientes interessados em créditos de IBS/CBS está 100% auditada documentalmente.
@@ -346,9 +356,9 @@ class ReformaPdfGenerator:
                 border_box = colors.HexColor("#059669")
             else:
                 bloco_auditoria_a10 = f"""
-                <font color='#D97706'><b>⚠ RESSALVA DE AUDITORIA: RELATÓRIO DO SISTEMA A10 NÃO ANEXADO:</b></font><br/>
-                O percentual de clientes corporativos (B2B: <b>{pct_b2b_val:.1f}%</b>) adotado neste parecer baseia-se em <b>estimativa preliminar declarada</b>, pois o relatório de faturamento do sistema <b>A10</b> (vendas detalhadas por CNPJ tomador vs CPF) não foi anexado.<br/>
-                <b>Nota Técnica aos Sócios:</b> Somente com o relatório do A10 é possível comprovar com certeza matemática o percentual real de clientes interessados em créditos na Reforma Tributária. Recomenda-se o upload do relatório do A10 para cálculo exato e definitivo antes de qualquer opção formal por Simples Misto ou migração de regime.
+                <font color='#D97706'><b>⚠ RESSALVA DE AUDITORIA: RELATÓRIO ANALÍTICO DE CLIENTES NÃO ANEXADO:</b></font><br/>
+                O percentual de clientes corporativos (B2B: <b>{pct_b2b_val:.1f}%</b>) adotado neste parecer baseia-se em <b>estimativa preliminar declarada</b>, pois não foi anexado relatório analítico de destinatários (Sistema A10 ou Domínio Serviços Prestados com CNPJ vs CPF).<br/>
+                <b>Nota Técnica aos Sócios:</b> Somente com o relatório analítico de notas fiscais é possível comprovar com certeza matemática o percentual real de clientes interessados em créditos na Reforma Tributária. Recomenda-se o upload do relatório de Serviços do Domínio ou Vendas do A10 para cálculo exato e definitivo antes de qualquer opção formal por Simples Misto ou migração de regime.
                 """
                 bg_box = colors.HexColor("#FFFBEB")
                 border_box = colors.HexColor("#D97706")
@@ -495,22 +505,33 @@ class ReformaPdfGenerator:
 
         # 8. TERMO DE RESPONSABILIDADE E HOMOLOGAÇÃO TÉCNICA
         elements.append(Spacer(1, 4 * mm))
-        homologa_texto = "Parecer em elaboração técnica (Rascunho de Planejamento)."
         if homologado_por:
-            data_h_str = homologado_em.strftime('%d/%m/%Y às %H:%M') if homologado_em else datetime.now().strftime('%d/%m/%Y')
+            dt_h = para_brasilia(homologado_em) if homologado_em else agora_br()
+            data_h_str = dt_h.strftime('%d/%m/%Y às %H:%M')
             homologa_texto = f"Homologado e certificado tecnicamente por <b>{homologado_por}</b> em {data_h_str}."
-
-        dados_assinatura = [
-            [
-                Paragraph(f"<b>JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</b><br/><font size=7 color='#64748B'>NCE - Núcleo de Consultoria Estratégica</font><br/>{homologa_texto}", estilo_texto),
-                Paragraph("__________________________________________<br/><b>Responsável Técnico / CRC</b>", ParagraphStyle('Assina', parent=estilo_texto, alignment=TA_CENTER))
+            dados_assinatura = [
+                [
+                    Paragraph(f"<b>JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</b><br/><font size=7 color='#64748B'>NCE - Núcleo de Consultoria Estratégica</font><br/>{homologa_texto}", estilo_texto)
+                ]
             ]
-        ]
-        t_assina = Table(dados_assinatura, colWidths=[105 * mm, 77 * mm])
-        t_assina.setStyle(TableStyle([
-            ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
-            ('TOPPADDING', (0, 0), (-1, -1), 8)
-        ]))
+            t_assina = Table(dados_assinatura, colWidths=[182 * mm])
+            t_assina.setStyle(TableStyle([
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('TOPPADDING', (0, 0), (-1, -1), 8)
+            ]))
+        else:
+            homologa_texto = "Parecer em elaboração técnica (Rascunho de Planejamento)."
+            dados_assinatura = [
+                [
+                    Paragraph(f"<b>JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</b><br/><font size=7 color='#64748B'>NCE - Núcleo de Consultoria Estratégica</font><br/>{homologa_texto}", estilo_texto),
+                    Paragraph("__________________________________________<br/><b>Responsável Técnico / CRC</b>", ParagraphStyle('Assina', parent=estilo_texto, alignment=TA_CENTER))
+                ]
+            ]
+            t_assina = Table(dados_assinatura, colWidths=[105 * mm, 77 * mm])
+            t_assina.setStyle(TableStyle([
+                ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+                ('TOPPADDING', (0, 0), (-1, -1), 8)
+            ]))
         elements.append(KeepTogether([t_assina]))
 
         # Compilar documento

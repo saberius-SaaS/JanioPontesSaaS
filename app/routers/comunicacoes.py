@@ -38,10 +38,13 @@ from app.models.comunicacao_interna import (
 )
 from app.core.storage_service import storage_service
 
+from app.core.timezone import agora_br, formatar_brasilia
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["brasilia"] = formatar_brasilia
 
 DEPARTAMENTOS_PADRAO = ["PESSOAL", "FISCAL", "CONTABIL", "SOCIETARIO", "DIRETORIA", "GERAL"]
 

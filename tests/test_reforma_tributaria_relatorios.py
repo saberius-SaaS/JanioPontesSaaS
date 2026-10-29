@@ -12,7 +12,7 @@ from app.models.tenant import Tenant
 from app.models.cliente import Cliente
 from app.models.usuario import Usuario
 from app.models.reforma_tributaria import ClienteDossieReforma
-from app.services.reforma_tributaria.report_checklist import ReportChecklistService
+from app.services.reforma_tributaria.report_checklist import ReportChecklistService, CATALOGO_RELATORIOS
 from app.services.reforma_tributaria.report_ingestion_service import ReportIngestionService, parse_float_br
 
 
@@ -655,6 +655,109 @@ def test_consolidacao_balancete_prevalece_soberanamente_sobre_folha():
     assert dc["faturamento_anual_total"] == 33281916.33
     assert dc["compras_insumos_com_credito"] == 15520194.92
     assert proposta["competencia_base"] == "01/10/2025 - 30/09/2026"
+
+
+def test_identificacao_dominio_servicos_prestados():
+    """Valida a identificação precisa do relatório de Acompanhamento de Serviços Prestados do Domínio."""
+    texto_servicos = """
+    CNPJ: 25.431.834/0001-82
+    21 - HOSPITAL SAO MARCOS DE UBERABA LTDA
+    Período: 01/10/2025 até 30/09/2026
+    ACOMPANHAMENTO DE SERVIÇOS
+    Código Data Saída Data Emissão Código Espécie Série Nota Cliente AC. UF Valor Contábil Tipo Base Cálculo Alíq. Valor Outras Isentas CNPJ/CPF/CEI/CAEPF
+    Total Cliente
+    Total Geral
+    """
+    tipo_rel, sistema = ReportIngestionService.identificar_tipo_relatorio(texto_servicos, "SERVICOS PRESTADOS HSMU _ 01.10.2025 A 30.09.2026.pdf")
+    assert tipo_rel == "DOMINIO_SERVICOS"
+    assert sistema == "DOMINIO"
+
+
+def test_extrair_dados_dominio_servicos_prestados_b2b_b2c():
+    """
+    Valida a extração estrita de notas individuais descartando linhas de 'Total Cliente',
+    apurando faturamento de serviços e mix B2B vs B2C exatos.
+    """
+    texto_servicos = """
+    CNPJ: 25.431.834/0001-82
+    21 - HOSPITAL SAO MARCOS DE UBERABA LTDA
+    Período: 01/10/2025 até 30/09/2026
+    ACOMPANHAMENTO DE SERVIÇOS
+    24498 14/01/2026 14/01/2026 10026 392026000000000140 PACIENTE SILVA MG 10.000,00 2,00 200,00 0,00ISS 10.000,00 901 0,00067.023.666-71
+    1Total Cliente
+    10.000,00 200,00 0,00ISS 10.000,00 0,00
+
+    23494 01/10/2025 01/10/2025 324 392025000000002594 CONVENIO UNIMED MG 90.000,00 2,00 1.800,00 0,00ISS 90.000,00 901 0,0029.309.127/0147-14
+    1Total Cliente
+    90.000,00 1.800,00 0,00ISS 90.000,00 0,00
+
+    24323 29/12/2025 29/12/2025 12604 39202500000003423 JASON WATKIN EX 1.000,00 2,00 20,00 0,00ISS 1.000,00 901 0,00
+    1Total Cliente
+    1.000,00 20,00 0,00ISS 1.000,00 0,00
+
+    Total Geral
+    1 10.000,00 200,00 0,00ISS 101.000,00 0,00
+    """
+    dados = ReportIngestionService._extrair_dados_dominio_servicos(texto_servicos)
+
+    # 90k (PJ) + 10k (PF) + 1k (PF Exterior) = 101k
+    assert dados["faturamento_servicos"] == 101000.0
+    assert dados["total_faturamento_pj"] == 90000.0
+    assert dados["total_faturamento_pf"] == 11000.0
+    # 90.000 / 101.000 = 89.11%
+    assert dados["percentual_b2b"] == 89.11
+    assert dados["percentual_b2c"] == 10.89
+    assert dados["origem_b2b"] == "DOMINIO_SERVICOS_AUDITADO"
+
+
+def test_consolidacao_dominio_servicos_define_mix_auditado_e_elimina_alerta():
+    """Valida que o relatório DOMINIO_SERVICOS certifica o mix e elimina o alerta de mix preliminar."""
+    servicos = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_SERVICOS",
+        "nome_arquivo": "SERVICOS PRESTADOS HSMU _ 01.10.2025 A 30.09.2026.pdf",
+        "periodo_detectado": "01/10/2025 a 30/09/2026",
+        "dados_extraidos": {
+            "faturamento_servicos": 33281916.33,
+            "faturamento_anual_total": 33281916.33,
+            "percentual_b2b": 89.40,
+            "percentual_b2c": 10.60,
+            "total_faturamento_pj": 30187880.64,
+            "total_faturamento_pf": 3578436.49,
+            "origem_b2b": "DOMINIO_SERVICOS_AUDITADO"
+        }
+    }
+
+    proposta = ReportIngestionService.consolidar_relatorios([servicos])
+    dc = proposta["dados_consolidados"]
+
+    assert dc["faturamento_servicos"] == 33281916.33
+    assert dc["faturamento_anual_total"] == 33281916.33
+    assert dc["percentual_b2b"] == 89.40
+    assert dc["percentual_b2c"] == 10.60
+    assert dc["origem_b2b"] == "DOMINIO_SERVICOS_AUDITADO"
+
+    # Confirma que NÃO há aviso de falta de mix auditado
+    avisos = proposta["avisos_inconsistencia"]
+    assert not any("não anexado" in a.lower() for a in avisos)
+
+
+def test_catalogo_e_checklist_contemplam_dominio_servicos():
+    """Valida a presença de DOMINIO_SERVICOS no catálogo e checklists de regimes."""
+    assert "DOMINIO_SERVICOS" in CATALOGO_RELATORIOS
+
+    checklist_real = ReportChecklistService.obter_checklist("LUCRO REAL")
+    ids_real = [r["id"] for r in checklist_real]
+    assert "DOMINIO_SERVICOS" in ids_real
+
+    checklist_presumido = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
+    ids_presumido = [r["id"] for r in checklist_presumido]
+    assert "DOMINIO_SERVICOS" in ids_presumido
+
+    checklist_simples = ReportChecklistService.obter_checklist("SIMPLES NACIONAL")
+    ids_simples = [r["id"] for r in checklist_simples]
+    assert "DOMINIO_SERVICOS" in ids_simples
+
 
 
 

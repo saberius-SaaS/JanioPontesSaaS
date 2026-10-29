@@ -7,12 +7,14 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
    - Proibido presumir ou simular comportamentos. Toda instabilidade, erro ou limitação técnica deve ser apresentada de forma transparente, realista, objetiva e direta.
    - Ação cirúrgica focada exclusivamente na causa raiz e na resolução prática e definitiva.
 
-## REGRAS DE CONTEXTO & CÓDIGO
+## REGRAS DE CONTEXTO & CÓDIGO (TOKEN-SAVER MÁXIMO)
 
-1. Contexto cirúrgico: Não leia arquivos inteiros. Se precisar, peça o trecho/assinatura.
-2. Lean Code: Envie apenas linhas alteradas (Git Diff) ou trechos isolados. Use `// ... (código existente)`. Nunca reescreva funções intactas.
-3. Gatilhos: Padrão = Apenas código, sem texto. Explicação = usar `-e` ou `/explain`. Documentação = usar `-d` ou `/doc`.
-4. Overspending: Se resposta >30 linhas, PARE, resuma em 1 linha e pergunte: "Confirma geração longa?".
+1. **Contexto cirúrgico**: Não leia arquivos inteiros. Se precisar, peça o trecho/assinatura ou use slices restritos.
+2. **Zero Changelog/Diário no MEMORY.md**: Histórico de conclusões e tarefas pertence exclusivamente ao Git (`git log`). O `MEMORY.md` DEVE conter apenas convenções e diretrizes ativas permanentes. Nunca registre diários ou resumos extensos de conclusão.
+3. **Zero Testes Preliminares (Pre-flight)**: Proibido rodar testes antes de codificar. Testes só devem ser executados após a alteração de código, e exclusivamente o arquivo de teste pontual daquela funcionalidade (`pytest tests/test_pontual.py`). A bateria global é rodada unicamente pelo `deploy.ps1`.
+4. **Lean Code & Lean Responses**: Envie apenas linhas alteradas (Git Diff) ou trechos isolados. Nunca reescreva funções intactas. Respostas curtas, sem explicações longas não solicitadas.
+5. **Gatilhos**: Padrão = Apenas código/resultado, sem texto prolixo. Explicação detalhada = apenas se o usuário solicitar explicitamente (`-e` ou `/explain`).
+6. **Overspending**: Se resposta >30 linhas, PARE, resuma em 1 linha e pergunte: "Confirma geração longa?".
 
 ## INFRAESTRUTURA (PRODUÇÃO)
 - GCP: `jp-saas-producao` | GCS: `janio-pontes-saas-docs-us`

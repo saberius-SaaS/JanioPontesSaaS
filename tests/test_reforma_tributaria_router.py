@@ -548,3 +548,56 @@ def test_render_tabela_historico_exibe_botao_excluir_somente_quando_nao_homologa
     assert f"excluirParecer('{snap_homologado.id}'" not in html
 
 
+def test_download_pdf_parecer_homologado_e_rascunho(client, db, ambiente_reforma):
+    """Garante que a geração de PDF funciona tanto para parecer homologado quanto rascunho."""
+    admin = ambiente_reforma["admin"]
+    cliente = ambiente_reforma["cliente"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    snap_homologado = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=1,
+        titulo="Parecer Homologado PDF Teste",
+        regime_apurado="LUCRO PRESUMIDO",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={"cnae": "6920-6/01", "setor": "SERVICOS"},
+        resultado_consolidado={"origem_b2b": "ESTIMADO_SEM_A10"},
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        homologado_por="Dr. Auditor Técnico / CRC 123456",
+        homologado_em=datetime.now()
+    )
+    snap_rascunho = SimulacaoReforma(
+        tenant_id=admin.tenant_id,
+        cliente_id=cliente.id,
+        versao=2,
+        titulo="Parecer Rascunho PDF Teste",
+        regime_apurado="SIMPLES NACIONAL",
+        cenario_aplicado="BASE",
+        dados_entrada_snapshot={"cnae": "4711-3/01", "setor": "COMERCIO"},
+        resultado_consolidado={"origem_b2b": "ESTIMADO_SEM_A10"},
+        cronograma_transicao=[],
+        memoria_calculo=[],
+        homologado_por=None,
+        homologado_em=None
+    )
+    db.add_all([snap_homologado, snap_rascunho])
+    db.commit()
+
+    # 1. Download do homologado (sem linha de assinatura)
+    res_h = client.get(f"/reforma-tributaria/simulacao/{snap_homologado.id}/pdf")
+    assert res_h.status_code == 200
+    assert res_h.headers["content-type"] == "application/pdf"
+    assert len(res_h.content) > 1000
+
+    # 2. Download do rascunho (com linha de assinatura)
+    res_r = client.get(f"/reforma-tributaria/simulacao/{snap_rascunho.id}/pdf")
+    assert res_r.status_code == 200
+    assert res_r.headers["content-type"] == "application/pdf"
+    assert len(res_r.content) > 1000
+
+
+

@@ -5,6 +5,7 @@ Regras de permissão, tramitação, geração de código e registro de atuaçõe
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
+from app.core.timezone import agora_br
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -95,7 +96,7 @@ def _disparar_email_notificacao_processo(
 
 def gerar_codigo_processo(db: Session, tenant_id: UUID) -> str:
     """Gera um código sequencial amigável no formato PROC-YYYY-XXXX para o tenant."""
-    ano_atual = datetime.now().year
+    ano_atual = agora_br().year
     prefixo = f"PROC-{ano_atual}-"
     
     ultimo = (
