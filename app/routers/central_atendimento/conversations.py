@@ -28,8 +28,10 @@ from .helpers import (
     _is_incoming_message,
     _is_outgoing_message,
     _is_template_message,
-    formatar_mensagem_com_atendente
+    formatar_mensagem_com_atendente,
+    remover_cabecalho_atendente
 )
+
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -240,7 +242,8 @@ async def listar_conversas(
                     messages = conv.get("messages", [])
                     last_m = messages[-1] if messages else (conv.get("last_non_activity_message") or {})
                     if last_m:
-                        last_msg_content = last_m.get("content") or ""
+                        last_msg_content = remover_cabecalho_atendente(last_m.get("content") or "")
+
 
                     # Validação precisa e unificada da Janela 24h Meta
                     can_reply_val = _calcular_can_reply_conversa(conv_dict=conv)

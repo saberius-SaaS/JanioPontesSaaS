@@ -14,10 +14,16 @@ from app.core.config import settings
 from app.services.central_atendimento.messaging_service import messaging_service
 from app.services.central_atendimento.lifecycle import lifecycle_service
 from .schemas import ResponderRequest, EnviarTemplateConversaRequest
-from .helpers import _obter_usuario_atual, _validar_permissao_conta, _calcular_can_reply_conversa
+from .helpers import (
+    _obter_usuario_atual,
+    _validar_permissao_conta,
+    _calcular_can_reply_conversa,
+    remover_cabecalho_atendente
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
 
 # Cache em memória do último histórico válido por (account_id, conversation_id)
 # Evita telas em branco ou "Nenhuma mensagem registrada" durante oscilações transitórias do Chatwoot
@@ -200,6 +206,25 @@ async def obter_mensagens_conversa(
                 clean_content = re.sub(r"https?://[^\s<>\"']+", "", clean_content)
                 clean_content = clean_content.strip()
 
+            # Extrai e remove o cabeçalho (*Nome - Setor:*) para exibição limpa e sem duplicações no painel da Central
+            header_match = re.match(r"^\s*\*([^\*\n]+) - ([^\*\n]+):\*\s*", clean_content)
+            inferred_sender_name = None
+            if header_match:
+                inferred_sender_name = header_match.group(1).strip()
+                clean_content = remover_cabecalho_atendente(clean_content)
+
+            sender_display_name = custom_sender_name
+            if not sender_display_name:
+                raw_name = sender_info.get("name")
+                if raw_name and raw_name != "Atendente":
+                    sender_display_name = raw_name
+                elif inferred_sender_name:
+                    sender_display_name = inferred_sender_name
+                elif raw_name:
+                    sender_display_name = raw_name
+                else:
+                    sender_display_name = "Atendente" if msg.get("message_type") == 1 else "Cliente"
+
             formatted_messages.append({
                 "id": msg.get("id"),
                 "content": clean_content,
@@ -211,11 +236,12 @@ async def obter_mensagens_conversa(
                 "attachments": formatted_attachments,
                 "sender": {
                     "id": sender_info.get("id"),
-                    "name": custom_sender_name or sender_info.get("name") or ("Atendente" if msg.get("message_type") == 1 else "Cliente"),
+                    "name": sender_display_name,
                     "avatar": sender_info.get("avatar_url") or sender_info.get("thumbnail") or "",
                     "type": sender_type
                 }
             })
+
 
     can_reply_calc = _calcular_can_reply_conversa(messages=messages_list)
 

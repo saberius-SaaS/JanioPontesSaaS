@@ -434,11 +434,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         formatMessageText(text) {
             if (!text) return '';
             let cleaned = text
+                .replace(/^\s*\*([^*\n]+) - ([^*\n]+):\*\s*/, '')
                 .replace(/📎\s*\[(?:Arquivo\s*\/\s*Foto|Áudio|Audio|Anexo)\s*enviad[ao]\s*pelo\s*cliente\]:?/gi, '')
                 .replace(/🔗\s*https?:\/\/[^\s<>"]+/gi, '')
                 .replace(/\[https?:\/\/[^\]]+\]\(https?:\/\/[^\)]+\)/gi, '')
                 .trim();
             if (!cleaned) return '';
+
 
             // Card Especial para Contato Compartilhado via WhatsApp
             if (cleaned.includes('👤 [Contato Compartilhado]')) {

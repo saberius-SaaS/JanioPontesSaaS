@@ -304,8 +304,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         },
 
         formatMessageText(text) {
-            return CA.media ? CA.media.formatMessageText(text) : (text || '');
+            if (!text) return '';
+            if (CA.media && typeof CA.media.formatMessageText === 'function') {
+                return CA.media.formatMessageText(text);
+            }
+            return String(text).replace(/^\s*\*([^*\n]+) - ([^*\n]+):\*\s*/, '').trim();
         },
+
 
         /**
          * Determina se uma mensagem é "ruído de sistema" (atividades automáticas do Chatwoot)

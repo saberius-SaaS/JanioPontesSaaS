@@ -10,6 +10,7 @@ from app.services.central_atendimento.helpers import (
     _is_outgoing_message,
     _is_template_message,
     formatar_mensagem_com_atendente,
+    remover_cabecalho_atendente,
     resolver_nome_setor
 )
 

@@ -1129,6 +1129,76 @@ def test_formatar_mensagem_com_atendente_regras_blindagem():
         assert mock_send.call_args.kwargs["is_private"] is True
 
 
+def test_remover_cabecalho_atendente():
+    """Valida que remover_cabecalho_atendente limpa perfeitamente o cabeçalho injetado para o WhatsApp."""
+    from app.services.central_atendimento.helpers import remover_cabecalho_atendente
+
+    # Caso padrão com quebra de linha
+    raw_1 = "*Alriane - Societário:*\nTemos das notas emitidas, somente mas nada detalhado."
+    assert remover_cabecalho_atendente(raw_1) == "Temos das notas emitidas, somente mas nada detalhado."
+
+    # Caso com espaço após dois pontos
+    raw_2 = "*Janio Pontes - Diretoria:* Olá, bom dia!"
+    assert remover_cabecalho_atendente(raw_2) == "Olá, bom dia!"
+
+    # Mensagem multilinha
+    raw_3 = "*Lucas - Fiscal:*\nLinha 1\nLinha 2\nLinha 3"
+    assert remover_cabecalho_atendente(raw_3) == "Linha 1\nLinha 2\nLinha 3"
+
+    # Mensagem sem cabeçalho (deve permanecer intacta)
+    raw_4 = "Temos das notas emitidas, somente mas nada detalhado."
+    assert remover_cabecalho_atendente(raw_4) == raw_4
+
+    # Mensagem com formatação normal de negrito no meio
+    raw_5 = "Segue a *guia DAS* para pagamento."
+    assert remover_cabecalho_atendente(raw_5) == raw_5
+
+    # Mensagens vazias ou nulas
+    assert remover_cabecalho_atendente("") == ""
+    assert remover_cabecalho_atendente(None) == ""
+
+
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.mark_conversation_as_read", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_obter_mensagens_conversa_remove_cabecalho_para_painel(mock_get_msgs, mock_mark_read, mock_perm, mock_user, client):
+    """Garante que a API de mensagens da Central limpa o prefixo do atendente no texto e preserva o nome no sender."""
+    from app.models.usuario import Usuario
+    mock_user.return_value = Usuario(id="u1", nome="Alriane", nivel="ADMIN", ativo=True)
+    mock_perm.return_value = True
+    mock_mark_read.return_value = True
+
+    mock_get_msgs.return_value = [
+        {
+            "id": 9991,
+            "content": "*Alriane - Societário:*\nTemos das notas emitidas, somente mas nada detalhado.",
+            "message_type": 1,
+            "private": False,
+            "created_at": 1600000000,
+            "sender": {
+                "id": 12,
+                "name": "Alriane",
+                "avatar_url": "https://chat.example.com/avatar.png"
+            },
+            "attachments": []
+        }
+    ]
+
+    response = client.get("/api/central/conversas/1/888/mensagens")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+
+    msgs = data["payload"]
+    assert len(msgs) == 1
+    # O conteúdo exibido no painel deve vir limpo (sem duplicar *Alriane - Societário:*)
+    assert msgs[0]["content"] == "Temos das notas emitidas, somente mas nada detalhado."
+    # O sender mantém o nome do atendente para o avatar do painel
+    assert msgs[0]["sender"]["name"] == "Alriane"
+
+
+
 
 
 

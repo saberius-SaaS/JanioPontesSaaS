@@ -447,3 +447,19 @@ def formatar_mensagem_com_atendente(
     return f"{header}\n{texto}"
 
 
+def remover_cabecalho_atendente(content: Optional[str]) -> str:
+    """
+    Remove o cabeçalho de identificação de atendente e setor injetado para envio ao WhatsApp
+    (ex: '*Alriane - Societário:*\nOlá' ou '*Alriane - Societário:* Olá'), garantindo que
+    o painel da Central de Atendimento exiba o conteúdo limpo e sem duplicações com o avatar/nome.
+    """
+    if not content:
+        return ""
+    return re.sub(
+        r"^\s*\*([^\*\n]+) - ([^\*\n]+):\*\s*",
+        "",
+        str(content)
+    ).strip()
+
+
+

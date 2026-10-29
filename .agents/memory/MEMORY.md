@@ -16,15 +16,17 @@
 
 
 ## Histórico de Conclusões (Arquivado)
-- [2026-10-29] Central de Atendimento: Injeção Automática de Cabeçalho do Atendente e Setor nas Mensagens WhatsApp:
-  - Formato: Mensagens públicas enviadas para o WhatsApp são prefixadas automaticamente com `*Nome Sobrenome - Setor:*\nMensagem...` (ex: `*Janio Pontes - Diretoria:*\nOlá, bom dia!`).
+- [2026-10-29] Central de Atendimento: Injeção Automática de Cabeçalho do Atendente e Setor nas Mensagens WhatsApp e Exibição Limpa no Painel:
+  - Formato WhatsApp (Cliente): Mensagens públicas enviadas para o WhatsApp permanecem 100% formatadas com `*Nome Sobrenome - Setor:*\nMensagem...` (ex: `*Janio Pontes - Diretoria:*\nOlá, bom dia!`).
+  - Painel SaaS (Atendente): Eliminação da redundância no painel (`remover_cabecalho_atendente`). Como a bolha da Central já exibe o avatar e nome do atendente (`👤 Alriane`), o texto é limpo no backend (`messages.py`, `conversations.py`) e no frontend (`media.js`, `chat.js`, `conversations.js`), impedindo que o prefixo apareça duplicado na timeline e no card lateral.
   - Setores Mapeados: Diretoria, Societário, Pessoal, Fiscal, Contábil (resolvidos dinamicamente por `account_id` ou parâmetro `area`).
   - Blindagens:
     - Notas Privadas (`is_private=True`): 100% preservadas sem prefixo interno.
     - Atalhos de Transferência: Mensagens iniciando com `#` (`#f`, `#fiscal`, `#s`, etc.) são mantidas puras para não romper o parser de comandos/webhooks.
     - Anti-duplicação: Validação regex que impede injeção repetida se o texto já contiver o cabeçalho.
     - Encerramento: Mensagem padrão de encerramento do atendimento também recebe a assinatura do atendente e setor.
-  - Testes: Suite [`test_central_atendimento.py`](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_central_atendimento.py) com novos testes unitários e de integração mockados (29 passed, 0 network calls, chamadas < 0.20s).
+  - Testes: Suite [`test_central_atendimento.py`](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_central_atendimento.py) com testes unitários e de integração mockados (31 passed, 0 network calls, chamadas < 0.15s).
+
 - [2026-10-26] Central de Atendimento: Resolução e Identificação Automática de Clientes (Eliminação de "Cliente WhatsApp"):
   - Causa Raiz: Central listava conversas lendo exclusivamente `meta.sender.name` da API do Chatwoot sem lookup cruzado com o SaaS. Além disso, o cadastro de contatos no SaaS não propagava atualizações para o Chatwoot.
   - Camada 1 (Backend Central): Em [`conversations.py`](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/conversations.py), adicionado cache em memória de alta performance `_obter_mapa_telefones_saas` indexado pelos últimos 8 dígitos. Atendimentos marcados com "Cliente WhatsApp" ou nomes genéricos passam a ser automaticamente identificados no formato `"Nome do Contato (Nome da Empresa)"` ou `"Nome do Contato"`.

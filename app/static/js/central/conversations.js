@@ -608,7 +608,8 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                         <span class="time-ago-slot text-[10px] text-teal-500/70 font-mono shrink-0">${timeAgo}</span>
                                     </div>
                                 </div>
-                                <p class="text-[11px] text-slate-500 truncate mt-0.5">${CA.escapeHtml(c.last_message || 'Sem mensagens')}</p>
+                                <p class="text-[11px] text-slate-500 truncate mt-0.5">${CA.escapeHtml((c.last_message || '').replace(/^\s*\*([^*\n]+) - ([^*\n]+):\*\s*/, '').trim() || 'Sem mensagens')}</p>
+
                                 <div class="flex items-center space-x-1.5 mt-1.5 flex-wrap gap-y-1">
                                     ${assigneeBadge}
                                     <span class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200/60 shrink-0">
