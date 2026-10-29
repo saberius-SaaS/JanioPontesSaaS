@@ -10,6 +10,8 @@ SETORES_CONFIG = {
         "nome": "Serviços de Saúde e Hospitais",
         "reducao_aliquota": 60.00,  # paga 40% da alíquota padrão
         "amparo_legal": "Art. 8º, I da EC 132/2023 e Art. 120 do PLP 68/2024",
+        "pis_cofins_cumulativo_no_lucro_real": True,
+        "amparo_legal_pis_cofins_atual": "Art. 10, XXX da Lei nº 10.833/2003 e Art. 8º, XXX da Lei nº 10.637/2002 (Serviços Médico-Hospitalares)",
         "descricao": "Atendimento hospitalar, serviços médicos ambulatoriais, diagnósticos, clínicas e terapias.",
         "cnaes_padrao": ["8610-1", "8621-6", "8622-4", "8630-5", "8640-2", "8650-0", "8690-9"]
     },
@@ -17,6 +19,8 @@ SETORES_CONFIG = {
         "nome": "Serviços de Educação",
         "reducao_aliquota": 60.00,  # paga 40% da alíquota padrão
         "amparo_legal": "Art. 8º, II da EC 132/2023 e Art. 130 do PLP 68/2024",
+        "pis_cofins_cumulativo_no_lucro_real": True,
+        "amparo_legal_pis_cofins_atual": "Art. 10, V da Lei nº 10.833/2003 e Art. 8º, V da Lei nº 10.637/2002 (Serviços de Educação)",
         "descricao": "Ensino infantil, fundamental, médio, técnico, superior e pós-graduação.",
         "cnaes_padrao": ["8511-2", "8512-1", "8513-9", "8520-1", "8531-7", "8532-5", "8533-3", "8541-4", "8542-2"]
     },
@@ -40,6 +44,8 @@ SETORES_CONFIG = {
         "regime_especifico": True,
         "redutor_base_calculo": 20.00,  # redutor geral sobre operações de locação/venda
         "amparo_legal": "Art. 156-A, § 5º da CF/88 e Art. 240 do PLP 68/2024",
+        "pis_cofins_cumulativo_no_lucro_real": True,
+        "amparo_legal_pis_cofins_atual": "Art. 10, XX da Lei nº 10.833/2003 (Construção Civil e Atividades Imobiliárias)",
         "descricao": "Locação, intermediação, loteamento e incorporação de bens imóveis.",
         "cnaes_padrao": ["6810-2", "6821-8", "6822-6", "4110-7"]
     },
@@ -114,3 +120,15 @@ class SectorRulesEngine:
             "amparo_legal": regras["amparo_legal"],
             "fundamento_legal": regras["amparo_legal"]
         }
+
+    @classmethod
+    def is_pis_cofins_cumulativo_lucro_real(cls, setor_chave: Optional[str]) -> bool:
+        """
+        Verifica se o setor possui previsão legal de manutenção no regime CUMULATIVO
+        de PIS (0,65%) e COFINS (3,00%) mesmo quando tributado no Lucro Real.
+        Amparo Legal: Art. 10 da Lei nº 10.833/2003 e Art. 8º da Lei nº 10.637/2002.
+        """
+        if not setor_chave or setor_chave not in SETORES_CONFIG:
+            return False
+        return bool(SETORES_CONFIG[setor_chave].get("pis_cofins_cumulativo_no_lucro_real", False))
+

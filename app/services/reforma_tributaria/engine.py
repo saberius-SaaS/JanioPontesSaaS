@@ -43,18 +43,7 @@ class ReformaTributariaEngine:
         if faturamento_total <= 0:
             raise ValueError("O faturamento anual total deve ser maior que zero para o cálculo.")
 
-        # 1. APURAÇÃO DA SITUAÇÃO ATUAL (PIS, COFINS, ICMS, ISS OU DAS)
-        apuracao_atual = cls._calcular_tributos_atuais(
-            regime=regime_norm,
-            faturamento_servicos=faturamento_servicos,
-            faturamento_produtos=faturamento_produtos,
-            compras_insumos=compras_insumos_com_credito,
-            aliquota_iss=aliquota_iss_atual,
-            aliquota_icms=aliquota_icms_atual,
-            aliquota_das=aliquota_das_atual
-        )
-
-        # 2. ENQUADRAMENTO SETORIAL E ALÍQUOTA EFETIVA FUTURA
+        # 1. ENQUADRAMENTO SETORIAL E ALÍQUOTA EFETIVA FUTURA
         if not setor_chave or setor_chave == "GERAL":
             if cnae:
                 setor_chave = SectorRulesEngine.identificar_setor_por_cnae(cnae)
@@ -67,6 +56,18 @@ class ReformaTributariaEngine:
         )
         aliquota_efetiva_futura = info_setorial["aliquota_efetiva"]
         reducao_setorial = info_setorial["percentual_reducao"]
+
+        # 2. APURAÇÃO DA SITUAÇÃO ATUAL (PIS, COFINS, ICMS, ISS OU DAS)
+        apuracao_atual = cls._calcular_tributos_atuais(
+            regime=regime_norm,
+            faturamento_servicos=faturamento_servicos,
+            faturamento_produtos=faturamento_produtos,
+            compras_insumos=compras_insumos_com_credito,
+            aliquota_iss=aliquota_iss_atual,
+            aliquota_icms=aliquota_icms_atual,
+            aliquota_das=aliquota_das_atual,
+            setor_chave=setor_chave
+        )
 
         # 3. APURAÇÃO NOVO MODELO (IBS E CBS PLENOS - 2033)
         imposto_bruto_futuro = faturamento_total * (aliquota_efetiva_futura / 100.0)
@@ -194,9 +195,10 @@ class ReformaTributariaEngine:
         compras_insumos: float,
         aliquota_iss: float,
         aliquota_icms: float,
-        aliquota_das: float
+        aliquota_das: float,
+        setor_chave: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Calcula os tributos atualmente suportados com base no regime da empresa."""
+        """Calcula os tributos atualmente suportados com base no regime da empresa e particularidades setoriais."""
         faturamento_total = faturamento_servicos + faturamento_produtos
 
         if "SIMPLES" in regime:
@@ -229,28 +231,54 @@ class ReformaTributariaEngine:
             }
 
         else:  # LUCRO REAL
-            # PIS não-cumulativo (1,65%) e COFINS não-cumulativa (7,60%) = 9,25%
-            pis_debito = faturamento_total * 0.0165
-            cofins_debito = faturamento_total * 0.0760
-            
-            # Crédito atual de PIS/COFINS sobre compras
-            pis_credito = compras_insumos * 0.0165
-            cofins_credito = compras_insumos * 0.0760
+            # Verifica se o setor possui previsão legal de regime CUMULATIVO no Lucro Real (Art. 10 da Lei nº 10.833/2003)
+            # como Serviços Médico-Hospitalares (XXX), Educação (V) ou Construção Civil (XX)
+            is_cumulativo_setorial = SectorRulesEngine.is_pis_cofins_cumulativo_lucro_real(setor_chave)
 
-            pis_liquido = max(0.0, pis_debito - pis_credito)
-            cofins_liquido = max(0.0, cofins_debito - cofins_credito)
+            if is_cumulativo_setorial:
+                # Regime Cumulativo Setorial no Lucro Real: PIS 0,65% e COFINS 3,00% (sem créditos)
+                pis = faturamento_total * 0.0065
+                cofins = faturamento_total * 0.0300
+                iss = faturamento_servicos * (aliquota_iss / 100.0)
+                icms = faturamento_produtos * (aliquota_icms / 100.0)
 
-            iss = faturamento_servicos * (aliquota_iss / 100.0)
-            icms = faturamento_produtos * (aliquota_icms / 100.0)
+                total = pis + cofins + iss + icms
+                return {
+                    "regime": "LUCRO REAL",
+                    "modalidade_pis_cofins": "CUMULATIVO_SETORIAL",
+                    "amparo_legal_pis_cofins": "Art. 10 da Lei nº 10.833/2003 (Exceção de Cumulatividade no Lucro Real)",
+                    "pis": round(pis, 2),
+                    "cofins": round(cofins, 2),
+                    "pis_cofins": round(pis + cofins, 2),
+                    "iss": round(iss, 2),
+                    "icms": round(icms, 2),
+                    "icms_iss": round(iss + icms, 2),
+                    "total_tributos_atuais": round(total, 2)
+                }
+            else:
+                # PIS não-cumulativo padrão (1,65%) e COFINS não-cumulativa (7,60%) = 9,25% com crédito
+                pis_debito = faturamento_total * 0.0165
+                cofins_debito = faturamento_total * 0.0760
+                
+                # Crédito atual de PIS/COFINS sobre compras
+                pis_credito = compras_insumos * 0.0165
+                cofins_credito = compras_insumos * 0.0760
 
-            total = pis_liquido + cofins_liquido + iss + icms
-            return {
-                "regime": "LUCRO REAL",
-                "pis": round(pis_liquido, 2),
-                "cofins": round(cofins_liquido, 2),
-                "pis_cofins": round(pis_liquido + cofins_liquido, 2),
-                "iss": round(iss, 2),
-                "icms": round(icms, 2),
-                "icms_iss": round(iss + icms, 2),
-                "total_tributos_atuais": round(total, 2)
-            }
+                pis_liquido = max(0.0, pis_debito - pis_credito)
+                cofins_liquido = max(0.0, cofins_debito - cofins_credito)
+
+                iss = faturamento_servicos * (aliquota_iss / 100.0)
+                icms = faturamento_produtos * (aliquota_icms / 100.0)
+
+                total = pis_liquido + cofins_liquido + iss + icms
+                return {
+                    "regime": "LUCRO REAL",
+                    "modalidade_pis_cofins": "NAO_CUMULATIVO_PADRAO",
+                    "pis": round(pis_liquido, 2),
+                    "cofins": round(cofins_liquido, 2),
+                    "pis_cofins": round(pis_liquido + cofins_liquido, 2),
+                    "iss": round(iss, 2),
+                    "icms": round(icms, 2),
+                    "icms_iss": round(iss + icms, 2),
+                    "total_tributos_atuais": round(total, 2)
+                }

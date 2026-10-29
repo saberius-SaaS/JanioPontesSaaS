@@ -16,6 +16,11 @@
 
 
 ## Histórico de Conclusões (Arquivado)
+- [2026-10-29] Reforma Tributária: Regime Cumulativo Setorial no Lucro Real (Saúde, Educação e Imobiliário - Art. 10 da Lei 10.833/2003):
+  - Fundamento Legal: Empresas de Serviços Médico-Hospitalares (Art. 10, XXX), Serviços de Educação (Art. 10, V) e Construção Civil/Imobiliário (Art. 10, XX) permanecem no regime cumulativo de PIS (0,65%) e COFINS (3,00%) sem créditos, mesmo no Lucro Real.
+  - Implementação (`SectorRulesEngine` e `ReformaTributariaEngine`): Se a empresa for do Lucro Real e pertencer a esses setores, a apuração dos tributos atuais calcula PIS 0,65% e COFINS 3,00% (em vez de 1,65% e 7,60% com créditos de insumos).
+  - Caso Hospital São Marcos: Carga atual ajustada com exatidão legal de 7,94% para **6,65%** (0,65% PIS + 3,00% COFINS + 3,00% ISSQN).
+  - Testes: Novo teste unitário `test_lucro_real_setor_saude_pis_cofins_cumulativo_6_65` em `tests/test_reforma_tributaria_engine.py` (171 passed globalmente).
 - [2026-10-29] Reforma Tributária: Ingestão de Folha Multi-Competência (69 páginas / 12 meses) e Prevalência Soberana do Balancete Consolidado:
   - Causa Raiz: `_extrair_dados_folha` parava no primeiro mês encontrado (Out/2025: 848k) e não somava as demais páginas do relatório extenso. Além disso, havia trava de anualização (`< 100k`) inadequada para grandes folhas e a consolidação sobrescrevia cegamente o Balancete Consolidado.
   - Correção Multi-Mês: Parser segmenta por competências únicas e soma proventos + encargos patronais (INSS Empresa, FGTS, RAT, Terceiros) de todos os meses, ou aproveita o total consolidado final quando existente.

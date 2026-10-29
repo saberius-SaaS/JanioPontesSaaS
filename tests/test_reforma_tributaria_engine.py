@@ -362,4 +362,36 @@ def test_enquadramento_setorial_hospital_cnae_86101():
     assert "132" in info["fundamento_legal"] or "68" in info["fundamento_legal"]
 
 
+def test_lucro_real_setor_saude_pis_cofins_cumulativo_6_65():
+    """
+    Valida a aplicação do Art. 10, XXX da Lei nº 10.833/2003:
+    Hospitais e serviços de saúde no Lucro Real permanecem no regime cumulativo (PIS 0,65% e COFINS 3,00%),
+    resultando em carga atual de 6,65% com ISS de 3%.
+    """
+    from app.services.reforma_tributaria.engine import ReformaTributariaEngine
+
+    diag = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO REAL",
+        faturamento_servicos=33281916.33,
+        compras_insumos_com_credito=15520194.92,
+        despesas_folha_salarios=13394565.48,
+        setor_chave="SAUDE",
+        aliquota_iss_atual=3.0,
+        aliquota_padrao_reforma=26.50
+    )
+
+    resumo = diag["resumo"]
+    det = diag["detalhamento_atual"]
+
+    # Alíquota efetiva atual deve ser rigorosamente 6,65% (0,65% + 3,00% + 3,00%)
+    assert resumo["carga_atual_percentual"] == 6.65
+    assert det["modalidade_pis_cofins"] == "CUMULATIVO_SETORIAL"
+    assert "10.833" in det["amparo_legal_pis_cofins"]
+    assert det["pis"] == round(33281916.33 * 0.0065, 2)       # R$ 216.332,46
+    assert det["cofins"] == round(33281916.33 * 0.0300, 2)    # R$ 998.457,49
+    assert det["iss"] == round(33281916.33 * 0.0300, 2)       # R$ 998.457,49
+    assert det["total_tributos_atuais"] == 2213247.44
+
+
+
 
