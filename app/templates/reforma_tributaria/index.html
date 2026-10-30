@@ -143,7 +143,7 @@
               </span>
             </div>
             <p class="text-xs text-slate-300 mt-0.5">
-              Anexe os relatórios do <strong>Domínio</strong>, <strong>Jettax</strong> e <strong>A10</strong> para que o sistema extraia todos os dados automaticamente sem digitação manual.
+              Anexe os relatórios do <strong>Sistema Domínio</strong> (Balancete de Verificação Analítico e Serviços Prestados) para que o sistema extraia todos os dados contábeis e fiscais automaticamente.
             </p>
           </div>
         </div>
@@ -308,81 +308,81 @@
         </div>
       </div>
 
-      <!-- CARDS GERAIS DOS SISTEMAS (DOMÍNIO, JETTAX, A10) - PARA LUCRO PRESUMIDO E REAL -->
+      <!-- CARDS PADRONIZADOS DO SISTEMA DOMÍNIO (PARA LUCRO PRESUMIDO E REAL) -->
       <div id="grid-cards-sistemas" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Card Domínio Sistemas -->
-        <div id="card-sistema-dominio" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
+        <!-- Card 1: Balancete Analítico (Domínio Contábil) -->
+        <div id="card-sistema-dominio-balancete" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-2 text-amber-300">
-                <i class="fa-solid fa-file-invoice text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Sistema Domínio</h4>
+                <i class="fa-solid fa-scale-balanced text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Balancete Analítico</h4>
               </div>
-              <span id="badge-status-dominio" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+              <span id="badge-status-dominio-balancete" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
                 Pendente
               </span>
             </div>
-            <p id="desc-relatorio-dominio" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Resumo da Folha de Pagamento, Balancete Analítico e DRE dos últimos 12 meses.
+            <p id="desc-relatorio-dominio-balancete" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Domínio Contábil: Receita bruta total, custos/despesas elegíveis a créditos de CBS/IBS e folha de pagamento com encargos.
             </p>
           </div>
           <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
             <span class="text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
-              Folha + Insumos + DRE
+              Obrigatório • Insumos & Custos
             </span>
-            <button type="button" onclick="fazerUploadPorSistema('DOMINIO')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
+            <button type="button" onclick="fazerUploadDireto('DOMINIO_BALANCETE')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
             </button>
           </div>
         </div>
 
-        <!-- Card Jettax -->
-        <div id="card-sistema-jettax" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md flex flex-col justify-between">
+        <!-- Card 2: Serviços Prestados (Domínio Escrita Fiscal) -->
+        <div id="card-sistema-dominio-servicos" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-2 text-sky-300">
-                <i class="fa-solid fa-bolt-lightning text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Jettax / Fiscal</h4>
+                <i class="fa-solid fa-users-gear text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Serviços Prestados</h4>
               </div>
-              <span id="badge-status-jettax" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+              <span id="badge-status-dominio-servicos" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
                 Pendente
               </span>
             </div>
-            <p id="desc-relatorio-jettax" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Relatório Analítico de Entradas por CFOP e Fornecedores do Simples Nacional.
+            <p id="desc-relatorio-dominio-servicos" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Domínio Fiscal: Relação analítica das notas fiscais emitidas discriminando CNPJ (PJ) e CPF (PF) para cálculo do percentual de serviços prestados para PJ.
             </p>
           </div>
           <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
             <span class="text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
-              Compras & Insumos com Crédito
+              Obrigatório • Mix PJ (% B2B)
             </span>
-            <button type="button" onclick="fazerUploadPorSistema('JETTAX')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
+            <button type="button" onclick="fazerUploadDireto('DOMINIO_SERVICOS')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
             </button>
           </div>
         </div>
 
-        <!-- Card A10 -->
-        <div id="card-sistema-a10" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-emerald-500/20 hover:border-emerald-500/40 transition-all shadow-md flex flex-col justify-between">
+        <!-- Card 3: DRE Analítica (Domínio Contábil - Opcional) -->
+        <div id="card-sistema-dominio-dre" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-indigo-500/20 hover:border-indigo-500/40 transition-all shadow-md flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-emerald-300">
-                <i class="fa-solid fa-crosshairs text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">A10 Tributário</h4>
+              <div class="flex items-center gap-2 text-indigo-300">
+                <i class="fa-solid fa-chart-pie text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">DRE Analítica</h4>
               </div>
-              <span id="badge-status-a10" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+              <span id="badge-status-dominio-dre" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
                 Pendente
               </span>
             </div>
-            <p id="desc-relatorio-a10" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Relatório de Vendas e Faturamento segregado por Destinatário (B2B vs B2C).
+            <p id="desc-relatorio-dominio-dre" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Domínio Contábil: Demonstrativo de Resultado para conferência complementar de receitas líquidas, margem e despesas operacionais.
             </p>
           </div>
           <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-            <span class="text-[10px] text-emerald-200/80 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
-              Faturamento + Mix B2B/B2C
+            <span class="text-[10px] text-indigo-200/80 bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-800/40">
+              Opcional • Demonstrativo DRE
             </span>
-            <button type="button" onclick="fazerUploadPorSistema('A10')" class="text-xs text-emerald-300 hover:text-emerald-200 font-semibold flex items-center gap-1">
+            <button type="button" onclick="fazerUploadDireto('DOMINIO_DRE')" class="text-xs text-indigo-300 hover:text-indigo-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
             </button>
           </div>
@@ -2618,41 +2618,37 @@ function atualizarCardsSistemas(itensChecklist) {
       : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
   }
 
-  // 2. CARDS GERAIS (DOMÍNIO, JETTAX, A10)
-  const itensDominio = itensChecklist.filter(it => it.codigo_sistema === 'DOMINIO');
-  const domEnviado = itensDominio.some(it => it.enviado);
-  const badgeDom = document.getElementById('badge-status-dominio');
-  if (badgeDom) {
-    badgeDom.className = domEnviado 
+  // 2. CARDS PADRONIZADOS DO DOMÍNIO PARA LUCRO PRESUMIDO E REAL
+  const badgeDomBal = document.getElementById('badge-status-dominio-balancete');
+  if (badgeDomBal) {
+    badgeDomBal.className = balEnviado 
       ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
       : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-semibold';
-    badgeDom.innerHTML = domEnviado 
+    badgeDomBal.innerHTML = balEnviado 
       ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
       : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
   }
 
-  const itensJettax = itensChecklist.filter(it => it.codigo_sistema === 'JETTAX');
-  const jetEnviado = itensJettax.some(it => it.enviado);
-  const badgeJet = document.getElementById('badge-status-jettax');
-  if (badgeJet) {
-    badgeJet.className = jetEnviado 
+  const badgeDomServ = document.getElementById('badge-status-dominio-servicos');
+  if (badgeDomServ) {
+    badgeDomServ.className = servEnviado 
       ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
-      : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
-    badgeJet.innerHTML = jetEnviado 
+      : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-semibold';
+    badgeDomServ.innerHTML = servEnviado 
       ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
-      : 'Pendente';
+      : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
   }
 
-  const itensA10 = itensChecklist.filter(it => it.codigo_sistema === 'A10');
-  const a10Enviado = itensA10.some(it => it.enviado);
-  const badgeA10 = document.getElementById('badge-status-a10');
-  if (badgeA10) {
-    badgeA10.className = a10Enviado 
+  const itemDre = itensChecklist.find(it => it.id === 'DOMINIO_DRE');
+  const dreEnviada = !!(itemDre && itemDre.enviado);
+  const badgeDomDre = document.getElementById('badge-status-dominio-dre');
+  if (badgeDomDre) {
+    badgeDomDre.className = dreEnviada 
       ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
       : 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
-    badgeA10.innerHTML = a10Enviado 
+    badgeDomDre.innerHTML = dreEnviada 
       ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
-      : 'Pendente';
+      : 'Opcional';
   }
 }
 

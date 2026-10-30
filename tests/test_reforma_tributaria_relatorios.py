@@ -83,44 +83,40 @@ def test_checklist_por_regime_tributario():
     chk_simples = ReportChecklistService.obter_checklist("SIMPLES NACIONAL")
     ids_simples = [item["id"] for item in chk_simples]
     assert "PGDAS_EXTRATO" in ids_simples
-    assert "DOMINIO_FOLHA" in ids_simples
-    assert "A10_FATURAMENTO" in ids_simples
+    assert "DOMINIO_BALANCETE" in ids_simples
+    assert "FATURAMENTO_DESTINATARIOS" in ids_simples
 
     # Lucro Presumido
     chk_presumido = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
     ids_presumido = [item["id"] for item in chk_presumido]
-    assert "A10_FATURAMENTO" in ids_presumido
-    assert "JETTAX_ENTRADAS" in ids_presumido
-    assert "DOMINIO_FOLHA" in ids_presumido
+    assert "DOMINIO_BALANCETE" in ids_presumido
+    assert "DOMINIO_SERVICOS" in ids_presumido
 
     # Lucro Real
     chk_real = ReportChecklistService.obter_checklist("LUCRO REAL")
     ids_real = [item["id"] for item in chk_real]
-    assert "DOMINIO_DRE" in ids_real
     assert "DOMINIO_BALANCETE" in ids_real
-    assert "JETTAX_ENTRADAS" in ids_real
-    assert "DOMINIO_FOLHA" in ids_real
+    assert "DOMINIO_SERVICOS" in ids_real
 
 
 def test_validar_status_envio_checklist():
     """Valida o cálculo de progresso e detecção de faltantes no checklist."""
     checklist = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
     enviados_parcial = [
-        {"tipo_relatorio": "A10_FATURAMENTO", "nome_arquivo": "vendas_2024.xlsx", "enviado_em": "19/10/2026"}
+        {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete_2024.pdf", "enviado_em": "19/10/2026"}
     ]
 
     status = ReportChecklistService.validar_status_envio(checklist, enviados_parcial)
-    assert status["total_obrigatorios"] == 3
+    assert status["total_obrigatorios"] == 2
     assert status["total_obrigatorios_enviados"] == 1
     assert status["checklist_completo"] is False
-    assert status["percentual_conclusao"] == 33.3
-    assert len(status["obrigatorios_faltantes"]) == 2
+    assert status["percentual_conclusao"] == 50.0
+    assert len(status["obrigatorios_faltantes"]) == 1
 
     # Agora simula 100% dos obrigatórios enviados
     enviados_completo = [
-        {"tipo_relatorio": "A10_FATURAMENTO", "nome_arquivo": "vendas.xlsx"},
-        {"tipo_relatorio": "JETTAX_ENTRADAS", "nome_arquivo": "entradas.pdf"},
-        {"tipo_relatorio": "DOMINIO_FOLHA", "nome_arquivo": "folha.pdf"}
+        {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete.pdf"},
+        {"tipo_relatorio": "DOMINIO_SERVICOS", "nome_arquivo": "servicos.pdf"}
     ]
     status_completo = ReportChecklistService.validar_status_envio(checklist, enviados_completo)
     assert status_completo["checklist_completo"] is True
@@ -223,9 +219,10 @@ def test_endpoint_get_checklist_cliente(client, db, ambiente_relatorios):
     data = res.json()
     assert data["cliente_id"] == str(cliente.id)
     assert data["regime"] == "LUCRO PRESUMIDO"
-    assert data["total_obrigatorios"] == 3
+    # Padrão Domínio Sistemas: 2 obrigatórios (DOMINIO_BALANCETE e DOMINIO_SERVICOS)
+    assert data["total_obrigatorios"] == 2
     assert data["checklist_completo"] is False
-    assert len(data["checklist"]) >= 3
+    assert len(data["checklist"]) >= 2
 
 
 def test_endpoint_upload_relatorios_com_mock_storage(client, db, ambiente_relatorios):
