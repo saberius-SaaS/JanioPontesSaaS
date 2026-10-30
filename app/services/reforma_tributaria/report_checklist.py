@@ -31,21 +31,22 @@ CATALOGO_RELATORIOS = {
         "id": "DOMINIO_BALANCETE",
         "sistema": "Domínio Sistemas",
         "codigo_sistema": "DOMINIO",
-        "titulo": "Balancete de Verificação Analítico",
-        "descricao": "Balancete com todas as contas de despesas, custos de aquisição, energia, telecomunicações e aluguéis elegíveis a créditos.",
+        "titulo": "Balancete de Verificação Analítico Completo (inclui DRE)",
+        "descricao": "Balancete contábil analítico completo contendo receitas operacionais brutas, custos de aquisição/insumos com créditos de IBS/CBS, despesas operacionais e folha de salários com encargos (dispensa DRE e folha avulsas).",
         "caminho_exportacao": "Domínio Contábil > Relatórios > Balancetes > Balancete Analítico",
         "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
-        "campos_alimentados": ["compras_insumos_com_credito", "faturamento_anual_total"]
+        "campos_alimentados": ["compras_insumos_com_credito", "faturamento_anual_total", "despesas_folha_salarios"]
     },
     "DOMINIO_SERVICOS": {
         "id": "DOMINIO_SERVICOS",
         "sistema": "Domínio Sistemas",
         "codigo_sistema": "DOMINIO",
-        "titulo": "Acompanhamento de Serviços Prestados (Auditoria de Tomadores B2B/B2C)",
-        "descricao": "Relatório analítico de serviços emitidos discriminando notas fiscais, tomadores por CNPJ/CPF e valor contábil. Determina matematicamente o mix B2B (Pessoas Jurídicas) vs B2C (Pessoas Físicas) e o faturamento anual de serviços.",
+        "titulo": "Relatório de Serviços Prestados (Domínio)",
+        "descricao": "Relatório analítico de serviços emitidos discriminando notas fiscais, tomadores por CNPJ/CPF e valor contábil. Determina o percentual de serviços prestados para PJ (% B2B) vs PF (% B2C).",
         "caminho_exportacao": "Domínio Escrita Fiscal > Relatórios > Acompanhamentos > Serviços Prestados",
         "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
-        "campos_alimentados": ["faturamento_servicos", "percentual_b2b", "percentual_b2c"]
+        "campos_alimentados": ["faturamento_servicos", "percentual_b2b", "percentual_b2c"],
+        "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"]
     },
     "A10_FATURAMENTO": {
         "id": "A10_FATURAMENTO",
@@ -89,13 +90,13 @@ CATALOGO_RELATORIOS = {
     },
     "FATURAMENTO_DESTINATARIOS": {
         "id": "FATURAMENTO_DESTINATARIOS",
-        "sistema": "Domínio ou A10",
+        "sistema": "Domínio Sistemas",
         "codigo_sistema": "DOMINIO",
-        "titulo": "Relatório de Faturamento por Destinatário (Vendas PJ / Mix B2B vs B2C)",
+        "titulo": "Relatório de Serviços Prestados (Domínio)",
         "descricao": "Demonstrativo detalhado discriminando tomadores por CNPJ (PJ) e CPF (PF). Essencial para determinar o volume de vendas para empresas e simular a decisão do Simples Tradicional vs Simples Misto.",
-        "caminho_exportacao": "Domínio Escrita Fiscal > Serviços Prestados OU A10 > Vendas por Destinatário",
+        "caminho_exportacao": "Domínio Escrita Fiscal > Relatórios > Acompanhamentos > Serviços Prestados",
         "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
-        "campos_alimentados": ["faturamento_servicos", "faturamento_produtos", "percentual_b2b", "percentual_b2c"],
+        "campos_alimentados": ["faturamento_servicos", "percentual_b2b", "percentual_b2c"],
         "equivalentes": ["DOMINIO_SERVICOS", "A10_FATURAMENTO"]
     }
 }
@@ -132,35 +133,25 @@ class ReportChecklistService:
         checklist: List[Dict[str, Any]] = []
 
         if regime_norm == "SIMPLES NACIONAL" or regime_norm == "MEI":
-            # Trio Essencial do Simples Nacional (Domínio Sistemas / PGDAS-D):
-            # 1. Extrato PGDAS-D (RBT12 e alíquota efetiva real do DAS)
-            # 2. Balancete Analítico Atualizado (insumos com crédito + despesas operacionais + encargos/pessoal)
-            # 3. Faturamento por Destinatário / Serviços Prestados (auditoria B2B vs B2C para decisão Simples Tradicional vs Misto)
+            # Simples Nacional: Somente PGDAS, Balancete Analítico e Serviços Prestados (Domínio)
             checklist = [
                 {**CATALOGO_RELATORIOS["PGDAS_EXTRATO"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: captura receita bruta acumulada e alíquota efetiva apurada na guia DAS."},
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 2, "motivo_recomendado": "Essencial: captura custos, despesas operacionais e folha de pagamento em documento contábil único."},
-                {**CATALOGO_RELATORIOS["FATURAMENTO_DESTINATARIOS"], "obrigatorio": True, "ordem": 3, "equivalentes": ["DOMINIO_SERVICOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: audita nota por nota o percentual de clientes B2B (PJ) e simula se convém manter o Simples Tradicional ou Misto."},
-                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: necessário apenas se a empresa desejar auditoria isolada da folha de pagamento."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (Domínio Escrita Fiscal)."},
-                {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (A10 Faturamento)."},
+                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 2, "motivo_recomendado": "Essencial: captura custos, insumos dedutíveis, despesas operacionais e folha de pagamento."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 3, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: audita nota por nota o percentual de clientes PJ (B2B) vs PF (B2C) para a decisão Simples Tradicional vs Misto."},
             ]
 
         elif regime_norm == "LUCRO PRESUMIDO":
-            # Padrão Domínio Sistemas: Balancete Analítico e Serviços Prestados
+            # Lucro Presumido: Somente Balancete Analítico Completo (inclui DRE) e Serviços Prestados (Domínio)
             checklist = [
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: captura receita bruta, custos/insumos dedutíveis e despesas com folha e encargos."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de clientes PJ (B2B) vs PF (B2C)."},
-                {**CATALOGO_RELATORIOS["DOMINIO_DRE"], "obrigatorio": False, "ordem": 3, "motivo_recomendado": "Opcional: demonstrativo complementar de margem líquida e despesas."},
-                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: complementar caso deseje auditoria isolada da folha de pagamento."},
+                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: balancete analítico completo contendo receitas brutas, insumos/custos dedutíveis e folha de salários com encargos (inclui DRE)."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de serviços prestados para PJ (% B2B) vs PF (% B2C)."},
             ]
 
         else:  # LUCRO REAL
-            # Padrão Domínio Sistemas: Balancete Analítico e Serviços Prestados
+            # Lucro Real: Somente Balancete Analítico Completo (inclui DRE) e Serviços Prestados (Domínio)
             checklist = [
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: captura receita bruta, custos/insumos com créditos e despesas com folha e encargos."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de clientes PJ (B2B) vs PF (B2C)."},
-                {**CATALOGO_RELATORIOS["DOMINIO_DRE"], "obrigatorio": False, "ordem": 3, "motivo_recomendado": "Opcional: demonstrativo complementar de apuração contábil e despesas dedutíveis."},
-                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: complementar caso deseje auditoria isolada da folha de pagamento."},
+                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: balancete analítico completo contendo receitas, custos/insumos geradores de créditos de CBS/IBS e despesas com folha e encargos (inclui DRE)."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de serviços prestados para PJ (% B2B) vs PF (% B2C)."},
             ]
 
         return sorted(checklist, key=lambda x: x.get("ordem", 99))

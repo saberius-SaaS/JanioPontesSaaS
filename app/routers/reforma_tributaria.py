@@ -206,6 +206,16 @@ async def obter_dados_cliente(
 
     dossie_data = None
     if dossie:
+        aliq_sugerida = float(dossie.aliquota_iss_atual)
+        if dossie.relatorios_anexados:
+            try:
+                prop = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
+                aliq_extraida = prop.get("dados_consolidados", {}).get("aliquota_das_atual") or prop.get("dados_consolidados", {}).get("aliquota_iss_atual")
+                if aliq_extraida and aliq_extraida > 0:
+                    aliq_sugerida = float(aliq_extraida)
+            except Exception:
+                pass
+
         dossie_data = {
             "id": str(dossie.id),
             "regime_apurado": dossie.regime_apurado,
@@ -221,7 +231,8 @@ async def obter_dados_cliente(
             "despesas_folha_salarios": float(dossie.despesas_folha_salarios),
             "percentual_compras_simples": float(dossie.percentual_compras_simples),
             "percentual_compras_mei_sem_credito": float(getattr(dossie, "percentual_compras_mei_sem_credito", 0.0) or 0.0),
-            "aliquota_iss_atual": float(dossie.aliquota_iss_atual),
+            "aliquota_iss_atual": aliq_sugerida,
+            "aliquota_das_atual": aliq_sugerida,
             "aliquota_icms_media_atual": float(dossie.aliquota_icms_media_atual),
             "relatorios_anexados": dossie.relatorios_anexados or [],
             "atualizado_por": dossie.atualizado_por,
@@ -645,6 +656,7 @@ async def simular_impacto_reforma(
         aliquota_padrao = payload.aliquota_padrao_reforma
 
     origem_b2b = "ESTIMADO_SEM_A10"
+    aliq_das_efetiva = payload.aliquota_das_atual
     if payload.cliente_id:
         try:
             c_uuid = uuid.UUID(payload.cliente_id)
@@ -664,6 +676,13 @@ async def simular_impacto_reforma(
                     origem_b2b = "DOMINIO_SERVICOS_AUDITADO"
                 elif tem_a10:
                     origem_b2b = "A10_AUDITADO"
+
+                # No Simples Nacional: se o payload veio com alíquota default (5.0 ou 10.0), adota a alíquota apurada no balancete
+                if "SIMPLES" in payload.regime.upper():
+                    prop = ReportIngestionService.consolidar_relatorios(dossie_check.relatorios_anexados)
+                    aliq_apurada = prop.get("dados_consolidados", {}).get("aliquota_das_atual")
+                    if aliq_apurada and aliq_apurada > 0 and (aliq_das_efetiva <= 5.0 or aliq_das_efetiva == 10.0):
+                        aliq_das_efetiva = float(aliq_apurada)
         except Exception:
             pass
 
@@ -681,7 +700,7 @@ async def simular_impacto_reforma(
             cnae=payload.cnae,
             aliquota_iss_atual=payload.aliquota_iss_atual,
             aliquota_icms_atual=payload.aliquota_icms_atual,
-            aliquota_das_atual=payload.aliquota_das_atual,
+            aliquota_das_atual=aliq_das_efetiva,
             aliquota_padrao_reforma=aliquota_padrao,
             cenario=payload.cenario,
             origem_b2b=origem_b2b

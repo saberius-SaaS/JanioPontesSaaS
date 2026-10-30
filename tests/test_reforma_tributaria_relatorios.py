@@ -79,24 +79,23 @@ def ambiente_relatorios(db):
 
 def test_checklist_por_regime_tributario():
     """Garante que o checklist solicita os relatórios adequados a cada regime tributário."""
-    # Simples Nacional
+    # Simples Nacional: exatamente 3 relatórios (PGDAS, Balancete e Serviços Prestados)
     chk_simples = ReportChecklistService.obter_checklist("SIMPLES NACIONAL")
     ids_simples = [item["id"] for item in chk_simples]
-    assert "PGDAS_EXTRATO" in ids_simples
-    assert "DOMINIO_BALANCETE" in ids_simples
-    assert "FATURAMENTO_DESTINATARIOS" in ids_simples
+    assert len(ids_simples) == 3
+    assert ids_simples == ["PGDAS_EXTRATO", "DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
 
-    # Lucro Presumido
+    # Lucro Presumido: exatamente 2 relatórios (Balancete Completo e Serviços Prestados)
     chk_presumido = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
     ids_presumido = [item["id"] for item in chk_presumido]
-    assert "DOMINIO_BALANCETE" in ids_presumido
-    assert "DOMINIO_SERVICOS" in ids_presumido
+    assert len(ids_presumido) == 2
+    assert ids_presumido == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
 
-    # Lucro Real
+    # Lucro Real: exatamente 2 relatórios (Balancete Completo e Serviços Prestados)
     chk_real = ReportChecklistService.obter_checklist("LUCRO REAL")
     ids_real = [item["id"] for item in chk_real]
-    assert "DOMINIO_BALANCETE" in ids_real
-    assert "DOMINIO_SERVICOS" in ids_real
+    assert len(ids_real) == 2
+    assert ids_real == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
 
 
 def test_validar_status_envio_checklist():
@@ -765,7 +764,7 @@ def test_checklist_simples_nacional_trio_essencial():
     ids_obrig = [item["id"] for item in obrigatorios]
     assert "PGDAS_EXTRATO" in ids_obrig
     assert "DOMINIO_BALANCETE" in ids_obrig
-    assert "FATURAMENTO_DESTINATARIOS" in ids_obrig
+    assert "DOMINIO_SERVICOS" in ids_obrig
 
     # Cenário 1: Enviado com Domínio Serviços
     enviados_dominio = [
@@ -788,6 +787,29 @@ def test_checklist_simples_nacional_trio_essencial():
     status2 = ReportChecklistService.validar_status_envio(chk, enviados_a10)
     assert status2["checklist_completo"] is True
     assert status2["total_obrigatorios_enviados"] == 3
+
+
+def test_extracao_balancete_simples_nacional_real():
+    """Valida que o Balancete Analítico extrai com precisão a conta do Simples Nacional (ex: R$ 113.053,78) e alíquota 9.34%."""
+    balancete_simples_texto = """
+    DOMINIO SISTEMAS - BALANCETE DE VERIFICAÇÃO ANALÍTICO
+    EMPRESA: JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA
+    PERÍODO: 01/01/2026 A 30/09/2026
+    
+    3 RECEITAS OPERACIONAIS BRUTAS ................................. 1.210.777,81 C
+    3.1 RECEITA DE SERVIÇOS ....................................... 1.210.777,81 C
+    
+    4 CUSTOS E DESPESAS OPERACIONAIS .............................. 382.824,73 D
+    4.1.01.01.0001 (-) SIMPLES NACIONAL 0,00 113.053,78 0,00 ....... 113.053,78 D
+    4.1.02.01.0001 DESPESAS COM PESSOAL ............................ 62.044,09 D
+    """
+    dados = ReportIngestionService._extrair_dados_balancete(balancete_simples_texto)
+    assert dados["faturamento_anual_total"] == 1210777.81
+    assert dados["das_total_apurado"] == 113053.78
+    assert dados["simples_nacional_recolhido"] == 113053.78
+    assert dados["aliquota_das_atual"] == 9.34
+    assert dados["aliquota_iss_atual"] == 9.34
+
 
 
 

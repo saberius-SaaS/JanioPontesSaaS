@@ -621,14 +621,57 @@ class ReportIngestionService:
                 valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
                 break
 
-        # 4. Alíquota Simples Nacional apurada
-        m_sn = re.search(r"SIMPLES\s+NACIONAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
+        # 4. Apuração Soberana da Guia DAS / Simples Nacional
+        val_sn = 0.0
+        palavras_chave_sn = [
+            "SIMPLES NACIONAL", "SUPER SIMPLES", "GUIA DAS", "DAS - ", "DAS UNIFICADO",
+            "IMPOSTO DO SIMPLES", "TRIBUTOS DO SIMPLES", "DEDUCAO DO SIMPLES", "DEDUÇÃO DO SIMPLES"
+        ]
+        palavras_exclusao_sn = ["A RECOLHER", "A PAGAR", "PARCELAMENTO", "PROVISAO", "PROVISÃO"]
+
+        for linha in texto.split("\n"):
+            linha_up = linha.upper()
+            if not any(k in linha_up for k in palavras_chave_sn):
+                continue
+            if any(exc in linha_up for exc in palavras_exclusao_sn):
+                continue
+
+            # Prioriza saldo devedor 'D' (padrão contábil do balancete para despesas e deduções da receita)
+            m_d = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*D\b", linha_up)
+            if m_d:
+                val_candidato = parse_float_br(m_d[-1])
+                if val_candidato > val_sn:
+                    val_sn = val_candidato
+            else:
+                # Se não tem 'D' explícito, busca os números decimais e seleciona o maior ou último
+                nums = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up)
+                if nums:
+                    nums_validos = [parse_float_br(n) for n in nums if parse_float_br(n) > 0]
+                    if nums_validos:
+                        val_candidato = nums_validos[-1]
+                        if val_candidato > val_sn:
+                            val_sn = val_candidato
+
         fat_val = valores.get("faturamento_anual_total", 0.0)
-        if m_sn and fat_val > 0:
-            val_sn = parse_float_br(m_sn.group(1))
-            aliq = round((val_sn / fat_val) * 100, 2)
-            if 0 < aliq < 40:
-                valores["aliquota_iss_atual"] = aliq
+        if val_sn > 0:
+            valores["das_total_apurado"] = val_sn
+            valores["simples_nacional_recolhido"] = val_sn
+            if fat_val > 0:
+                aliq = round((val_sn / fat_val) * 100, 2)
+                if 0 < aliq < 40:
+                    valores["aliquota_das_atual"] = aliq
+                    valores["aliquota_iss_atual"] = aliq
+        elif fat_val > 0:
+            # Fallback defensivo: regex amplo
+            m_sn = re.search(r"SIMPLES\s+NACIONAL\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+            if m_sn:
+                v = parse_float_br(m_sn.group(1))
+                if v > 0:
+                    aliq = round((v / fat_val) * 100, 2)
+                    if 0 < aliq < 40:
+                        valores["aliquota_das_atual"] = aliq
+                        valores["aliquota_iss_atual"] = aliq
+                        valores["das_total_apurado"] = v
 
         return valores
 
@@ -710,6 +753,34 @@ class ReportIngestionService:
         m_com = re.search(r"(?:Com[eé]rcio|Ind[uú]stria|Anexo\s+I|Anexo\s+II)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
         if m_com:
             valores["faturamento_produtos"] = parse_float_br(m_com.group(1))
+
+        # Alíquota efetiva apurada no PGDAS-D
+        padroes_aliq = [
+            r"Al[ií]quota\s+Efetiva\s*[:|;,\t=]?\s*([\d.,]+)\s*%",
+            r"Al[ií]quota\s+(?:Total|do\s+Simples)\s*[:|;,\t=]?\s*([\d.,]+)\s*%",
+            r"Al[ií]quota\s+Apurada\s*[:|;,\t=]?\s*([\d.,]+)\s*%"
+        ]
+        for p in padroes_aliq:
+            m_aliq = re.search(p, texto, re.IGNORECASE)
+            if m_aliq:
+                a = parse_float_br(m_aliq.group(1))
+                if 0 < a < 40:
+                    valores["aliquota_das_atual"] = a
+                    valores["aliquota_iss_atual"] = a
+                    break
+
+        # Valor Devido do DAS apurado
+        m_das = re.search(r"(?:Valor\s+do\s+DAS|Total\s+do\s+DAS|Valor\s+Devido\s+Simples|Total\s+Devido)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+        if m_das:
+            v_das = parse_float_br(m_das.group(1))
+            if v_das > 0:
+                valores["das_total_apurado"] = v_das
+                fat = valores.get("faturamento_anual_total", 0.0)
+                if fat > 0 and "aliquota_das_atual" not in valores:
+                    a = round((v_das / fat) * 100, 2)
+                    if 0 < a < 40:
+                        valores["aliquota_das_atual"] = a
+                        valores["aliquota_iss_atual"] = a
 
         return valores
 
@@ -920,8 +991,28 @@ class ReportIngestionService:
             dados_consolidados["origem_b2b"] = "A10_AUDITADO"
             campos_detectados.add("percentual_b2b")
             campos_detectados.add("percentual_b2c")
-        else:
-            dados_consolidados["origem_b2b"] = "ESTIMADO_SEM_A10"
+        # 7. REGRA SOBERANA DE ALÍQUOTA DO SIMPLES NACIONAL / GUIA DAS (P0):
+        # Se Balancete Analítico ou Extrato PGDAS apurou recolhimento ou alíquota real do DAS:
+        # Prevalece com prioridade absoluta sobre alíquotas genéricas!
+        pgdas_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "PGDAS_EXTRATO"), None)
+        if balancete_rel and balancete_rel.get("dados_extraidos", {}).get("aliquota_das_atual"):
+            aliq_bal = balancete_rel["dados_extraidos"]["aliquota_das_atual"]
+            dados_consolidados["aliquota_das_atual"] = aliq_bal
+            dados_consolidados["aliquota_iss_atual"] = aliq_bal
+            campos_detectados.add("aliquota_das_atual")
+            campos_detectados.add("aliquota_iss_atual")
+            if balancete_rel["dados_extraidos"].get("das_total_apurado"):
+                dados_consolidados["das_total_apurado"] = balancete_rel["dados_extraidos"]["das_total_apurado"]
+                campos_detectados.add("das_total_apurado")
+        elif pgdas_rel and pgdas_rel.get("dados_extraidos", {}).get("aliquota_das_atual"):
+            aliq_pg = pgdas_rel["dados_extraidos"]["aliquota_das_atual"]
+            dados_consolidados["aliquota_das_atual"] = aliq_pg
+            dados_consolidados["aliquota_iss_atual"] = aliq_pg
+            campos_detectados.add("aliquota_das_atual")
+            campos_detectados.add("aliquota_iss_atual")
+            if pgdas_rel["dados_extraidos"].get("das_total_apurado"):
+                dados_consolidados["das_total_apurado"] = pgdas_rel["dados_extraidos"]["das_total_apurado"]
+                campos_detectados.add("das_total_apurado")
 
         # Validação temporal entre relatórios
         periodos_unicos = set(periodos_encontrados.values())

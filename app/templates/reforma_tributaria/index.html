@@ -309,26 +309,26 @@
       </div>
 
       <!-- CARDS PADRONIZADOS DO SISTEMA DOMÍNIO (PARA LUCRO PRESUMIDO E REAL) -->
-      <div id="grid-cards-sistemas" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Card 1: Balancete Analítico (Domínio Contábil) -->
+      <div id="grid-cards-sistemas" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Card 1: Balancete Analítico Completo (Domínio Contábil) -->
         <div id="card-sistema-dominio-balancete" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-2 text-amber-300">
                 <i class="fa-solid fa-scale-balanced text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Balancete Analítico</h4>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Balancete Analítico Completo (inclui DRE)</h4>
               </div>
               <span id="badge-status-dominio-balancete" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
                 Pendente
               </span>
             </div>
             <p id="desc-relatorio-dominio-balancete" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Domínio Contábil: Receita bruta total, custos/despesas elegíveis a créditos de CBS/IBS e folha de pagamento com encargos.
+              Domínio Contábil: Receita operacional bruta, custos/insumos com créditos de IBS/CBS, despesas operacionais e folha de pagamento com encargos (dispensa DRE e folha avulsas).
             </p>
           </div>
           <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
             <span class="text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
-              Obrigatório • Insumos & Custos
+              Obrigatório • Insumos, Custos & Folha
             </span>
             <button type="button" onclick="fazerUploadDireto('DOMINIO_BALANCETE')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
@@ -342,14 +342,14 @@
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-2 text-sky-300">
                 <i class="fa-solid fa-users-gear text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Serviços Prestados</h4>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Serviços Prestados (Domínio)</h4>
               </div>
               <span id="badge-status-dominio-servicos" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
                 Pendente
               </span>
             </div>
             <p id="desc-relatorio-dominio-servicos" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Domínio Fiscal: Relação analítica das notas fiscais emitidas discriminando CNPJ (PJ) e CPF (PF) para cálculo do percentual de serviços prestados para PJ.
+              Domínio Fiscal: Relação analítica das notas fiscais emitidas discriminando CNPJ (PJ) e CPF (PF) para cálculo exato do percentual de serviços prestados para PJ.
             </p>
           </div>
           <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
@@ -357,32 +357,6 @@
               Obrigatório • Mix PJ (% B2B)
             </span>
             <button type="button" onclick="fazerUploadDireto('DOMINIO_SERVICOS')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-plus-circle"></i> Anexar
-            </button>
-          </div>
-        </div>
-
-        <!-- Card 3: DRE Analítica (Domínio Contábil - Opcional) -->
-        <div id="card-sistema-dominio-dre" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-indigo-500/20 hover:border-indigo-500/40 transition-all shadow-md flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-indigo-300">
-                <i class="fa-solid fa-chart-pie text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">DRE Analítica</h4>
-              </div>
-              <span id="badge-status-dominio-dre" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
-                Pendente
-              </span>
-            </div>
-            <p id="desc-relatorio-dominio-dre" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Domínio Contábil: Demonstrativo de Resultado para conferência complementar de receitas líquidas, margem e despesas operacionais.
-            </p>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-            <span class="text-[10px] text-indigo-200/80 bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-800/40">
-              Opcional • Demonstrativo DRE
-            </span>
-            <button type="button" onclick="fazerUploadDireto('DOMINIO_DRE')" class="text-xs text-indigo-300 hover:text-indigo-200 font-semibold flex items-center gap-1">
               <i class="fa-solid fa-plus-circle"></i> Anexar
             </button>
           </div>
@@ -1478,7 +1452,7 @@ function preencherFormularioComDossie(dossie) {
   const insumos = dossie.compras_insumos_com_credito || dossie.compras_insumos_anual;
   if (insumos) document.getElementById('f-compras-insumos').value = insumos;
 
-  const aliq = dossie.aliquota_iss_atual || dossie.aliquota_efetiva_atual;
+  const aliq = dossie.aliquota_das_atual || dossie.aliquota_iss_atual || dossie.aliquota_efetiva_atual;
   if (aliq) document.getElementById('f-aliquota-atual').value = aliq;
 
   const b2b = dossie.percentual_b2b !== undefined ? dossie.percentual_b2b : dossie.percentual_vendas_b2b;
@@ -2477,6 +2451,14 @@ function renderizarChecklistDinamico(data) {
   }
 
   if (qtdOpcionais) qtdOpcionais.textContent = opcionais.length;
+  const containerOpcionais = document.getElementById('container-relatorios-opcionais');
+  if (containerOpcionais) {
+    if (opcionais.length === 0) {
+      containerOpcionais.classList.add('hidden');
+    } else {
+      containerOpcionais.classList.remove('hidden');
+    }
+  }
   if (listaOpcionais) {
     if (opcionais.length === 0) {
       listaOpcionais.innerHTML = '<p class="text-xs text-slate-400 col-span-2">Nenhum relatório opcional cadastrado.</p>';
@@ -2766,7 +2748,9 @@ async function aoSelecionarArquivosMulti(inputElement) {
       if (propDados.compras_insumos_com_credito) {
         document.getElementById('f-compras-insumos').value = propDados.compras_insumos_com_credito;
       }
-      if (propDados.aliquota_iss_atual) {
+      if (propDados.aliquota_das_atual) {
+        document.getElementById('f-aliquota-atual').value = propDados.aliquota_das_atual;
+      } else if (propDados.aliquota_iss_atual) {
         document.getElementById('f-aliquota-atual').value = propDados.aliquota_iss_atual;
       }
       if (propDados.percentual_b2b !== undefined) {
@@ -2826,7 +2810,9 @@ async function reprocessarRelatoriosCliente() {
       if (propDados.compras_insumos_com_credito) {
         document.getElementById('f-compras-insumos').value = propDados.compras_insumos_com_credito;
       }
-      if (propDados.aliquota_iss_atual) {
+      if (propDados.aliquota_das_atual) {
+        document.getElementById('f-aliquota-atual').value = propDados.aliquota_das_atual;
+      } else if (propDados.aliquota_iss_atual) {
         document.getElementById('f-aliquota-atual').value = propDados.aliquota_iss_atual;
       }
       if (propDados.percentual_b2b !== undefined) {
@@ -2921,9 +2907,20 @@ function abrirModalConferencia(proposta = null) {
   document.getElementById('conf-compras-mei').value = comprasMei;
   document.getElementById('disp-ext-mei').textContent = `${comprasMei}%`;
 
-  const aliqAtual = dados.aliquota_iss_atual || dados.aliquota_das_atual || (parseFloat(document.getElementById('f-aliquota-atual').value) || 8.5);
+  const aliqAtual = dados.aliquota_das_atual || dados.aliquota_iss_atual || (parseFloat(document.getElementById('f-aliquota-atual').value) || 8.5);
   document.getElementById('conf-aliq-atual').value = aliqAtual;
   document.getElementById('disp-ext-aliq').textContent = `${aliqAtual}%`;
+
+  const tagAliq = document.getElementById('tag-origem-aliq');
+  if (tagAliq) {
+    if (dados.das_total_apurado || dados.aliquota_das_atual) {
+      tagAliq.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono';
+      tagAliq.textContent = 'Balancete (DAS)';
+    } else {
+      tagAliq.className = 'px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono';
+      tagAliq.textContent = 'Referência';
+    }
+  }
 
   modal.classList.remove('hidden');
 }
