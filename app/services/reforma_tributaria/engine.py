@@ -109,7 +109,8 @@ class ReformaTributariaEngine:
             imposto_atual_anual=total_atual,
             aliquota_efetiva_futura=aliquota_efetiva_futura,
             creditos_atuais_apurados=creditos_apropriados,
-            aliquota_media_credito_compras=auditoria_fornecedores.get("aliquota_media_credito_ponderada", aliquota_padrao_reforma)
+            aliquota_media_credito_compras=auditoria_fornecedores.get("aliquota_media_credito_ponderada", aliquota_padrao_reforma),
+            compras_reais_apuradas=compras_insumos_com_credito
         )
 
         # 6. DECISÃO SIMPLES NACIONAL (SE APLICÁVEL)

@@ -60,7 +60,7 @@ def test_credit_analyzer_thermometer_and_breakeven():
     assert res_termometro["intensidade_insumos_percentual"] == 30.00
     assert res_termometro["diagnostico_estrategico"] == res_termometro["diagnostico"]
 
-    # Break-even
+    # Break-even (Caso Déficit)
     res_be = CreditAnalyzer.calcular_ponto_equilibrio(
         faturamento_anual=1000000.0,
         imposto_atual_anual=86500.0,   # 8.65% Presumido
@@ -72,6 +72,22 @@ def test_credit_analyzer_thermometer_and_breakeven():
     assert res_be["imposto_bruto_futuro"] == 265000.00
     assert res_be["imposto_liquido_futuro"] == 215000.00
     assert res_be["reajuste_preco_necessario_pct"] == 12.85
+    assert res_be["status_equilibrio"] == "DEFICIT"
+    assert "Piso de Equilíbrio" in res_be["explicacao_didatica"]
+
+    # Break-even (Caso Superávit / Zona de Conforto)
+    res_be_sup = CreditAnalyzer.calcular_ponto_equilibrio(
+        faturamento_anual=33281916.33,
+        imposto_atual_anual=2213247.44,
+        aliquota_efetiva_futura=10.60,
+        creditos_atuais_apurados=3340023.55,
+        aliquota_media_credito_compras=21.52,
+        compras_reais_apuradas=15520194.92
+    )
+    assert res_be_sup["status_equilibrio"] == "SUPERAVIT"
+    assert res_be_sup["razao_cobertura_pct"] > 200.0
+    assert res_be_sup["margem_seguranca_pct"] > 100.0
+    assert "margem de segurança" in res_be_sup["explicacao_didatica"]
 
 
 def test_simples_decision_engine_arbitration():

@@ -179,10 +179,12 @@ class CreditAnalyzer:
         imposto_atual_anual: float,
         aliquota_efetiva_futura: float,
         creditos_atuais_apurados: float,
-        aliquota_media_credito_compras: float = 26.50
+        aliquota_media_credito_compras: float = 26.50,
+        compras_reais_apuradas: float = 0.0
     ) -> Dict[str, Any]:
         """
-        Calcula o volume de créditos e o reajuste nos preços de venda necessários para manter a margem líquida.
+        Calcula o volume de créditos e compras necessários para manter a margem líquida (break-even de créditos).
+        Avalia o status em relação ao piso de equilíbrio: SUPERAVIT (confortável) vs DEFICIT (pressão de margem).
         """
         imposto_bruto_futuro = faturamento_anual * (aliquota_efetiva_futura / 100.0)
         imposto_liquido_futuro = max(0.0, imposto_bruto_futuro - creditos_atuais_apurados)
@@ -196,11 +198,45 @@ class CreditAnalyzer:
         compras_necessarias_break_even = (creditos_necessarios_break_even / (aliq_cred / 100.0)) if aliq_cred > 0 else 0.0
         pct_compras_sobre_receita = (compras_necessarias_break_even / faturamento_anual * 100.0) if faturamento_anual > 0 else 0.0
 
-        # 3. Reajuste de preços necessário para absorver o aumento de imposto
+        # 3. Compras reais apuradas e percentual sobre receita
+        if compras_reais_apuradas > 0:
+            compras_reais = compras_reais_apuradas
+        elif creditos_atuais_apurados > 0 and aliq_cred > 0:
+            compras_reais = creditos_atuais_apurados / (aliq_cred / 100.0)
+        else:
+            compras_reais = 0.0
+        pct_compras_reais_sobre_receita = (compras_reais / faturamento_anual * 100.0) if faturamento_anual > 0 else 0.0
+
+        # 4. Avaliação de cobertura e status de equilíbrio
+        if creditos_necessarios_break_even > 0:
+            razao_cobertura_pct = round((creditos_atuais_apurados / creditos_necessarios_break_even) * 100.0, 2)
+        else:
+            razao_cobertura_pct = 100.0 if creditos_atuais_apurados >= 0 else 0.0
+
+        margem_seguranca_pct = round(razao_cobertura_pct - 100.0, 2)
+        is_superavit = creditos_atuais_apurados >= creditos_necessarios_break_even
+        status_equilibrio = "SUPERAVIT" if is_superavit else "DEFICIT"
+
+        # 5. Reajuste de preços necessário para absorver o aumento de imposto
         if delta_imposto > 0 and faturamento_anual > 0:
             reajuste_preco_pct = round((delta_imposto / faturamento_anual) * 100.0, 2)
         else:
             reajuste_preco_pct = 0.0
+
+        # 6. Diagnóstico didático e transparente
+        if is_superavit:
+            explicacao_didatica = (
+                f"Piso de Equilíbrio: compras anuais mínimas de R$ {compras_necessarias_break_even:,.2f} ({pct_compras_sobre_receita:.2f}% da receita) "
+                f"para não haver aumento de carga tributária. Situação Real: compras de R$ {compras_reais:,.2f}/ano ({pct_compras_reais_sobre_receita:.2f}% da receita), "
+                f"gerando cobertura de {razao_cobertura_pct:.1f}% (+{margem_seguranca_pct:.1f}% de margem de segurança). "
+                f"Esse excedente de créditos sustenta a redução líquida de impostos apurada."
+            )
+        else:
+            explicacao_didatica = (
+                f"Piso de Equilíbrio: compras anuais de R$ {compras_necessarias_break_even:,.2f} ({pct_compras_sobre_receita:.2f}% da receita) "
+                f"para neutralizar a nova carga. Situação Real: as compras cobrem {razao_cobertura_pct:.1f}% do piso mínimo, "
+                f"gerando déficit de créditos. Para manter a margem, recomenda-se renegociar fornecedores ou aplicar reajuste de {reajuste_preco_pct:.2f}% no preço."
+            )
 
         return {
             "imposto_bruto_futuro": round(imposto_bruto_futuro, 2),
@@ -209,6 +245,13 @@ class CreditAnalyzer:
             "creditos_necessarios_break_even": round(creditos_necessarios_break_even, 2),
             "compras_necessarias_break_even": round(compras_necessarias_break_even, 2),
             "percentual_compras_sobre_receita": round(pct_compras_sobre_receita, 2),
+            "compras_reais_apuradas": round(compras_reais, 2),
+            "percentual_compras_reais_sobre_receita": round(pct_compras_reais_sobre_receita, 2),
+            "creditos_reais_apurados": round(creditos_atuais_apurados, 2),
+            "razao_cobertura_pct": razao_cobertura_pct,
+            "margem_seguranca_pct": margem_seguranca_pct,
+            "status_equilibrio": status_equilibrio,
             "aliquota_media_credito_compras": round(aliq_cred, 2),
-            "reajuste_preco_necessario_pct": reajuste_preco_pct
+            "reajuste_preco_necessario_pct": reajuste_preco_pct,
+            "explicacao_didatica": explicacao_didatica
         }

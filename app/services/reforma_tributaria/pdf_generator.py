@@ -310,13 +310,49 @@ class ReformaPdfGenerator:
         cor_risco_map = {"ALTO_RISCO": "#DC2626", "MEDIO_RISCO": "#D97706", "BAIXO_RISCO": "#059669"}
         cor_risco_hex = cor_risco_map.get(termometro.get('classificacao_risco'), "#475569")
 
+        status_be = breakeven.get("status_equilibrio")
+        if not status_be:
+            status_be = "SUPERAVIT" if breakeven.get("delta_imposto", 0.0) <= 0 else "DEFICIT"
+
+        compras_nec = breakeven.get("compras_necessarias_break_even", 0.0)
+        pct_nec = breakeven.get("percentual_compras_sobre_receita", 0.0)
+        cred_nec = breakeven.get("creditos_necessarios_break_even", 0.0)
+
+        compras_reais = breakeven.get("compras_reais_apuradas", 0.0)
+        if not compras_reais or compras_reais <= 0:
+            compras_reais = (termometro.get("custo_total_operacional", 0.0) - termometro.get("folha_valor", 0.0))
+
+        cred_reais = breakeven.get("creditos_reais_apurados", 0.0)
+        if not cred_reais or cred_reais <= 0:
+            cred_reais = auditoria_forn.get("credito_real_apurado", 0.0)
+
+        razao_cob = breakeven.get("razao_cobertura_pct")
+        if razao_cob is None:
+            razao_cob = (cred_reais / cred_nec * 100.0) if cred_nec > 0 else 100.0
+
+        margem_seg = breakeven.get("margem_seguranca_pct")
+        if margem_seg is None:
+            margem_seg = razao_cob - 100.0
+
+        if status_be == "SUPERAVIT":
+            bloco_be = (
+                f"<b>Ponto de Equilíbrio Fiscal (Break-Even):</b> Para não haver aumento de impostos em relação ao atual, o piso anual de compras com crédito seria de <b>{format_br(compras_nec)}</b> ({pct_nec:.2f}% da receita bruta), gerando {format_br(cred_nec)} em créditos tributários.<br/>"
+                f"<b>Posição Real da Empresa:</b> <font color='#059669'><b>Zona de Conforto (Superávit de Créditos)</b></font>. A entidade apura <b>{format_br(compras_reais)}</b> em insumos e serviços ({format_br(cred_reais)} em créditos), cobrindo <b>{razao_cob:.1f}%</b> do piso de equilíbrio (+{margem_seg:.1f}% de margem de segurança). Esse excedente de créditos sustenta a expressiva economia tributária obtida."
+            )
+        else:
+            reajuste_nec = breakeven.get("reajuste_preco_necessario_pct", 0.0)
+            bloco_be = (
+                f"<b>Ponto de Equilíbrio Fiscal (Break-Even):</b> Para neutralizar a variação de carga tributária, o piso anual de compras com crédito seria de <b>{format_br(compras_nec)}</b> ({pct_nec:.2f}% da receita bruta), gerando {format_br(cred_nec)} em créditos tributários.<br/>"
+                f"<b>Posição Real da Empresa:</b> <font color='#DC2626'><b>Abaixo do Ponto de Equilíbrio (Déficit de Créditos)</b></font>. As compras com crédito ({format_br(compras_reais)}) cobrem <b>{razao_cob:.1f}%</b> do piso necessário. Recomenda-se priorizar compras no Regime Normal ou aplicar reajuste de preços de <b>{reajuste_nec:.2f}%</b> para preservar a margem líquida."
+            )
+
         texto_credito = f"""
         <b>Classificação de Risco Operacional:</b> <font color='{cor_risco_hex}'><b>{termometro.get('classificacao_risco', 'NEUTRO')}</b></font>.<br/>
         {diagnostico_credito}<br/>
-        <b>Ponto de Equilíbrio (Break-Even):</b> Para neutralizar a variação de carga no novo modelo tributário, a entidade necessita comprovar aquisições anuais de insumos sujeitas a crédito no montante de <b>{format_br(breakeven.get('compras_necessarias_break_even', 0.0))}</b> ({breakeven.get('percentual_compras_sobre_receita', 0.0):.2f}% da receita bruta), correspondendo a {format_br(breakeven.get('creditos_necessarios_break_even', 0.0))} em créditos tributários líquidos.
+        {bloco_be}
         """
         elements.append(Paragraph(texto_credito, estilo_texto))
-        elements.append(Spacer(1, 4 * mm))
+        elements.append(Spacer(1, 3.5 * mm))
 
         num_secao = 3
         # SEÇÃO B2B & SIMPLES NACIONAL (SE HOUVER DECISAO_SIMPLES OU B2B)

@@ -1837,8 +1837,28 @@ function renderizarResultados(data) {
   }
 
   // Break-even
-  const be = data.analise_creditos.ponto_equilibrio;
-  document.getElementById('break-even-texto').innerHTML = `Para manter a carga tributária atual sem aumento, a empresa precisa registrar um volume anual de insumos com crédito de no mínimo <strong>${formatarBRL(be.compras_necessarias_break_even)}</strong> (${formatarPercentual(be.percentual_compras_sobre_receita)} da receita).`;
+  const be = data.analise_creditos.ponto_equilibrio || {};
+  const isSuperavit = be.status_equilibrio === 'SUPERAVIT' || (be.delta_imposto <= 0);
+  const statusBadge = isSuperavit 
+    ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-500/40">Zona de Conforto (Superávit)</span>`
+    : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-950/80 text-rose-400 border border-rose-500/40">Zona de Atenção (Déficit)</span>`;
+
+  let detalheBe = '';
+  if (isSuperavit) {
+    const cobertura = (be.razao_cobertura_pct !== undefined && be.razao_cobertura_pct !== null) ? `${be.razao_cobertura_pct.toFixed(1)}%` : 'acima do piso';
+    const margem = (be.margem_seguranca_pct !== undefined && be.margem_seguranca_pct !== null) ? `(+${be.margem_seguranca_pct.toFixed(1)}% de margem de segurança)` : '';
+    detalheBe = `A empresa opera com volume de insumos superior ao piso de equilíbrio (cobertura de <strong>${cobertura}</strong> ${margem}), garantindo a redução tributária projetada.`;
+  } else {
+    detalheBe = `As compras com crédito estão abaixo do piso mínimo de equilíbrio. Reajuste de preços de <strong>${formatarPercentual(be.reajuste_preco_necessario_pct || 0)}</strong> sugerido para preservar a margem líquida.`;
+  }
+
+  document.getElementById('break-even-texto').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+      <span class="text-slate-200">Piso mínimo para não aumentar impostos: <strong>${formatarBRL(be.compras_necessarias_break_even || 0)}/ano</strong> (${formatarPercentual(be.percentual_compras_sobre_receita || 0)} da receita).</span>
+      ${statusBadge}
+    </div>
+    <div class="text-slate-300 text-xs">${detalheBe}</div>
+  `;
 
   // 5. Estratégia Simples ou Lucro Real/Presumido
   if (data.decisao_simples) {
