@@ -132,3 +132,13 @@ class SectorRulesEngine:
             return False
         return bool(SETORES_CONFIG[setor_chave].get("pis_cofins_cumulativo_no_lucro_real", False))
 
+    @classmethod
+    def obter_amparo_legal_pis_cofins_atual(cls, setor_chave: Optional[str]) -> str:
+        """Retorna o amparo legal da cumulatividade no Lucro Real para o setor."""
+        if not setor_chave or setor_chave not in SETORES_CONFIG:
+            return "Leis nº 10.637/2002 e nº 10.833/2003"
+        return SETORES_CONFIG[setor_chave].get(
+            "amparo_legal_pis_cofins_atual",
+            "Art. 10 da Lei nº 10.833/2003 (Exceção de Cumulatividade no Lucro Real)"
+        )
+

@@ -9,6 +9,7 @@ from app.services.reforma_tributaria.transition_timeline import TransitionTimeli
 from app.services.reforma_tributaria.credit_analyzer import CreditAnalyzer
 from app.services.reforma_tributaria.simples_decision_engine import SimplesDecisionEngine
 from app.services.reforma_tributaria.audit_trail import AuditTrail
+from app.services.reforma_tributaria.tax_profile import TaxProfileClassifier, TaxCalculationStrategy, TaxProfile
 
 
 class ReformaTributariaEngine:
@@ -43,30 +44,29 @@ class ReformaTributariaEngine:
         if faturamento_total <= 0:
             raise ValueError("O faturamento anual total deve ser maior que zero para o cálculo.")
 
-        # 1. ENQUADRAMENTO SETORIAL E ALÍQUOTA EFETIVA FUTURA
-        if not setor_chave or setor_chave == "GERAL":
-            if cnae:
-                setor_chave = SectorRulesEngine.identificar_setor_por_cnae(cnae)
-            else:
-                setor_chave = "GERAL"
-
-        info_setorial = SectorRulesEngine.calcular_aliquota_efetiva(
-            aliquota_padrao=aliquota_padrao_reforma,
-            setor_chave=setor_chave
+        # 1. ENQUADRAMENTO E PERFIL FISCAL DETERMINÍSTICO
+        tax_profile = TaxProfileClassifier.classificar(
+            regime=regime_norm,
+            faturamento_servicos=faturamento_servicos,
+            faturamento_produtos=faturamento_produtos,
+            cnae=cnae,
+            setor_chave=setor_chave,
+            aliquota_padrao_reforma=aliquota_padrao_reforma
         )
-        aliquota_efetiva_futura = info_setorial["aliquota_efetiva"]
-        reducao_setorial = info_setorial["percentual_reducao"]
+        aliquota_efetiva_futura = tax_profile.aliquota_efetiva_reforma
+        reducao_setorial = tax_profile.reducao_setorial_pct
+        nome_setor_resolvido = SectorRulesEngine.obter_regras_setor(tax_profile.setor_chave)["nome"]
+        amparo_legal_setor = tax_profile.amparo_legal_setor
 
         # 2. APURAÇÃO DA SITUAÇÃO ATUAL (PIS, COFINS, ICMS, ISS OU DAS)
-        apuracao_atual = cls._calcular_tributos_atuais(
-            regime=regime_norm,
+        apuracao_atual = TaxCalculationStrategy.calcular_tributos_atuais(
+            profile=tax_profile,
             faturamento_servicos=faturamento_servicos,
             faturamento_produtos=faturamento_produtos,
             compras_insumos=compras_insumos_com_credito,
             aliquota_iss=aliquota_iss_atual,
             aliquota_icms=aliquota_icms_atual,
-            aliquota_das=aliquota_das_atual,
-            setor_chave=setor_chave
+            aliquota_das=aliquota_das_atual
         )
 
         # 3. APURAÇÃO NOVO MODELO (IBS E CBS PLENOS - 2033)
@@ -137,7 +137,7 @@ class ReformaTributariaEngine:
         memoria_calculo = AuditTrail.gerar_memoria_calculo(
             faturamento_bruto=faturamento_total,
             regime_atual=regime_norm,
-            setor_chave=info_setorial["nome_setor"],
+            setor_chave=nome_setor_resolvido,
             aliquota_padrao=aliquota_padrao_reforma,
             reducao_setorial_pct=reducao_setorial,
             aliquota_efetiva=aliquota_efetiva_futura,
@@ -145,13 +145,13 @@ class ReformaTributariaEngine:
             creditos_apropriados=creditos_apropriados,
             imposto_liquido=imposto_liquido_futuro,
             tributo_atual=total_atual,
-            amparo_legal_setor=info_setorial["amparo_legal"]
+            amparo_legal_setor=amparo_legal_setor
         )
 
         return {
             "resumo": {
                 "regime": regime_norm,
-                "setor": info_setorial["nome_setor"],
+                "setor": nome_setor_resolvido,
                 "cenario": cenario,
                 "faturamento_anual": round(faturamento_total, 2),
                 "tributo_atual_anual": round(total_atual, 2),
@@ -164,6 +164,18 @@ class ReformaTributariaEngine:
                 "variacao_percentual_imposto": round(variacao_tributo_pct, 2),
                 "impacto_margem_pontos_percentuais": impacto_margem_pp,
                 "aliquota_efetiva_aplicada": aliquota_efetiva_futura
+            },
+            "perfil_fiscal": {
+                "regime": tax_profile.regime,
+                "setor_chave": tax_profile.setor_chave,
+                "modalidade_pis_cofins": tax_profile.modalidade_pis_cofins,
+                "tem_servicos": tax_profile.tem_servicos,
+                "tem_produtos": tax_profile.tem_produtos,
+                "tem_iss": tax_profile.tem_iss,
+                "tem_icms": tax_profile.tem_icms,
+                "tem_beneficio_setorial": tax_profile.tem_beneficio_setorial,
+                "reducao_setorial_pct": tax_profile.reducao_setorial_pct,
+                "aliquota_efetiva_reforma": tax_profile.aliquota_efetiva_reforma
             },
             "detalhamento_atual": apuracao_atual,
             "detalhamento_futuro": {
@@ -199,87 +211,19 @@ class ReformaTributariaEngine:
         aliquota_das: float,
         setor_chave: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Calcula os tributos atualmente suportados com base no regime da empresa e particularidades setoriais."""
-        faturamento_total = faturamento_servicos + faturamento_produtos
-
-        if "SIMPLES" in regime:
-            das_total = faturamento_total * (aliquota_das / 100.0)
-            return {
-                "regime": "SIMPLES NACIONAL",
-                "pis_cofins": round(das_total * 0.25, 2),
-                "icms_iss": round(das_total * 0.40, 2),
-                "outros_tributos_das": round(das_total * 0.35, 2),
-                "total_tributos_atuais": round(das_total, 2)
-            }
-
-        elif "PRESUMIDO" in regime:
-            # PIS cumulativo (0,65%) e COFINS cumulativa (3,00%)
-            pis = faturamento_total * 0.0065
-            cofins = faturamento_total * 0.0300
-            iss = faturamento_servicos * (aliquota_iss / 100.0)
-            icms = faturamento_produtos * (aliquota_icms / 100.0)
-
-            total = pis + cofins + iss + icms
-            return {
-                "regime": "LUCRO PRESUMIDO",
-                "pis": round(pis, 2),
-                "cofins": round(cofins, 2),
-                "pis_cofins": round(pis + cofins, 2),
-                "iss": round(iss, 2),
-                "icms": round(icms, 2),
-                "icms_iss": round(iss + icms, 2),
-                "total_tributos_atuais": round(total, 2)
-            }
-
-        else:  # LUCRO REAL
-            # Verifica se o setor possui previsão legal de regime CUMULATIVO no Lucro Real (Art. 10 da Lei nº 10.833/2003)
-            # como Serviços Médico-Hospitalares (XXX), Educação (V) ou Construção Civil (XX)
-            is_cumulativo_setorial = SectorRulesEngine.is_pis_cofins_cumulativo_lucro_real(setor_chave)
-
-            if is_cumulativo_setorial:
-                # Regime Cumulativo Setorial no Lucro Real: PIS 0,65% e COFINS 3,00% (sem créditos)
-                pis = faturamento_total * 0.0065
-                cofins = faturamento_total * 0.0300
-                iss = faturamento_servicos * (aliquota_iss / 100.0)
-                icms = faturamento_produtos * (aliquota_icms / 100.0)
-
-                total = pis + cofins + iss + icms
-                return {
-                    "regime": "LUCRO REAL",
-                    "modalidade_pis_cofins": "CUMULATIVO_SETORIAL",
-                    "amparo_legal_pis_cofins": "Art. 10 da Lei nº 10.833/2003 (Exceção de Cumulatividade no Lucro Real)",
-                    "pis": round(pis, 2),
-                    "cofins": round(cofins, 2),
-                    "pis_cofins": round(pis + cofins, 2),
-                    "iss": round(iss, 2),
-                    "icms": round(icms, 2),
-                    "icms_iss": round(iss + icms, 2),
-                    "total_tributos_atuais": round(total, 2)
-                }
-            else:
-                # PIS não-cumulativo padrão (1,65%) e COFINS não-cumulativa (7,60%) = 9,25% com crédito
-                pis_debito = faturamento_total * 0.0165
-                cofins_debito = faturamento_total * 0.0760
-                
-                # Crédito atual de PIS/COFINS sobre compras
-                pis_credito = compras_insumos * 0.0165
-                cofins_credito = compras_insumos * 0.0760
-
-                pis_liquido = max(0.0, pis_debito - pis_credito)
-                cofins_liquido = max(0.0, cofins_debito - cofins_credito)
-
-                iss = faturamento_servicos * (aliquota_iss / 100.0)
-                icms = faturamento_produtos * (aliquota_icms / 100.0)
-
-                total = pis_liquido + cofins_liquido + iss + icms
-                return {
-                    "regime": "LUCRO REAL",
-                    "modalidade_pis_cofins": "NAO_CUMULATIVO_PADRAO",
-                    "pis": round(pis_liquido, 2),
-                    "cofins": round(cofins_liquido, 2),
-                    "pis_cofins": round(pis_liquido + cofins_liquido, 2),
-                    "iss": round(iss, 2),
-                    "icms": round(icms, 2),
-                    "icms_iss": round(iss + icms, 2),
-                    "total_tributos_atuais": round(total, 2)
-                }
+        """Calcula os tributos atualmente suportados delegando para a estratégia tributária especializada."""
+        profile = TaxProfileClassifier.classificar(
+            regime=regime,
+            faturamento_servicos=faturamento_servicos,
+            faturamento_produtos=faturamento_produtos,
+            setor_chave=setor_chave
+        )
+        return TaxCalculationStrategy.calcular_tributos_atuais(
+            profile=profile,
+            faturamento_servicos=faturamento_servicos,
+            faturamento_produtos=faturamento_produtos,
+            compras_insumos=compras_insumos,
+            aliquota_iss=aliquota_iss,
+            aliquota_icms=aliquota_icms,
+            aliquota_das=aliquota_das
+        )

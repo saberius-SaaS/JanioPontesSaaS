@@ -451,3 +451,82 @@ def test_pdf_generator_com_cronograma_transicao_e_impacto_anual():
     assert isinstance(pdf_bytes, bytes)
     assert len(pdf_bytes) > 2000
     assert pdf_bytes.startswith(b"%PDF")
+
+
+def test_golden_matrix_arquetipos_fiscais():
+    """
+    MATRIZ DE ARQUÉTIPOS FISCAIS (GOLDEN TEST MATRIX):
+    Garante que cada perfil tributário (Simples, Presumido, Real com/sem ICMS/ISS/Setorial)
+    opere de forma 100% isolada e determinística, sem interferência mútua.
+    """
+    # 1. Arquétipo A: Hospital no Lucro Real (Serviços puros, ISS, Cumulativo Setorial, -60%)
+    res_a = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO REAL",
+        faturamento_servicos=33281916.33,
+        faturamento_produtos=0.0,
+        compras_insumos_com_credito=15520194.92,
+        despesas_folha_salarios=13394565.48,
+        cnae="8610-1/01",
+        aliquota_iss_atual=3.0,
+        aliquota_padrao_reforma=26.50
+    )
+    assert res_a["perfil_fiscal"]["modalidade_pis_cofins"] == "CUMULATIVO_SETORIAL"
+    assert res_a["perfil_fiscal"]["tem_servicos"] is True
+    assert res_a["perfil_fiscal"]["tem_produtos"] is False
+    assert res_a["perfil_fiscal"]["tem_iss"] is True
+    assert res_a["perfil_fiscal"]["tem_icms"] is False
+    assert res_a["resumo"]["aliquota_efetiva_aplicada"] == 10.60
+    assert res_a["resumo"]["variacao_nominal_anual"] < 0  # Economia expressiva
+
+    # 2. Arquétipo B: Comércio Varejista no Simples Nacional (Produtos puros, ICMS via DAS, sem ISS)
+    res_b = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="SIMPLES NACIONAL",
+        faturamento_servicos=0.0,
+        faturamento_produtos=1200000.0,
+        compras_insumos_com_credito=600000.0,
+        despesas_folha_salarios=200000.0,
+        aliquota_das_atual=9.50,
+        percentual_b2b=10.0  # Varejo B2C
+    )
+    assert res_b["perfil_fiscal"]["regime"] == "SIMPLES NACIONAL"
+    assert res_b["perfil_fiscal"]["modalidade_pis_cofins"] == "UNIFICADO_DAS"
+    assert res_b["perfil_fiscal"]["tem_produtos"] is True
+    assert res_b["perfil_fiscal"]["tem_servicos"] is False
+    assert res_b["decisao_simples"] is not None
+    assert res_b["decisao_simples"]["opcao_recomendada"] == "TRADICIONAL"
+
+    # 3. Arquétipo C: Software House no Lucro Presumido (Serviços B2B, ISS, PIS 0,65% + COFINS 3,00%)
+    res_c = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO PRESUMIDO",
+        faturamento_servicos=2400000.0,
+        faturamento_produtos=0.0,
+        compras_insumos_com_credito=300000.0,
+        despesas_folha_salarios=1200000.0,
+        aliquota_iss_atual=5.0
+    )
+    assert res_c["perfil_fiscal"]["regime"] == "LUCRO PRESUMIDO"
+    assert res_c["perfil_fiscal"]["modalidade_pis_cofins"] == "CUMULATIVO_GERAL"
+    # Tributos atuais: PIS (15.600) + COFINS (72.000) + ISS 5% (120.000) = 207.600
+    assert res_c["detalhamento_atual"]["pis_cofins"] == 87600.0
+    assert res_c["detalhamento_atual"]["iss"] == 120000.0
+    assert res_c["detalhamento_atual"]["icms"] == 0.0
+
+    # 4. Arquétipo D: Indústria no Lucro Real (Mercadorias B2B, ICMS, PIS/COFINS Não-cumulativo 9,25% com crédito)
+    res_d = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO REAL",
+        faturamento_servicos=0.0,
+        faturamento_produtos=10000000.0,
+        compras_insumos_com_credito=6000000.0,
+        despesas_folha_salarios=2000000.0,
+        aliquota_icms_atual=18.0,
+        setor_chave="GERAL"
+    )
+    assert res_d["perfil_fiscal"]["regime"] == "LUCRO REAL"
+    assert res_d["perfil_fiscal"]["modalidade_pis_cofins"] == "NAO_CUMULATIVO_PLENO"
+    assert res_d["perfil_fiscal"]["tem_produtos"] is True
+    assert res_d["perfil_fiscal"]["tem_servicos"] is False
+    assert res_d["detalhamento_atual"]["icms"] == 1800000.0
+    assert res_d["detalhamento_atual"]["iss"] == 0.0
+    # PIS débito (165k) - crédito (99k) = 66k; COFINS débito (760k) - crédito (456k) = 304k -> PIS/COFINS = 370k
+    assert res_d["detalhamento_atual"]["pis_cofins"] == 370000.0
+
