@@ -284,6 +284,45 @@ async def listar_conversas(
                         "assignee": conv.get("meta", {}).get("assignee") or conv.get("assignee")
                     })
                 
+                # Deduplicação defensiva por telefone/contato na mesma conta (regra de unicidade estrita)
+                if st_norm == "open" and len(convs) > 1:
+                    unique_convs = []
+                    seen_targets = {}
+                    to_auto_resolve = []
+                    for c_item in convs:
+                        phone_digits = re.sub(r'[^0-9]', '', str(c_item.get("client_phone") or ""))
+                        target_key = phone_digits[-8:] if len(phone_digits) >= 8 else (f"cid_{c_item.get('contact_id')}" if c_item.get('contact_id') else None)
+                        
+                        if not target_key:
+                            unique_convs.append(c_item)
+                            continue
+                            
+                        if target_key in seen_targets:
+                            prev_idx = seen_targets[target_key]
+                            prev_item = unique_convs[prev_idx]
+                            curr_time = c_item.get("last_activity_at") or 0
+                            prev_time = prev_item.get("last_activity_at") or 0
+                            curr_id = c_item.get("id") or 0
+                            prev_id = prev_item.get("id") or 0
+
+                            if (curr_time > prev_time) or (curr_time == prev_time and curr_id > prev_id):
+                                to_auto_resolve.append(prev_id)
+                                unique_convs[prev_idx] = c_item
+                            else:
+                                to_auto_resolve.append(curr_id)
+                        else:
+                            seen_targets[target_key] = len(unique_convs)
+                            unique_convs.append(c_item)
+
+                    if to_auto_resolve:
+                        for old_cid in to_auto_resolve:
+                            if old_cid:
+                                logger.info(f"[CENTRAL DEDUP] Resolvendo conversa duplicada residual #{old_cid} na Conta {acc_id}.")
+                                asyncio.create_task(
+                                    chatwoot_service.toggle_conversation_status(old_cid, status="resolved", account_id=acc_id)
+                                )
+                    convs = unique_convs
+
                 _LAST_KNOWN_ACCOUNT_CONVS[acc_id] = convs
                 return area_key, convs
             except Exception as e:

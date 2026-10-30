@@ -144,6 +144,63 @@ def test_listar_conversas_central(mock_req, client):
     assert data["conversations"][1]["can_reply"] is False
 
 
+@patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+def test_listar_conversas_central_deduplica_mesmo_cliente_na_mesma_conta(mock_req, mock_toggle, client):
+    from app.routers.central_atendimento.conversations import _CONVERSAS_CACHE
+    _CONVERSAS_CACHE.clear()
+    import time
+    now_ts = int(time.time())
+    # Duas conversas com o mesmo telefone na mesma conta (Conta 3 Societário): #77 (antiga) e #86 (recente)
+    mock_req.return_value = {
+        "data": {
+            "payload": [
+                {
+                    "id": 77,
+                    "uuid": "uuid-77",
+                    "status": "open",
+                    "unread_count": 0,
+                    "created_at": now_ts - 500,
+                    "last_activity_at": now_ts - 100,
+                    "can_reply": True,
+                    "meta": {
+                        "sender": {
+                            "name": "Impertec Uberaba",
+                            "phone_number": "+5534988173434"
+                        }
+                    },
+                    "messages": [{"content": "Mensagem antiga"}]
+                },
+                {
+                    "id": 86,
+                    "uuid": "uuid-86",
+                    "status": "open",
+                    "unread_count": 1,
+                    "created_at": now_ts,
+                    "last_activity_at": now_ts,
+                    "can_reply": True,
+                    "meta": {
+                        "sender": {
+                            "name": "Impertec Uberaba",
+                            "phone_number": "+5534988173434"
+                        }
+                    },
+                    "messages": [{"content": "Alriane preciso falar com alguém no fiscal"}]
+                }
+            ]
+        }
+    }
+    mock_toggle.return_value = True
+
+    response = client.get("/api/central/conversas?area=SOCIETARIO&status_filter=open")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    # Apenas 1 conversa deve ser retornada: a mais recente (#86)
+    assert len(data["conversations"]) == 1
+    assert data["conversations"][0]["id"] == 86
+
+
 @patch("app.routers.central_atendimento.messages._obter_usuario_atual")
 @patch("app.routers.central_atendimento.messages._validar_permissao_conta")
 @patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)

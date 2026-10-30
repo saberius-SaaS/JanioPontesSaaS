@@ -249,4 +249,92 @@ def test_find_conversation_by_phone_suporta_variantes_9_digito_e_fixo():
         assert conv_id_fixo == 126
 
 
+def test_resolve_other_conversations_for_phone_encerra_mesmo_com_atividade_recente():
+    """Garante que conversas duplicadas recentes (< 120s) sejam encerradas sem serem ignoradas."""
+    from app.core.chatwoot_service import chatwoot_service
+    import time
+
+    with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+         patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch.object(chatwoot_service, "add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+        agora = int(time.time())
+        async def fake_req(method, endpoint, data=None, account_id=None):
+            if "contacts/search" in endpoint:
+                return {"payload": [{"id": 30, "phone_number": "+5534988173434"}]}
+            elif "contacts/30/conversations" in endpoint:
+                return {"payload": [
+                    {"id": 86, "status": "open", "last_activity_at": agora},
+                    {"id": 77, "status": "open", "last_activity_at": agora - 5}
+                ]}
+            return {}
+
+        mock_req.side_effect = fake_req
+        mock_toggle.return_value = True
+        mock_labels.return_value = True
+
+        fechadas = asyncio.run(chatwoot_service.resolve_other_conversations_for_phone(
+            phone_number="+5534988173434",
+            keep_conversation_id=86,
+            account_id=3
+        ))
+
+        assert fechadas == 1
+        mock_toggle.assert_called_once_with(77, status="resolved", account_id=3)
+        mock_labels.assert_called_once_with(77, [], account_id=3)
+
+
+def test_relay_service_atendimento_recente_resolvido_nao_reabre_conversa_antiga():
+    """Garante que ao encaminhar mensagem para depto com conversa recente RESOLVIDA (<24h), a antiga não é reaberta."""
+    payload = {
+        "id": 9995,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Preciso falar com o societário",
+        "account": {"id": 1},
+        "sender": {"id": 1065, "type": "Contact", "name": "Impertec Uberaba", "phone_number": "+5534988173434"},
+        "conversation": {
+            "id": 712,
+            "account_id": 1,
+            "status": "open",
+            "labels": []
+        }
+    }
+
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+         patch("app.core.chatwoot_service.chatwoot_service.find_conversation_by_phone", new_callable=AsyncMock) as mock_find_open, \
+         patch("app.core.chatwoot_service.chatwoot_service.find_latest_conversation_by_phone", new_callable=AsyncMock) as mock_find_latest, \
+         patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.garantir_conversa_aberta", new_callable=AsyncMock) as mock_open, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_lock:
+
+        mock_req.return_value = []
+        mock_find_open.return_value = None  # Nenhuma conversa aberta
+        # Retorna conversa #77 recente mas com status RESOLVED na Conta 3
+        async def side_effect_latest(phone, acc_id, *args, **kwargs):
+            if acc_id == 3:
+                return {
+                    "id": 77,
+                    "status": "resolved",
+                    "activity_time": 1000,
+                    "is_recent": True
+                }
+            return None
+
+        mock_find_latest.side_effect = side_effect_latest
+        mock_inject.return_value = True
+        mock_open.return_value = True
+        mock_lock.return_value = True
+
+        sucesso = asyncio.run(relay_service.processar_mensagem_incoming(payload))
+
+        assert sucesso is True
+        mock_inject.assert_called_once()
+        # Não deve tentar forçar a reabertura da conversa antiga #77
+        mock_open.assert_not_called()
+        # Mas deve travar o bot na Conta 1
+        mock_lock.assert_called_once_with("+5534988173434")
+
+
+
 

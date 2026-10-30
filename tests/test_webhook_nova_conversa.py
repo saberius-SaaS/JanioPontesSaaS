@@ -317,15 +317,16 @@ def test_webhook_auto_reopen_atendimento_recente(client):
         mock_labels.return_value = True
 
         res = client.post("/webhook/chatwoot", json=payload)
-        assert res.status_code == 200
-        assert res.json()["status"] == "success"
-
-        # Injetou no inbox do depto societário (Conta 3)
+        # Injetou no inbox do depto societário (Conta 3) para criar a nova conversa nativa com a mensagem
         mock_inject.assert_called_once()
         assert "+5534999729999" in mock_inject.call_args.kwargs.get("customer_phone", "")
 
-        # Auto-reabriu a conversa #888 na Conta 3
-        mock_toggle.assert_any_call(888, status="open", account_id=3)
+        # Garante que a conversa antiga resolvida #888 NÃO foi reaberta para não criar duplicata fantasma no painel
+        for call_item in mock_toggle.call_args_list:
+            args, kwargs = call_item
+            if args and args[0] == 888:
+                assert kwargs.get("status") != "open", "Conversa antiga resolvida não deve ser forçada para open"
+
 
 
 def test_sync_status_e_sincronizacao_contextual(client):

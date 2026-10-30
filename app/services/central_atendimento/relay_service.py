@@ -130,6 +130,7 @@ class MessageRelayService:
 
         active_target_acc = None
         active_target_conv_id = None
+        active_target_is_open = True
         open_candidates = []
 
         # Prioridade 0: Consultar cache em memória para roteamento instantâneo
@@ -144,6 +145,7 @@ class MessageRelayService:
                     if c_dict and c_dict.get("status") in ("open", "pending", "bot"):
                         active_target_acc = c_acc
                         active_target_conv_id = c_conv
+                        active_target_is_open = True
                         logger.info(f"[RELAY CACHE SUCESSO] Roteamento direto via cache para Conta #{c_acc} (Conversa #{c_conv}).")
                 except Exception as e:
                     logger.warning(f"[RELAY CACHE] Falha ao verificar conversa #{c_conv} na conta {c_acc}: {e}")
@@ -176,6 +178,7 @@ class MessageRelayService:
                 open_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
                 active_target_acc = open_candidates[0]["account_id"]
                 active_target_conv_id = open_candidates[0]["conversation_id"]
+                active_target_is_open = True
 
                 # Registrar no cache para as próximas mensagens em lote
                 chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
@@ -216,9 +219,10 @@ class MessageRelayService:
                 target = recent_candidates[0]
                 active_target_acc = target["account_id"]
                 active_target_conv_id = target["conversation_id"]
+                active_target_is_open = (target.get("status") in ("open", "pending", "bot"))
                 logger.info(
                     f"[RELAY AUTO-REOPEN] Cliente {phone_number} possui atendimento recente (#{active_target_conv_id}) "
-                    f"no depto #{active_target_acc} (status: {target.get('status')}). Reabrindo automaticamente (<24h)."
+                    f"no depto #{active_target_acc} (status: {target.get('status')}). Encaminhando via Meta Webhook (<24h)."
                 )
                 chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
 
@@ -249,14 +253,15 @@ class MessageRelayService:
                     content=msg_content or "Atendimento iniciado / Mensagem do cliente"
                 )
 
-                # 2. Em paralelo: garantir status 'open' na conversa de destino e travar o Typebot na Conta 1
-                tasks = [
-                    lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number)
-                ]
+                # 2. Em paralelo: garantir status 'open' apenas se a conversa já estava aberta e travar o Typebot na Conta 1
+                tasks = []
+                if active_target_is_open:
+                    tasks.append(lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number))
                 if phone_number:
                     tasks.append(lifecycle_service.travar_bot_conta_principal(phone_number))
 
-                await asyncio.gather(*tasks, return_exceptions=True)
+                if tasks:
+                    await asyncio.gather(*tasks, return_exceptions=True)
                 if msg_id:
                     if len(self._processed_relayed_messages) > 1000:
                         self._processed_relayed_messages.clear()
