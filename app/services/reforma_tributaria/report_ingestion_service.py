@@ -250,7 +250,7 @@ class ReportIngestionService:
         if tipo_forcado:
             tipo_rel = tipo_forcado
             if sistema == "INDEFINIDO":
-                if tipo_rel.startswith("DOMINIO") or tipo_rel == "PGDAS_EXTRATO":
+                if tipo_rel.startswith("DOMINIO") or tipo_rel in ("PGDAS_EXTRATO", "FATURAMENTO_DESTINATARIOS"):
                     sistema = "DOMINIO"
                 elif tipo_rel.startswith("JETTAX"):
                     sistema = "JETTAX"
@@ -287,8 +287,12 @@ class ReportIngestionService:
 
         if tipo_rel == "DOMINIO_FOLHA":
             valores_extraidos = cls._extrair_dados_folha(texto)
-        elif tipo_rel == "DOMINIO_SERVICOS":
+        elif tipo_rel in ("DOMINIO_SERVICOS", "FATURAMENTO_DESTINATARIOS"):
             valores_extraidos = cls._extrair_dados_dominio_servicos(texto)
+            if not valores_extraidos or (valores_extraidos.get("percentual_b2b", 0) == 0 and valores_extraidos.get("faturamento_anual_total", 0) == 0):
+                alt = cls._extrair_dados_faturamento_a10(texto)
+                if alt:
+                    valores_extraidos.update(alt)
         elif tipo_rel == "DOMINIO_DRE":
             valores_extraidos = cls._extrair_dados_dre(texto)
         elif tipo_rel == "DOMINIO_BALANCETE":

@@ -86,6 +86,17 @@ CATALOGO_RELATORIOS = {
         "caminho_exportacao": "Domínio Fiscal > Relatórios > Simples Nacional > Extrato PGDAS-D",
         "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
         "campos_alimentados": ["faturamento_servicos", "faturamento_produtos", "aliquota_iss_atual", "aliquota_icms_media_atual"]
+    },
+    "FATURAMENTO_DESTINATARIOS": {
+        "id": "FATURAMENTO_DESTINATARIOS",
+        "sistema": "Domínio ou A10",
+        "codigo_sistema": "DOMINIO",
+        "titulo": "Relatório de Faturamento por Destinatário (Vendas PJ / Mix B2B vs B2C)",
+        "descricao": "Demonstrativo detalhado discriminando tomadores por CNPJ (PJ) e CPF (PF). Essencial para determinar o volume de vendas para empresas e simular a decisão do Simples Tradicional vs Simples Misto.",
+        "caminho_exportacao": "Domínio Escrita Fiscal > Serviços Prestados OU A10 > Vendas por Destinatário",
+        "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
+        "campos_alimentados": ["faturamento_servicos", "faturamento_produtos", "percentual_b2b", "percentual_b2c"],
+        "equivalentes": ["DOMINIO_SERVICOS", "A10_FATURAMENTO"]
     }
 }
 
@@ -121,13 +132,18 @@ class ReportChecklistService:
         checklist: List[Dict[str, Any]] = []
 
         if regime_norm == "SIMPLES NACIONAL" or regime_norm == "MEI":
-            # Simples Nacional precisa de Faturamento segregado (A10 ou PGDAS), Folha (Domínio) e Compras (Jettax)
+            # Trio Essencial do Simples Nacional:
+            # 1. Extrato PGDAS-D (RBT12 e alíquota efetiva)
+            # 2. Balancete Analítico Atualizado (insumos com crédito + encargos/pessoal)
+            # 3. Faturamento por Destinatário (vendas para PJ - chave da decisão Simples Tradicional vs Misto)
             checklist = [
                 {**CATALOGO_RELATORIOS["PGDAS_EXTRATO"], "obrigatorio": True, "ordem": 1},
-                {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": True, "ordem": 2},
-                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": True, "ordem": 3},
-                {**CATALOGO_RELATORIOS["JETTAX_ENTRADAS"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Recomendado para simulação precisa da decisão Tradicional vs Misto no IBS/CBS."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Recomendado para prestadores de serviços: apura com precisão matemática o mix B2B vs B2C e faturamento a partir do Domínio Escrita Fiscal."},
+                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 2, "motivo_recomendado": "Essencial: captura custos, despesas operacionais e encargos com pessoal em documento contábil único."},
+                {**CATALOGO_RELATORIOS["FATURAMENTO_DESTINATARIOS"], "obrigatorio": True, "ordem": 3, "equivalentes": ["DOMINIO_SERVICOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: define o volume de vendas para PJ e simula se vale a pena migrar para Simples Misto ou manter Tradicional."},
+                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: necessário apenas se a empresa não tiver contabilidade regular ou desejar auditoria isolada da folha."},
+                {**CATALOGO_RELATORIOS["JETTAX_ENTRADAS"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Opcional: complementar para auditoria individual de notas fiscais de fornecedores."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (Domínio Escrita Fiscal)."},
+                {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": False, "ordem": 7, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (A10 Faturamento)."},
             ]
 
         elif regime_norm == "LUCRO PRESUMIDO":
@@ -174,10 +190,13 @@ class ReportChecklistService:
 
         for item in checklist:
             item_copy = dict(item)
-            is_enviado = item["id"] in tipos_enviados
+            equivalentes = item.get("equivalentes") or []
+            todos_ids = [item["id"]] + equivalentes
+
+            is_enviado = any(tid in tipos_enviados for tid in todos_ids)
             item_copy["enviado"] = is_enviado
             if is_enviado:
-                rel_info = next((r for r in enviados if r.get("tipo_relatorio") == item["id"]), {})
+                rel_info = next((r for r in enviados if r.get("tipo_relatorio") in todos_ids), {})
                 item_copy["arquivo_nome"] = rel_info.get("nome_arquivo")
                 item_copy["enviado_em"] = rel_info.get("enviado_em")
                 item_copy["periodo_detectado"] = rel_info.get("periodo_detectado")

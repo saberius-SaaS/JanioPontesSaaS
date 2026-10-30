@@ -81,3 +81,45 @@ def test_gerar_chave_e_autenticacao(client, db):
     # 5. Rate limiting: verificar registro de falhas no banco
     tentativas = db.query(TentativaLogin).filter(TentativaLogin.documento == "12345678000195").all()
     assert len(tentativas) >= 1
+
+def test_portal_dashboard_render(client, db):
+    tenant_id = uuid.uuid4()
+    cliente = Cliente(
+        tenant_id=tenant_id,
+        cliente="Empresa Dashboard Teste",
+        cnpj="12.345.678/0001-95",
+        email="dash@teste.com",
+        status="ATIVO"
+    )
+    db.add(cliente)
+    db.commit()
+
+    from app.models.tarefa import Protocolo
+    from datetime import datetime, timezone
+    prot = Protocolo(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        cliente_id=cliente.id,
+        cliente=cliente.cliente,
+        email="dash@teste.com",
+        acao="ENVIAR",
+        data=datetime.now(timezone.utc),
+        protocolo="PRT-12345",
+        link_arquivo="https://example.com/arquivo.pdf"
+    )
+    db.add(prot)
+    db.commit()
+
+    from jose import jwt
+    from app.core.config import settings
+    token = jwt.encode({
+        "cliente": cliente.cliente,
+        "cliente_id": str(cliente.id),
+        "tenant_id": str(tenant_id),
+        "email_usuario": "dash@teste.com"
+    }, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+    client.cookies.set("__session", token)
+    response = client.get("/portal")
+    assert response.status_code == 200
+    assert "Portal do Cliente" in response.text

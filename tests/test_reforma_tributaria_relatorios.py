@@ -759,6 +759,41 @@ def test_catalogo_e_checklist_contemplam_dominio_servicos():
     assert "DOMINIO_SERVICOS" in ids_simples
 
 
+def test_checklist_simples_nacional_trio_essencial():
+    """Valida que o Simples Nacional exige exatamente o Trio Essencial (PGDAS, Balancete e Faturamento B2B)."""
+    chk = ReportChecklistService.obter_checklist("SIMPLES NACIONAL")
+    obrigatorios = [item for item in chk if item["obrigatorio"]]
+    assert len(obrigatorios) == 3
+
+    ids_obrig = [item["id"] for item in obrigatorios]
+    assert "PGDAS_EXTRATO" in ids_obrig
+    assert "DOMINIO_BALANCETE" in ids_obrig
+    assert "FATURAMENTO_DESTINATARIOS" in ids_obrig
+
+    # Cenário 1: Enviado com Domínio Serviços
+    enviados_dominio = [
+        {"tipo_relatorio": "PGDAS_EXTRATO", "nome_arquivo": "pgdas.pdf"},
+        {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete.pdf"},
+        {"tipo_relatorio": "DOMINIO_SERVICOS", "nome_arquivo": "servicos.pdf"}
+    ]
+    status1 = ReportChecklistService.validar_status_envio(chk, enviados_dominio)
+    assert status1["checklist_completo"] is True
+    assert status1["total_obrigatorios"] == 3
+    assert status1["total_obrigatorios_enviados"] == 3
+    assert status1["percentual_conclusao"] == 100.0
+
+    # Cenário 2: Enviado com A10 Faturamento
+    enviados_a10 = [
+        {"tipo_relatorio": "PGDAS_EXTRATO", "nome_arquivo": "pgdas.pdf"},
+        {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete.pdf"},
+        {"tipo_relatorio": "A10_FATURAMENTO", "nome_arquivo": "vendas_a10.xlsx"}
+    ]
+    status2 = ReportChecklistService.validar_status_envio(chk, enviados_a10)
+    assert status2["checklist_completo"] is True
+    assert status2["total_obrigatorios_enviados"] == 3
+
+
+
 
 
 

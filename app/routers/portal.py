@@ -1,4 +1,4 @@
-from app.core.timezone import agora_br, formatar_brasilia
+from app.core.timezone import agora_br, formatar_brasilia, BRT as _tz_brasilia
 from fastapi import APIRouter, Depends, Request, HTTPException, status, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -300,9 +300,14 @@ async def portal_dashboard(
         pass
 
     cliente_id = cliente_data["cliente_id"]
+    import uuid
+    try:
+        cliente_id_uuid = uuid.UUID(str(cliente_id))
+    except Exception:
+        cliente_id_uuid = cliente_id
     # Buscar protocolos recentes (até 50 para uma timeline legal)
     query = db.query(models.Protocolo).filter(
-        models.Protocolo.cliente_id == cliente_id
+        models.Protocolo.cliente_id == cliente_id_uuid
     )
     if email_usuario:
         query = query.filter(models.Protocolo.email.ilike(f"%{email_usuario}%"))
