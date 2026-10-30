@@ -121,10 +121,10 @@ class AuditTrail:
                 "formula": f"{_format_brl(imposto_liquido)} (IBS/CBS) - {_format_brl(tributo_atual)} (Consumo - {regime_atual}) = {_format_brl(delta)}",
                 "valor": round(delta, 2),
                 "subtotal": f"{_format_brl(delta)} ({variacao_pct:+.2f}%)".replace(".", ","),
-                "fundamento_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal",
-                "amparo_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal",
-                "memoria_calculo": "Variação líquida anual sobre os tributos sobre o consumo (PIS, COFINS, ISS/ICMS). Não abrange IRPJ e CSLL.",
-                "observacao": "Variação líquida anual sobre os tributos sobre o consumo (PIS, COFINS, ISS/ICMS). Não abrange IRPJ e CSLL."
+                "fundamento_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal (EC 132/23)",
+                "amparo_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal (EC 132/23)",
+                "memoria_calculo": "Variação líquida sobre tributos do consumo substituídos (PIS, COFINS, ISS/ICMS). No Simples Nacional, aplica-se caso opte pelo Simples Misto; se mantiver o Simples Tradicional, o recolhimento continua no DAS sem variação compulsória.",
+                "observacao": "Variação líquida sobre tributos do consumo substituídos (PIS, COFINS, ISS/ICMS). No Simples Nacional, aplica-se caso opte pelo Simples Misto; se mantiver o Simples Tradicional, o recolhimento continua no DAS sem variação compulsória."
             }
         ]
 

@@ -227,8 +227,89 @@
         </div>
       </div>
 
-      <!-- CARDS DINÂMICOS DOS SISTEMAS (DOMÍNIO, JETTAX, A10) -->
-      <div id="grid-cards-sistemas" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- CARDS DEDICADOS AO SIMPLES NACIONAL (PGDAS-D, BALANCETE, SERVIÇOS) -->
+      <div id="grid-cards-simples" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Card Extrato PGDAS-D -->
+        <div id="card-sistema-pgdas" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-emerald-500/20 hover:border-emerald-500/40 transition-all shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2 text-emerald-300">
+                <i class="fa-solid fa-receipt text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Extrato PGDAS-D</h4>
+              </div>
+              <span id="badge-status-pgdas" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+                Pendente
+              </span>
+            </div>
+            <p id="desc-relatorio-pgdas" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Extrato do Simples Nacional acumulado (últimos 12 meses), apuração por anexo e alíquota efetiva.
+            </p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+            <span class="text-[10px] text-emerald-200/80 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
+              Receita Bruta + Alíquota DAS
+            </span>
+            <button type="button" onclick="fazerUploadDireto('PGDAS_EXTRATO')" class="text-xs text-emerald-300 hover:text-emerald-200 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus-circle"></i> Anexar
+            </button>
+          </div>
+        </div>
+
+        <!-- Card Balancete Analítico -->
+        <div id="card-sistema-balancete" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2 text-amber-300">
+                <i class="fa-solid fa-scale-balanced text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Balancete Analítico</h4>
+              </div>
+              <span id="badge-status-balancete" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+                Pendente
+              </span>
+            </div>
+            <p id="desc-relatorio-balancete" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Balancete contábil com contas de despesas operacionais, custos e encargos de folha.
+            </p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+            <span class="text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
+              Insumos + Folha + Encargos
+            </span>
+            <button type="button" onclick="fazerUploadDireto('DOMINIO_BALANCETE')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus-circle"></i> Anexar
+            </button>
+          </div>
+        </div>
+
+        <!-- Card Serviços Prestados / Destinatários -->
+        <div id="card-sistema-servicos" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2 text-sky-300">
+                <i class="fa-solid fa-users-gear text-lg"></i>
+                <h4 class="text-xs font-bold uppercase tracking-wider">Serviços Prestados</h4>
+              </div>
+              <span id="badge-status-servicos" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
+                Pendente
+              </span>
+            </div>
+            <p id="desc-relatorio-servicos" class="text-xs text-slate-300 leading-relaxed mb-3">
+              Relatório analítico de notas fiscais com discriminação de tomadores PJ (CNPJ) e PF (CPF).
+            </p>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+            <span class="text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
+              Auditoria B2B vs B2C
+            </span>
+            <button type="button" onclick="fazerUploadDireto('DOMINIO_SERVICOS')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-plus-circle"></i> Anexar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARDS GERAIS DOS SISTEMAS (DOMÍNIO, JETTAX, A10) - PARA LUCRO PRESUMIDO E REAL -->
+      <div id="grid-cards-sistemas" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
         <!-- Card Domínio Sistemas -->
         <div id="card-sistema-dominio" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
           <div>
@@ -1365,15 +1446,22 @@ function configurarCamposPorRegime(regime) {
   const blocoLucro = document.getElementById('bloco-campos-lucro');
   const badgeModo = document.getElementById('badge-tipo-formulario');
 
+  const gridSimples = document.getElementById('grid-cards-simples');
+  const gridGeral = document.getElementById('grid-cards-sistemas');
+
   if (isSimples) {
     blocoSimples.classList.remove('hidden');
     if (blocoLucro) blocoLucro.classList.add('hidden');
+    if (gridSimples) gridSimples.classList.remove('hidden');
+    if (gridGeral) gridGeral.classList.add('hidden');
     badgeModo.textContent = `Modo: ${regNorm}`;
     badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700 text-emerald-300 font-semibold';
-    document.getElementById('f-aliquota-atual').placeholder = 'Ex: 8.50';
+    document.getElementById('f-aliquota-atual').placeholder = 'Ex: 9.34';
   } else {
     blocoSimples.classList.add('hidden');
     if (blocoLucro) blocoLucro.classList.remove('hidden');
+    if (gridSimples) gridSimples.classList.add('hidden');
+    if (gridGeral) gridGeral.classList.remove('hidden');
     badgeModo.textContent = `Modo: ${regNorm}`;
     badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-indigo-950/70 border border-indigo-700 text-indigo-300 font-semibold';
     document.getElementById('f-aliquota-atual').placeholder = 'Ex: 14.25';
@@ -2493,7 +2581,44 @@ function fallbackCopiarTexto(texto) {
 function atualizarCardsSistemas(itensChecklist) {
   if (!itensChecklist) return;
 
-  // Domínio
+  // 1. CARDS DEDICADOS AO SIMPLES NACIONAL
+  const itemPgdas = itensChecklist.find(it => it.id === 'PGDAS_EXTRATO');
+  const pgdasEnviado = !!(itemPgdas && itemPgdas.enviado);
+  const badgePgdas = document.getElementById('badge-status-pgdas');
+  if (badgePgdas) {
+    badgePgdas.className = pgdasEnviado 
+      ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
+      : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-semibold';
+    badgePgdas.innerHTML = pgdasEnviado 
+      ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
+      : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
+  }
+
+  const itemBalancete = itensChecklist.find(it => it.id === 'DOMINIO_BALANCETE');
+  const balEnviado = !!(itemBalancete && itemBalancete.enviado);
+  const badgeBal = document.getElementById('badge-status-balancete');
+  if (badgeBal) {
+    badgeBal.className = balEnviado 
+      ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
+      : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-semibold';
+    badgeBal.innerHTML = balEnviado 
+      ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
+      : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
+  }
+
+  const itemServ = itensChecklist.find(it => it.id === 'DOMINIO_SERVICOS' || it.id === 'FATURAMENTO_DESTINATARIOS');
+  const servEnviado = !!(itemServ && itemServ.enviado);
+  const badgeServ = document.getElementById('badge-status-servicos');
+  if (badgeServ) {
+    badgeServ.className = servEnviado 
+      ? 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold' 
+      : 'text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-semibold';
+    badgeServ.innerHTML = servEnviado 
+      ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i> Anexado' 
+      : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
+  }
+
+  // 2. CARDS GERAIS (DOMÍNIO, JETTAX, A10)
   const itensDominio = itensChecklist.filter(it => it.codigo_sistema === 'DOMINIO');
   const domEnviado = itensDominio.some(it => it.enviado);
   const badgeDom = document.getElementById('badge-status-dominio');
@@ -2506,7 +2631,6 @@ function atualizarCardsSistemas(itensChecklist) {
       : '<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Pendente';
   }
 
-  // Jettax
   const itensJettax = itensChecklist.filter(it => it.codigo_sistema === 'JETTAX');
   const jetEnviado = itensJettax.some(it => it.enviado);
   const badgeJet = document.getElementById('badge-status-jettax');
@@ -2519,7 +2643,6 @@ function atualizarCardsSistemas(itensChecklist) {
       : 'Pendente';
   }
 
-  // A10
   const itensA10 = itensChecklist.filter(it => it.codigo_sistema === 'A10');
   const a10Enviado = itensA10.some(it => it.enviado);
   const badgeA10 = document.getElementById('badge-status-a10');

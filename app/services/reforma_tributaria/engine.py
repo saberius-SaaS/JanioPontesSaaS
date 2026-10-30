@@ -88,13 +88,20 @@ class ReformaTributariaEngine:
 
         # 4. COMPARAÇÃO E IMPACTO ECONÔMICO
         total_atual = apuracao_atual["total_tributos_atuais"]
-        delta_nominal = imposto_liquido_futuro - total_atual
-        variacao_tributo_pct = (delta_nominal / total_atual * 100.0) if total_atual > 0 else 0.0
+        is_simples = "SIMPLES" in regime_norm
+        das_global_total = apuracao_atual.get("das_global_total", total_atual)
+        tributos_consumo_vigente = apuracao_atual.get("tributos_consumo_das", round(total_atual * 0.5355, 2)) if is_simples else total_atual
+        tributos_renda_cpp_vigente = apuracao_atual.get("tributos_renda_cpp_das", round(total_atual - tributos_consumo_vigente, 2)) if is_simples else 0.0
+        custo_futuro_simples_misto = round(imposto_liquido_futuro + tributos_renda_cpp_vigente, 2) if is_simples else round(imposto_liquido_futuro, 2)
+
+        delta_nominal = imposto_liquido_futuro - (tributos_consumo_vigente if is_simples else total_atual)
+        variacao_tributo_pct = (delta_nominal / tributos_consumo_vigente * 100.0) if tributos_consumo_vigente > 0 else 0.0
 
         # Impacto na margem bruta (pontos percentuais sobre a receita)
         carga_atual_pct = (total_atual / faturamento_total) * 100.0
+        carga_consumo_atual_pct = (tributos_consumo_vigente / faturamento_total) * 100.0
         carga_futura_pct = (imposto_liquido_futuro / faturamento_total) * 100.0
-        impacto_margem_pp = round(carga_futura_pct - carga_atual_pct, 2)
+        impacto_margem_pp = round(carga_futura_pct - (carga_consumo_atual_pct if is_simples else carga_atual_pct), 2)
 
         # 5. FERRAMENTAS ANALÍTICAS DE CRÉDITO
         termometro_folha = CreditAnalyzer.analisar_termometro_folha_vs_insumos(
@@ -106,7 +113,7 @@ class ReformaTributariaEngine:
 
         ponto_equilibrio = CreditAnalyzer.calcular_ponto_equilibrio(
             faturamento_anual=faturamento_total,
-            imposto_atual_anual=total_atual,
+            imposto_atual_anual=tributos_consumo_vigente if is_simples else total_atual,
             aliquota_efetiva_futura=aliquota_efetiva_futura,
             creditos_atuais_apurados=creditos_apropriados,
             aliquota_media_credito_compras=auditoria_fornecedores.get("aliquota_media_credito_ponderada", aliquota_padrao_reforma),
@@ -115,7 +122,7 @@ class ReformaTributariaEngine:
 
         # 6. DECISÃO SIMPLES NACIONAL (SE APLICÁVEL)
         decisao_simples = None
-        if "SIMPLES" in regime_norm:
+        if is_simples:
             decisao_simples = SimplesDecisionEngine.avaliar_cenarios_simples(
                 faturamento_anual=faturamento_total,
                 aliquota_das_atual=aliquota_das_atual if aliquota_das_atual > 0 else 8.50,
@@ -126,7 +133,7 @@ class ReformaTributariaEngine:
 
         # 7. CRONOGRAMA DE TRANSIÇÃO (2026-2033)
         cronograma_transicao = TransitionTimeline.gerar_curva_transicao(
-            tributo_antigo_anual=total_atual,
+            tributo_antigo_anual=tributos_consumo_vigente if is_simples else total_atual,
             imposto_futuro_pleno_anual=imposto_liquido_futuro,
             pis_cofins_atual=apuracao_atual.get("pis_cofins", 0.0),
             icms_iss_atual=apuracao_atual.get("icms_iss", 0.0),
@@ -144,18 +151,25 @@ class ReformaTributariaEngine:
             imposto_bruto=imposto_bruto_futuro,
             creditos_apropriados=creditos_apropriados,
             imposto_liquido=imposto_liquido_futuro,
-            tributo_atual=total_atual,
+            tributo_atual=tributos_consumo_vigente if is_simples else total_atual,
             amparo_legal_setor=amparo_legal_setor
         )
 
         return {
             "resumo": {
                 "regime": regime_norm,
+                "is_simples": is_simples,
                 "setor": nome_setor_resolvido,
                 "cenario": cenario,
                 "faturamento_anual": round(faturamento_total, 2),
                 "tributo_atual_anual": round(total_atual, 2),
+                "das_total_vigente": round(das_global_total, 2) if is_simples else 0.0,
+                "tributos_consumo_vigente": round(tributos_consumo_vigente, 2),
+                "tributos_renda_cpp_vigente": round(tributos_renda_cpp_vigente, 2),
+                "custo_futuro_simples_misto": custo_futuro_simples_misto,
+                "carga_futura_simples_misto_pct": round((custo_futuro_simples_misto / faturamento_total * 100.0), 2) if is_simples else round(carga_futura_pct, 2),
                 "carga_atual_percentual": round(carga_atual_pct, 2),
+                "carga_consumo_atual_pct": round(carga_consumo_atual_pct, 2),
                 "tributo_futuro_anual": round(imposto_liquido_futuro, 2),
                 "saldo_credor_acumulado": saldo_credor_acumulado,
                 "tem_saldo_credor": tem_saldo_credor,

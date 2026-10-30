@@ -60,14 +60,16 @@ class SimplesDecisionEngine:
         economia_direta_tributos = abs(custo_total_misto - custo_das_tradicional)
         vantagem_liquida_comercial = abs(diferenca_anual)
 
+        aliq_credito_texto = f"{aliquota_padrao_reforma:.2f}%".replace(".00%", "%")
+
         if percentual_b2b <= 35.0:
             recomendacao = "SIMPLES_TRADICIONAL"
             opcao_recomendada = "TRADICIONAL"
             economia_anual = economia_direta_tributos
             resumo = (
                 f"Permanecer no Simples Tradicional. Como {100.0 - percentual_b2b:.0f}% das vendas são para pessoas físicas (B2C) "
-                f"ou pequenas empresas, o recolhimento unificado no DAS gera uma economia tributária direta de "
-                f"R$ {economia_direta_tributos:,.2f}/ano sem impacto na competitividade comercial."
+                f"ou pequenas empresas, o recolhimento unificado no DAS gera uma economia tributária direta em caixa de "
+                f"R$ {economia_direta_tributos:,.2f}/ano sem impacto relevante na competitividade comercial."
             )
         elif diferenca_anual > 0:
             recomendacao = "SIMPLES_MISTO"
@@ -75,26 +77,25 @@ class SimplesDecisionEngine:
             economia_anual = diferenca_anual
             resumo = (
                 f"Optar pelo Simples Misto (IBS/CBS por fora). Com {percentual_b2b:.0f}% de vendas para clientes PJ (B2B), "
-                f"destacar a alíquota cheia transfere crédito integral de 26,5% aos compradores. "
-                f"Essa proteção comercial compensa a apuração por fora e gera uma vantagem financeira líquida estimada em "
-                f"R$ {economia_anual:,.2f}/ano frente ao risco de concessão de descontos no Simples Tradicional."
+                f"destacar a alíquota de {aliq_credito_texto} transfere crédito integral da operação aos compradores. "
+                f"Essa proteção comercial compensa a apuração por fora e equilibra o risco de concessão de descontos frente ao Simples Tradicional."
             )
         else:
             recomendacao = "SIMPLES_TRADICIONAL"
             opcao_recomendada = "TRADICIONAL"
             economia_anual = economia_direta_tributos
             resumo = (
-                f"Manter o Simples Tradicional. O recolhimento unificado no DAS gera uma economia tributária direta em caixa de "
+                f"Manter o Simples Tradicional. O recolhimento unificado no DAS preserva uma economia tributária direta de caixa de "
                 f"R$ {economia_direta_tributos:,.2f}/ano frente ao Simples Misto (R$ {custo_total_misto:,.2f}/ano). "
-                f"Como {percentual_b2b:.0f}% das vendas são para clientes corporativos (B2B) que podem pressionar por descontos comerciais "
-                f"(estimados em até R$ {perda_comercial_b2b:,.2f}/ano pela ausência de crédito pleno de 26,5%), o Simples Tradicional ainda "
-                f"preserva uma vantagem financeira líquida final de R$ {vantagem_liquida_comercial:,.2f}/ano."
+                f"Mesmo considerando a pressão comercial por créditos de clientes B2B (estimada em até R$ {perda_comercial_b2b:,.2f}/ano), "
+                f"o Simples Tradicional preserva a melhor eficiência de caixa líquido para a empresa."
             )
 
         return {
             "recomendacao": recomendacao,
             "opcao_recomendada": opcao_recomendada,
             "percentual_b2b": percentual_b2b,
+            "aliquota_credito_transferido_misto": aliquota_padrao_reforma,
             "resumo_executivo": resumo,
             "explicacao": resumo,
             "economia_anual_estimada": round(economia_anual, 2),
@@ -104,18 +105,24 @@ class SimplesDecisionEngine:
             "vantagem_anual_misto": round(diferenca_anual, 2),
             "cenario_tradicional": {
                 "custo_tributario_total": round(custo_das_tradicional, 2),
+                "custo_tributario_direto": round(custo_das_tradicional, 2),
                 "custo_das_anual": round(custo_das_tradicional, 2),
                 "aliquota_das_efetiva": aliquota_das_atual,
+                "aliquota_credito_transferido": round(aliquota_das_atual * 0.40, 2),
                 "risco_comercial_b2b": round(perda_comercial_b2b, 2),
                 "custo_efetivo_ponderado": round(custo_efetivo_tradicional, 2)
             },
             "cenario_misto": {
                 "custo_tributario_total": round(custo_total_misto, 2),
+                "custo_tributario_direto": round(custo_total_misto, 2),
                 "custo_total_misto": round(custo_total_misto, 2),
                 "custo_das_reduzido": round(custo_das_misto, 2),
                 "aliquota_das_reduzida": round(aliquota_das_reduzida, 2),
+                "aliquota_credito_transferido": aliquota_padrao_reforma,
                 "ibs_cbs_bruto": round(ibs_cbs_bruto, 2),
                 "creditos_compras": round(creditos_compras, 2),
-                "ibs_cbs_liquido": round(ibs_cbs_liquido, 2)
+                "ibs_cbs_liquido": round(ibs_cbs_liquido, 2),
+                "risco_comercial_b2b": 0.0,
+                "custo_efetivo_ponderado": round(custo_total_misto, 2)
             }
         }

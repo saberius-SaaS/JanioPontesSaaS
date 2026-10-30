@@ -221,43 +221,109 @@ class ReformaPdfGenerator:
             or "12 Meses Acumulados"
         )
 
-        dados_comparativo = [
-            [
-                Paragraph("Cenário", estilo_tabela_th),
-                Paragraph(f"Faturamento Base<br/><font size=6 color='#CBD5E1'>Ref: {periodo_ref}</font>", estilo_tabela_th),
-                Paragraph("Tributação Anual<br/><font size=6 color='#CBD5E1'>(Consumo/Receita)*</font>", estilo_tabela_th),
-                Paragraph("Alíquota Efetiva Líquida", estilo_tabela_th),
-                Paragraph("Variação Anual", estilo_tabela_th)
-            ],
-            [
-                Paragraph("<b>Situação Atual (Vigente)</b>", estilo_tabela_td),
-                Paragraph(format_br(resumo.get("faturamento_anual", 0.0)), estilo_tabela_td_dir),
-                Paragraph(format_br(tributo_atual), estilo_tabela_td_dir),
-                Paragraph(f"{resumo.get('carga_atual_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
-                Paragraph("Marco Zero", estilo_tabela_td)
-            ],
-            [
-                Paragraph("<b>Novo Sistema (2033 - Pleno)</b>", estilo_tabela_td),
-                Paragraph(format_br(resumo.get("faturamento_anual", 0.0)), estilo_tabela_td_dir),
-                Paragraph(format_br(tributo_futuro), estilo_tabela_td_dir),
-                Paragraph(f"{resumo.get('carga_futura_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
-                Paragraph(f"<b><font color='{cor_delta.hexval()}'>{sinal_delta}{format_br(delta_nominal)} ({sinal_delta}{delta_perc:.2f}%)</font></b>", estilo_tabela_td_dir)
+        is_simples_regime = "SIMPLES" in regime_atual.upper() or resumo.get("is_simples", False)
+
+        if is_simples_regime:
+            das_global = float(resumo.get("das_total_vigente") or tributo_atual)
+            fat_anual = float(resumo.get("faturamento_anual", 0.0)) or 1.0
+            consumo_vigente = float(resumo.get("tributos_consumo_vigente") or (das_global * 0.5355))
+            renda_cpp_vigente = float(resumo.get("tributos_renda_cpp_vigente") or (das_global - consumo_vigente))
+            aliq_global = (das_global / fat_anual) * 100.0
+
+            custo_misto_total = float(resumo.get("custo_futuro_simples_misto") or (tributo_futuro + renda_cpp_vigente))
+            aliq_misto_total = (custo_misto_total / fat_anual) * 100.0
+            delta_misto_nominal = custo_misto_total - das_global
+            delta_misto_perc = (delta_misto_nominal / das_global * 100.0) if das_global > 0 else 0.0
+
+            cor_delta_misto = cor_alerta if delta_misto_nominal > 0 else cor_verde
+            sinal_misto = "+" if delta_misto_nominal > 0 else ""
+
+            dados_comparativo = [
+                [
+                    Paragraph("Cenário", estilo_tabela_th),
+                    Paragraph(f"Faturamento Base<br/><font size=6 color='#CBD5E1'>Ref: {periodo_ref}</font>", estilo_tabela_th),
+                    Paragraph("Custo Tributário Anual<br/><font size=6 color='#CBD5E1'>(Composição do Recolhimento)</font>", estilo_tabela_th),
+                    Paragraph("Alíquota Efetiva Global", estilo_tabela_th),
+                    Paragraph("Variação Anual vs Vigente", estilo_tabela_th)
+                ],
+                [
+                    Paragraph("<b>Situação Atual (Vigente)</b><br/><font size=6 color='#64748B'>Guia Única DAS (Balancete/PGDAS)</font>", estilo_tabela_td),
+                    Paragraph(format_br(fat_anual), estilo_tabela_td_dir),
+                    Paragraph(f"<b>{format_br(das_global)}</b><br/><font size=6 color='#64748B'>Consumo: {format_br(consumo_vigente)} | Renda/CPP: {format_br(renda_cpp_vigente)}</font>", estilo_tabela_td_dir),
+                    Paragraph(f"<b>{aliq_global:.2f}%</b>", estilo_tabela_td_dir),
+                    Paragraph("Marco Zero", estilo_tabela_td)
+                ],
+                [
+                    Paragraph("<b>Cenário A: Simples Tradicional</b><br/><font size=6 color='#059669'>Regime Unificado Preservado (Art. 146 CF)</font>", estilo_tabela_td),
+                    Paragraph(format_br(fat_anual), estilo_tabela_td_dir),
+                    Paragraph(f"<b>{format_br(das_global)}</b><br/><font size=6 color='#059669'>Recolhimento 100% no DAS Unificado</font>", estilo_tabela_td_dir),
+                    Paragraph(f"<b>{aliq_global:.2f}%</b>", estilo_tabela_td_dir),
+                    Paragraph("<font color='#059669'><b>R$ 0,00 (0,0%) [Estável]</b></font>", estilo_tabela_td_dir)
+                ],
+                [
+                    Paragraph("<b>Cenário B: Simples Misto / Híbrido</b><br/><font size=6 color='#64748B'>IBS/CBS por fora + DAS Renda/CPP</font>", estilo_tabela_td),
+                    Paragraph(format_br(fat_anual), estilo_tabela_td_dir),
+                    Paragraph(f"<b>{format_br(custo_misto_total)}</b><br/><font size=6 color='#64748B'>IBS/CBS: {format_br(tributo_futuro)} + DAS: {format_br(renda_cpp_vigente)}</font>", estilo_tabela_td_dir),
+                    Paragraph(f"<b>{aliq_misto_total:.2f}%</b>", estilo_tabela_td_dir),
+                    Paragraph(f"<b><font color='{cor_delta_misto.hexval()}'>{sinal_misto}{format_br(delta_misto_nominal)} ({sinal_misto}{delta_misto_perc:.1f}%)</font></b>", estilo_tabela_td_dir)
+                ]
             ]
-        ]
-        t_comp = Table(dados_comparativo, colWidths=[45 * mm, 32 * mm, 35 * mm, 35 * mm, 35 * mm])
-        t_comp.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), cor_primaria),
-            ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-            ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
-            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, cor_suave]),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
-        ]))
-        elements.append(t_comp)
-        elements.append(Spacer(1, 1 * mm))
-        nota_escopo = f"<font size=6.5 color='#64748B'>* <b>Período Contábil Auditado:</b> {periodo_ref} (12 meses acumulados). <b>Nota de Escopo Legal:</b> Avaliação exclusiva dos tributos sobre o consumo (PIS, COFINS, ISS e ICMS substituídos por IBS e CBS). IRPJ e CSLL sobre o lucro contábil continuam regidos pelas normas vigentes.</font>"
-        elements.append(Paragraph(nota_escopo, estilo_texto))
-        elements.append(Spacer(1, 3 * mm))
+            t_comp = Table(dados_comparativo, colWidths=[48 * mm, 30 * mm, 40 * mm, 30 * mm, 34 * mm])
+            t_comp.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), cor_primaria),
+                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+                ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, cor_suave]),
+                ('TOPPADDING', (0, 0), (-1, -1), 2.5),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5)
+            ]))
+            elements.append(t_comp)
+            elements.append(Spacer(1, 1 * mm))
+            nota_escopo = (
+                f"<font size=6.2 color='#64748B'>* <b>Auditoria Contábil ({periodo_ref}):</b> O balancete analítico apura recolhimento anual real de <b>{format_br(das_global)}</b> ({aliq_global:.2f}% da receita), "
+                f"composto tecnicamente por tributos sobre o consumo (PIS, COFINS e ISS substituídos na reforma por IBS/CBS) e tributos sobre renda e previdência (IRPJ, CSLL e CPP patronal). "
+                f"A EC 132/2023 garante a opção de manter o Simples Tradicional sem aumento compulsório em 2033.</font>"
+            )
+            elements.append(Paragraph(nota_escopo, estilo_texto))
+            elements.append(Spacer(1, 2.5 * mm))
+        else:
+            dados_comparativo = [
+                [
+                    Paragraph("Cenário", estilo_tabela_th),
+                    Paragraph(f"Faturamento Base<br/><font size=6 color='#CBD5E1'>Ref: {periodo_ref}</font>", estilo_tabela_th),
+                    Paragraph("Tributação Anual<br/><font size=6 color='#CBD5E1'>(Consumo/Receita)*</font>", estilo_tabela_th),
+                    Paragraph("Alíquota Efetiva Líquida", estilo_tabela_th),
+                    Paragraph("Variação Anual", estilo_tabela_th)
+                ],
+                [
+                    Paragraph("<b>Situação Atual (Vigente)</b>", estilo_tabela_td),
+                    Paragraph(format_br(resumo.get("faturamento_anual", 0.0)), estilo_tabela_td_dir),
+                    Paragraph(format_br(tributo_atual), estilo_tabela_td_dir),
+                    Paragraph(f"{resumo.get('carga_atual_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
+                    Paragraph("Marco Zero", estilo_tabela_td)
+                ],
+                [
+                    Paragraph("<b>Novo Sistema (2033 - Pleno)</b>", estilo_tabela_td),
+                    Paragraph(format_br(resumo.get("faturamento_anual", 0.0)), estilo_tabela_td_dir),
+                    Paragraph(format_br(tributo_futuro), estilo_tabela_td_dir),
+                    Paragraph(f"{resumo.get('carga_futura_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
+                    Paragraph(f"<b><font color='{cor_delta.hexval()}'>{sinal_delta}{format_br(delta_nominal)} ({sinal_delta}{delta_perc:.2f}%)</font></b>", estilo_tabela_td_dir)
+                ]
+            ]
+            t_comp = Table(dados_comparativo, colWidths=[45 * mm, 32 * mm, 35 * mm, 35 * mm, 35 * mm])
+            t_comp.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), cor_primaria),
+                ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+                ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, cor_suave]),
+                ('TOPPADDING', (0, 0), (-1, -1), 3),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
+            ]))
+            elements.append(t_comp)
+            elements.append(Spacer(1, 1 * mm))
+            nota_escopo = f"<font size=6.5 color='#64748B'>* <b>Período Contábil Auditado:</b> {periodo_ref} (12 meses acumulados). <b>Nota de Escopo Legal:</b> Avaliação exclusiva dos tributos sobre o consumo (PIS, COFINS, ISS e ICMS substituídos por IBS e CBS). IRPJ e CSLL sobre o lucro contábil continuam regidos pelas normas vigentes.</font>"
+            elements.append(Paragraph(nota_escopo, estilo_texto))
+            elements.append(Spacer(1, 3 * mm))
 
         # 5. ANÁLISE DE SENSIBILIDADE A CRÉDITOS & BREAK-EVEN
         elements.append(Paragraph("2. ANÁLISE DE CRÉDITOS OPERACIONAIS & FOLHA DE PAGAMENTO", estilo_secao))
@@ -380,7 +446,8 @@ class ReformaPdfGenerator:
         # SEÇÃO B2B & SIMPLES NACIONAL (SE HOUVER DECISAO_SIMPLES OU B2B)
         decisao_simples = resultado_apuracao.get("decisao_simples")
         if decisao_simples:
-            elements.append(Paragraph(f"{num_secao}. ANÁLISE DE IMPACTO COMERCIAL B2B & ARBITRAGEM DO SIMPLES NACIONAL", estilo_secao))
+            bloco_secao_simples = []
+            bloco_secao_simples.append(Paragraph(f"{num_secao}. ANÁLISE DE IMPACTO COMERCIAL B2B & ARBITRAGEM DO SIMPLES NACIONAL", estilo_secao))
             num_secao += 1
 
             cen_trad = decisao_simples.get("cenario_tradicional", {})
@@ -391,8 +458,8 @@ class ReformaPdfGenerator:
             Ao contratar empresas no <b>Simples Nacional Puro/Tradicional</b>, o tomador aproveita apenas o crédito restrito da guia DAS (apenas ~3% a 5%), arcando com uma perda de créditos superior a 20 pontos percentuais. 
             <b>Quanto maior a participação de clientes B2B na carteira da empresa, mais intensa e consistente será a cobrança comercial</b> por concessão de descontos compensatórios ou ameaça de substituição por fornecedores que transfiram créditos integrais.
             """
-            elements.append(Paragraph(texto_b2b_explicacao, estilo_texto))
-            elements.append(Spacer(1, 2 * mm))
+            bloco_secao_simples.append(Paragraph(texto_b2b_explicacao, estilo_texto))
+            bloco_secao_simples.append(Spacer(1, 2 * mm))
 
             origem_b2b = resultado_apuracao.get("origem_b2b") or "ESTIMADO_SEM_A10"
             pct_b2b_val = float(decisao_simples.get("percentual_b2b", 50.0) or 50.0)
@@ -430,8 +497,11 @@ class ReformaPdfGenerator:
                 ('LEFTPADDING', (0, 0), (-1, -1), 6),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 6)
             ]))
-            elements.append(t_box_a10)
-            elements.append(Spacer(1, 3 * mm))
+            bloco_secao_simples.append(t_box_a10)
+            bloco_secao_simples.append(Spacer(1, 3 * mm))
+
+            aliq_cred_misto = decisao_simples.get("aliquota_credito_transferido_misto") or resultado_apuracao.get("detalhamento_futuro", {}).get("aliquota_efetiva", 26.50)
+            aliq_cred_texto = f"{aliq_cred_misto:.2f}%".replace(".00%", "%")
 
             dados_simples = [
                 [
@@ -444,16 +514,16 @@ class ReformaPdfGenerator:
                 [
                     Paragraph("<b>Simples Tradicional</b><br/><font size=6.5 color='#64748B'>Tudo unificado no DAS</font>", estilo_tabela_td),
                     Paragraph("<font color='#DC2626'>Restrito (~3% a 5%)</font>", estilo_tabela_td),
-                    Paragraph(format_br(cen_trad.get("custo_tributario_total", 0.0)), estilo_tabela_td_dir),
+                    Paragraph(format_br(cen_trad.get("custo_tributario_direto") or cen_trad.get("custo_tributario_total", 0.0)), estilo_tabela_td_dir),
                     Paragraph(format_br(cen_trad.get("risco_comercial_b2b", 0.0)), estilo_tabela_td_dir),
                     Paragraph(f"<b>{format_br(cen_trad.get('custo_efetivo_ponderado', 0.0))}</b>", estilo_tabela_td_dir)
                 ],
                 [
                     Paragraph("<b>Simples Misto / Híbrido</b><br/><font size=6.5 color='#64748B'>IBS/CBS por fora (Art. 146 CF)</font>", estilo_tabela_td),
-                    Paragraph("<font color='#059669'><b>Pleno (26,50%)</b></font>", estilo_tabela_td),
-                    Paragraph(format_br(cen_misto.get("custo_tributario_total", 0.0)), estilo_tabela_td_dir),
+                    Paragraph(f"<font color='#059669'><b>Integral da Op. ({aliq_cred_texto})</b></font>", estilo_tabela_td),
+                    Paragraph(format_br(cen_misto.get("custo_tributario_direto") or cen_misto.get("custo_total_misto", 0.0)), estilo_tabela_td_dir),
                     Paragraph("R$ 0,00 (Protegido)", estilo_tabela_td_dir),
-                    Paragraph(f"<b>{format_br(cen_misto.get('custo_tributario_total', 0.0))}</b>", estilo_tabela_td_dir)
+                    Paragraph(f"<b>{format_br(cen_misto.get('custo_efetivo_ponderado', cen_misto.get('custo_total_misto', 0.0)))}</b>", estilo_tabela_td_dir)
                 ]
             ]
             t_simples = Table(dados_simples, colWidths=[52 * mm, 38 * mm, 32 * mm, 30 * mm, 30 * mm])
@@ -464,13 +534,15 @@ class ReformaPdfGenerator:
                 ('TOPPADDING', (0, 0), (-1, -1), 3),
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
             ]))
-            elements.append(t_simples)
-            elements.append(Spacer(1, 2.5 * mm))
+            bloco_secao_simples.append(t_simples)
+            bloco_secao_simples.append(Spacer(1, 2.5 * mm))
 
             rec_cor = "#059669" if decisao_simples.get("opcao_recomendada") == "MISTO" else "#1E293B"
             texto_veredito = f"<b>Recomendação Estratégica:</b> <font color='{rec_cor}'><b>{decisao_simples.get('resumo_executivo', '')}</b></font>"
-            elements.append(Paragraph(texto_veredito, estilo_texto))
-            elements.append(Spacer(1, 4 * mm))
+            bloco_secao_simples.append(Paragraph(texto_veredito, estilo_texto))
+            bloco_secao_simples.append(Spacer(1, 4 * mm))
+
+            elements.append(KeepTogether(bloco_secao_simples))
 
         # CRONOGRAMA DA CURVA DE TRANSIÇÃO (2026 - 2033)
         elements.append(Paragraph(f"{num_secao}. CRONOGRAMA DA CURVA DE TRANSIÇÃO PROGRESSIVA (ADCT - EC 132/2023)", estilo_secao))

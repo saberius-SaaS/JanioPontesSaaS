@@ -162,13 +162,20 @@ class TaxCalculationStrategy:
 
     @classmethod
     def _calcular_simples(cls, faturamento_total: float, aliquota_das: float) -> Dict[str, Any]:
-        """Estratégia Simples Nacional: guia unificada DAS."""
+        """Estratégia Simples Nacional: guia unificada DAS com segregação técnica."""
         das_total = faturamento_total * (aliquota_das / 100.0)
+        pis_cofins = round(das_total * 0.20, 2)
+        icms_iss = round(das_total * 0.3355, 2)
+        consumo_total = round(pis_cofins + icms_iss, 2)
+        renda_cpp = round(das_total - consumo_total, 2)
         return {
             "regime": "SIMPLES NACIONAL",
-            "pis_cofins": round(das_total * 0.25, 2),
-            "icms_iss": round(das_total * 0.40, 2),
-            "outros_tributos_das": round(das_total * 0.35, 2),
+            "pis_cofins": pis_cofins,
+            "icms_iss": icms_iss,
+            "tributos_consumo_das": consumo_total,
+            "tributos_renda_cpp_das": renda_cpp,
+            "outros_tributos_das": renda_cpp,
+            "das_global_total": round(das_total, 2),
             "total_tributos_atuais": round(das_total, 2)
         }
 

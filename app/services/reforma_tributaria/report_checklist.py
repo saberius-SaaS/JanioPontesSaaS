@@ -132,40 +132,35 @@ class ReportChecklistService:
         checklist: List[Dict[str, Any]] = []
 
         if regime_norm == "SIMPLES NACIONAL" or regime_norm == "MEI":
-            # Trio Essencial do Simples Nacional:
-            # 1. Extrato PGDAS-D (RBT12 e alíquota efetiva)
-            # 2. Balancete Analítico Atualizado (insumos com crédito + encargos/pessoal)
-            # 3. Faturamento por Destinatário (vendas para PJ - chave da decisão Simples Tradicional vs Misto)
+            # Trio Essencial do Simples Nacional (Domínio Sistemas / PGDAS-D):
+            # 1. Extrato PGDAS-D (RBT12 e alíquota efetiva real do DAS)
+            # 2. Balancete Analítico Atualizado (insumos com crédito + despesas operacionais + encargos/pessoal)
+            # 3. Faturamento por Destinatário / Serviços Prestados (auditoria B2B vs B2C para decisão Simples Tradicional vs Misto)
             checklist = [
-                {**CATALOGO_RELATORIOS["PGDAS_EXTRATO"], "obrigatorio": True, "ordem": 1},
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 2, "motivo_recomendado": "Essencial: captura custos, despesas operacionais e encargos com pessoal em documento contábil único."},
-                {**CATALOGO_RELATORIOS["FATURAMENTO_DESTINATARIOS"], "obrigatorio": True, "ordem": 3, "equivalentes": ["DOMINIO_SERVICOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: define o volume de vendas para PJ e simula se vale a pena migrar para Simples Misto ou manter Tradicional."},
-                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: necessário apenas se a empresa não tiver contabilidade regular ou desejar auditoria isolada da folha."},
-                {**CATALOGO_RELATORIOS["JETTAX_ENTRADAS"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Opcional: complementar para auditoria individual de notas fiscais de fornecedores."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (Domínio Escrita Fiscal)."},
-                {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": False, "ordem": 7, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (A10 Faturamento)."},
+                {**CATALOGO_RELATORIOS["PGDAS_EXTRATO"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: captura receita bruta acumulada e alíquota efetiva apurada na guia DAS."},
+                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 2, "motivo_recomendado": "Essencial: captura custos, despesas operacionais e folha de pagamento em documento contábil único."},
+                {**CATALOGO_RELATORIOS["FATURAMENTO_DESTINATARIOS"], "obrigatorio": True, "ordem": 3, "equivalentes": ["DOMINIO_SERVICOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: audita nota por nota o percentual de clientes B2B (PJ) e simula se convém manter o Simples Tradicional ou Misto."},
+                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: necessário apenas se a empresa desejar auditoria isolada da folha de pagamento."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (Domínio Escrita Fiscal)."},
+                {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Atende ao requisito de Faturamento por Destinatário (A10 Faturamento)."},
             ]
 
         elif regime_norm == "LUCRO PRESUMIDO":
-            # Lucro Presumido precisa de Faturamento/Saídas, Entradas/Insumos e Folha
+            # Padrão Domínio Sistemas: Balancete Analítico e Serviços Prestados
             checklist = [
-                {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": True, "ordem": 1},
-                {**CATALOGO_RELATORIOS["JETTAX_ENTRADAS"], "obrigatorio": True, "ordem": 2},
-                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": True, "ordem": 3},
-                {**CATALOGO_RELATORIOS["DOMINIO_DRE"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Útil para conciliar a margem líquida e despesas dedutíveis."},
-                {**CATALOGO_RELATORIOS["JETTAX_APURACAO"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Facilita captura das alíquotas médias atuais de ISS e ICMS."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Recomendado para prestadores de serviços: apura com precisão matemática o mix B2B vs B2C e faturamento de serviços."},
+                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: captura receita bruta, custos/insumos dedutíveis e despesas com folha e encargos."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de clientes PJ (B2B) vs PF (B2C)."},
+                {**CATALOGO_RELATORIOS["DOMINIO_DRE"], "obrigatorio": False, "ordem": 3, "motivo_recomendado": "Opcional: demonstrativo complementar de margem líquida e despesas."},
+                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: complementar caso deseje auditoria isolada da folha de pagamento."},
             ]
 
         else:  # LUCRO REAL
-            # Lucro Real exige DRE analítica, Balancete, Mapa de Entradas e Folha
+            # Padrão Domínio Sistemas: Balancete Analítico e Serviços Prestados
             checklist = [
-                {**CATALOGO_RELATORIOS["DOMINIO_DRE"], "obrigatorio": True, "ordem": 1},
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 2},
-                {**CATALOGO_RELATORIOS["JETTAX_ENTRADAS"], "obrigatorio": True, "ordem": 3},
-                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": True, "ordem": 4},
-                {**CATALOGO_RELATORIOS["A10_FATURAMENTO"], "obrigatorio": False, "ordem": 5, "motivo_recomendado": "Recomendado para apurar com exatidão o mix B2B vs B2C."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": False, "ordem": 6, "motivo_recomendado": "Recomendado para prestadores de serviços: apura com precisão matemática o mix B2B vs B2C e faturamento de serviços a partir do Domínio Escrita Fiscal."},
+                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: captura receita bruta, custos/insumos com créditos e despesas com folha e encargos."},
+                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de clientes PJ (B2B) vs PF (B2C)."},
+                {**CATALOGO_RELATORIOS["DOMINIO_DRE"], "obrigatorio": False, "ordem": 3, "motivo_recomendado": "Opcional: demonstrativo complementar de apuração contábil e despesas dedutíveis."},
+                {**CATALOGO_RELATORIOS["DOMINIO_FOLHA"], "obrigatorio": False, "ordem": 4, "motivo_recomendado": "Opcional: complementar caso deseje auditoria isolada da folha de pagamento."},
             ]
 
         return sorted(checklist, key=lambda x: x.get("ordem", 99))
