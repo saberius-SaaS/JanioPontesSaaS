@@ -51,7 +51,7 @@ def invalidar_cache_telefones_central() -> None:
     _TELEFONES_MAPA_CACHE = (0.0, {})
 
 
-def _obter_mapa_telefones_saas(db: Session, tenant_id=None) -> dict[str, str]:
+def _obter_mapa_telefones_saas(db: Session, tenant_id=None) -> dict[str, dict[str, str]]:
     """
     Constrói um dicionário rápido em memória indexado pelos últimos 8 dígitos do telefone
     para resolver o nome do contato e empresa salva no SaaS com zero overhead.
@@ -62,7 +62,7 @@ def _obter_mapa_telefones_saas(db: Session, tenant_id=None) -> dict[str, str]:
     if now - cached_time < _TELEFONES_MAPA_TTL and cached_map:
         return cached_map
 
-    mapa: dict[str, str] = {}
+    mapa: dict[str, dict[str, str]] = {}
     try:
         # 1. Carregar Clientes ativos (para telefones da empresa e vínculo com contatos)
         q_cli = db.query(Cliente.id, Cliente.cliente, Cliente.nome_fantasia, Cliente.telefone).filter(
@@ -84,7 +84,11 @@ def _obter_mapa_telefones_saas(db: Session, tenant_id=None) -> dict[str, str]:
                 for tel_part in re.split(r'[,;/]', str(c.telefone)):
                     d = re.sub(r'[^0-9]', '', tel_part)
                     if len(d) >= 8:
-                        mapa[d[-8:]] = empresa_nome
+                        mapa[d[-8:]] = {
+                            "name": empresa_nome,
+                            "company": empresa_nome,
+                            "display": empresa_nome
+                        }
 
         # 2. Carregar Contatos (têm precedência sobre o telefone genérico da empresa)
         q_ct = db.query(Contato.nome, Contato.telefone, Contato.cliente_id)
@@ -105,7 +109,11 @@ def _obter_mapa_telefones_saas(db: Session, tenant_id=None) -> dict[str, str]:
             for tel_part in re.split(r'[,;/]', str(ct.telefone)):
                 d = re.sub(r'[^0-9]', '', tel_part)
                 if len(d) >= 8:
-                    mapa[d[-8:]] = nome_exibicao
+                    mapa[d[-8:]] = {
+                        "name": nome_contato,
+                        "company": empresa or "",
+                        "display": nome_exibicao
+                    }
 
         _TELEFONES_MAPA_CACHE = (now, mapa)
     except Exception as e:
@@ -114,14 +122,27 @@ def _obter_mapa_telefones_saas(db: Session, tenant_id=None) -> dict[str, str]:
     return mapa
 
 
-def _resolver_nome_por_telefone(phone: str, mapa_telefones: dict[str, str]) -> Optional[str]:
-    """Recupera o nome do contato salvo no SaaS usando os últimos 8 dígitos do telefone."""
+def _resolver_info_por_telefone(phone: str, mapa_telefones: dict[str, Any]) -> Optional[dict[str, str]]:
+    """Recupera detalhes do contato e empresa salva no SaaS usando os últimos 8 dígitos do telefone."""
     if not phone or not mapa_telefones:
         return None
     d = re.sub(r'[^0-9]', '', str(phone))
     if len(d) >= 8:
-        return mapa_telefones.get(d[-8:])
+        val = mapa_telefones.get(d[-8:])
+        if isinstance(val, dict):
+            return val
+        if isinstance(val, str):
+            m = re.match(r"^(.*?)\s*\((.*?)\)$", val)
+            if m:
+                return {"name": m.group(1).strip(), "company": m.group(2).strip(), "display": val}
+            return {"name": val, "company": "", "display": val}
     return None
+
+
+def _resolver_nome_por_telefone(phone: str, mapa_telefones: dict[str, Any]) -> Optional[str]:
+    """Recupera o nome de exibição do contato salvo no SaaS usando os últimos 8 dígitos do telefone."""
+    info = _resolver_info_por_telefone(phone, mapa_telefones)
+    return info.get("display") if info else None
 
 
 # Último estado válido conhecido por conta para garantir que nunca zere por oscilação de rede
@@ -222,19 +243,32 @@ async def listar_conversas(
                     raw_sender_name = (sender.get("name") or "").strip()
                     sender_phone = sender.get("phone_number") or ""
                     
-                    # Resolução prioritária do nome com base nos Contatos/Clientes salvos no SaaS
-                    resolved_name = _resolver_nome_por_telefone(sender_phone, mapa_telefones)
-                    if resolved_name:
-                        sender_name = resolved_name
+                    # Resolução prioritária do contato e empresa com base no SaaS
+                    info = _resolver_info_por_telefone(sender_phone, mapa_telefones)
+                    if info:
+                        sender_name = info.get("display") or ""
+                        contact_name = info.get("name") or sender_name
+                        company_name = info.get("company") or ""
                     elif raw_sender_name and raw_sender_name not in ("Cliente WhatsApp", "Contato Chatwoot") and not raw_sender_name.startswith("+"):
                         sender_name = raw_sender_name
+                        m = re.match(r"^(.*?)\s*\((.*?)\)$", raw_sender_name)
+                        if m:
+                            contact_name = m.group(1).strip()
+                            company_name = m.group(2).strip()
+                        else:
+                            contact_name = raw_sender_name
+                            company_name = ""
                     else:
                         sender_name = raw_sender_name or "Cliente WhatsApp"
+                        contact_name = sender_name
+                        company_name = ""
                     
                     if q_norm:
                         n = sender_name.lower()
                         p = sender_phone.lower()
-                        if q_norm not in n and q_norm not in p:
+                        c_name = contact_name.lower()
+                        comp = company_name.lower()
+                        if q_norm not in n and q_norm not in p and q_norm not in c_name and q_norm not in comp:
                             continue
 
                     last_msg_content = ""
@@ -275,6 +309,8 @@ async def listar_conversas(
                         "created_at": conv.get("created_at"),
                         "last_activity_at": last_msg_time,
                         "client_name": sender_name,
+                        "contact_name": contact_name,
+                        "company_name": company_name,
                         "client_phone": sender_phone,
                         "client_avatar": sender.get("thumbnail") or sender.get("avatar_url") or "",
                         "client_email": sender.get("email"),

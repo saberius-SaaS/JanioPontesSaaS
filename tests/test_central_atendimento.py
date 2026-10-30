@@ -136,12 +136,15 @@ def test_listar_conversas_central(mock_req, client):
     assert "conversations" in data
     assert "areas_permitidas" in data
     assert len(data["conversations"]) == 2
-    # Conversa 101: conversa ativa -> can_reply deve ser True
+    # Conversa 101: conversa ativa com nome composto (contato + empresa) -> can_reply True e campos separados
     assert data["conversations"][0]["id"] == 101
     assert data["conversations"][0]["can_reply"] is True
+    assert data["conversations"][0]["contact_name"] == "Cliente Teste Ativo"
+    assert "company_name" in data["conversations"][0]
     # Conversa 102: apenas template enviado (aguardando cliente) -> can_reply deve ser False
     assert data["conversations"][1]["id"] == 102
     assert data["conversations"][1]["can_reply"] is False
+    assert data["conversations"][1]["contact_name"] == "Cliente Aguardando Template"
 
 
 @patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
@@ -1253,6 +1256,77 @@ def test_obter_mensagens_conversa_remove_cabecalho_para_painel(mock_get_msgs, mo
     assert msgs[0]["content"] == "Temos das notas emitidas, somente mas nada detalhado."
     # O sender mantém o nome do atendente para o avatar do painel
     assert msgs[0]["sender"]["name"] == "Alriane"
+
+
+def test_conversas_separa_nome_contato_e_empresa(client):
+    """Valida a separação precisa de nome do cliente e empresa para exibição nos cards do painel central."""
+    from app.routers.central_atendimento.conversations import _resolver_info_por_telefone, _CONVERSAS_CACHE
+    import time
+
+    # 1. Teste de resolução direta com dicionário de mapa
+    mapa_teste = {
+        "99998888": {
+            "name": "Maria Silva",
+            "company": "Padaria Estrela",
+            "display": "Maria Silva (Padaria Estrela)"
+        },
+        "99997777": {
+            "name": "Padaria Estrela",
+            "company": "Padaria Estrela",
+            "display": "Padaria Estrela"
+        }
+    }
+    info1 = _resolver_info_por_telefone("+5534999998888", mapa_teste)
+    assert info1["name"] == "Maria Silva"
+    assert info1["company"] == "Padaria Estrela"
+    assert info1["display"] == "Maria Silva (Padaria Estrela)"
+
+    info2 = _resolver_info_por_telefone("+5534999997777", mapa_teste)
+    assert info2["name"] == "Padaria Estrela"
+    assert info2["company"] == "Padaria Estrela"
+
+    # Fallback quando mapa é string no formato 'Nome (Empresa)'
+    mapa_legado = {"99996666": "João Souza (Auto Peças Ltda)"}
+    info3 = _resolver_info_por_telefone("+5534999996666", mapa_legado)
+    assert info3["name"] == "João Souza"
+    assert info3["company"] == "Auto Peças Ltda"
+
+    # 2. Teste via rota /api/central/conversas com mock
+    _CONVERSAS_CACHE.clear()
+    now_ts = int(time.time())
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req:
+        mock_req.return_value = {
+            "data": {
+                "payload": [
+                    {
+                        "id": 555,
+                        "uuid": "xyz-555",
+                        "status": "open",
+                        "unread_count": 0,
+                        "created_at": now_ts,
+                        "last_activity_at": now_ts,
+                        "can_reply": True,
+                        "meta": {
+                            "sender": {
+                                "name": "Fernanda Lima (Contabilidade Alfa)",
+                                "phone_number": "+5534988881111"
+                            }
+                        },
+                        "messages": [{"content": "Olá, tudo bem?"}]
+                    }
+                ]
+            }
+        }
+        resp = client.get("/api/central/conversas?area=FISCAL&status_filter=open")
+        assert resp.status_code == 200
+        res_data = resp.json()
+        assert res_data["status"] == "success"
+        conv = res_data["conversations"][0]
+        assert conv["id"] == 555
+        assert conv["contact_name"] == "Fernanda Lima"
+        assert conv["company_name"] == "Contabilidade Alfa"
+        assert conv["client_name"] == "Fernanda Lima (Contabilidade Alfa)"
+
 
 
 

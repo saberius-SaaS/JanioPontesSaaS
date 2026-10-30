@@ -304,6 +304,28 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
                 const sla = this.calculateSlaStatus(c);
 
+                // Determinar nome do contato e empresa para exibição no card
+                let contactName = (c.contact_name || '').trim();
+                let companyName = (c.company_name || '').trim();
+
+                if (!contactName && !companyName) {
+                    const raw = (c.client_name || '').trim();
+                    const parenMatch = raw.match(/^(.*?)\s*\((.*?)\)$/);
+                    if (parenMatch) {
+                        contactName = parenMatch[1].trim();
+                        companyName = parenMatch[2].trim();
+                    } else {
+                        contactName = raw;
+                        companyName = '';
+                    }
+                } else if (!contactName) {
+                    contactName = (c.client_name || '').trim();
+                }
+
+                if (companyName && contactName.toLowerCase() === companyName.toLowerCase()) {
+                    companyName = '';
+                }
+
                 html += `
                     <div 
                         data-id="${c.id}" 
@@ -320,11 +342,17 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                             </div>
                         </div>
 
-                        <!-- LINHA 2: NOME DO CONTATO -->
-                        <div class="min-w-0 py-0.5">
-                            <h4 class="text-xs sm:text-[13px] font-bold text-slate-800 line-clamp-1 group-hover:text-teal-700 transition-colors leading-snug break-words" title="${CA.escapeHtml(c.client_name)}">
-                                ${CA.escapeHtml(c.client_name)}
+                        <!-- LINHA 2: NOME DO CONTATO E EMPRESA -->
+                        <div class="min-w-0 py-0.5 space-y-0.5">
+                            <h4 class="text-xs sm:text-[13px] font-bold text-slate-800 line-clamp-1 group-hover:text-teal-700 transition-colors leading-snug break-words" title="${CA.escapeHtml(contactName)}">
+                                ${CA.escapeHtml(contactName)}
                             </h4>
+                            ${companyName ? `
+                                <div class="text-[11px] text-slate-500 font-medium truncate flex items-center gap-1 leading-tight group-hover:text-slate-600" title="${CA.escapeHtml(companyName)}">
+                                    <span class="text-slate-400 text-[10.5px] shrink-0" aria-hidden="true">🏢</span>
+                                    <span class="truncate">${CA.escapeHtml(companyName)}</span>
+                                </div>
+                            ` : ''}
                         </div>
 
                         <!-- LINHA 3: USUÁRIO E ÁREA -->
@@ -357,7 +385,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         buildConversationsSignature(data) {
             if (!data || !data.conversations) return '';
             const convSig = (data.conversations || []).map(c => 
-                `${c.account_id}:${c.id}:${c.status}:${c.unread_count}:${c.can_reply}:${c.last_activity_at || 0}:${(c.assignee && c.assignee.name) || ''}:${(c.last_message || '').substring(0, 30)}`
+                `${c.account_id}:${c.id}:${c.status}:${c.unread_count}:${c.can_reply}:${c.last_activity_at || 0}:${(c.assignee && c.assignee.name) || ''}:${(c.last_message || '').substring(0, 30)}:${c.company_name || ''}`
             ).join('|');
             const areaSig = (data.areas_permitidas || []).map(a => `${a.key}:${a.count || 0}`).join('|');
             return `${CA.state.currentArea}_${CA.state.currentStatus}_${CA.state.searchQuery}_${areaSig}_${convSig}`;
