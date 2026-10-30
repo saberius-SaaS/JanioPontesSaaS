@@ -32,7 +32,8 @@ class ReformaPdfGenerator:
         resultado_apuracao: Dict[str, Any],
         homologado_por: Optional[str] = None,
         homologado_em: Optional[datetime] = None,
-        setor: Optional[str] = None
+        setor: Optional[str] = None,
+        periodo_referencia: Optional[str] = None
     ) -> io.BytesIO:
         """Monta o documento PDF completo em memória e retorna o buffer de bytes."""
         buffer = io.BytesIO()
@@ -211,10 +212,19 @@ class ReformaPdfGenerator:
         def format_br(val):
             return f"R$ {val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
+        periodo_ref = (
+            periodo_referencia
+            or resultado_apuracao.get("periodo_referencia")
+            or resultado_apuracao.get("competencia_base")
+            or resultado_apuracao.get("resumo", {}).get("periodo_referencia")
+            or resultado_apuracao.get("resumo", {}).get("competencia_base")
+            or "12 Meses Acumulados"
+        )
+
         dados_comparativo = [
             [
                 Paragraph("Cenário", estilo_tabela_th),
-                Paragraph("Faturamento Base", estilo_tabela_th),
+                Paragraph(f"Faturamento Base<br/><font size=6 color='#CBD5E1'>Ref: {periodo_ref}</font>", estilo_tabela_th),
                 Paragraph("Tributação Anual<br/><font size=6 color='#CBD5E1'>(Consumo/Receita)*</font>", estilo_tabela_th),
                 Paragraph("Alíquota Efetiva Líquida", estilo_tabela_th),
                 Paragraph("Variação Anual", estilo_tabela_th)
@@ -245,7 +255,7 @@ class ReformaPdfGenerator:
         ]))
         elements.append(t_comp)
         elements.append(Spacer(1, 1 * mm))
-        nota_escopo = "<font size=6.5 color='#64748B'>* <b>Nota de Escopo Legal:</b> Avaliação exclusiva dos tributos sobre o consumo (PIS, COFINS, ISS e ICMS substituídos por IBS e CBS). IRPJ e CSLL sobre o lucro contábil continuam regidos pelas normas vigentes.</font>"
+        nota_escopo = f"<font size=6.5 color='#64748B'>* <b>Período Contábil Auditado:</b> {periodo_ref} (12 meses acumulados). <b>Nota de Escopo Legal:</b> Avaliação exclusiva dos tributos sobre o consumo (PIS, COFINS, ISS e ICMS substituídos por IBS e CBS). IRPJ e CSLL sobre o lucro contábil continuam regidos pelas normas vigentes.</font>"
         elements.append(Paragraph(nota_escopo, estilo_texto))
         elements.append(Spacer(1, 3 * mm))
 

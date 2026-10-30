@@ -1042,6 +1042,14 @@ async def baixar_parecer_pdf(
                 origem = "A10_AUDITADO"
         resultado_apuracao["origem_b2b"] = origem
 
+    periodo_ref = None
+    if dossie and dossie.competencia_base:
+        periodo_ref = dossie.competencia_base
+    elif simulacao.dados_entrada_snapshot:
+        periodo_ref = simulacao.dados_entrada_snapshot.get("competencia_base") or simulacao.dados_entrada_snapshot.get("periodo_referencia")
+    if not periodo_ref:
+        periodo_ref = resultado_apuracao.get("competencia_base") or resultado_apuracao.get("periodo_referencia")
+
     pdf_buffer = ReformaPdfGenerator.gerar_parecer_pdf(
         razao_social=razao_social,
         cnpj=cnpj,
@@ -1051,7 +1059,8 @@ async def baixar_parecer_pdf(
         resultado_apuracao=resultado_apuracao,
         homologado_por=simulacao.homologado_por,
         homologado_em=simulacao.homologado_em,
-        setor=setor
+        setor=setor,
+        periodo_referencia=periodo_ref
     )
 
     import re
