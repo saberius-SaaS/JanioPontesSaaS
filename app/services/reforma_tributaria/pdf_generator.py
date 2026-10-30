@@ -215,7 +215,7 @@ class ReformaPdfGenerator:
             [
                 Paragraph("Cenário", estilo_tabela_th),
                 Paragraph("Faturamento Base", estilo_tabela_th),
-                Paragraph("Tributação Anual", estilo_tabela_th),
+                Paragraph("Tributação Anual<br/><font size=6 color='#CBD5E1'>(Consumo/Receita)*</font>", estilo_tabela_th),
                 Paragraph("Alíquota Efetiva Líquida", estilo_tabela_th),
                 Paragraph("Variação Anual", estilo_tabela_th)
             ],
@@ -240,11 +240,14 @@ class ReformaPdfGenerator:
             ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
             ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, cor_suave]),
-            ('TOPPADDING', (0, 0), (-1, -1), 4),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4)
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
         ]))
         elements.append(t_comp)
-        elements.append(Spacer(1, 4 * mm))
+        elements.append(Spacer(1, 1 * mm))
+        nota_escopo = "<font size=6.5 color='#64748B'>* <b>Nota de Escopo Legal:</b> Avaliação exclusiva dos tributos sobre o consumo (PIS, COFINS, ISS e ICMS substituídos por IBS e CBS). IRPJ e CSLL sobre o lucro contábil continuam regidos pelas normas vigentes.</font>"
+        elements.append(Paragraph(nota_escopo, estilo_texto))
+        elements.append(Spacer(1, 3 * mm))
 
         # 5. ANÁLISE DE SENSIBILIDADE A CRÉDITOS & BREAK-EVEN
         elements.append(Paragraph("2. ANÁLISE DE CRÉDITOS OPERACIONAIS & FOLHA DE PAGAMENTO", estilo_secao))
@@ -346,9 +349,18 @@ class ReformaPdfGenerator:
                 f"<b>Posição Real da Empresa:</b> <font color='#DC2626'><b>Abaixo do Ponto de Equilíbrio (Déficit de Créditos)</b></font>. As compras com crédito ({format_br(compras_reais)}) cobrem <b>{razao_cob:.1f}%</b> do piso necessário. Recomenda-se priorizar compras no Regime Normal ou aplicar reajuste de preços de <b>{reajuste_nec:.2f}%</b> para preservar a margem líquida."
             )
 
+        risco_bruto = termometro.get('classificacao_risco', 'NEUTRO')
+        if delta_nominal < 0 and risco_bruto in ["MEDIO_RISCO", "ALTO_RISCO"]:
+            rotulo_risco = "RISCO OPERACIONAL MITIGADO (BLINDAGEM SETORIAL)"
+            cor_risco_hex = "#059669"
+            sub_diagnostico = f"Embora {termometro.get('proporcao_sem_credito_pct', 0.0):.2f}% dos custos não gerem crédito pleno (folha CLT e prestadores), a alíquota reduzida de saída combinada aos créditos plenos de 26,50% sobre os insumos elimina qualquer risco de compressão de margem."
+        else:
+            rotulo_risco = risco_bruto
+            sub_diagnostico = diagnostico_credito
+
         texto_credito = f"""
-        <b>Classificação de Risco Operacional:</b> <font color='{cor_risco_hex}'><b>{termometro.get('classificacao_risco', 'NEUTRO')}</b></font>.<br/>
-        {diagnostico_credito}<br/>
+        <b>Classificação de Sensibilidade Operacional:</b> <font color='{cor_risco_hex}'><b>{rotulo_risco}</b></font>.<br/>
+        {sub_diagnostico}<br/>
         {bloco_be}
         """
         elements.append(Paragraph(texto_credito, estilo_texto))
@@ -461,7 +473,7 @@ class ReformaPdfGenerator:
                 Paragraph("Marco Legal Constitucional", estilo_tabela_th),
                 Paragraph("CBS (%)", estilo_tabela_th),
                 Paragraph("IBS (%)", estilo_tabela_th),
-                Paragraph("Extinção Antiga", estilo_tabela_th),
+                Paragraph("Fase de Extinção<br/><font size=6 color='#CBD5E1'>Tributos Antigos</font>", estilo_tabela_th),
                 Paragraph("Custo Anual Estimado", estilo_tabela_th),
                 Paragraph("Impacto Anual<br/>(Ganho/Perda)", estilo_tabela_th)
             ]
@@ -489,27 +501,40 @@ class ReformaPdfGenerator:
                 str_pct = f"{abs(var_pct):.1f}%".replace(".", ",")
                 txt_impacto = f"<font color='#991B1B'><b>+ {format_br(abs(delta))}</b><br/><font size=6.5>(+{str_pct})</font></font>"
 
+            ano_val = int(item.get("ano", 0))
+            if ano_val == 2026:
+                txt_extincao = "0,0%"
+            elif ano_val in [2027, 2028]:
+                txt_extincao = "<b>100% PIS/COF</b><br/><font size=6 color='#64748B'>ICMS/ISS 0%</font>"
+            elif 2029 <= ano_val <= 2032:
+                pct_ext = item.get('percentual_extincao_tributos_antigos', 0.0)
+                txt_extincao = f"<b>{pct_ext:.0f}% ICMS/ISS</b><br/><font size=6 color='#64748B'>PIS/COF 100%</font>"
+            elif ano_val >= 2033:
+                txt_extincao = "<b>100% Extinto</b><br/><font size=6 color='#059669'>IBS/CBS Pleno</font>"
+            else:
+                txt_extincao = f"{item.get('percentual_extincao_tributos_antigos', 0.0):.1f}%"
+
             linhas_transicao.append([
                 Paragraph(str(item.get("ano")), estilo_tabela_td),
                 Paragraph(item.get("descricao", ""), estilo_tabela_td),
                 Paragraph(f"{item.get('aliquota_cbs_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
                 Paragraph(f"{item.get('aliquota_ibs_percentual', 0.0):.2f}%", estilo_tabela_td_dir),
-                Paragraph(f"{item.get('percentual_extincao_tributos_antigos', 0.0):.1f}%", estilo_tabela_td_dir),
+                Paragraph(txt_extincao, estilo_tabela_td_dir),
                 Paragraph(format_br(valor_estimado), estilo_tabela_td_dir),
                 Paragraph(txt_impacto, estilo_tabela_td_dir)
             ])
 
-        t_trans = Table(linhas_transicao, colWidths=[13 * mm, 48 * mm, 18 * mm, 18 * mm, 22 * mm, 28 * mm, 35 * mm])
+        t_trans = Table(linhas_transicao, colWidths=[13 * mm, 47 * mm, 17 * mm, 17 * mm, 25 * mm, 28 * mm, 35 * mm])
         t_trans.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), cor_destaque),
             ('GRID', (0, 0), (-1, -1), 0.5, cor_borda),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, cor_suave]),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('TOPPADDING', (0, 0), (-1, -1), 2.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')
         ]))
         elements.append(t_trans)
-        elements.append(Spacer(1, 5 * mm))
+        elements.append(Spacer(1, 4 * mm))
 
         # 7. MEMORIAL DE CÁLCULO AUDITÁVEL (7 PASSOS)
         elements.append(KeepTogether([

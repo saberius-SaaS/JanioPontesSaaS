@@ -99,8 +99,8 @@ class AuditTrail:
                 "subtotal": _format_brl(creditos_apropriados),
                 "fundamento_legal": "Art. 156-A, § 1º, VIII da CF/88 (Não-cumulatividade plena sobre base financeira)",
                 "amparo_legal": "Art. 156-A, § 1º, VIII da CF/88 (Não-cumulatividade plena sobre base financeira)",
-                "memoria_calculo": "Apropriação integral de créditos sobre insumos, compras de mercadorias, aluguéis PJ e energia elétrica (vedado crédito sobre folha de pagamento).",
-                "observacao": "Apropriação integral de créditos sobre insumos, compras de mercadorias, aluguéis PJ e energia elétrica (vedado crédito sobre folha de pagamento)."
+                "memoria_calculo": "Apropriação integral de créditos sobre aquisições à alíquota padrão dos fornecedores (26,50%), conforme art. 156-A, § 1º, VIII da CF/88, combinada com redutor setorial na saída (vedado crédito sobre folha de pessoal).",
+                "observacao": "Apropriação integral de créditos sobre aquisições à alíquota padrão dos fornecedores (26,50%), conforme art. 156-A, § 1º, VIII da CF/88, combinada com redutor setorial na saída (vedado crédito sobre folha de pessoal)."
             },
             {
                 "passo": 6,
@@ -118,13 +118,13 @@ class AuditTrail:
                 "passo": 7,
                 "titulo": "Comparativo com a Carga Tributária Atual",
                 "item": "Comparativo com a Carga Tributária Atual",
-                "formula": f"{_format_brl(imposto_liquido)} (Reforma) - {_format_brl(tributo_atual)} ({regime_atual}) = {_format_brl(delta)}",
+                "formula": f"{_format_brl(imposto_liquido)} (IBS/CBS) - {_format_brl(tributo_atual)} (Consumo - {regime_atual}) = {_format_brl(delta)}",
                 "valor": round(delta, 2),
                 "subtotal": f"{_format_brl(delta)} ({variacao_pct:+.2f}%)".replace(".", ","),
                 "fundamento_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal",
                 "amparo_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal",
-                "memoria_calculo": "Variação líquida anual nominal (R$) e percentual sobre o imposto anteriormente suportado.",
-                "observacao": "Variação líquida anual nominal (R$) e percentual sobre o imposto anteriormente suportado."
+                "memoria_calculo": "Variação líquida anual sobre os tributos sobre o consumo (PIS, COFINS, ISS/ICMS). Não abrange IRPJ e CSLL.",
+                "observacao": "Variação líquida anual sobre os tributos sobre o consumo (PIS, COFINS, ISS/ICMS). Não abrange IRPJ e CSLL."
             }
         ]
 
