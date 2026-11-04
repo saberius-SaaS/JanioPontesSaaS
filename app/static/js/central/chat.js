@@ -1032,9 +1032,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             if (!banner) return;
             try {
                 const res = await CA.api.fetchConversationSyncStatus(accId, convId);
-                if (!CA.state.activeConversation || 
+                if (CA.state.isDashboardView || 
+                    !CA.state.activeConversation || 
                     String(CA.state.activeConversation.id) !== String(convId) || 
                     String(CA.state.activeConversation.account_id) !== String(accId)) {
+                    banner.classList.add('hidden');
                     return;
                 }
                 if (res && res.desincronizado && res.missing_count > 0) {

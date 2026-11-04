@@ -18,6 +18,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const activeHeader = document.getElementById('chat-active-header');
             const messagesContainer = document.getElementById('chat-messages-container');
             const composerContainer = document.getElementById('chat-composer-container');
+            const syncBanner = document.getElementById('chat-sync-banner');
             const convListContainer = document.getElementById('conversations-list-container');
             const raioxContainer = document.getElementById('client-raiox-container');
             const raioxBackdrop = document.getElementById('mobile-raiox-backdrop');
@@ -46,6 +47,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
             if (messagesContainer) messagesContainer.classList.add('hidden');
             if (composerContainer) composerContainer.classList.add('hidden');
+            if (syncBanner) syncBanner.classList.add('hidden');
 
             if (convListContainer) {
                 convListContainer.querySelectorAll('.conv-card').forEach(card => {
@@ -90,6 +92,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const activeHeader = document.getElementById('chat-active-header');
             const messagesContainer = document.getElementById('chat-messages-container');
             const composerContainer = document.getElementById('chat-composer-container');
+            const syncBanner = document.getElementById('chat-sync-banner');
 
             if (sidebarLeft && window.innerWidth < 1024) {
                 sidebarLeft.classList.add('hidden');
@@ -106,6 +109,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
             if (messagesContainer) messagesContainer.classList.remove('hidden');
             if (composerContainer) composerContainer.classList.remove('hidden');
+            if (syncBanner) syncBanner.classList.add('hidden');
         },
 
         previousConversationsMap: new Map(),
