@@ -374,7 +374,49 @@ async def listar_conversas(
         if area_norm == "ALL" or area_key == area_norm:
             all_conversations.extend(convs)
 
-    counts_per_area["ALL"] = sum(counts_per_area.values())
+    # Deduplicação defensiva global entre setores (regra de unicidade estrita: 1 atendimento ativo por cliente)
+    if st_norm == "open" and len(all_conversations) > 1:
+        global_unique = []
+        seen_global = {}
+        to_auto_resolve_global = []
+
+        for c_item in all_conversations:
+            phone_digits = re.sub(r'[^0-9]', '', str(c_item.get("client_phone") or ""))
+            target_key = phone_digits[-8:] if len(phone_digits) >= 8 else None
+
+            if not target_key:
+                global_unique.append(c_item)
+                continue
+
+            if target_key in seen_global:
+                prev_idx = seen_global[target_key]
+                prev_item = global_unique[prev_idx]
+                curr_time = c_item.get("last_activity_at") or 0
+                prev_time = prev_item.get("last_activity_at") or 0
+                curr_id = c_item.get("id") or 0
+                prev_id = prev_item.get("id") or 0
+
+                if (curr_time > prev_time) or (curr_time == prev_time and curr_id > prev_id):
+                    to_auto_resolve_global.append((prev_item.get("id"), prev_item.get("account_id"), prev_item.get("area_key")))
+                    global_unique[prev_idx] = c_item
+                else:
+                    to_auto_resolve_global.append((c_item.get("id"), c_item.get("account_id"), c_item.get("area_key")))
+            else:
+                seen_global[target_key] = len(global_unique)
+                global_unique.append(c_item)
+
+        if to_auto_resolve_global:
+            for old_cid, old_acc, old_area in to_auto_resolve_global:
+                if old_cid and old_acc:
+                    logger.info(f"[CENTRAL GLOBAL DEDUP] Resolvendo conversa residual inter-setorial #{old_cid} na Conta #{old_acc} ({old_area}).")
+                    asyncio.create_task(
+                        chatwoot_service.toggle_conversation_status(old_cid, status="resolved", account_id=old_acc)
+                    )
+                    if old_area in counts_per_area and counts_per_area[old_area] > 0:
+                        counts_per_area[old_area] -= 1
+            all_conversations = global_unique
+
+    counts_per_area["ALL"] = sum(v for k, v in counts_per_area.items() if k != "ALL")
     all_conversations.sort(key=lambda x: x.get("last_activity_at") or 0, reverse=True)
 
 

@@ -204,6 +204,105 @@ def test_listar_conversas_central_deduplica_mesmo_cliente_na_mesma_conta(mock_re
     assert data["conversations"][0]["id"] == 86
 
 
+@patch("app.core.chatwoot_service.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)
+def test_listar_conversas_central_deduplica_global_entre_setores(mock_req, mock_toggle, client):
+    from app.routers.central_atendimento.conversations import _CONVERSAS_CACHE
+    _CONVERSAS_CACHE.clear()
+    import time
+    now_ts = int(time.time())
+
+    async def _mock_request_side_effect(method, endpoint, **kwargs):
+        acc = kwargs.get("account_id")
+        if acc == 5:
+            return {
+                "data": {
+                    "payload": [{
+                        "id": 44,
+                        "uuid": "uuid-44",
+                        "status": "open",
+                        "unread_count": 0,
+                        "created_at": now_ts - 1000,
+                        "last_activity_at": now_ts - 500,
+                        "can_reply": True,
+                        "meta": {
+                            "sender": {
+                                "name": "Poliana Hana",
+                                "phone_number": "+5534999955578"
+                            }
+                        },
+                        "messages": [{"content": "Mensagem fiscal antiga"}]
+                    }]
+                }
+            }
+        elif acc == 3:
+            return {
+                "data": {
+                    "payload": [{
+                        "id": 118,
+                        "uuid": "uuid-118",
+                        "status": "open",
+                        "unread_count": 1,
+                        "created_at": now_ts,
+                        "last_activity_at": now_ts,
+                        "can_reply": True,
+                        "meta": {
+                            "sender": {
+                                "name": "Poliana Hana",
+                                "phone_number": "+5534999955578"
+                            }
+                        },
+                        "messages": [{"content": "Nova demanda societário"}]
+                    }]
+                }
+            }
+        return {"data": {"payload": []}}
+
+    mock_req.side_effect = _mock_request_side_effect
+    mock_toggle.return_value = True
+
+    response = client.get("/api/central/conversas?area=ALL&status_filter=open")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    conv_ids = [c["id"] for c in data["conversations"]]
+    assert 118 in conv_ids
+    assert 44 not in conv_ids
+    assert len(data["conversations"]) == 1
+
+
+def test_resolve_other_conversations_for_phone_com_keep_zero():
+    import asyncio
+    from app.core.chatwoot_service import chatwoot_service
+
+    async def _run():
+        with patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+             patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+             patch.object(chatwoot_service, "add_conversation_labels", new_callable=AsyncMock) as mock_labels:
+
+            mock_toggle.return_value = True
+            mock_labels.return_value = True
+
+            async def _req_side_effect(method, endpoint, **kwargs):
+                if "contacts/search" in endpoint:
+                    return [{"id": 1659, "phone_number": "+5534999955578"}]
+                elif "contacts/1659/conversations" in endpoint:
+                    return [{"id": 44, "status": "open"}]
+                return None
+
+            mock_req.side_effect = _req_side_effect
+
+            closed = await chatwoot_service.resolve_other_conversations_for_phone(
+                phone_number="+5534999955578",
+                keep_conversation_id=0,
+                account_id=5
+            )
+            assert closed == 1
+            mock_toggle.assert_called_once_with(44, status="resolved", account_id=5)
+
+    asyncio.run(_run())
+
+
 @patch("app.routers.central_atendimento.messages._obter_usuario_atual")
 @patch("app.routers.central_atendimento.messages._validar_permissao_conta")
 @patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock)

@@ -754,15 +754,18 @@ class ChatwootService:
     async def resolve_other_conversations_for_phone(
         self,
         phone_number: str,
-        keep_conversation_id: int,
-        account_id: int
+        keep_conversation_id: Optional[int] = None,
+        account_id: int = 1
     ) -> int:
         """
         Encerra (status='resolved') todas as outras conversas abertas ou pendentes do mesmo número de telefone
         na conta especificada, garantindo a regra de unicidade estrita (apenas 1 atendimento ativo por contato).
+        Se keep_conversation_id for 0 ou None, encerra todas as conversas ativas do contato naquela conta.
         """
-        if not phone_number or not keep_conversation_id:
+        if not phone_number:
             return 0
+
+        target_keep = keep_conversation_id if keep_conversation_id and keep_conversation_id > 0 else None
 
         closed_count = 0
         try:
@@ -779,8 +782,6 @@ class ChatwootService:
                             if not c_phone or _phones_match(c_phone, phone_number):
                                 found_contact_ids.add(c.get("id"))
 
-            import time
-            agora = time.time()
             for c_id in found_contact_ids:
                 c_convs = await self._request("GET", f"contacts/{c_id}/conversations", account_id=account_id)
                 convs_list = extract_conversations_payload(c_convs)
@@ -788,8 +789,9 @@ class ChatwootService:
                     for conv in convs_list:
                         if isinstance(conv, dict):
                             c_id_num = conv.get("id")
-                            if c_id_num and c_id_num != keep_conversation_id and conv.get("status") in ("open", "pending", "bot"):
-                                logger.info(f"[UNISYNC] Encerrando conversa duplicada residual #{c_id_num} (Conta {account_id}) mantendo #{keep_conversation_id} ativa.")
+                            if c_id_num and (target_keep is None or c_id_num != target_keep) and conv.get("status") in ("open", "pending", "bot"):
+                                msg_keep = f" mantendo #{target_keep} ativa" if target_keep else ""
+                                logger.info(f"[UNISYNC] Encerrando conversa duplicada residual #{c_id_num} (Conta {account_id}){msg_keep}.")
                                 await self.toggle_conversation_status(c_id_num, status="resolved", account_id=account_id)
                                 await self.add_conversation_labels(c_id_num, [], account_id=account_id)
                                 closed_count += 1
