@@ -539,13 +539,20 @@ class AiTriageService:
 
         # Se não identificou área
         if not area_identificada:
-            # Caso não compreenda, apresenta o menu de contingência com cordialidade
             nome_saudacao = f", {contexto.nome_contato}" if contexto.nome_contato else ""
-            resp_fallback = (
-                f"Olá{nome_saudacao}! Para garantir que sua mensagem chegue diretamente aos especialistas responsáveis, "
-                f"por favor escolha uma das opções abaixo:\n\n"
-                f"{gerar_texto_menu_fallback()}"
-            )
+            if clean_msg.lower() in ("menu", "opcoes", "opções"):
+                resp_fallback = (
+                    f"Olá{nome_saudacao}! Para garantir que sua mensagem chegue diretamente aos especialistas responsáveis, "
+                    f"por favor escolha uma das opções abaixo:\n\n"
+                    f"{gerar_texto_menu_fallback()}"
+                )
+            else:
+                resp_fallback = (
+                    f"Olá{nome_saudacao}! Que bom falar com você.\n\n"
+                    f"Recebi sua mensagem, mas para garantir que eu te direcione exatamente à equipe certa, "
+                    f"me conte em poucas palavras: você gostaria de tratar sobre colaboradores e folha de pagamento, "
+                    f"impostos e notas fiscais, balancetes contábeis, abertura/alteração de contrato ou falar com a nossa Diretoria?"
+                )
             return AiTriageResult(
                 resposta_cliente=resp_fallback,
                 resumo_demanda=clean_msg,
