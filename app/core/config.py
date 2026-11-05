@@ -71,14 +71,19 @@ class Settings:
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
     EXPEDIENTE_INICIO: str = os.getenv("EXPEDIENTE_INICIO", "08:00")
-    EXPEDIENTE_FIM: str = os.getenv("EXPEDIENTE_FIM", "18:00")
-    ADMIN_PHONES_RAW: str = os.getenv("ADMIN_PHONES", "+5534999721001,+5534999301703")
+    EXPEDIENTE_FIM: str = os.getenv("EXPEDIENTE_FIM", "17:00")
+    EXPEDIENTE_MANHA_INICIO: str = os.getenv("EXPEDIENTE_MANHA_INICIO", "08:00")
+    EXPEDIENTE_MANHA_FIM: str = os.getenv("EXPEDIENTE_MANHA_FIM", "12:00")
+    EXPEDIENTE_TARDE_INICIO: str = os.getenv("EXPEDIENTE_TARDE_INICIO", "13:00")
+    EXPEDIENTE_TARDE_FIM: str = os.getenv("EXPEDIENTE_TARDE_FIM", "17:00")
+    ADMIN_PHONES_RAW: str = os.getenv("ADMIN_PHONES", "+5534999721001;+5534999301703")
 
     @property
     def ADMIN_PHONES_LIST(self) -> list[str]:
         if not self.ADMIN_PHONES_RAW:
             return []
-        return [p.strip() for p in self.ADMIN_PHONES_RAW.split(",") if p.strip()]
+        import re
+        return [p.strip() for p in re.split(r'[,;|]', self.ADMIN_PHONES_RAW) if p.strip()]
 
 settings = Settings()
 

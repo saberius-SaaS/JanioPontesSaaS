@@ -192,7 +192,8 @@ def verificar_expediente(dt: Optional[datetime] = None) -> Tuple[bool, str]:
     """
     Verifica se o momento da mensagem está no horário comercial.
     OBRIGATÓRIO: Calculado estritamente no fuso horário de Brasília (UTC-3).
-    Expediente padrão: Segunda a Sexta, das 08:00 às 18:00.
+    Expediente padrão: Segunda a Sexta, das 08:00 às 12:00 e das 13:00 às 17:00.
+    Intervalo de almoço: 12:00 às 13:00.
     """
     agora = para_brasilia(dt) if dt else agora_br()
     if agora is None:
@@ -206,19 +207,40 @@ def verificar_expediente(dt: Optional[datetime] = None) -> Tuple[bool, str]:
 
     hora_atual = agora.time()
     try:
-        h_ini, m_ini = [int(x) for x in settings.EXPEDIENTE_INICIO.split(":")]
-        hora_inicio = time(h_ini, m_ini)
+        h_m_ini, m_m_ini = [int(x) for x in settings.EXPEDIENTE_MANHA_INICIO.split(":")]
+        hora_manha_ini = time(h_m_ini, m_m_ini)
     except Exception:
-        hora_inicio = time(8, 0)
+        hora_manha_ini = time(8, 0)
 
     try:
-        h_fim, m_fim = [int(x) for x in settings.EXPEDIENTE_FIM.split(":")]
-        hora_fim = time(h_fim, m_fim)
+        h_m_fim, m_m_fim = [int(x) for x in settings.EXPEDIENTE_MANHA_FIM.split(":")]
+        hora_manha_fim = time(h_m_fim, m_m_fim)
     except Exception:
-        hora_fim = time(18, 0)
+        hora_manha_fim = time(12, 0)
 
-    if hora_atual < hora_inicio or hora_atual >= hora_fim:
-        return False, f"Fora do horário de atendimento ({hora_inicio.strftime('%H:%M')} às {hora_fim.strftime('%H:%M')})"
+    try:
+        h_t_ini, m_t_ini = [int(x) for x in settings.EXPEDIENTE_TARDE_INICIO.split(":")]
+        hora_tarde_ini = time(h_t_ini, m_t_ini)
+    except Exception:
+        hora_tarde_ini = time(13, 0)
+
+    try:
+        h_t_fim, m_t_fim = [int(x) for x in settings.EXPEDIENTE_TARDE_FIM.split(":")]
+        hora_tarde_fim = time(h_t_fim, m_t_fim)
+    except Exception:
+        hora_tarde_fim = time(17, 0)
+
+    # 1. Antes das 08:00
+    if hora_atual < hora_manha_ini:
+        return False, f"Antes do expediente (início às {hora_manha_ini.strftime('%H:%M')})"
+
+    # 2. Intervalo de almoço: 12:00 às 13:00
+    if hora_manha_fim <= hora_atual < hora_tarde_ini:
+        return False, f"Intervalo de almoço ({hora_manha_fim.strftime('%H:%M')} às {hora_tarde_ini.strftime('%H:%M')})"
+
+    # 3. Após o expediente da tarde: a partir das 17:00
+    if hora_atual >= hora_tarde_fim:
+        return False, f"Após o expediente (encerramento às {hora_tarde_fim.strftime('%H:%M')})"
 
     return True, "Expediente normal"
 
@@ -558,12 +580,26 @@ class AiTriageService:
             frase_acolhimento = "Compreendi perfeitamente sua solicitação."
 
         if fora_expediente:
+            motivo_lower = (motivo_expediente or "").lower()
+            if "almoço" in motivo_lower:
+                msg_horario = "Nossa equipe está em intervalo de almoço (12h às 13h) e retornará às 13h."
+                msg_retorno = "Assim que retornarmos do almoço, nossa equipe dará sequência ao seu atendimento!"
+            elif "fim de semana" in motivo_lower:
+                msg_horario = "Nosso expediente presencial é de segunda a sexta, das 08h às 12h e das 13h às 17h."
+                msg_retorno = "Na segunda-feira, a partir das 08h, nossa equipe dará sequência ao seu atendimento!"
+            elif "antes" in motivo_lower:
+                msg_horario = "Nosso expediente presencial inicia às 08h."
+                msg_retorno = "Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"
+            else:
+                msg_horario = "Nosso expediente presencial encerrou às 17h e retornará no próximo dia útil às 08h."
+                msg_retorno = "Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"
+
             corpo_resposta = (
                 f"{saudacao_str}\n\n"
                 f"{frase_acolhimento}\n"
-                f"Nosso expediente presencial encerrou às 18h e retornará amanhã às 08h.\n"
+                f"{msg_horario}\n"
                 f"Já registrei sua demanda para a equipe do **Departamento {nome_depto}** com prioridade. "
-                f"Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"
+                f"{msg_retorno}"
             )
         else:
             corpo_resposta = (

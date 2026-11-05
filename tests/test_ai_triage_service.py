@@ -89,24 +89,36 @@ def test_desambiguacao_multiplas_empresas(db):
 
 
 def test_verificar_expediente_fuso_horario_brasilia():
-    """Valida cálculo de horário comercial estritamente no fuso BRT (UTC-3)."""
-    # Terça-feira (weekday=1) às 14:30 BRT -> Aberto
-    dt_aberto = datetime(2026, 11, 3, 14, 30, tzinfo=BRT)
-    aberto, motivo = verificar_expediente(dt_aberto)
+    """Valida cálculo de horário comercial estritamente no fuso BRT (UTC-3) com intervalo de almoço."""
+    # Terça-feira (weekday=1) às 10:00 BRT -> Aberto (Manhã 08h-12h)
+    dt_manha = datetime(2026, 11, 3, 10, 0, tzinfo=BRT)
+    aberto, motivo = verificar_expediente(dt_manha)
     assert aberto is True
     assert "Expediente normal" in motivo
 
-    # Terça-feira às 19:30 BRT -> Fechado (após as 18h)
-    dt_fechado_noite = datetime(2026, 11, 3, 19, 30, tzinfo=BRT)
+    # Terça-feira às 12:30 BRT -> Fechado (Intervalo de almoço 12h-13h)
+    dt_almoco = datetime(2026, 11, 3, 12, 30, tzinfo=BRT)
+    aberto, motivo = verificar_expediente(dt_almoco)
+    assert aberto is False
+    assert "Intervalo de almoço" in motivo
+
+    # Terça-feira às 14:30 BRT -> Aberto (Tarde 13h-17h)
+    dt_tarde = datetime(2026, 11, 3, 14, 30, tzinfo=BRT)
+    aberto, motivo = verificar_expediente(dt_tarde)
+    assert aberto is True
+    assert "Expediente normal" in motivo
+
+    # Terça-feira às 17:30 BRT -> Fechado (após as 17h)
+    dt_fechado_noite = datetime(2026, 11, 3, 17, 30, tzinfo=BRT)
     aberto, motivo = verificar_expediente(dt_fechado_noite)
     assert aberto is False
-    assert "Fora do horário" in motivo
+    assert "Após o expediente" in motivo
 
     # Terça-feira às 07:15 BRT -> Fechado (antes das 08h)
     dt_fechado_manha = datetime(2026, 11, 3, 7, 15, tzinfo=BRT)
     aberto, motivo = verificar_expediente(dt_fechado_manha)
     assert aberto is False
-    assert "Fora do horário" in motivo
+    assert "Antes do expediente" in motivo
 
     # Domingo (weekday=6) às 11:00 BRT -> Fechado (Fim de semana)
     dt_domingo = datetime(2026, 11, 8, 11, 0, tzinfo=BRT)
@@ -233,8 +245,21 @@ def test_geracao_briefing_vip_e_after_hours(db):
 
     assert res.fora_expediente is True
     assert res.area_destino == "PESSOAL"
-    assert "Nosso expediente presencial encerrou às 18h" in res.resposta_cliente
-    assert "retornará amanhã às 08h" in res.resposta_cliente
+    assert "Nosso expediente presencial encerrou às 17h" in res.resposta_cliente
+    assert "retornará no próximo dia útil às 08h" in res.resposta_cliente
+
+    # Teste de mensagem recebida no intervalo de almoço (12:30 BRT)
+    dt_almoco = datetime(2026, 11, 4, 12, 30, tzinfo=BRT)
+    res_almoco = ai_triage_service.processar_triagem(
+        db,
+        "+5534999998877",
+        "Gostaria de falar com o Fiscal sobre nota fiscal",
+        dt_evento=dt_almoco
+    )
+    assert res_almoco.fora_expediente is True
+    assert res_almoco.area_destino == "FISCAL"
+    assert "intervalo de almoço (12h às 13h)" in res_almoco.resposta_cliente
+    assert "retornará às 13h" in res_almoco.resposta_cliente
 
     # Validação do Briefing VIP da Nota Privada
     assert res.briefing_nota_privada is not None
