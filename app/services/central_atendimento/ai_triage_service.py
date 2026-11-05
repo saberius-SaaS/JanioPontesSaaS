@@ -866,6 +866,8 @@ class AiTriageService:
                     is_private=False,
                     account_id=settings.CHATWOOT_ACCOUNT_ID
                 )
+                from .lifecycle import lifecycle_service
+                await lifecycle_service.travar_bot_conta_principal(phone_number)
             return True
 
         if result.precisa_fallback_menu:
@@ -876,6 +878,8 @@ class AiTriageService:
                     is_private=False,
                     account_id=settings.CHATWOOT_ACCOUNT_ID
                 )
+                from .lifecycle import lifecycle_service
+                await lifecycle_service.travar_bot_conta_principal(phone_number)
             return True
 
         if result.area_destino:

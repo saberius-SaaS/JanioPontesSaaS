@@ -154,7 +154,7 @@ def test_webhook_conversa_reaberta_status_open_bloqueia_typebot(client):
         "message_type": "incoming",
         "content": "Olá, preciso tirar uma duvida",
         "account": {"id": 1},
-        "sender": {"id": 99, "type": "Contact", "name": "Janio Pontes", "phone_number": "+5534999721001"},
+        "sender": {"id": 99, "type": "Contact", "name": "Cliente Padrao", "phone_number": "+5534999998888"},
         "conversation": {
             "id": 503,
             "account_id": 1,

@@ -310,7 +310,24 @@ class MessageRelayService:
             except Exception as e:
                 logger.error(f"[RELAY ERRO] Falha ao processar encaminhamento para Conta #{dept_acc}: {e}")
 
-        # 3. Se não possui atendimento ativo em nenhum departamento:
+        # 3. Triagem por Inteligência Artificial Nativa no SaaS (se habilitada e número elegível)
+        if settings.AI_TRIAGE_ENABLED:
+            from .ai_triage_service import ai_triage_service
+            # Não intercepta aceitação de mensagens proativas ("OK", "Sim", etc.)
+            is_acceptance = content_clean in ("ok", "ok!", "sim", "confirmado", "pode ser", "aceito", "certo", "beleza")
+            if not is_acceptance:
+                if db is not None:
+                    interceptou = await ai_triage_service.interceptar_e_processar(payload, db=db)
+                    if interceptou:
+                        return True
+                else:
+                    from app.database import SessionLocal
+                    with SessionLocal() as session:
+                        interceptou = await ai_triage_service.interceptar_e_processar(payload, db=session)
+                        if interceptou:
+                            return True
+
+        # 4. Se não interceptado pela IA (clientes fora da whitelist ou IA desabilitada):
         labels = conversation.get("labels") or []
         conv_status = conversation.get("status")
 
@@ -340,20 +357,6 @@ class MessageRelayService:
             logger.info(f"[RELAY BYPASS] Conversa #{conversation_id} é proativa ou recebeu aceitação ('{content}'). Abrindo conversa.")
             await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
             return True
-
-        # 4. Triagem por Inteligência Artificial Nativa no SaaS (se habilitada)
-        if settings.AI_TRIAGE_ENABLED:
-            from .ai_triage_service import ai_triage_service
-            if db is not None:
-                interceptou = await ai_triage_service.interceptar_e_processar(payload, db=db)
-                if interceptou:
-                    return True
-            else:
-                from app.database import SessionLocal
-                with SessionLocal() as session:
-                    interceptou = await ai_triage_service.interceptar_e_processar(payload, db=session)
-                    if interceptou:
-                        return True
 
         logger.info(f"[RELAY TYPEBOT] Mensagem de novo atendimento recebida na Conta 1. Typebot gerencia o fluxo inicial para a conversa #{conversation_id}.")
         return False
