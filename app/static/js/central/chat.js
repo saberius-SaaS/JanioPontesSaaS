@@ -346,13 +346,50 @@ window.CentralAtendimento = window.CentralAtendimento || {};
          */
         _isHumanPrivateNote(m) {
             if (!m.private) return false;
-            const sender = m.sender || {};
-            const name = (sender.name || '').toLowerCase();
-            // System-generated notes to filter out of the "human notes" panel
-            if (name === 'sistema saas' || name === 'system' || name === '') return false;
             const c = (m.content || '').trim();
             if (!c) return false;
+            // Transferências possuem tratamento de card dedicado
+            if (c.includes('[Atendimento Transferido]') || c.includes('NOTAS PRIVADAS DA EQUIPE ANTERIOR')) return false;
+            // Ruído de sistema ou atividades automáticas não são notas da equipe
+            if (this._isSystemNoise(m)) return false;
             return true;
+        },
+
+        /**
+         * Renderiza a Nota Privada Interna diretamente no fluxo cronológico da conversa.
+         */
+        _renderPrivateNoteCard(m) {
+            const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
+            const createdTime = CA.formatTime(m.created_at);
+            const contentStr = m.content || '';
+            const attHtml = this.renderAttachmentsHTML(m.attachments, false, true);
+
+            return `
+                <div class="flex justify-center my-3 px-2">
+                    <div class="w-full max-w-xl bg-amber-50/95 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 rounded-2xl p-3.5 shadow-sm shadow-amber-500/5 transition-all">
+                        <div class="flex items-center justify-between pb-2 mb-2 border-b border-amber-200/80 dark:border-amber-800/60">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-2xs">
+                                    ${(senderName.charAt(0) || 'A').toUpperCase()}
+                                </span>
+                                <span class="text-xs font-bold text-amber-900 dark:text-amber-200">
+                                    ${CA.escapeHtml(senderName)}
+                                </span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-200/80 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
+                                    <i class="fa-solid fa-lock text-[8px]"></i> Nota Privada
+                                </span>
+                            </div>
+                            <span class="font-mono text-[10px] text-amber-700/80 dark:text-amber-400">
+                                ${createdTime}
+                            </span>
+                        </div>
+                        <div class="text-xs text-amber-950 dark:text-amber-100 whitespace-pre-wrap leading-relaxed pl-1 font-medium">
+                            ${this.formatMessageText(contentStr)}
+                        </div>
+                        ${attHtml ? `<div class="mt-2 pt-2 border-t border-amber-200/60 dark:border-amber-800/50">${attHtml}</div>` : ''}
+                    </div>
+                </div>
+            `;
         },
 
         /**
@@ -610,138 +647,83 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 return;
             }
 
-            // Classify messages into categories
-            const transferNotes = [];
-            const humanPrivateNotes = [];
-            const timelineMessages = [];
+            let html = '';
 
             messages.forEach(m => {
-                // Skip system noise entirely
+                // Pula ruído ou atividade de sistema
                 if (this._isSystemNoise(m)) return;
 
                 const contentStr = (m.content || '').trim();
 
+                // 1. Mensagens Privadas (Notas da Equipe e Transferências de Setor)
                 if (m.private) {
                     const isTransferNote = contentStr.includes('[Atendimento Transferido]') || contentStr.includes('NOTAS PRIVADAS DA EQUIPE ANTERIOR');
                     if (isTransferNote) {
-                        transferNotes.push(m);
+                        html += this._renderTransferCard(m);
                     } else if (this._isHumanPrivateNote(m)) {
-                        humanPrivateNotes.push(m);
+                        html += this._renderPrivateNoteCard(m);
                     }
-                    // System-generated private notes are silently dropped
                     return;
                 }
 
-                // Public messages go to the timeline
-                timelineMessages.push(m);
+                // 2. Mensagens Públicas no Fluxo Cronológico Normal da Linha do Tempo
+                const isOutgoing = m.message_type === 1;
+                const createdTime = CA.formatTime(m.created_at);
+                const attHtml = this.renderAttachmentsHTML(m.attachments, isOutgoing);
+
+                if (isOutgoing) {
+                    const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
+                    const contentAttrs = m.content_attributes || {};
+                    const isTemplateLog = (m.content && m.content.includes('[WhatsApp Enviado]')) || contentAttrs.is_template_log || m.message_type === 3;
+                    const isFailed = (m.status === 'failed') && !isTemplateLog;
+                    const extError = String(contentAttrs.external_error || '');
+                    const is24hError = isFailed && (extError.includes('131047') || extError.toLowerCase().includes('re-engagement'));
+
+                    let bubbleBg = isFailed
+                        ? 'bg-rose-700 border border-rose-500 text-white shadow-md shadow-rose-900/20'
+                        : (isTemplateLog ? 'bg-gradient-to-br from-teal-700 to-emerald-700 text-white border border-teal-500/80 shadow-md shadow-teal-900/10' : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/10');
+
+                    let statusBadge = isFailed
+                        ? `
+                            <div class="mt-2 pt-1.5 border-t border-rose-500/70 flex items-center justify-between text-[10px] text-rose-100">
+                                <span class="flex items-center gap-1 font-bold text-amber-200">
+                                    <i class="fa-solid fa-triangle-exclamation text-amber-300"></i> ${is24hError ? 'Janela 24h Meta Expirada' : 'Falha na entrega Meta'}
+                                </span>
+                                <span class="font-mono text-[9px] text-rose-200/90">${createdTime}</span>
+                            </div>
+                            ${is24hError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-clipboard-list text-amber-300"></i> Dispare um Template Meta para retomar o contato</div>' : ''}
+                        `
+                        : `<div class="text-[9px] ${isTemplateLog ? 'text-teal-200/80' : 'text-emerald-100/80'} text-right mt-1 font-mono">${createdTime}</div>`;
+
+                    html += `
+                        <div class="flex justify-end my-1.5">
+                            <div class="max-w-sm ${bubbleBg} rounded-2xl rounded-tr-none px-4 py-2.5 text-xs">
+                                <div class="text-[10px] font-bold ${isTemplateLog ? 'text-teal-100' : 'text-emerald-100'} mb-0.5 text-right flex items-center justify-end gap-1">
+                                    <span>${isTemplateLog ? '✨ Template Oficial WhatsApp' : `👤 ${CA.escapeHtml(senderName)}`}</span>
+                                </div>
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
+                                ${attHtml}
+                                ${statusBadge}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const senderName = m.sender && m.sender.name ? m.sender.name : 'Cliente';
+                    html += `
+                        <div class="flex justify-start my-1.5">
+                            <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
+                                <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${CA.escapeHtml(senderName)}</div>
+                                ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
+                                ${attHtml}
+                                <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
+                            </div>
+                        </div>
+                    `;
+                }
             });
 
-            let html = '';
-
-            // ─── SECTION 1: Transfer Notes (if any) ───
-            if (transferNotes.length > 0) {
-                transferNotes.forEach(m => {
-                    html += this._renderTransferCard(m);
-                });
-            }
-
-            // ─── SECTION 2: Human Private Notes Panel (highlighted) ───
-            if (humanPrivateNotes.length > 0) {
-                html += `
-                    <div class="mx-2 mb-4 mt-2 rounded-2xl border-2 border-amber-400/60 bg-gradient-to-br from-amber-50/90 via-yellow-50/60 to-orange-50/50 shadow-lg shadow-amber-200/20 overflow-hidden">
-                        <div class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-white">
-                            <span class="text-sm">📝</span>
-                            <span class="text-[11px] font-extrabold tracking-wide uppercase">Notas Privadas da Equipe</span>
-                            <span class="ml-auto text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-bold">${humanPrivateNotes.length}</span>
-                        </div>
-                        <div class="divide-y divide-amber-200/50 max-h-48 overflow-y-auto">
-                `;
-                humanPrivateNotes.forEach(m => {
-                    const senderName = m.sender && m.sender.name ? m.sender.name : 'Atendente';
-                    const createdTime = CA.formatTime(m.created_at);
-                    const contentStr = m.content || '';
-                    const attHtml = this.renderAttachmentsHTML(m.attachments, false, true);
-                    html += `
-                            <div class="px-4 py-2.5 hover:bg-amber-100/40 transition">
-                                <div class="flex items-center justify-between mb-1">
-                                    <span class="text-[10px] font-bold text-amber-800 flex items-center gap-1">
-                                        <span class="w-5 h-5 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center shrink-0">${(senderName.charAt(0) || 'A').toUpperCase()}</span>
-                                        ${CA.escapeHtml(senderName)}
-                                    </span>
-                                    <span class="text-[9px] font-mono text-amber-600/70">${createdTime}</span>
-                                </div>
-                                <div class="text-xs text-amber-950 whitespace-pre-wrap leading-relaxed pl-6">${this.formatMessageText(contentStr)}</div>
-                                ${attHtml ? `<div class="pl-6">${attHtml}</div>` : ''}
-                            </div>
-                    `;
-                });
-                html += `
-                        </div>
-                    </div>
-                `;
-            }
-
-            // ─── SECTION 3: Public Timeline (clean) ───
-            if (timelineMessages.length > 0) {
-                timelineMessages.forEach(m => {
-                    const isOutgoing = m.message_type === 1;
-                    const createdTime = CA.formatTime(m.created_at);
-                    const attHtml = this.renderAttachmentsHTML(m.attachments, isOutgoing);
-
-                    if (isOutgoing) {
-                        const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
-                        const contentAttrs = m.content_attributes || {};
-                        const isTemplateLog = (m.content && m.content.includes('[WhatsApp Enviado]')) || contentAttrs.is_template_log || m.message_type === 3;
-                        const isFailed = (m.status === 'failed') && !isTemplateLog;
-                        const extError = String(contentAttrs.external_error || '');
-                        const is24hError = isFailed && (extError.includes('131047') || extError.toLowerCase().includes('re-engagement'));
-
-                        let bubbleBg = isFailed
-                            ? 'bg-rose-700 border border-rose-500 text-white shadow-md shadow-rose-900/20'
-                            : (isTemplateLog ? 'bg-gradient-to-br from-teal-700 to-emerald-700 text-white border border-teal-500/80 shadow-md shadow-teal-900/10' : 'bg-emerald-600 text-white shadow-md shadow-emerald-600/10');
-
-                        let statusBadge = isFailed
-                            ? `
-                                <div class="mt-2 pt-1.5 border-t border-rose-500/70 flex items-center justify-between text-[10px] text-rose-100">
-                                    <span class="flex items-center gap-1 font-bold text-amber-200">
-                                        <i class="fa-solid fa-triangle-exclamation text-amber-300"></i> ${is24hError ? 'Janela 24h Meta Expirada' : 'Falha na entrega Meta'}
-                                    </span>
-                                    <span class="font-mono text-[9px] text-rose-200/90">${createdTime}</span>
-                                </div>
-                                ${is24hError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-clipboard-list text-amber-300"></i> Dispare um Template Meta para retomar o contato</div>' : ''}
-                            `
-                            : `<div class="text-[9px] ${isTemplateLog ? 'text-teal-200/80' : 'text-emerald-100/80'} text-right mt-1 font-mono">${createdTime}</div>`;
-
-                        html += `
-                            <div class="flex justify-end my-1.5">
-                                <div class="max-w-sm ${bubbleBg} rounded-2xl rounded-tr-none px-4 py-2.5 text-xs">
-                                    <div class="text-[10px] font-bold ${isTemplateLog ? 'text-teal-100' : 'text-emerald-100'} mb-0.5 text-right flex items-center justify-end gap-1">
-                                        <span>${isTemplateLog ? '✨ Template Oficial WhatsApp' : `👤 ${CA.escapeHtml(senderName)}`}</span>
-                                    </div>
-                                    ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
-                                    ${attHtml}
-                                    ${statusBadge}
-                                </div>
-                            </div>
-                        `;
-                    } else {
-                        const senderName = m.sender && m.sender.name ? m.sender.name : 'Cliente';
-                        html += `
-                            <div class="flex justify-start my-1.5">
-                                <div class="max-w-sm bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-2.5 text-xs shadow-sm">
-                                    <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${CA.escapeHtml(senderName)}</div>
-                                    ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
-                                    ${attHtml}
-                                    <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
-                                </div>
-                            </div>
-                        `;
-                    }
-                });
-            }
-
             if (!html) {
-                html = '<div class="text-center text-slate-400 text-xs py-8">Nenhuma mensagem pública nesta conversa.</div>';
+                html = '<div class="text-center text-slate-400 text-xs py-8">Nenhuma mensagem registrada nesta conversa.</div>';
             }
 
             // Preserva áudio em reprodução caso ocorra atualização em tempo real
