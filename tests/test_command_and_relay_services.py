@@ -336,5 +336,47 @@ def test_relay_service_atendimento_recente_resolvido_nao_reabre_conversa_antiga(
         mock_lock.assert_called_once_with("+5534988173434")
 
 
+def test_relay_service_admin_reset_comando_limpa_cache_e_conversa():
+    """Valida que o envio de #reset por um Administrador no WhatsApp limpa o cache e resolve as conversas."""
+    from unittest.mock import patch, AsyncMock
+    import asyncio
+    from app.services.central_atendimento.relay_service import relay_service
+    from app.core.chatwoot_service import chatwoot_service
+
+    payload = {
+        "id": 9998,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "#reset",
+        "account": {"id": 1},
+        "sender": {"id": 1001, "type": "Contact", "name": "Janio Pontes", "phone_number": "+5534999721001"},
+        "conversation": {
+            "id": 888,
+            "account_id": 1,
+            "status": "open",
+            "labels": []
+        }
+    }
+
+    with patch.object(chatwoot_service, "limpar_ativo_departamento") as mock_clear, \
+         patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch.object(chatwoot_service, "resolve_other_conversations_for_phone", new_callable=AsyncMock) as mock_resolve_others, \
+         patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as mock_send:
+
+        mock_toggle.return_value = True
+        mock_resolve_others.return_value = 1
+        mock_send.return_value = {"id": 5555}
+
+        sucesso = asyncio.run(relay_service.processar_mensagem_incoming(payload))
+
+        assert sucesso is True
+        mock_clear.assert_called_once_with("+5534999721001")
+        mock_toggle.assert_called_once_with(888, status="resolved", account_id=1)
+        mock_send.assert_called_once()
+        sent_content = mock_send.call_args[1]["content"]
+        assert "Ambiente de Testes Resetado" in sent_content
+
+
+
 
 

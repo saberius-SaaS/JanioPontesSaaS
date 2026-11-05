@@ -41,7 +41,8 @@ def guardiao_bloqueio_requisicoes_http_reais():
     Proíbe e intercepta por padrão chamadas de rede HTTP externas para o Chatwoot/Meta API
     durante a execução de qualquer teste automatizado, prevenindo timeouts de rede e garantindo <500ms.
     """
-    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as default_req:
+    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as default_req, \
+         patch("app.services.central_atendimento.ai_triage_service.ai_triage_service._get_gemini_model", return_value=None):
         default_req.return_value = {"payload": []}
         yield default_req
 

@@ -127,6 +127,43 @@ class MessageRelayService:
 
 
         # 2. Se a mensagem chegou na Conta 1 (Principal):
+        is_admin = False
+        if settings.AI_TRIAGE_ENABLED:
+            from .ai_triage_service import is_admin_phone, ai_triage_service
+            is_admin = is_admin_phone(phone_number)
+
+        # 2.1 Comando de reset de ambiente para Administradores
+        if is_admin and content_clean in ("#reset", "#reiniciar", "#limpar"):
+            logger.info(f"[RELAY RESET] Comando de reset recebido do Administrador {phone_number}. Limpando histórico e cache.")
+            chatwoot_service.limpar_ativo_departamento(phone_number)
+            digits = re.sub(r'[^0-9]', '', str(phone_number))
+            ai_triage_service._session_states.pop(digits, None)
+            
+            # Encerra conversas abertas na Conta 1 e nos departamentos em paralelo
+            close_tasks = []
+            if conversation_id:
+                close_tasks.append(chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID))
+            for d_acc in settings.CHATWOOT_AREA_ACCOUNTS.values():
+                close_tasks.append(chatwoot_service.resolve_other_conversations_for_phone(phone_number, account_id=d_acc))
+            await asyncio.gather(*close_tasks, return_exceptions=True)
+
+            msg_reset = (
+                "🔄 *Ambiente de Testes Resetado com Sucesso!*\n\n"
+                "• Cache de atendimento: Limpo\n"
+                "• Conversas anteriores: Resolvidas\n\n"
+                "Você já pode enviar uma nova mensagem para iniciar o teste da triagem com IA!"
+            )
+            if conversation_id:
+                await chatwoot_service.send_message_with_attachments(
+                    conversation_id=conversation_id,
+                    content=msg_reset,
+                    is_private=False,
+                    account_id=settings.CHATWOOT_ACCOUNT_ID
+                )
+            if msg_id:
+                self._processed_relayed_messages[msg_id] = has_attachments
+            return True
+
         department_accounts = [acc for acc in settings.CHATWOOT_AREA_ACCOUNTS.values() if acc != settings.CHATWOOT_ACCOUNT_ID]
 
         active_target_acc = None
@@ -196,7 +233,8 @@ class MessageRelayService:
                         logger.warning(f"[RELAY UNICIDADE] Erro ao encerrar residual #{l_conv} no depto #{l_acc}: {e}")
 
         # Prioridade 1.5: Auto-Cura / Reabertura de Atendimentos Recentes (< 24h)
-        if not active_target_conv_id:
+        # Se for Administrador em testes da IA, não reabre atendimento antigo resolvido
+        if not active_target_conv_id and not is_admin:
             async def _check_recent_dept(dept_acc: int):
                 try:
                     recent = await chatwoot_service.find_latest_conversation_by_phone(
