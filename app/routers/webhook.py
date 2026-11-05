@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
+from typing import Optional
 import logging
 
 from app.database import get_db
@@ -19,7 +20,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-async def processar_evento_chatwoot(payload: dict):
+async def processar_evento_chatwoot(payload: dict, db: Optional[Session] = None):
     """
     Processa eventos do webhook do Chatwoot delegando para os serviços especializados:
     - Sincronização de contatos (RelayService)
@@ -122,7 +123,10 @@ async def processar_evento_chatwoot(payload: dict):
 
         # Mensagens recebidas de clientes (incoming)
         elif message_type == "incoming":
-            await relay_service.processar_mensagem_incoming(payload)
+            if db is not None:
+                await relay_service.processar_mensagem_incoming(payload, db=db)
+            else:
+                await relay_service.processar_mensagem_incoming(payload)
 
 
 @router.post("/chatwoot")
@@ -139,6 +143,6 @@ async def chatwoot_webhook(request: Request, db: Session = Depends(get_db)):
         f"account_id={payload.get('account', {}).get('id')} | labels={conv.get('labels')}"
     )
 
-    await processar_evento_chatwoot(payload)
+    await processar_evento_chatwoot(payload, db=db)
 
     return {"status": "success"}

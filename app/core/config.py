@@ -65,5 +65,20 @@ class Settings:
             "CONTABIL": os.getenv("CHATWOOT_INBOX_PHONE_CONTABIL", "+5534331862196"),
         }
 
+    # Central de Atendimento com IA Nativa
+    AI_TRIAGE_ENABLED: bool = os.getenv("AI_TRIAGE_ENABLED", "false").lower() in ("true", "1", "yes")
+    AI_TRIAGE_WHITELIST_ONLY: bool = os.getenv("AI_TRIAGE_WHITELIST_ONLY", "true").lower() in ("true", "1", "yes")
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+    EXPEDIENTE_INICIO: str = os.getenv("EXPEDIENTE_INICIO", "08:00")
+    EXPEDIENTE_FIM: str = os.getenv("EXPEDIENTE_FIM", "18:00")
+    ADMIN_PHONES_RAW: str = os.getenv("ADMIN_PHONES", "+5534999721001,+5534999301703")
+
+    @property
+    def ADMIN_PHONES_LIST(self) -> list[str]:
+        if not self.ADMIN_PHONES_RAW:
+            return []
+        return [p.strip() for p in self.ADMIN_PHONES_RAW.split(",") if p.strip()]
+
 settings = Settings()
 

@@ -2,6 +2,7 @@ import re
 import asyncio
 import logging
 from typing import Optional
+from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.chatwoot_service import (
     chatwoot_service,
@@ -50,7 +51,7 @@ class MessageRelayService:
             except Exception as e:
                 logger.error(f"[RELAY SYNC ERRO] Falha ao replicar contato para Conta #{target_acc}: {e}")
 
-    async def processar_mensagem_incoming(self, payload: dict) -> bool:
+    async def processar_mensagem_incoming(self, payload: dict, db: Optional[Session] = None) -> bool:
         """
         Processa mensagens recebidas de clientes (incoming WhatsApp), executando o roteamento
         correto entre a Conta 1 e as contas de departamento com injeção Meta Webhook.
@@ -301,6 +302,20 @@ class MessageRelayService:
             logger.info(f"[RELAY BYPASS] Conversa #{conversation_id} é proativa ou recebeu aceitação ('{content}'). Abrindo conversa.")
             await lifecycle_service.garantir_conversa_aberta(conversation_id, account_id=account_id)
             return True
+
+        # 4. Triagem por Inteligência Artificial Nativa no SaaS (se habilitada)
+        if settings.AI_TRIAGE_ENABLED:
+            from .ai_triage_service import ai_triage_service
+            if db is not None:
+                interceptou = await ai_triage_service.interceptar_e_processar(payload, db=db)
+                if interceptou:
+                    return True
+            else:
+                from app.database import SessionLocal
+                with SessionLocal() as session:
+                    interceptou = await ai_triage_service.interceptar_e_processar(payload, db=session)
+                    if interceptou:
+                        return True
 
         logger.info(f"[RELAY TYPEBOT] Mensagem de novo atendimento recebida na Conta 1. Typebot gerencia o fluxo inicial para a conversa #{conversation_id}.")
         return False

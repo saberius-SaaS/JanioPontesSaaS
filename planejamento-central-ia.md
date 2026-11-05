@@ -1,45 +1,54 @@
-# Planejamento Técnico: Central de Atendimento Interativa com IA & Roteamento Multi-Conta
+# Planejamento Técnico: Central de Atendimento com IA Nativa no SaaS & Roteamento Multi-Conta
 
-> **Status:** Documento de Planejamento / Proposta Arquitetural  
-> **Data:** 04/11/2026  
+> **Status:** Documento de Planejamento / Proposta Arquitetural (100% Nativo no SaaS)  
+> **Data:** 05/11/2026 (Atualizado: Operação P0, CRM Ativo, Áudio e Regras de Negócio)  
 > **Escopo:** Central de Atendimento WhatsApp Oficial (`+553433186219`)  
-> **Compatibilidade:** Chatwoot v3+, Typebot, FastAPI Backend, Meta Cloud API  
+> **Compatibilidade:** Chatwoot v3+, FastAPI Backend Nativo, Meta Cloud API  
 
 ---
 
 ## 1. Visão Geral & Objetivos
 
-Evoluir a triagem inicial da Central de Atendimento da **Jânio Pontes Contabilidade**, substituindo o menu puramente mecânico de opções por um primeiro atendimento conversacional de Inteligência Artificial:
-1. **Atendimento Humanizado & Profissional:** Recepção calorosa, coleta clara da demanda e esclarecimento de dúvidas frequentes do escritório.
-2. **Preservação Integral da Arquitetura Multi-Conta:** Manutenção estrita do roteamento existente para as contas isoladas de cada departamento (Diretoria, Societário, Pessoal, Fiscal e Contábil).
-3. **Zero Disrupção Operacional (P0):** Nenhuma interrupção nos atendimentos ativos de clientes ou na rotina dos operadores da Central.
-4. **Briefing Contextualizado (Passagem de Bastão):** O atendente humano do departamento já recebe a conversa acompanhada de um resumo executivo do que o cliente precisa, evitando a necessidade de reiniciar a triagem do zero.
+Evoluir a triagem inicial da Central de Atendimento da **Jânio Pontes Contabilidade**, substituindo o menu mecânico e a dependência do Typebot por uma **solução de Inteligência Artificial 100% nativa e centralizada no backend SaaS (FastAPI)**:
+
+1. **Reconhecimento Ativo do Cliente (CRM Nativo):** Identificação instantânea pelo número do WhatsApp consultando as tabelas `contatos` e `clientes`, permitindo recepção acolhedora e personalizada (*"Olá, Marcos! Que bom falar com você. Tudo bem por aí na Construtora Alfa?"*) sem pedir nome ou CNPJ.
+2. **Centralização Total no SaaS:** Eliminar containers adicionais na VM (`chatwoot-server-us`) e dependências externas, concentrando toda a inteligência, prompts e regras de negócio no código-fonte do SaaS.
+3. **Distribuição por Equipes Departamentais:** As conversas roteadas caem na fila geral da equipe da área (Contas 2 a 6), mantendo a flexibilidade e colaboração dos operadores sem amarrações individuais rígidas.
+4. **Compreensão Multimodal de Áudio & Anexos:** A IA escuta e transcreve áudios enviados pelos clientes e confirma o recebimento de documentos (PDFs, fotos de guias/notas).
+5. **Zero Disrupção Operacional (P0):** Garantir transição segura via piloto por whitelist exclusiva de Administradores, sem qualquer risco de instabilidade para clientes e atendentes ativos.
+6. **Briefing Enriquecido ao Atendente (Passagem de Bastão VIP):** A equipe do departamento recebe a conversa acompanhada de uma Nota Privada contendo a ficha cadastral da empresa e o resumo executivo da demanda.
 
 ---
 
-## 2. Arquitetura do Sistema: Cenário Atual vs. Cenário com IA
+## 2. Arquitetura do Sistema: Cenário Atual vs. Cenário Nativo com IA
 
 ```mermaid
 flowchart TD
-    subgraph Atual["Fluxo Atual (Estático)"]
+    subgraph Atual["Fluxo Legado (Com Typebot)"]
         A1[Cliente envia WhatsApp] --> B1[Chatwoot Conta 1 - Principal]
-        B1 --> C1[Typebot Bridge]
+        B1 --> C1[Typebot Bridge na VM]
         C1 --> D1["Menu Fixo de Botões (1 a 5)"]
-        D1 --> E1["POST /api/chatwoot/rotear-area"]
+        D1 --> E1["POST /api/chatwoot/rotear-area (HTTP Externo)"]
         E1 --> F1["Chatwoot Departamento (Contas 2 a 6)"]
-        F1 --> G1[Atendente Humano assume]
+        F1 --> G1[Equipe do Departamento assume]
     end
 
-    subgraph Alvo["Fluxo Evoluído (IA Interativa)"]
-        A2[Cliente envia WhatsApp] --> B2[Chatwoot Conta 1 - Principal]
-        B2 --> C2[Typebot Bridge]
-        C2 --> D2["Agente IA (Prompt + FAQ + Extração de Intenção)"]
-        D2 -->|Dúvida simples sanada| H2[Encerramento cordial / Agradecimento]
-        D2 -->|Identificou departamento| E2["POST /api/chatwoot/rotear-area\n(com resumo da demanda)"]
-        D2 -->|Cliente pediu botões / humano| E2
-        E2 --> F2["Chatwoot Departamento (Meta Webhook Injection + Janela 24h)"]
-        F2 --> I2["Nota Privada com Briefing da IA"]
-        I2 --> G2[Atendente Humano atende com contexto completo]
+    subgraph Alvo["Fluxo 100% Nativo no SaaS (FastAPI + IA + CRM)"]
+        A2[Cliente envia WhatsApp / Áudio] --> B2[Chatwoot Conta 1 - Principal]
+        B2 -->|Webhook message_created incoming| C2["SaaS FastAPI: POST /chatwoot"]
+        C2 --> D2{"Conversa em andamento em outro Depto?"}
+        D2 -- Sim (Anti-Loop) --> E2[Relay Direto para o Atendimento Aberto]
+        D2 -- Não --> F2{"Conversa Conta 1?"}
+        F2 -- Sim --> G2["Consulta CRM (PostgreSQL contatos/clientes)"]
+        G2 --> H2["AiTriageService (com contexto do cliente, áudio e horário)"]
+        H2 --> I2["LLM (Gemini 1.5 Flash / OpenAI)"]
+        I2 -->|Dúvida simples / Fora do expediente| J2["Envia resposta personalizada via Chatwoot API"]
+        I2 -->|Cliente pediu menu / contingência| K2["Fallback: Envia menu de opções 1 a 5"]
+        I2 -->|Área identificada| L2["Roteamento Interno Direto (chatwoot_service)"]
+        L2 --> M2["Meta Webhook Injection (Contas 2 a 6) - Janela 24h aberta"]
+        L2 --> N2["Injeta Nota Privada com Ficha do Cliente + Briefing"]
+        L2 --> O2["Encerra conversa na Conta 1"]
+        M2 --> P2[Equipe do Departamento assume com contexto completo]
     end
 ```
 
@@ -47,7 +56,7 @@ flowchart TD
 
 ## 3. Matriz Oficial de Mapeamento Departamental
 
-A IA utilizará estas diretrizes semânticas para identificar o setor correto de destino e acionar os identificadores já suportados pelo backend:
+A IA utilizará estas diretrizes semânticas para identificar a equipe correta de destino:
 
 | Departamento | Chave no Backend | Conta Chatwoot | Inbox ID | Telefone Meta | Palavras-chave / Escopo Semântico da IA |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -59,94 +68,140 @@ A IA utilizará estas diretrizes semânticas para identificar o setor correto de
 
 ---
 
-## 4. Roteiro de Implementação Passo a Passo (Opção Recomendada: Typebot + LLM)
+## 4. Regras de Negócio e Aprimoramentos Operacionais
 
-A abordagem recomendada utiliza os blocos nativos de IA do próprio **Typebot** conectado ao backend atual, pois elimina riscos para a VM em produção e permite ajustes visuais rápidos de prompt.
+### 4.1 Horário de Expediente Inteligente (After-Hours)
+* **Expediente Normal (Segunda a Sexta, 08h às 18h):** A IA realiza a triagem completa e transfere imediatamente para a equipe do departamento.
+* **Fora do Expediente e Fins de Semana:**
+  * A IA faz a triagem da demanda e gera o briefing normalmente.
+  * Informa o cliente com transparência:
+    > *"Olá, Marcos! Nosso expediente presencial encerrou às 18h e retornará amanhã às 08h. Já registrei sua solicitação para a equipe do Fiscal com prioridade. Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"*
+  * A conversa é roteada e já amanhece aberta na fila da equipe para atendimento no início do dia.
 
-### Passo 1: Elaboração do System Prompt e Blindagem da IA
-Definir o prompt estruturado da IA no Typebot.
+### 4.2 Suporte Nativo a Mensagens de Áudio (Multimodalidade)
+* O cliente pode enviar áudio no WhatsApp sem restrições.
+* O backend baixa o arquivo de áudio recebido via Chatwoot e encaminha para o modelo multimodal (Gemini / OpenAI Whisper).
+* A IA transcreve, interpreta a intenção e responde em texto cordial:
+  > *"Entendi perfeitamente seu áudio, Marcos! Você precisa da rescisão do colaborador..."*
 
-* **Tom de Voz:** Cordial, corporativo, direto, ágil e focado em contabilidade.
-* **Informações Básicas Institucionais:**
-  * Endereço físico e canais oficiais;
-  * Horário de expediente presencial e remoto (Segunda a Sexta, 08h às 18h);
-  * Formas seguras de envio de documentos (Portal do Cliente / e-mails setoriais).
-* **Guardrails Críticos (Blindagem contra alucinações):**
-  * ⚠️ *A IA NUNCA deve inventar valores de guias, cálculos de rescisão ou emitir pareceres tributários conclusivos.*
-  * ⚠️ *Sempre que o cliente solicitar cálculos, envio de documentos ou análises técnicas, a IA deve acolher a demanda, resumir o assunto e direcionar para o especialista do setor correspondente.*
+### 4.3 Desambiguação de Múltiplas Empresas (Mesmo Telefone)
+* Caso o telefone esteja vinculado a mais de uma empresa cadastrada no banco:
+* A IA identifica as opções e pergunta com elegância:
+  > *"Olá, Marcos! Que bom falar com você. Vi aqui que você responde pela **Construtora Alfa** e pela **Alfa Participações**. Sobre qual delas gostaria de falar hoje?"*
+* Garante que a equipe do departamento receba a conversa com a ficha da empresa correta.
 
-### Passo 2: Configuração dos Nós de IA no Typebot
-No painel do Typebot Builder (`bot.janiopontes.com.br`):
-1. **Bloco de Inicialização:** Acolhimento cordial com identificação de retorno ou novo contato.
-2. **Bloco OpenAI / Gemini (Chat Completion / Tool Calling):**
-   * Modelo recomendado: **Gemini 1.5 Flash** ou **GPT-4o-mini** (latência < 2 segundos, custo desprezível).
-   * Temperatura: `0.2` a `0.3` (respostas precisas e determinísticas, sem devaneios).
-   * Parâmetros de extração em variáveis do fluxo:
-     * `var_area_destino`: Nome do setor padronizado (`PESSOAL`, `FISCAL`, `CONTABIL`, `SOCIETARIO`, `DIRETORIA`).
-     * `var_resumo_demanda`: Breve síntese da necessidade do cliente (1 a 2 frases).
-     * `var_nome_cliente`: Nome capturado durante o diálogo.
-3. **Opção de Contingência (Escape de Botões):**
-   * Se o cliente digitar "menu", "atendente" ou se a IA não identificar a intenção em até 2 iterações, o fluxo apresenta os botões tradicionais imediatamente como fallback.
+### 4.4 Proteção Anti-Loop (Sem Re-triagem)
+* Antes de acionar a IA na Conta 1, o sistema verifica se o telefone já possui uma conversa **ABERTA** com a equipe de algum departamento (Conta 2 a 6).
+* Havendo conversa ativa, a mensagem é entregue diretamente ao diálogo existente (via Relay), impedindo que a IA aborde o cliente novamente no meio de um atendimento em andamento.
 
-### Passo 3: Disparo do Webhook Existente de Roteamento
-Após a IA definir a área ou o cliente solicitar transferência, o Typebot dispara o bloco HTTP existente:
-* **Método:** `POST`
-* **URL:** `https://saas.janiopontes.com.br/api/chatwoot/rotear-area`
-* **Headers:** `Content-Type: application/json`
-* **Body:**
-```json
-{
-  "area": "{{var_area_destino}}",
-  "telefone": "{{var_telefone}}",
-  "nome": "{{var_nome_cliente}}",
-  "conversation_id": {{var_conversation_id}},
-  "mensagem_inicial": "🤖 [Triagem IA]: {{var_resumo_demanda}}"
-}
-```
-
-*Nota Técnica:* O backend FastAPI já aceita `mensagem_inicial` no schema `RouteAreaRequest` e a injeta via Meta Webhook diretamente na caixa do departamento de destino, abrindo a janela de 24h automaticamente.
-
-### Passo 4: Enriquecimento com Nota Privada (Briefing do Atendente)
-Para que o atendente humano tenha uma visão ainda mais limpa sem poluir o histórico de mensagens públicas do cliente:
-* O backend (em `chatwoot_router.py`) pode registrar automaticamente uma Nota Privada na conversa recém-aberta no departamento com o resumo da triagem:
-```markdown
-📌 RESUMO DA TRIAGEM DA IA:
-• Cliente: {nome} ({telefone})
-• Demanda: {resumo_demanda}
-• Setor Solicitado: {area_destino}
-• Horário da Triagem: {data_hora}
-```
-
-### Passo 5: Testes em Ambiente Controlado (Sem Disrupção da Produção)
-1. **Teste em Sandbox no Typebot:** Executar o fluxo pelo botão "Preview" do Typebot Builder, simulando diferentes frases de clientes:
-   * *"Preciso emitir a folha de pagamento do mês passado"* ➔ Deve mapear para `PESSOAL`.
-   * *"Quero abrir uma filial em Uberlândia"* ➔ Deve mapear para `SOCIETARIO`.
-   * *"Minha guia do Simples venceu, como faço?"* ➔ Deve mapear para `FISCAL`.
-   * *"Quero falar com a diretoria"* ➔ Deve mapear para `DIRETORIA`.
-2. **Teste com Número de WhatsApp de Teste:** Executar 2 a 3 chamadas pontuais em um número de celular da equipe para validar:
-   * O encerramento da atuação do bot na Conta 1;
-   * A injeção correta da mensagem na conta setorial;
-   * O status `can_reply: True` e a liberação de digitação para o operador.
+### 4.5 Acolhimento de Anexos (PDFs, Imagens, Documentos)
+* Se o cliente enviar documentos logo no início:
+  > *"Recebi o documento que você enviou! Já estou anexando ao seu chamado e direcionando para a nossa equipe do setor..."*
 
 ---
 
-## 5. Estimativa de Custos e Performance
+## 5. Roteiro de Implementação Passo a Passo
+
+### Passo 1: Busca e Enriquecimento Cadastral (CRM Nativo)
+* Consulta nas tabelas `contatos` e `clientes` pelo número normalizado (E.164).
+* Identifica nome, cargo, empresa vinculada e status. Se houver mais de uma empresa, prepara a lista para desambiguação.
+
+### Passo 2: Criação do Serviço `AiTriageService`
+Criar `app/services/central_atendimento/ai_triage_service.py`:
+* Carrega chaves de API com segurança (Secret Manager / `.env`).
+* Lida com texto, áudio e anexos.
+* Injeta no prompt os dados do cliente, horário de expediente e guardrails contra alucinações.
+* Retorna estrutura determinística (área identificada, resposta ao cliente, resumo executivo, necessidade de fallback).
+
+### Passo 3: Integração no Webhook do Chatwoot
+Em `app/routers/webhook.py`:
+* Checa proteção anti-loop (se já tem conversa aberta em departamento, ignora Conta 1).
+* Se a conversa for da Conta 1 e cliente elegível: invoca `ai_triage_service`.
+* Envia resposta no WhatsApp via `chatwoot_service.send_message(account_id=1, ...)`.
+
+### Passo 4: Roteamento Interno Direto e Nota Privada à Equipe
+Assim que a IA define `area_destino`:
+1. Sincroniza contato na conta da equipe de destino;
+2. Abre conversa com status `open` na fila geral do setor;
+3. Injeta mensagem no Meta Webhook para abrir a janela de 24h;
+4. Insere **Nota Privada com Ficha Completa** visível para os operadores:
+   ```markdown
+   📌 RESUMO DA TRIAGEM (IA):
+   • Contato: Marcos da Silva (Gerente Financeiro)
+   • Empresa: Construtora Alfa Ltda (CNPJ: 12.345.678/0001-90)
+   • Setor Solicitado: Departamento Fiscal
+   • Demanda: Solicitação de recálculo da guia do DAS
+   • Horário da Triagem: 05/11/2026 às 14:10
+   ```
+5. Encerra a conversa de triagem na Conta 1.
+
+### Passo 5: Mecanismo de Fallback Seguro
+* Se o cliente digitar *"menu"*, *"atendente"* ou se a IA não identificar a intenção após 2 tentativas:
+  * O sistema envia a lista formatada de departamentos (1 a 5);
+  * Resposta numérica (1 a 5) roteia imediatamente para a respectiva equipe.
+
+### Passo 6: Validação por Testes Automatizados (P0)
+* Criação de `tests/test_ai_triage_service.py` com **100% de mocks** (zero requisições de rede externas):
+  * Teste de detecção semântica e multi-empresa;
+  * Teste de áudio mockado;
+  * Teste de horário comercial vs. after-hours;
+  * Teste de roteamento e injeção de nota privada;
+  * Auditoria de tempo com `pytest --durations=10` (< 500ms por teste).
+
+---
+
+## 6. Estratégia de Desenvolvimento Seguro, Whitelist de Admins & Virada (P0)
+
+### 6.1 Tratamento Especial para Números de Administradores (`ADMIN_PHONES`)
+```python
+ADMIN_PHONES = [
+    "+5534999721001",  # Jânio Pontes
+    "+5534999301703",  # Pedro Lucas
+]
+```
+1. **Fase Piloto / Canary (Testes Reais Sem Risco):**
+   - Com `AI_TRIAGE_WHITELIST_ONLY=True`, **apenas os administradores** interagem com a IA no WhatsApp oficial da empresa (`+553433186219`).
+   - Todos os clientes continuam sendo atendidos pelo Typebot sem qualquer alteração.
+2. **Fase Definitiva em Produção (Auditoria Contínua):**
+   - Os administradores passam **pela mesma experiência normal da IA** vivida pelos clientes, permitindo auditar o tom de voz e assertividade no dia a dia.
+   - **Comando `#reset`:** Se um Admin enviar `#reset`, o backend reinicia a sessão de triagem instantaneamente para novas simulações.
+
+### 6.2 Roteiro da Virada de Chave (Cutover Seguro)
+1. **Homologação Interna:** Testes validados pelos administradores via WhatsApp real.
+2. **Janela de Baixo Movimento:** Virada executada fora do horário de expediente (07h45 ou após as 18h).
+3. **Desativação do Typebot:** No Chatwoot (Conta 1), desvincular o Agent Bot do Typebot da caixa de entrada principal.
+4. **Habilitação Global no SaaS:** No Cloud Run (`jp-saas-producao`), definir `AI_TRIAGE_ENABLED=True` e `AI_TRIAGE_WHITELIST_ONLY=False`.
+5. **Monitoramento:** Acompanhamento ativo das primeiras interações na Central (`/atendimento`).
+
+### 6.3 Plano de Rollback Imediato (< 30 segundos)
+Se qualquer anomalia for detectada nos primeiros minutos:
+1. Reativar o Agent Bot do Typebot na Inbox da Conta 1 no Chatwoot (ação de 2 cliques).
+2. Setar `AI_TRIAGE_ENABLED=False` no backend.
+*Operação restaura o fluxo legado imediatamente, com zero perda de mensagens.*
+
+---
+
+## 7. Estimativa de Custos, Performance & Infraestrutura
 
 | Métrica | Estimativa | Comentário |
 | :--- | :--- | :--- |
-| **Latência Média por Resposta** | 1.2 a 2.5 segundos | Perfeita para WhatsApp (não gera sensação de atraso). |
-| **Consumo de Tokens** | ~600 a 1.200 tokens/atendimento | Entrada + saída combinadas por sessão de triagem. |
-| **Custo por Atendimento** | R$ 0,005 a R$ 0,01 | Menos de 1 centavo por triagem com GPT-4o-mini ou Gemini Flash. |
-| **Custo Mensal (ex: 2.000 atendimentos)** | ~R$ 15,00 a R$ 25,00 / mês | Irrisório frente ao ganho operacional de triagem. |
+| **Latência Média por Resposta** | 0.8 a 1.8 segundos | Menor latência (elimina saltos de rede entre containers). |
+| **Consulta ao Banco CRM** | < 5 milissegundos | Consulta indexada rápida por número de telefone. |
+| **Consumo de Tokens** | ~600 a 1.100 tokens/atendimento | Entrada + contexto CRM + saída por sessão de triagem. |
+| **Custo por Atendimento** | R$ 0,005 a R$ 0,009 | Menos de 1 centavo por triagem com Gemini Flash ou GPT-4o-mini. |
+| **Custo Mensal (ex: 2.000 atendimentos)** | ~R$ 10,00 a R$ 20,00 / mês | Custo irrisório e previsível via Cloud Run / API Key. |
+| **Impacto na VM de Produção** | **Carga Reduzida** | Container do Typebot desativado, liberando recursos da máquina. |
 
 ---
 
-## 6. Checklist de Ativação Futura
+## 8. Checklist de Ativação Futura
 
-- [ ] **Configuração de Chave de API:** Gerar API Key na OpenAI ou Google AI Studio e cadastrar no Typebot.
-- [ ] **Validação de Prompts e Regras:** Revisar o texto de boas-vindas e limites técnicos com a equipe do escritório.
-- [ ] **Criação de Versão Duplicada do Typebot:** Criar cópia do bot atual (`atendimento-v2-ia`) para nunca editar diretamente a versão em produção.
-- [ ] **Testes de Roteamento:** Testar o disparo do webhook de homologação para todos os 5 setores.
-- [ ] **Virada de Chave:** Alterar o `TYPEBOT_ID` na VM ou chavear a versão publicada no Typebot em horário programado.
-- [ ] **Acompanhamento Pós-Deploy:** Monitorar os primeiros 15 minutos de chamados no Dashboard da Central (`/atendimento`).
-
+- [x] **Mapeamento de Telefones:** Cadastrar os números em `ADMIN_PHONES` no backend (`+5534999721001` - Jânio Pontes, `+5534999301703` - Pedro Lucas).
+- [x] **Implementação do Serviço:** Desenvolver consulta ao CRM e `ai_triage_service.py` com testes mockados e fuso horário BRT.
+- [x] **Suporte Multimodal & Anexos:** Transcrição de áudio via Gemini e acolhimento estruturado de documentos/PDFs e fotos.
+- [x] **Integração no Webhook:** Conectar `ai_triage_service` ao `POST /chatwoot` com proteção anti-loop e whitelist de admins (Passos 3 e 4).
+- [x] **Configuração de Chave de API:** Configurada `GEMINI_API_KEY` e flags de ativação no ambiente (`.env`).
+- [ ] **Testes de Piloto (Canary):** Validar o fluxo no WhatsApp real exclusivamente com os números de administradores (`AI_TRIAGE_WHITELIST_ONLY=True` e `AI_TRIAGE_ENABLED=True`).
+- [ ] **Desativação do Typebot na Conta 1:** No Chatwoot, desvincular o Agent Bot do Typebot da caixa de entrada principal.
+- [ ] **Habilitação Global no SaaS:** Ativar `AI_TRIAGE_ENABLED=True` e `AI_TRIAGE_WHITELIST_ONLY=False`.
+- [ ] **Acompanhamento Pós-Deploy:** Monitorar os logs de triagem e o Dashboard da Central (`/atendimento`) em tempo real.

@@ -1,0 +1,420 @@
+"""
+Testes Unitários Automatizados - AiTriageService
+Rigor: Zero chamadas HTTP reais, 100% síncronos (def test_...), < 500ms por teste.
+"""
+from datetime import datetime
+from unittest.mock import MagicMock, patch
+import uuid
+import pytest
+
+from app.core.timezone import BRT, agora_br
+from app.models.contato import Contato
+from app.models.cliente import Cliente
+from app.services.central_atendimento.ai_triage_service import (
+    AiTriageService,
+    buscar_contexto_crm,
+    verificar_expediente,
+    is_admin_phone,
+    gerar_briefing_privado,
+    ai_triage_service
+)
+
+
+@pytest.fixture(autouse=True)
+def mock_gemini_default():
+    """Garante que por padrão nos testes unitários o Gemini externo não realize I/O ou imports pesados."""
+    with patch.object(ai_triage_service, "_get_gemini_model", return_value=None):
+        yield
+
+
+def test_identificacao_crm_cliente_unico(db):
+    """Valida o enriquecimento cadastral no CRM para contato com empresa única."""
+    tenant_id = uuid.uuid4()
+    cli = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        cliente="Construtora Alfa Ltda",
+        nome_fantasia="Construtora Alfa",
+        cnpj="12.345.678/0001-90",
+        status="ATIVO"
+    )
+    db.add(cli)
+    db.commit()
+
+    ct = Contato(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        nome="Marcos da Silva",
+        telefone="+5534988881234",
+        cargo_funcao="Gerente Financeiro",
+        cliente_id=cli.id
+    )
+    db.add(ct)
+    db.commit()
+
+    contexto = buscar_contexto_crm(db, "+55 (34) 98888-1234")
+    assert contexto.identificado is True
+    assert contexto.nome_contato == "Marcos da Silva"
+    assert contexto.cargo_funcao == "Gerente Financeiro"
+    assert contexto.multiplas_empresas is False
+    assert contexto.empresa_principal is not None
+    assert contexto.empresa_principal.razao_social == "Construtora Alfa Ltda"
+    assert contexto.empresa_principal.cnpj == "12.345.678/0001-90"
+
+
+def test_desambiguacao_multiplas_empresas(db):
+    """Valida identificação de contato vinculado a múltiplas empresas."""
+    tenant_id = uuid.uuid4()
+    cli1 = Cliente(id=uuid.uuid4(), tenant_id=tenant_id, cliente="Empresa 1 Ltda", status="ATIVO")
+    cli2 = Cliente(id=uuid.uuid4(), tenant_id=tenant_id, cliente="Empresa 2 Ltda", status="ATIVO")
+    db.add_all([cli1, cli2])
+    db.commit()
+
+    ct1 = Contato(id=uuid.uuid4(), tenant_id=tenant_id, nome="Carlos Oliveira", telefone="34991112222", cliente_id=cli1.id)
+    ct2 = Contato(id=uuid.uuid4(), tenant_id=tenant_id, nome="Carlos Oliveira", telefone="34991112222", cliente_id=cli2.id)
+    db.add_all([ct1, ct2])
+    db.commit()
+
+    contexto = buscar_contexto_crm(db, "+5534991112222")
+    assert contexto.identificado is True
+    assert contexto.multiplas_empresas is True
+    assert len(contexto.empresas) == 2
+
+    # Executa triagem esperando resposta de desambiguação
+    res = ai_triage_service.processar_triagem(db, "+5534991112222", "Olá, preciso de um serviço")
+    assert res.desambiguar_empresas is True
+    assert "mais de uma empresa" in res.resposta_cliente
+    assert "Empresa 1 Ltda" in res.resposta_cliente
+    assert "Empresa 2 Ltda" in res.resposta_cliente
+
+
+def test_verificar_expediente_fuso_horario_brasilia():
+    """Valida cálculo de horário comercial estritamente no fuso BRT (UTC-3)."""
+    # Terça-feira (weekday=1) às 14:30 BRT -> Aberto
+    dt_aberto = datetime(2026, 11, 3, 14, 30, tzinfo=BRT)
+    aberto, motivo = verificar_expediente(dt_aberto)
+    assert aberto is True
+    assert "Expediente normal" in motivo
+
+    # Terça-feira às 19:30 BRT -> Fechado (após as 18h)
+    dt_fechado_noite = datetime(2026, 11, 3, 19, 30, tzinfo=BRT)
+    aberto, motivo = verificar_expediente(dt_fechado_noite)
+    assert aberto is False
+    assert "Fora do horário" in motivo
+
+    # Terça-feira às 07:15 BRT -> Fechado (antes das 08h)
+    dt_fechado_manha = datetime(2026, 11, 3, 7, 15, tzinfo=BRT)
+    aberto, motivo = verificar_expediente(dt_fechado_manha)
+    assert aberto is False
+    assert "Fora do horário" in motivo
+
+    # Domingo (weekday=6) às 11:00 BRT -> Fechado (Fim de semana)
+    dt_domingo = datetime(2026, 11, 8, 11, 0, tzinfo=BRT)
+    aberto, motivo = verificar_expediente(dt_domingo)
+    assert aberto is False
+    assert "Fim de semana" in motivo
+
+
+def test_reconhecimento_semantico_todas_as_areas(db):
+    """Valida a classificação semântica das 5 áreas da matriz oficial."""
+    # Terça-feira em horário comercial
+    dt_comercial = datetime(2026, 11, 3, 10, 0, tzinfo=BRT)
+
+    # 1. Depto Pessoal
+    r_pessoal = ai_triage_service.processar_triagem(db, "+5534911110001", "Preciso da folha de pagamento e rescisão do funcionário", dt_evento=dt_comercial)
+    assert r_pessoal.area_destino == "PESSOAL"
+    assert "Departamento Pessoal" in r_pessoal.resposta_cliente
+
+    # 2. Depto Fiscal
+    r_fiscal = ai_triage_service.processar_triagem(db, "+5534911110002", "Preciso do cálculo do imposto do Simples Nacional e guia DAS", dt_evento=dt_comercial)
+    assert r_fiscal.area_destino == "FISCAL"
+    assert "Departamento Fiscal" in r_fiscal.resposta_cliente
+
+    # 3. Depto Contábil
+    r_contabil = ai_triage_service.processar_triagem(db, "+5534911110003", "Gostaria de solicitar o balancete e DRE deste trimestre", dt_evento=dt_comercial)
+    assert r_contabil.area_destino == "CONTABIL"
+    assert "Departamento Contábil" in r_contabil.resposta_cliente
+
+    # 4. Depto Societário
+    r_societario = ai_triage_service.processar_triagem(db, "+5534911110004", "Preciso fazer uma alteração contratual na Junta Comercial e emitir CND", dt_evento=dt_comercial)
+    assert r_societario.area_destino == "SOCIETARIO"
+    assert "Departamento Societário" in r_societario.resposta_cliente
+
+    # 5. Diretoria
+    r_diretoria = ai_triage_service.processar_triagem(db, "+5534911110005", "Gostaria de tratar com o Jânio sobre uma proposta de honorários", dt_evento=dt_comercial)
+    assert r_diretoria.area_destino == "DIRETORIA"
+    assert "Departamento Diretoria" in r_diretoria.resposta_cliente
+
+
+def test_classificacao_com_gemini_mockado(db):
+    """Valida o processamento com Gemini via mock determinístico rápido."""
+    mock_model = MagicMock()
+    mock_resp = MagicMock()
+    mock_resp.text = '{"area": "FISCAL", "resumo": "Solicitação de guia DAS do mês de outubro"}'
+    mock_model.generate_content.return_value = mock_resp
+
+    dt_comercial = datetime(2026, 11, 3, 10, 0, tzinfo=BRT)
+
+    with patch.object(ai_triage_service, "_get_gemini_model", return_value=mock_model):
+        res = ai_triage_service.processar_triagem(
+            db,
+            "+5534911110002",
+            "Gostaria de saber sobre meus impostos",
+            dt_evento=dt_comercial
+        )
+        assert res.area_destino == "FISCAL"
+        assert res.resumo_demanda == "Solicitação de guia DAS do mês de outubro"
+        assert "Departamento Fiscal" in res.resposta_cliente
+
+
+def test_solicitacao_menu_fallback(db):
+    """Valida o envio de menu de contingência quando o cliente digita 'menu' ou 'atendente'."""
+    res_menu = ai_triage_service.processar_triagem(db, "+5534911110001", "menu")
+    assert res_menu.precisa_fallback_menu is True
+    assert "1️⃣ Depto Pessoal" in res_menu.resposta_cliente
+    assert "2️⃣ Depto Fiscal" in res_menu.resposta_cliente
+
+    res_atendente = ai_triage_service.processar_triagem(db, "+5534911110001", "quero falar com um atendente humano")
+    assert res_atendente.precisa_fallback_menu is True
+
+
+def test_administradores_reconhecimento_e_reset(db):
+    """Valida reconhecimento dos números de Janio Pontes e Pedro Lucas e o comando #reset."""
+    # Janio Pontes
+    assert is_admin_phone("+5534999721001") is True
+    assert is_admin_phone("34999721001") is True
+
+    # Pedro Lucas
+    assert is_admin_phone("+5534999301703") is True
+    assert is_admin_phone("34999301703") is True
+
+    # Número qualquer não admin
+    assert is_admin_phone("+5534988880000") is False
+
+    # Comando #reset enviado por administrador
+    res_reset = ai_triage_service.processar_triagem(db, "+5534999721001", "#reset")
+    assert res_reset.is_admin is True
+    assert res_reset.is_reset is True
+    assert "Sessão de triagem reiniciada" in res_reset.resposta_cliente
+
+
+def test_geracao_briefing_vip_e_after_hours(db):
+    """Valida a geração da nota privada e a resposta com transparência fora do expediente."""
+    tenant_id = uuid.uuid4()
+    cli = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        cliente="Beta Tech Informática Ltda",
+        cnpj="98.765.432/0001-10",
+        status="ATIVO"
+    )
+    db.add(cli)
+    db.commit()
+
+    ct = Contato(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        nome="Renata Mendes",
+        telefone="+5534999998877",
+        cargo_funcao="Diretora de Operações",
+        cliente_id=cli.id
+    )
+    db.add(ct)
+    db.commit()
+
+    # Mensagem enviada às 20h00 BRT (Fora do expediente)
+    dt_noite = datetime(2026, 11, 4, 20, 0, tzinfo=BRT)
+    res = ai_triage_service.processar_triagem(
+        db,
+        "+5534999998877",
+        "Por favor, preciso do cálculo de rescisão urgente",
+        dt_evento=dt_noite
+    )
+
+    assert res.fora_expediente is True
+    assert res.area_destino == "PESSOAL"
+    assert "Nosso expediente presencial encerrou às 18h" in res.resposta_cliente
+    assert "retornará amanhã às 08h" in res.resposta_cliente
+
+    # Validação do Briefing VIP da Nota Privada
+    assert res.briefing_nota_privada is not None
+    assert "RESUMO DA TRIAGEM (IA)" in res.briefing_nota_privada
+    assert "Renata Mendes (Diretora de Operações)" in res.briefing_nota_privada
+    assert "Beta Tech Informática Ltda (CNPJ: 98.765.432/0001-10)" in res.briefing_nota_privada
+    assert "Setor Solicitado: Departamento Pessoal" in res.briefing_nota_privada
+    assert "04/11/2026 às 20:00" in res.briefing_nota_privada
+
+
+def test_rotear_departamento_completo():
+    """Passo 4: Valida o roteamento VIP para conta de departamento com Nota Privada e injeção Meta."""
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    from app.core.config import settings
+    from app.core.chatwoot_service import chatwoot_service
+    from app.services.central_atendimento.lifecycle import lifecycle_service
+
+    with patch.object(chatwoot_service, "get_or_create_contact", new_callable=AsyncMock) as m_contact, \
+         patch.object(chatwoot_service, "get_or_create_conversation", new_callable=AsyncMock) as m_conv, \
+         patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as m_req, \
+         patch.object(lifecycle_service, "garantir_conversa_aberta", new_callable=AsyncMock) as m_open, \
+         patch.object(chatwoot_service, "inject_incoming_whatsapp_message", new_callable=AsyncMock) as m_inject, \
+         patch.object(chatwoot_service, "registrar_ativo_departamento") as m_reg, \
+         patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as m_toggle, \
+         patch.object(chatwoot_service, "add_conversation_labels", new_callable=AsyncMock) as m_labels:
+
+        m_contact.return_value = 555
+        m_conv.return_value = 777
+        m_req.return_value = {"id": 123}
+
+        sucesso = asyncio.run(ai_triage_service.rotear_departamento(
+            area_destino="FISCAL",
+            phone_number="+5534999991234",
+            contact_name="Pedro Silva",
+            contact_email="pedro@empresa.com",
+            briefing_nota_privada="📌 RESUMO VIP DE TESTE",
+            resumo_demanda="Dúvida tributária sobre DAS",
+            conversation_id_origem=101
+        ))
+
+        assert sucesso is True
+        # 1. Contato criado na Conta 5 (Fiscal)
+        m_contact.assert_awaited_once_with(
+            name="Pedro Silva",
+            email="pedro@empresa.com",
+            phone_number="+5534999991234",
+            account_id=settings.CHATWOOT_ACCOUNT_FISCAL,
+            inbox_id=settings.CHATWOOT_INBOX_FISCAL
+        )
+        # 2. Conversa criada na Conta 5
+        m_conv.assert_awaited_once_with(
+            contact_id=555,
+            account_id=settings.CHATWOOT_ACCOUNT_FISCAL,
+            inbox_id=settings.CHATWOOT_INBOX_FISCAL
+        )
+        # 3. Nota Privada com Briefing VIP injetada
+        m_req.assert_awaited_once_with(
+            method="POST",
+            endpoint="conversations/777/messages",
+            data={
+                "content": "📌 RESUMO VIP DE TESTE",
+                "message_type": "outgoing",
+                "private": True
+            },
+            account_id=settings.CHATWOOT_ACCOUNT_FISCAL
+        )
+        # 4. Status open garantido
+        m_open.assert_awaited_once_with(
+            conversation_id=777,
+            account_id=settings.CHATWOOT_ACCOUNT_FISCAL,
+            phone_number="+5534999991234"
+        )
+        # 5. Meta Webhook Injection para janela 24h
+        m_inject.assert_awaited_once()
+        # 6. Conversa na Conta 1 encerrada
+        m_toggle.assert_awaited_once_with(
+            101,
+            status="resolved",
+            account_id=settings.CHATWOOT_ACCOUNT_ID
+        )
+
+
+def test_interceptar_webhook_com_ia_desabilitada(db):
+    """Passo 3: Se AI_TRIAGE_ENABLED=False, deve retornar False sem interferir."""
+    import asyncio
+    from app.core.config import settings
+
+    payload = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Olá, preciso de um balancete",
+        "account": {"id": 1},
+        "conversation": {"id": 100, "account_id": 1},
+        "sender": {"phone_number": "+5534999721001", "name": "Janio"}
+    }
+
+    with patch.object(settings, "AI_TRIAGE_ENABLED", False):
+        res = asyncio.run(ai_triage_service.interceptar_e_processar(payload, db=db))
+        assert res is False
+
+
+def test_interceptar_webhook_whitelist_admin(db):
+    """Passo 3: Com whitelist ativa, apenas administradores passam pela IA; clientes normais são ignorados."""
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    from app.core.config import settings
+    from app.core.chatwoot_service import chatwoot_service
+
+    payload_cliente_normal = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Preciso da minha folha de pagamento",
+        "account": {"id": 1},
+        "conversation": {"id": 200, "account_id": 1},
+        "sender": {"phone_number": "+5534988880000", "name": "Cliente Comum"}
+    }
+
+    payload_admin_janio = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Preciso do balancete contábil da empresa",
+        "account": {"id": 1},
+        "conversation": {"id": 300, "account_id": 1},
+        "sender": {"phone_number": "+5534999721001", "name": "Janio Pontes"}
+    }
+
+    with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+         patch.object(settings, "AI_TRIAGE_WHITELIST_ONLY", True), \
+         patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as m_send, \
+         patch.object(ai_triage_service, "rotear_departamento", new_callable=AsyncMock) as m_rotear:
+
+        m_rotear.return_value = True
+
+        # 1. Cliente normal -> deve ser ignorado para que o Typebot atenda
+        res_normal = asyncio.run(ai_triage_service.interceptar_e_processar(payload_cliente_normal, db=db))
+        assert res_normal is False
+        m_send.assert_not_called()
+        m_rotear.assert_not_called()
+
+        # 2. Administrador -> interceptado com sucesso e roteado
+        res_admin = asyncio.run(ai_triage_service.interceptar_e_processar(payload_admin_janio, db=db))
+        assert res_admin is True
+        m_send.assert_awaited_once()
+        m_rotear.assert_awaited_once()
+        args, kwargs = m_rotear.call_args
+        assert kwargs.get("area_destino") == "CONTABIL"
+
+
+def test_processamento_audio_multimodal_gemini(db):
+    """Valida o suporte a áudio via Gemini multimodal e o acolhimento VIP."""
+    mock_model = MagicMock()
+    mock_resp = MagicMock()
+    mock_resp.text = '{"area": "PESSOAL", "resumo": "Solicitação de folha de pagamento do colaborador"}'
+    mock_model.generate_content.return_value = mock_resp
+
+    with patch.object(ai_triage_service, "_get_gemini_model", return_value=mock_model):
+        res = ai_triage_service.processar_triagem(
+            db=db,
+            telefone="+5534999991234",
+            mensagem="",
+            audio_bytes=b"fake_ogg_bytes_123",
+            anexo_tipo="audio"
+        )
+        assert res.area_destino == "PESSOAL"
+        assert res.resumo_demanda == "Solicitação de folha de pagamento do colaborador"
+        assert "Entendi perfeitamente sua mensagem de áudio!" in res.resposta_cliente
+        assert "• Anexo Recebido: Audio" in res.briefing_nota_privada
+
+
+def test_processamento_anexo_documento(db):
+    """Valida o acolhimento cordial quando o cliente envia documentos/PDFs."""
+    res = ai_triage_service.processar_triagem(
+        db=db,
+        telefone="+5534999991234",
+        mensagem="Segue o balancete e conciliação bancária",
+        anexo_tipo="documento"
+    )
+    assert res.area_destino == "CONTABIL"
+    assert "Recebi o anexo que você nos enviou!" in res.resposta_cliente
+    assert "• Anexo Recebido: Documento" in res.briefing_nota_privada
+
+
