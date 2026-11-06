@@ -336,12 +336,29 @@ class AiTriageService:
                     "temperature": 0.2,
                     "top_p": 0.8,
                     "max_output_tokens": 512,
+                    "response_mime_type": "application/json",
                 }
             )
             return self._gemini_model
         except Exception as e:
             logger.error(f"[AiTriageService] Erro ao instanciar Gemini: {e}")
             return None
+
+    def _parse_json_resposta(self, raw_text: str) -> dict:
+        """Decodifica resposta do Gemini com fallback resiliente para regex se houver JSONDecodeError."""
+        t = (raw_text or "").strip()
+        t = re.sub(r'^```(?:json)?\s*', '', t, flags=re.IGNORECASE)
+        t = re.sub(r'\s*```$', '', t).strip()
+        try:
+            return json.loads(t)
+        except Exception:
+            area_m = re.search(r'"area"\s*:\s*"([A-Za-z]+)"', t)
+            resumo_m = re.search(r'"resumo"\s*:\s*"([^"\n\r]+)', t)
+            area_val = area_m.group(1).upper() if area_m else "INDEFINIDO"
+            return {
+                "area": area_val if area_val in MATRIZ_DEPARTAMENTOS else "INDEFINIDO",
+                "resumo": resumo_m.group(1).strip() if resumo_m else ""
+            }
 
     def _classificar_semantica_fallback(self, texto: str) -> Optional[str]:
         """
@@ -498,10 +515,7 @@ class AiTriageService:
                 )
                 part_audio = {"mime_type": "audio/ogg", "data": audio_bytes}
                 resposta_gemini = gemini.generate_content([prompt_audio, part_audio])
-                raw_text = resposta_gemini.text.strip()
-                raw_text = re.sub(r'^```json\s*', '', raw_text)
-                raw_text = re.sub(r'\s*```$', '', raw_text).strip()
-                data_json = json.loads(raw_text)
+                data_json = self._parse_json_resposta(resposta_gemini.text)
                 c_area = data_json.get("area")
                 if c_area in MATRIZ_DEPARTAMENTOS:
                     area_identificada = c_area
@@ -523,10 +537,7 @@ class AiTriageService:
                     "{\"area\": \"PESSOAL|FISCAL|CONTABIL|SOCIETARIO|DIRETORIA|INDEFINIDO\", \"resumo\": \"resumo curto da demanda em 1 frase\"}"
                 )
                 resposta_gemini = gemini.generate_content([prompt_sistema, clean_msg])
-                raw_text = resposta_gemini.text.strip()
-                raw_text = re.sub(r'^```json\s*', '', raw_text)
-                raw_text = re.sub(r'\s*```$', '', raw_text).strip()
-                data_json = json.loads(raw_text)
+                data_json = self._parse_json_resposta(resposta_gemini.text)
                 c_area = data_json.get("area")
                 if c_area in MATRIZ_DEPARTAMENTOS:
                     area_identificada = c_area
