@@ -358,6 +358,29 @@ def _run_schema_migrations(logger):
             logger.info("[SCHEMA] Tabelas da Reforma Tributária, colunas e RLS verificados/criados com sucesso.")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas da Reforma Tributária: {e}")
+
+        # Migração: Tabela de Dicionário da Triagem (IA)
+        try:
+            from app.models.ai_triage_keyword import AiTriageKeyword
+            AiTriageKeyword.__table__.create(engine, checkfirst=True)
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE ai_triage_keywords ENABLE ROW LEVEL SECURITY;"))
+                conn.execute(text("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_policies WHERE tablename = 'ai_triage_keywords' AND policyname = 'tenant_isolation_policy'
+                    ) THEN
+                        CREATE POLICY tenant_isolation_policy ON ai_triage_keywords
+                        USING (tenant_id::text = current_setting('app.current_tenant', true) OR current_setting('app.bypass_rls', true) = 'on');
+                    END IF;
+                END
+                $$;
+                """))
+                conn.commit()
+            logger.info("[SCHEMA] Tabela 'ai_triage_keywords' e RLS verificados/criados com sucesso.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao verificar/criar tabela ai_triage_keywords: {e}")
                 
     except Exception as e:
         logger.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")
@@ -745,6 +768,13 @@ async def atendimento_view(request: Request, current_user: models.Usuario = Depe
 @app.get("/atendimento/metricas", response_class=HTMLResponse)
 async def atendimento_metricas_view(request: Request, current_user: models.Usuario = Depends(require_login)):
     return templates.TemplateResponse(request, "central_atendimento/metricas_dashboard.html", {
+        "request": request,
+        "user": current_user
+    })
+
+@app.get("/atendimento/dicionario", response_class=HTMLResponse)
+async def atendimento_dicionario_view(request: Request, current_user: models.Usuario = Depends(require_login)):
+    return templates.TemplateResponse(request, "central_atendimento/dicionario.html", {
         "request": request,
         "user": current_user
     })

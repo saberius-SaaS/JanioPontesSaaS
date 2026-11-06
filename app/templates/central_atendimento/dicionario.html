@@ -1,0 +1,362 @@
+{% extends "base.html" %}
+
+{% block title %}Dicionário da Triagem (IA) - Janio Pontes SaaS{% endblock %}
+{% block page_title %}Dicionário da Triagem (IA){% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+  <!-- CABEÇALHO DO MÓDULO -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+    <div class="absolute -right-10 -top-10 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+      <div>
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <i class="fa-solid fa-book-bookmark text-lg"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold text-white tracking-tight">Dicionário de Triagem da IA</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Gestão colaborativa de vocabulário, sinônimos e palavras-chave por departamento</p>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/atendimento" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition flex items-center gap-2 shadow-sm">
+          <i class="fa-solid fa-headset text-emerald-400"></i>
+          Voltar à Central
+        </a>
+      </div>
+    </div>
+
+    <!-- BANNER DE ORIENTAÇÃO E GOVERNANÇA -->
+    <div class="mt-4 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>Usuário Conectado: <strong class="text-slate-200">{{ user.nome }}</strong> ({{ user.nivel }})</span>
+      </div>
+      <div class="text-[11px] text-slate-400 bg-slate-800/60 px-3 py-1 rounded-lg border border-slate-700/50">
+        🛡️ <span class="text-slate-300 font-medium">Governança Ativa:</span> Colaboradores só editam os termos do seu próprio departamento.
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVEGAÇÃO POR ABAS DOS DEPARTAMENTOS -->
+  <div class="flex border-b border-slate-800 gap-2 overflow-x-auto pb-1 scrollbar-none" id="tabs-container">
+    <button onclick="trocarAba('FISCAL')" id="tab-btn-FISCAL" class="tab-btn px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 cursor-pointer border border-transparent">
+      <i class="fa-solid fa-receipt text-amber-400"></i>
+      <span>Depto Fiscal</span>
+      <span id="badge-count-FISCAL" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-bold">0</span>
+    </button>
+
+    <button onclick="trocarAba('PESSOAL')" id="tab-btn-PESSOAL" class="tab-btn px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 cursor-pointer border border-transparent">
+      <i class="fa-solid fa-user-group text-sky-400"></i>
+      <span>Depto Pessoal</span>
+      <span id="badge-count-PESSOAL" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-bold">0</span>
+    </button>
+
+    <button onclick="trocarAba('CONTABIL')" id="tab-btn-CONTABIL" class="tab-btn px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 cursor-pointer border border-transparent">
+      <i class="fa-solid fa-scale-balanced text-emerald-400"></i>
+      <span>Depto Contábil</span>
+      <span id="badge-count-CONTABIL" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-bold">0</span>
+    </button>
+
+    <button onclick="trocarAba('SOCIETARIO')" id="tab-btn-SOCIETARIO" class="tab-btn px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 cursor-pointer border border-transparent">
+      <i class="fa-solid fa-building-circle-check text-teal-400"></i>
+      <span>Depto Societário</span>
+      <span id="badge-count-SOCIETARIO" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-bold">0</span>
+    </button>
+
+    <button onclick="trocarAba('DIRETORIA')" id="tab-btn-DIRETORIA" class="tab-btn px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 cursor-pointer border border-transparent">
+      <i class="fa-solid fa-briefcase text-rose-400"></i>
+      <span>Diretoria</span>
+      <span id="badge-count-DIRETORIA" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 font-bold">0</span>
+    </button>
+  </div>
+
+  <!-- CONTEÚDO PRINCIPAL DO DEPARTAMENTO SELECIONADO -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+
+    <!-- CABEÇALHO DO DEPARTAMENTO ATIVO -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+      <div>
+        <h2 id="dept-title" class="text-lg font-bold text-white flex items-center gap-2">
+          <span>Departamento Fiscal</span>
+        </h2>
+        <p id="dept-desc" class="text-xs text-slate-400 mt-0.5">
+          Palavras-chave que direcionam automaticamente solicitações de clientes para este setor.
+        </p>
+      </div>
+
+      <!-- STATUS DE PERMISSÃO PARA O USUÁRIO LOGADO -->
+      <div id="dept-permission-badge" class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 border">
+        <!-- Injetado dinamicamente via JS -->
+      </div>
+    </div>
+
+    <!-- FORMULÁRIO DE INCLUSÃO (CONDICIONAL À PERMISSÃO DE ESCRITA) -->
+    <div id="form-inclusao-container" class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4">
+      <form id="form-novo-termo" onsubmit="adicionarTermo(event)" class="flex flex-col sm:flex-row gap-3">
+        <div class="flex-1 relative">
+          <input 
+            type="text" 
+            id="input-novo-termo" 
+            placeholder="Digite o termo ou expressão (ex: análise de balanço, dre, difal, rescisão)..." 
+            class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition shadow-inner"
+            required
+            minlength="2"
+          />
+        </div>
+        <button 
+          type="submit" 
+          id="btn-adicionar-termo" 
+          class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shrink-0 cursor-pointer shadow-md shadow-emerald-950/40"
+        >
+          <i class="fa-solid fa-plus"></i>
+          <span>Adicionar Termo</span>
+        </button>
+      </form>
+      <p class="text-[11px] text-slate-500 mt-2">
+        💡 Dica: termos podem ser palavras únicas ou expressões compostas que clientes costumam usar em mensagens.
+      </p>
+    </div>
+
+    <!-- AVISO DE READ-ONLY QUANDO O USUÁRIO NÃO TEM PERMISSÃO -->
+    <div id="readonly-warning-container" class="hidden bg-slate-950/40 border border-slate-800 rounded-xl p-4 text-xs text-slate-400 flex items-center gap-3">
+      <i class="fa-solid fa-lock text-slate-500 text-base"></i>
+      <div>
+        <p class="font-semibold text-slate-300">Modo Somente Leitura</p>
+        <p class="text-[11px] text-slate-500">Seu usuário tem visualização dos termos deste setor, mas alterações só podem ser feitas por colaboradores da equipe correspondente ou Administradores.</p>
+      </div>
+    </div>
+
+    <!-- LISTA DE TERMOS ATIVOS -->
+    <div>
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+          <span>Termos Cadastrados no Setor</span>
+          <span id="label-total-termos" class="text-slate-500 font-normal"></span>
+        </h3>
+      </div>
+
+      <!-- GRID / LISTA DE CARDS DE PALAVRAS -->
+      <div id="termos-grid" class="flex flex-wrap gap-2.5">
+        <!-- Injetado dinamicamente via JS -->
+      </div>
+
+      <!-- ESTADO VAZIO -->
+      <div id="empty-state" class="hidden text-center py-12 border border-dashed border-slate-800 rounded-2xl">
+        <div class="w-12 h-12 rounded-full bg-slate-800/80 text-slate-500 flex items-center justify-center mx-auto mb-3">
+          <i class="fa-solid fa-magnifying-glass text-lg"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-300">Nenhum termo dinâmico adicionado ainda</p>
+        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+          Adicione acima as expressões comuns que os clientes usam para acelerar o roteamento da IA para este setor.
+        </p>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- SCRIPT DE GESTÃO DO DICIONÁRIO -->
+<script>
+  let dadosDicionario = {
+    departamentos: {},
+    permissoes_escrita: {},
+    usuario: {}
+  };
+
+  let departamentoAtual = 'FISCAL';
+
+  const DEPT_INFO = {
+    FISCAL: {
+      nome: 'Departamento Fiscal',
+      desc: 'Impostos, guias DAS, notas fiscais, tributos e obrigações fiscais.',
+      corBtn: 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+    },
+    PESSOAL: {
+      nome: 'Departamento Pessoal',
+      desc: 'Folha de pagamento, férias, rescisão, admissão, eSocial e colaboradores.',
+      corBtn: 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+    },
+    CONTABIL: {
+      nome: 'Departamento Contábil',
+      desc: 'Balancetes, DRE, conciliação bancária, fechamentos e contabilidade.',
+      corBtn: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+    },
+    SOCIETARIO: {
+      nome: 'Departamento Societário',
+      desc: 'Abertura, alteração de contratos, certidões CND, alvarás e DBE.',
+      corBtn: 'bg-teal-500/20 text-teal-300 border-teal-500/30'
+    },
+    DIRETORIA: {
+      nome: 'Diretoria Executiva',
+      desc: 'Honorários, parcerias, assuntos estratégicos, reclamações ou elogios diretos.',
+      corBtn: 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+    }
+  };
+
+  async function carregarDicionario() {
+    try {
+      const resp = await fetch('/api/central/dicionario');
+      if (!resp.ok) throw new Error('Falha ao carregar vocabulário do servidor.');
+      dadosDicionario = await resp.json();
+      atualizarBadgesContagem();
+      renderizarDepartamento(departamentoAtual);
+    } catch (err) {
+      console.error(err);
+      showToast('Erro de Conexão', 'Não foi possível carregar os termos do dicionário.', 'error');
+    }
+  }
+
+  function atualizarBadgesContagem() {
+    for (const [dep, lista] of Object.entries(dadosDicionario.departamentos || {})) {
+      const badge = document.getElementById(`badge-count-${dep}`);
+      if (badge) {
+        badge.textContent = lista.length;
+      }
+    }
+  }
+
+  function trocarAba(departamento) {
+    departamentoAtual = departamento;
+    renderizarDepartamento(departamento);
+  }
+
+  function renderizarDepartamento(dep) {
+    const info = DEPT_INFO[dep] || { nome: dep, desc: '' };
+    document.getElementById('dept-title').innerHTML = `<span>${info.nome}</span>`;
+    document.getElementById('dept-desc').textContent = info.desc;
+
+    // Atualiza classes das abas
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.className = 'tab-btn px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 cursor-pointer border border-transparent text-slate-400 hover:text-white hover:bg-slate-800/60';
+    });
+    const activeTab = document.getElementById(`tab-btn-${dep}`);
+    if (activeTab) {
+      activeTab.className = `tab-btn px-4 py-2.5 rounded-xl font-bold text-xs transition flex items-center gap-2 cursor-pointer border border-slate-700 bg-slate-800 text-white shadow-sm`;
+    }
+
+    const podeEditar = dadosDicionario.permissoes_escrita && dadosDicionario.permissoes_escrita[dep];
+
+    // Atualiza badge de permissão
+    const permBadge = document.getElementById('dept-permission-badge');
+    if (podeEditar) {
+      permBadge.className = 'px-3 py-1 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border bg-emerald-500/10 text-emerald-300 border-emerald-500/30';
+      permBadge.innerHTML = '<i class="fa-solid fa-pen-to-square"></i><span>Você pode editar</span>';
+      document.getElementById('form-inclusao-container').classList.remove('hidden');
+      document.getElementById('readonly-warning-container').classList.add('hidden');
+    } else {
+      permBadge.className = 'px-3 py-1 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 border bg-slate-800 text-slate-400 border-slate-700';
+      permBadge.innerHTML = '<i class="fa-solid fa-eye"></i><span>Somente Leitura</span>';
+      document.getElementById('form-inclusao-container').classList.add('hidden');
+      document.getElementById('readonly-warning-container').classList.remove('hidden');
+    }
+
+    // Renderiza termos
+    const termos = (dadosDicionario.departamentos && dadosDicionario.departamentos[dep]) || [];
+    const grid = document.getElementById('termos-grid');
+    const emptyState = document.getElementById('empty-state');
+    const totalLabel = document.getElementById('label-total-termos');
+
+    totalLabel.textContent = `(${termos.length} ${termos.length === 1 ? 'termo' : 'termos'})`;
+
+    if (termos.length === 0) {
+      grid.innerHTML = '';
+      emptyState.classList.remove('hidden');
+    } else {
+      emptyState.classList.add('hidden');
+      grid.innerHTML = termos.map(t => {
+        const btnExcluir = podeEditar 
+          ? `<button onclick="removerTermo('${t.id}', '${escapeHtml(t.termo)}')" class="ml-2 text-slate-400 hover:text-rose-400 transition p-1 cursor-pointer" title="Remover termo">
+               <i class="fa-solid fa-xmark text-xs"></i>
+             </button>`
+          : '';
+
+        return `
+          <div class="group inline-flex items-center bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700/80 rounded-xl px-3 py-2 text-xs transition shadow-sm">
+            <span class="font-medium text-white">${escapeHtml(t.termo)}</span>
+            <span class="ml-2 text-[10px] text-slate-500 bg-slate-900/60 px-1.5 py-0.5 rounded border border-slate-800" title="Cadastrado por ${escapeHtml(t.criado_por_nome || 'Sistema')}">${escapeHtml(t.criado_por_nome || 'Sistema')}</span>
+            ${btnExcluir}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  async function adicionarTermo(e) {
+    e.preventDefault();
+    const input = document.getElementById('input-novo-termo');
+    const termo = (input.value || '').trim();
+
+    if (!termo || termo.length < 2) {
+      showToast('Atenção', 'Informe um termo com pelo menos 2 caracteres.', 'warning');
+      return;
+    }
+
+    const btn = document.getElementById('btn-adicionar-termo');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Salvando...</span>';
+
+    try {
+      const resp = await fetch('/api/central/dicionario', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          departamento: departamentoAtual,
+          termo: termo
+        })
+      });
+
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || 'Falha ao adicionar termo.');
+      }
+
+      showToast('Sucesso!', `O termo "${termo}" foi adicionado com sucesso.`, 'success');
+      input.value = '';
+      await carregarDicionario();
+    } catch (err) {
+      showToast('Erro ao Salvar', err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-plus"></i><span>Adicionar Termo</span>';
+    }
+  }
+
+  async function removerTermo(id, termo) {
+    const confirmou = await showConfirm(
+      `Deseja realmente remover o termo "${termo}" do vocabulário do ${DEPT_INFO[departamentoAtual].nome}?`,
+      'Excluir Termo'
+    );
+    if (!confirmou) return;
+
+    try {
+      const resp = await fetch(`/api/central/dicionario/${id}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || 'Falha ao excluir termo.');
+      }
+
+      showToast('Removido', `O termo "${termo}" foi excluído.`, 'info');
+      await carregarDicionario();
+    } catch (err) {
+      showToast('Erro ao Excluir', err.message, 'error');
+    }
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+
+  // Inicialização
+  document.addEventListener('DOMContentLoaded', () => {
+    carregarDicionario();
+  });
+</script>
+{% endblock %}

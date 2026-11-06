@@ -8,6 +8,8 @@ from app.models.usuario import Usuario
 from app.models.cliente import Cliente
 from app.models.contato import Contato
 from app.models.base import Base, gerar_uuid
+from unittest.mock import patch
+from app.routers.central_atendimento.helpers import _obter_usuario_atual
 
 # client é fornecido como fixture pelo conftest.py
 
@@ -135,18 +137,35 @@ def test_lookup_cliente_info_com_contatos(client):
     client.delete(f"/api/central/contatos/{ct_id}")
 
 
-def test_listar_clientes_simplificados(client):
+def test_listar_clientes_simplificados(client, db):
     """Valida que o endpoint /api/central/clientes-lista retorna empresas clientes formatadas."""
-    resp = client.get("/api/central/clientes-lista")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["status"] == "success"
-    assert "clientes_disponiveis" in data
-    assert len(data["clientes_disponiveis"]) > 0
-    primeiro = data["clientes_disponiveis"][0]
-    assert "id" in primeiro
-    assert "nome" in primeiro
-    assert "cnpj" in primeiro
+    user = db.query(Usuario).filter(Usuario.ativo == True, Usuario.nivel.in_(["ADMIN", "MASTER"])).first() or db.query(Usuario).filter(Usuario.ativo == True).first()
+    tenant_id = user.tenant_id if user else gerar_uuid()
+    cli = Cliente(
+        id=gerar_uuid(),
+        cliente="Empresa Teste Central Ltda",
+        nome_fantasia="Empresa Teste",
+        cnpj="11222333000199",
+        status="ATIVO",
+        tenant_id=tenant_id
+    )
+    db.add(cli)
+    db.commit()
+
+    with patch("app.routers.central_atendimento.contacts._obter_usuario_atual", return_value=user):
+        resp = client.get("/api/central/clientes-lista")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "success"
+        assert "clientes_disponiveis" in data
+        assert len(data["clientes_disponiveis"]) > 0
+        primeiro = data["clientes_disponiveis"][0]
+        assert "id" in primeiro
+        assert "nome" in primeiro
+        assert "cnpj" in primeiro
+
+    db.delete(cli)
+    db.commit()
 
 
 def test_resolucao_nome_cliente_whatsapp_na_listagem_conversas(client, db):
@@ -154,7 +173,7 @@ def test_resolucao_nome_cliente_whatsapp_na_listagem_conversas(client, db):
     from unittest.mock import patch, AsyncMock
     from app.routers.central_atendimento.conversations import invalidar_cache_telefones_central, _CONVERSAS_CACHE
 
-    user = db.query(Usuario).filter(Usuario.ativo == True).first()
+    user = db.query(Usuario).filter(Usuario.ativo == True, Usuario.nivel.in_(["ADMIN", "MASTER"])).first() or db.query(Usuario).filter(Usuario.ativo == True).first()
     assert user is not None
 
     # 1. Cadastrar empresa e contato no SaaS
@@ -213,7 +232,8 @@ def test_resolucao_nome_cliente_whatsapp_na_listagem_conversas(client, db):
             return mock_conversations
         return {}
 
-    with patch("app.core.chatwoot_service.chatwoot_service._request", side_effect=mock_request):
+    with patch("app.core.chatwoot_service.chatwoot_service._request", side_effect=mock_request), \
+         patch("app.routers.central_atendimento.conversations._obter_usuario_atual", return_value=user):
         resp = client.get("/api/central/conversas?area=ALL&status_filter=open")
         assert resp.status_code == 200
         data = resp.json()

@@ -35,6 +35,7 @@ from app.models.reforma_tributaria import (
     ClienteDossieReforma,
     SimulacaoReforma
 )
+from app.models.ai_triage_keyword import AiTriageKeyword
 
 __all__ = [
     "Base",
@@ -83,7 +84,8 @@ __all__ = [
     "PapelParticipante",
     "ParametrosReforma",
     "ClienteDossieReforma",
-    "SimulacaoReforma"
+    "SimulacaoReforma",
+    "AiTriageKeyword"
 ]
 
 

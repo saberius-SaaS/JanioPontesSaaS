@@ -191,23 +191,27 @@ def test_solicitacao_menu_fallback(db):
 
 
 def test_administradores_reconhecimento_e_reset(db):
-    """Valida reconhecimento exclusivo do número de Janio Pontes e o comando #reset."""
-    # Janio Pontes (Admin exclusivo dos testes)
+    """Valida reconhecimento dos números de teste (Janio Pontes e Pedro Lucas) e o comando #reset."""
+    # Janio Pontes
     assert is_admin_phone("+5534999721001") is True
     assert is_admin_phone("34999721001") is True
 
-    # Pedro Lucas (não está mais na lista de testes)
-    assert is_admin_phone("+5534999301703") is False
-    assert is_admin_phone("34999301703") is False
+    # Pedro Lucas (incluído na lista de testes)
+    assert is_admin_phone("+5534999301703") is True
+    assert is_admin_phone("34999301703") is True
 
     # Número qualquer não admin
     assert is_admin_phone("+5534988880000") is False
 
-    # Comando #reset enviado por administrador
+    # Comando #reset enviado por administrador (Janio e Pedro)
     res_reset = ai_triage_service.processar_triagem(db, "+5534999721001", "#reset")
     assert res_reset.is_admin is True
     assert res_reset.is_reset is True
     assert "Sessão de triagem reiniciada" in res_reset.resposta_cliente
+
+    res_reset_pedro = ai_triage_service.processar_triagem(db, "+5534999301703", "#reset")
+    assert res_reset_pedro.is_admin is True
+    assert res_reset_pedro.is_reset is True
 
 
 def test_geracao_briefing_vip_e_after_hours(db):

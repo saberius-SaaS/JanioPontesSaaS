@@ -407,12 +407,23 @@ class AiTriageService:
                 "resumo": resumo_m.group(1).strip() if resumo_m else ""
             }
 
-    def _classificar_semantica_fallback(self, texto: str) -> Optional[str]:
+    def _classificar_semantica_fallback(self, texto: str, db: Optional[Session] = None) -> Optional[str]:
         """
         Análise semântica determinística baseada na Matriz Oficial de Mapeamento,
-        garantindo funcionamento autônomo mesmo sem rede ou chave externa.
+        combinando vocabulário fixo com os termos dinâmicos cadastrados pelas equipes.
         """
         t = (texto or "").lower()
+
+        # 1. Consulta palavras-chave dinâmicas cadastradas pelas equipes no Dicionário
+        if db:
+            try:
+                from app.services.central_atendimento.ai_triage_dictionary_service import ai_triage_dictionary_service
+                dicionario_dinamico = ai_triage_dictionary_service.obter_dicionario_departamentos(db)
+                for dep, termos in dicionario_dinamico.items():
+                    if any(termo in t for termo in termos if len(termo) >= 2):
+                        return dep
+            except Exception as e_dict:
+                logger.debug(f"[AiTriageService] Consulta ao dicionário dinâmico ignorada: {e_dict}")
 
         # Gatilhos Departamento Pessoal (inclui profissionais: Sílvia, Márcia)
         if any(k in t for k in [
@@ -574,6 +585,17 @@ class AiTriageService:
                 analistas_info.append(f"Societário: {empresa_obj.analista_societario}")
         analistas_crm_str = f"- Analistas da conta no CRM: {', '.join(analistas_info)}\n" if analistas_info else ""
 
+        termos_extras_info = []
+        try:
+            from app.services.central_atendimento.ai_triage_dictionary_service import ai_triage_dictionary_service
+            dicionario_dinamico = ai_triage_dictionary_service.obter_dicionario_departamentos(db)
+            for dep, termos in dicionario_dinamico.items():
+                if termos:
+                    termos_extras_info.append(f"- Vocabulário extra {dep}: {', '.join(termos[:15])}")
+        except Exception:
+            pass
+        termos_extras_str = ("\nVocabulário Dinâmico dos Departamentos:\n" + "\n".join(termos_extras_info) + "\n") if termos_extras_info else ""
+
         instrucoes_concierge = (
             "Você é o assistente virtual da Jânio Pontes Contabilidade no WhatsApp.\n"
             "Seu tom de voz é acolhedor, ágil, educado e elegante, mas EXTREMAMENTE OBJETIVO E DIRETO (padrão WhatsApp moderno).\n\n"
@@ -588,6 +610,7 @@ class AiTriageService:
             "- FISCAL: Jucélia, Fernanda Silva, Gabrielly (Impostos, DAS, notas fiscais, ICMS, ISS, Simples Nacional, guias fiscais)\n"
             "- CONTABIL: Cláudia, Vitória (Balancete, balanço, conciliação bancária, DRE, IRPJ, distribuição de lucros)\n"
             "- SOCIETARIO: Alriane (Abertura, alteração contratual, certidões negativas CND, encerramento, alvarás, DBE, cadastro)\n\n"
+            f"{termos_extras_str}"
             "Regras Mandatórias de Redação (WhatsApp Conciso):\n"
             "1. NO MÁXIMO 1 A 2 FRASES CURTAS (máximo 25 palavras no total). Seja enxuto, ágil e direto.\n"
             "2. Nunca use formalismos exagerados ou bajulação (NUNCA use 'Sr.', 'absoluto prazer', 'imenso carinho'). Chame apenas pelo primeiro nome de forma natural.\n"
@@ -620,7 +643,7 @@ class AiTriageService:
                 resumo_demanda = data_json.get("resumo") or "Mensagem de áudio do cliente"
             except Exception as ex_audio:
                 logger.warning(f"[AiTriageService] Erro ao transcrever áudio com Gemini: {ex_audio}")
-                area_identificada = self._classificar_semantica_fallback(clean_msg)
+                area_identificada = self._classificar_semantica_fallback(clean_msg, db=db)
         elif gemini and clean_msg:
             try:
                 resposta_gemini = gemini.generate_content([instrucoes_concierge, clean_msg])
@@ -632,9 +655,9 @@ class AiTriageService:
                 resumo_demanda = data_json.get("resumo") or clean_msg
             except Exception as ex_gemini:
                 logger.warning(f"[AiTriageService] Erro ao consultar Gemini, usando classificador semântico: {ex_gemini}")
-                area_identificada = self._classificar_semantica_fallback(clean_msg)
+                area_identificada = self._classificar_semantica_fallback(clean_msg, db=db)
         else:
-            area_identificada = self._classificar_semantica_fallback(clean_msg)
+            area_identificada = self._classificar_semantica_fallback(clean_msg, db=db)
 
         # Se não identificou área (saudação inicial, mensagem vaga ou solicitação de menu)
         if not area_identificada:
