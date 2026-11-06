@@ -191,14 +191,14 @@ def test_solicitacao_menu_fallback(db):
 
 
 def test_administradores_reconhecimento_e_reset(db):
-    """Valida reconhecimento dos números de Janio Pontes e Pedro Lucas e o comando #reset."""
-    # Janio Pontes
+    """Valida reconhecimento exclusivo do número de Janio Pontes e o comando #reset."""
+    # Janio Pontes (Admin exclusivo dos testes)
     assert is_admin_phone("+5534999721001") is True
     assert is_admin_phone("34999721001") is True
 
-    # Pedro Lucas
-    assert is_admin_phone("+5534999301703") is True
-    assert is_admin_phone("34999301703") is True
+    # Pedro Lucas (não está mais na lista de testes)
+    assert is_admin_phone("+5534999301703") is False
+    assert is_admin_phone("34999301703") is False
 
     # Número qualquer não admin
     assert is_admin_phone("+5534988880000") is False

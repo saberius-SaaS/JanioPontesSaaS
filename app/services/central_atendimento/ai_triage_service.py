@@ -354,9 +354,11 @@ class AiTriageService:
         except Exception:
             area_m = re.search(r'"area"\s*:\s*"([A-Za-z]+)"', t)
             resumo_m = re.search(r'"resumo"\s*:\s*"([^"\n\r]+)', t)
+            resp_m = re.search(r'"resposta_cliente"\s*:\s*"([^"\n\r]+)', t)
             area_val = area_m.group(1).upper() if area_m else "INDEFINIDO"
             return {
                 "area": area_val if area_val in MATRIZ_DEPARTAMENTOS else "INDEFINIDO",
+                "resposta_cliente": resp_m.group(1).strip() if resp_m else "",
                 "resumo": resumo_m.group(1).strip() if resumo_m else ""
             }
 
@@ -466,7 +468,11 @@ class AiTriageService:
 
         # 2. Checagem de Fallback Imediato (solicitação de menu / atendente)
         msg_norm = clean_msg.lower()
-        if msg_norm in GATILHOS_MENU_FALLBACK or msg_norm.startswith("menu"):
+        if (
+            msg_norm in GATILHOS_MENU_FALLBACK
+            or msg_norm.startswith("menu")
+            or any(g in msg_norm for g in ["atendente humano", "falar com atendente", "humano", "atendente"])
+        ):
             return AiTriageResult(
                 resposta_cliente=gerar_texto_menu_fallback(),
                 resumo_demanda="Cliente solicitou menu de opções ou atendente humano.",
@@ -495,52 +501,69 @@ class AiTriageService:
         esta_aberto, motivo_expediente = verificar_expediente(dt_ref)
         fora_expediente = not esta_aberto
 
-        # 5. Tentativa de classificação via IA Gemini ou Fallback Semântico
+        # 5. Tentativa de classificação e concierge via IA Gemini ou Fallback Semântico
         area_identificada = None
+        resposta_ia = None
         resumo_demanda = clean_msg or ("Mensagem de áudio" if anexo_tipo == "audio" else "Documento anexado")
         gemini = self._get_gemini_model()
 
+        nome_cli = contexto.nome_contato or ""
+        primeiro_nome = nome_cli.split()[0] if nome_cli else "Cliente"
+        empresa_obj = contexto.empresa_principal
+        empresa_nome = empresa_obj.nome_exibicao if empresa_obj else ""
+
+        instrucoes_concierge = (
+            "Você é o assistente virtual da Jânio Pontes Contabilidade no WhatsApp.\n"
+            "Seu tom de voz é acolhedor, ágil, educado e elegante, mas EXTREMAMENTE OBJETIVO E DIRETO (padrão WhatsApp moderno).\n\n"
+            f"Contexto do Cliente no CRM:\n"
+            f"- Nome: {primeiro_nome}\n"
+            f"- Empresa vinculada: {empresa_nome or 'Não informada'}\n"
+            f"- Expediente presencial: {'Expediente normal' if not fora_expediente else f'Fora do expediente ({motivo_expediente})'}\n\n"
+            "Departamentos disponíveis para encaminhamento:\n"
+            "- PESSOAL (Folha, férias, rescisão, admissão, holerite, eSocial, ponto, colaboradores)\n"
+            "- FISCAL (Impostos, DAS, notas fiscais, ICMS, ISS, Simples Nacional, guias fiscais)\n"
+            "- CONTABIL (Balancete, balanço, conciliação bancária, DRE, IRPJ, distribuição de lucros)\n"
+            "- SOCIETARIO (Abertura, alteração contratual, certidões negativas CND, encerramento, alvarás, DBE)\n"
+            "- DIRETORIA (Honorários, parcerias, assuntos estratégicos, reclamações ou elogios diretos)\n\n"
+            "Regras Mandatórias de Redação (WhatsApp Conciso):\n"
+            "1. NO MÁXIMO 1 A 2 FRASES CURTAS (máximo 25 palavras no total). Seja enxuto, ágil e direto.\n"
+            "2. Nunca use formalismos exagerados ou bajulação (NUNCA use 'Sr.', 'absoluto prazer', 'imenso carinho'). Chame apenas pelo primeiro nome de forma natural.\n"
+            "3. Não repita saudações longas. Vá direto ao ponto com gentileza e praticidade.\n"
+            "4. Exemplos exatos do tom esperado:\n"
+            f"   - Saudação inicial ('Olá', 'Bom dia') -> 'Olá, {primeiro_nome}! Seja muito bem-vindo. No que posso te ajudar agora?'\n"
+            f"   - Demanda vaga ('Quero falar no escritório', 'Preciso de ajuda') -> 'Perfeito, {primeiro_nome}! O que você precisa neste momento? Vou te ajudar a identificar a área certa.'\n"
+            "   - Demanda identificada ('Preciso da guia do DAS') -> 'Combinado! Já estou encaminhando seu pedido para a equipe do Fiscal. Em instantes eles assumem aqui.'\n"
+            "   - Demanda identificada ('Como admitir funcionário') -> 'Entendido! Já estou transferindo sua mensagem para o Departamento Pessoal para te orientarem.'\n"
+            "5. Se fora do expediente e com área identificada, responda curto informando o retorno (ex: 'Já registrei seu pedido para o setor Fiscal com prioridade. Nossa equipe dará sequência às 08h!').\n\n"
+            "Responda EXCLUSIVAMENTE em formato JSON:\n"
+            "{\n"
+            "  \"area\": \"PESSOAL|FISCAL|CONTABIL|SOCIETARIO|DIRETORIA|INDEFINIDO\",\n"
+            "  \"resposta_cliente\": \"1 a 2 frases curtas, naturais e acolhedoras\",\n"
+            "  \"resumo\": \"resumo em 1 frase\"\n"
+            "}"
+        )
+
         if gemini and audio_bytes:
             try:
-                prompt_audio = (
-                    "Você é o assistente virtual da Jânio Pontes Contabilidade.\n"
-                    "Ouça com atenção o áudio do cliente, transcreva o conteúdo e classifique estritamente em um dos 5 departamentos:\n"
-                    "- PESSOAL (Folha, férias, admissão, rescisão, holerite, eSocial, ponto, colaboradores)\n"
-                    "- FISCAL (Impostos, DAS, notas fiscais, ICMS, ISS, Simples Nacional, guias fiscais)\n"
-                    "- CONTABIL (Balancete, balanço, conciliação bancária, DRE, IRPJ, distribuição de lucros)\n"
-                    "- SOCIETARIO (Abertura, alteração contratual, certidões negativas CND, encerramento, alvarás)\n"
-                    "- DIRETORIA (Honorários, parcerias, assuntos estratégicos, reclamações/elogios diretos)\n\n"
-                    "Responda EXCLUSIVAMENTE em formato JSON puro, sem markdown:\n"
-                    "{\"area\": \"PESSOAL|FISCAL|CONTABIL|SOCIETARIO|DIRETORIA|INDEFINIDO\", \"resumo\": \"resumo curto em 1 frase da fala do cliente\"}"
-                )
                 part_audio = {"mime_type": "audio/ogg", "data": audio_bytes}
-                resposta_gemini = gemini.generate_content([prompt_audio, part_audio])
+                resposta_gemini = gemini.generate_content([instrucoes_concierge, part_audio])
                 data_json = self._parse_json_resposta(resposta_gemini.text)
                 c_area = data_json.get("area")
                 if c_area in MATRIZ_DEPARTAMENTOS:
                     area_identificada = c_area
+                resposta_ia = data_json.get("resposta_cliente")
                 resumo_demanda = data_json.get("resumo") or "Mensagem de áudio do cliente"
             except Exception as ex_audio:
                 logger.warning(f"[AiTriageService] Erro ao transcrever áudio com Gemini: {ex_audio}")
                 area_identificada = self._classificar_semantica_fallback(clean_msg)
         elif gemini and clean_msg:
             try:
-                prompt_sistema = (
-                    "Você é o assistente virtual inteligente da Jânio Pontes Contabilidade.\n"
-                    "Sua missão é triar a mensagem do cliente e classificá-la estritamente em um dos 5 departamentos:\n"
-                    "- PESSOAL (Folha, férias, admissão, rescisão, holerite, eSocial, ponto, colaboradores)\n"
-                    "- FISCAL (Impostos, DAS, notas fiscais, ICMS, ISS, Simples Nacional, guias fiscais)\n"
-                    "- CONTABIL (Balancete, balanço, conciliação bancária, DRE, IRPJ, distribuição de lucros)\n"
-                    "- SOCIETARIO (Abertura, alteração contratual, certidões negativas CND, encerramento, alvarás)\n"
-                    "- DIRETORIA (Honorários, parcerias, assuntos estratégicos, reclamações/elogios diretos)\n\n"
-                    "Responda EXCLUSIVAMENTE em formato JSON puro, sem markdown:\n"
-                    "{\"area\": \"PESSOAL|FISCAL|CONTABIL|SOCIETARIO|DIRETORIA|INDEFINIDO\", \"resumo\": \"resumo curto da demanda em 1 frase\"}"
-                )
-                resposta_gemini = gemini.generate_content([prompt_sistema, clean_msg])
+                resposta_gemini = gemini.generate_content([instrucoes_concierge, clean_msg])
                 data_json = self._parse_json_resposta(resposta_gemini.text)
                 c_area = data_json.get("area")
                 if c_area in MATRIZ_DEPARTAMENTOS:
                     area_identificada = c_area
+                resposta_ia = data_json.get("resposta_cliente")
                 resumo_demanda = data_json.get("resumo") or clean_msg
             except Exception as ex_gemini:
                 logger.warning(f"[AiTriageService] Erro ao consultar Gemini, usando classificador semântico: {ex_gemini}")
@@ -548,83 +571,88 @@ class AiTriageService:
         else:
             area_identificada = self._classificar_semantica_fallback(clean_msg)
 
-        # Se não identificou área
+        # Se não identificou área (saudação inicial, mensagem vaga ou solicitação de menu)
         if not area_identificada:
-            nome_saudacao = f", {contexto.nome_contato}" if contexto.nome_contato else ""
+            nome_saudacao = f", {primeiro_nome}" if primeiro_nome != "Cliente" else ""
             if clean_msg.lower() in ("menu", "opcoes", "opções"):
                 resp_fallback = (
                     f"Olá{nome_saudacao}! Para garantir que sua mensagem chegue diretamente aos especialistas responsáveis, "
                     f"por favor escolha uma das opções abaixo:\n\n"
                     f"{gerar_texto_menu_fallback()}"
                 )
+                precisa_menu = True
+            elif resposta_ia:
+                # Resposta interativa e personalizada gerada pelo Gemini Concierge
+                resp_fallback = resposta_ia
+                precisa_menu = False
             else:
                 resp_fallback = (
-                    f"Olá{nome_saudacao}! Que bom falar com você.\n\n"
-                    f"Recebi sua mensagem, mas para garantir que eu te direcione exatamente à equipe certa, "
-                    f"me conte em poucas palavras: você gostaria de tratar sobre colaboradores e folha de pagamento, "
-                    f"impostos e notas fiscais, balancetes contábeis, abertura/alteração de contrato ou falar com a nossa Diretoria?"
+                    f"Olá{nome_saudacao}! Seja muito bem-vindo.\n"
+                    f"No que posso te ajudar agora? Conte-me em poucas palavras o que você precisa neste momento!"
                 )
+                precisa_menu = False
             return AiTriageResult(
                 resposta_cliente=resp_fallback,
                 resumo_demanda=clean_msg,
-                precisa_fallback_menu=True,
+                precisa_fallback_menu=precisa_menu,
                 fora_expediente=fora_expediente,
                 is_admin=is_admin
             )
 
         # 6. Construção da resposta ao cliente
-        nome_cli = contexto.nome_contato
-        empresa_obj = contexto.empresa_principal
-        empresa_nome = empresa_obj.nome_exibicao if empresa_obj else None
-
-        # Acolhimento caloroso VIP se cliente cadastrado
-        saudacao_parts = []
-        if nome_cli:
-            saudacao_parts.append(f"Olá, {nome_cli}!")
-            if empresa_nome:
-                saudacao_parts.append(f"Tudo bem por aí na {empresa_nome}?")
-        else:
-            saudacao_parts.append("Olá! Que bom falar com você.")
-
-        saudacao_str = " ".join(saudacao_parts)
         nome_depto = MATRIZ_DEPARTAMENTOS[area_identificada]["nome"]
 
-        # Frase de entendimento personalizada conforme tipo de mídia
-        if anexo_tipo == "audio":
-            frase_acolhimento = "Entendi perfeitamente sua mensagem de áudio!"
-        elif anexo_tipo in ("documento", "imagem"):
-            frase_acolhimento = "Recebi o anexo que você nos enviou!"
+        if resposta_ia:
+            corpo_resposta = resposta_ia
+            if f"Departamento {nome_depto}" not in corpo_resposta:
+                corpo_resposta = f"{corpo_resposta.rstrip()}\n\nJá transferi seu atendimento para a equipe do **Departamento {nome_depto}**!"
         else:
-            frase_acolhimento = "Compreendi perfeitamente sua solicitação."
-
-        if fora_expediente:
-            motivo_lower = (motivo_expediente or "").lower()
-            if "almoço" in motivo_lower:
-                msg_horario = "Nossa equipe está em intervalo de almoço (12h às 13h) e retornará às 13h."
-                msg_retorno = "Assim que retornarmos do almoço, nossa equipe dará sequência ao seu atendimento!"
-            elif "fim de semana" in motivo_lower:
-                msg_horario = "Nosso expediente presencial é de segunda a sexta, das 08h às 12h e das 13h às 17h."
-                msg_retorno = "Na segunda-feira, a partir das 08h, nossa equipe dará sequência ao seu atendimento!"
-            elif "antes" in motivo_lower:
-                msg_horario = "Nosso expediente presencial inicia às 08h."
-                msg_retorno = "Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"
+            # Fallback semântico determinístico
+            saudacao_parts = []
+            if nome_cli:
+                saudacao_parts.append(f"Olá, {nome_cli}!")
+                if empresa_nome:
+                    saudacao_parts.append(f"Tudo bem por aí na {empresa_nome}?")
             else:
-                msg_horario = "Nosso expediente presencial encerrou às 17h e retornará no próximo dia útil às 08h."
-                msg_retorno = "Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"
+                saudacao_parts.append("Olá! Que bom falar com você.")
 
-            corpo_resposta = (
-                f"{saudacao_str}\n\n"
-                f"{frase_acolhimento}\n"
-                f"{msg_horario}\n"
-                f"Já registrei sua demanda para a equipe do **Departamento {nome_depto}** com prioridade. "
-                f"{msg_retorno}"
-            )
-        else:
-            corpo_resposta = (
-                f"{saudacao_str}\n\n"
-                f"{frase_acolhimento} Já estou transferindo seu atendimento para a equipe do "
-                f"**Departamento {nome_depto}**. Em instantes um de nossos especialistas dará sequência à sua solicitação!"
-            )
+            saudacao_str = " ".join(saudacao_parts)
+
+            if anexo_tipo == "audio":
+                frase_acolhimento = "Entendi perfeitamente sua mensagem de áudio!"
+            elif anexo_tipo in ("documento", "imagem"):
+                frase_acolhimento = "Recebi o anexo que você nos enviou!"
+            else:
+                frase_acolhimento = "Compreendi perfeitamente sua solicitação."
+
+            if fora_expediente:
+                motivo_lower = (motivo_expediente or "").lower()
+                if "almoço" in motivo_lower:
+                    msg_horario = "Nossa equipe está em intervalo de almoço (12h às 13h) e retornará às 13h."
+                    msg_retorno = "Assim que retornarmos do almoço, nossa equipe dará sequência ao seu atendimento!"
+                elif "fim de semana" in motivo_lower:
+                    msg_horario = "Nosso expediente presencial é de segunda a sexta, das 08h às 12h e das 13h às 17h."
+                    msg_retorno = "Na segunda-feira, a partir das 08h, nossa equipe dará sequência ao seu atendimento!"
+                elif "antes" in motivo_lower:
+                    msg_horario = "Nosso expediente presencial inicia às 08h."
+                    msg_retorno = "Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"
+                else:
+                    msg_horario = "Nosso expediente presencial encerrou às 17h e retornará no próximo dia útil às 08h."
+                    msg_retorno = "Logo no início da manhã nossa equipe dará sequência ao seu atendimento!"
+
+                corpo_resposta = (
+                    f"{saudacao_str}\n\n"
+                    f"{frase_acolhimento}\n"
+                    f"{msg_horario}\n"
+                    f"Já registrei sua demanda para a equipe do **Departamento {nome_depto}** com prioridade. "
+                    f"{msg_retorno}"
+                )
+            else:
+                corpo_resposta = (
+                    f"{saudacao_str}\n\n"
+                    f"{frase_acolhimento} Já estou transferindo seu atendimento para a equipe do "
+                    f"**Departamento {nome_depto}**. Em instantes um de nossos especialistas dará sequência à sua solicitação!"
+                )
 
         # 7. Geração do Briefing Privado para a Equipe
         briefing = gerar_briefing_privado(
@@ -734,21 +762,25 @@ class AiTriageService:
         # 6. Registrar cache de departamento ativo
         chatwoot_service.registrar_ativo_departamento(phone_number, meta_account_id, new_conv_id)
 
-        # 7. Encerrar conversa de triagem na Conta 1
+        # 7. Tratamento da conversa de triagem na Conta 1
         if conversation_id_origem:
             try:
-                await chatwoot_service.toggle_conversation_status(
-                    conversation_id_origem,
-                    status="resolved",
-                    account_id=settings.CHATWOOT_ACCOUNT_ID
-                )
+                if is_admin_phone(phone_number):
+                    # Para administrador em testes: mantém aberta com trava anti-Typebot na Conta 1
+                    await lifecycle_service.travar_bot_conta_principal(phone_number)
+                else:
+                    await chatwoot_service.toggle_conversation_status(
+                        conversation_id_origem,
+                        status="resolved",
+                        account_id=settings.CHATWOOT_ACCOUNT_ID
+                    )
                 await chatwoot_service.add_conversation_labels(
                     conversation_id_origem,
                     [f"triado_{area_destino.lower()}"],
                     account_id=settings.CHATWOOT_ACCOUNT_ID
                 )
             except Exception as e:
-                logger.warning(f"[AiTriageService] Erro ao encerrar conversa #{conversation_id_origem} na Conta 1: {e}")
+                logger.warning(f"[AiTriageService] Erro ao tratar conversa #{conversation_id_origem} na Conta 1: {e}")
 
         logger.info(f"[AiTriageService] Roteamento para {area_destino} (Conta #{meta_account_id}, Conv #{new_conv_id}) concluído com sucesso!")
         return True

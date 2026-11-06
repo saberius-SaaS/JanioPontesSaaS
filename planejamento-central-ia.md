@@ -155,8 +155,7 @@ Assim que a IA define `area_destino`:
 ### 6.1 Tratamento Especial para Números de Administradores (`ADMIN_PHONES`)
 ```python
 ADMIN_PHONES = [
-    "+5534999721001",  # Jânio Pontes
-    "+5534999301703",  # Pedro Lucas
+    "+5534999721001",  # Jânio Pontes (Admin Exclusivo de Testes)
 ]
 ```
 1. **Fase Piloto / Canary (Testes Reais Sem Risco):**
@@ -196,7 +195,7 @@ Se qualquer anomalia for detectada nos primeiros minutos:
 
 ## 8. Checklist de Ativação Futura
 
-- [x] **Mapeamento de Telefones:** Cadastrar os números em `ADMIN_PHONES` no backend (`+5534999721001` - Jânio Pontes, `+5534999301703` - Pedro Lucas).
+- [x] **Mapeamento de Telefones:** Cadastrar os números em `ADMIN_PHONES` no backend (`+5534999721001` - Jânio Pontes).
 - [x] **Implementação do Serviço:** Desenvolver consulta ao CRM e `ai_triage_service.py` com testes mockados e fuso horário BRT.
 - [x] **Suporte Multimodal & Anexos:** Transcrição de áudio via Gemini e acolhimento estruturado de documentos/PDFs e fotos.
 - [x] **Integração no Webhook:** Conectar `ai_triage_service` ao `POST /chatwoot` com proteção anti-loop e whitelist de admins (Passos 3 e 4).

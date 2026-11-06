@@ -76,7 +76,7 @@ class Settings:
     EXPEDIENTE_MANHA_FIM: str = os.getenv("EXPEDIENTE_MANHA_FIM", "12:00")
     EXPEDIENTE_TARDE_INICIO: str = os.getenv("EXPEDIENTE_TARDE_INICIO", "13:00")
     EXPEDIENTE_TARDE_FIM: str = os.getenv("EXPEDIENTE_TARDE_FIM", "17:00")
-    ADMIN_PHONES_RAW: str = os.getenv("ADMIN_PHONES", "+5534999721001;+5534999301703")
+    ADMIN_PHONES_RAW: str = os.getenv("ADMIN_PHONES", "+5534999721001")
 
     @property
     def ADMIN_PHONES_LIST(self) -> list[str]:
