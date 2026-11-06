@@ -69,7 +69,7 @@ class Settings:
     AI_TRIAGE_ENABLED: bool = os.getenv("AI_TRIAGE_ENABLED", "false").lower() in ("true", "1", "yes")
     AI_TRIAGE_WHITELIST_ONLY: bool = os.getenv("AI_TRIAGE_WHITELIST_ONLY", "true").lower() in ("true", "1", "yes")
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
     EXPEDIENTE_INICIO: str = os.getenv("EXPEDIENTE_INICIO", "08:00")
     EXPEDIENTE_FIM: str = os.getenv("EXPEDIENTE_FIM", "17:00")
     EXPEDIENTE_MANHA_INICIO: str = os.getenv("EXPEDIENTE_MANHA_INICIO", "08:00")

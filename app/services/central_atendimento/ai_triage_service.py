@@ -335,7 +335,7 @@ class AiTriageService:
                 generation_config={
                     "temperature": 0.2,
                     "top_p": 0.8,
-                    "max_output_tokens": 512,
+                    "max_output_tokens": 1024,
                     "response_mime_type": "application/json",
                 }
             )
@@ -356,9 +356,12 @@ class AiTriageService:
             resumo_m = re.search(r'"resumo"\s*:\s*"([^"\n\r]+)', t)
             resp_m = re.search(r'"resposta_cliente"\s*:\s*"([^"\n\r]+)', t)
             area_val = area_m.group(1).upper() if area_m else "INDEFINIDO"
+            resp_str = resp_m.group(1).strip() if resp_m else ""
+            if len(resp_str) < 15:
+                resp_str = ""
             return {
                 "area": area_val if area_val in MATRIZ_DEPARTAMENTOS else "INDEFINIDO",
-                "resposta_cliente": resp_m.group(1).strip() if resp_m else "",
+                "resposta_cliente": resp_str,
                 "resumo": resumo_m.group(1).strip() if resumo_m else ""
             }
 
