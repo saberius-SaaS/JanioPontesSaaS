@@ -722,6 +722,8 @@ class ChatwootService:
                         await self.assign_to_agent_id(target_conv_id, agent_id, account_id=main_acc)
                     elif agent_email:
                         await self.assign_to_default_agent(target_conv_id, agent_email=agent_email, account_id=main_acc)
+                    else:
+                        await self.assign_to_agent_id(target_conv_id, 12, account_id=main_acc)
                     await self.add_conversation_labels(target_conv_id, ["sistema", "proativo"], account_id=main_acc)
 
                 # Encerra (resolved) TODAS as outras conversas anteriores/duplicadas na Conta 1
@@ -743,6 +745,8 @@ class ChatwootService:
                             await self.assign_to_agent_id(new_cid, agent_id, account_id=main_acc)
                         elif agent_email:
                             await self.assign_to_default_agent(new_cid, agent_email=agent_email, account_id=main_acc)
+                        else:
+                            await self.assign_to_agent_id(new_cid, 12, account_id=main_acc)
                         await self.add_conversation_labels(new_cid, ["sistema", "proativo"], account_id=main_acc)
                         break
 

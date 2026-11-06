@@ -948,6 +948,19 @@ class AiTriageService:
             self._session_states.pop(digits, None)
             return True
 
+        # 5. Diálogo Concierge Interativo (saudação / conversa inicial sem departamento definido, ex: "Olá", "Bom dia", "Quero falar no escritório")
+        if conversation_id and result.resposta_cliente:
+            logger.info(f"[AiTriageService] Enviando resposta cordial Concierge para {phone_number} na Conta 1: '{result.resposta_cliente[:80]}...'")
+            await chatwoot_service.send_message_with_attachments(
+                conversation_id=conversation_id,
+                content=result.resposta_cliente,
+                is_private=False,
+                account_id=settings.CHATWOOT_ACCOUNT_ID
+            )
+            from .lifecycle import lifecycle_service
+            await lifecycle_service.travar_bot_conta_principal(phone_number)
+            return True
+
         return False
 
 

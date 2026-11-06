@@ -359,11 +359,11 @@ def test_relay_service_admin_reset_comando_limpa_cache_e_conversa():
     }
 
     with patch.object(chatwoot_service, "limpar_ativo_departamento") as mock_clear, \
-         patch.object(chatwoot_service, "toggle_conversation_status", new_callable=AsyncMock) as mock_toggle, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_travar, \
          patch.object(chatwoot_service, "resolve_other_conversations_for_phone", new_callable=AsyncMock) as mock_resolve_others, \
          patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as mock_send:
 
-        mock_toggle.return_value = True
+        mock_travar.return_value = 888
         mock_resolve_others.return_value = 1
         mock_send.return_value = {"id": 5555}
 
@@ -371,7 +371,7 @@ def test_relay_service_admin_reset_comando_limpa_cache_e_conversa():
 
         assert sucesso is True
         mock_clear.assert_called_once_with("+5534999721001")
-        mock_toggle.assert_called_once_with(888, status="resolved", account_id=1)
+        mock_travar.assert_called_once_with("+5534999721001")
         mock_send.assert_called_once()
         sent_content = mock_send.call_args[1]["content"]
         assert "Ambiente de Testes Resetado" in sent_content

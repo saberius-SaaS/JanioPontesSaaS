@@ -139,18 +139,21 @@ class MessageRelayService:
             digits = re.sub(r'[^0-9]', '', str(phone_number))
             ai_triage_service._session_states.pop(digits, None)
             
-            # Encerra conversas abertas na Conta 1 e nos departamentos em paralelo
+            # Encerra conversas nos departamentos setoriais em paralelo
             close_tasks = []
-            if conversation_id:
-                close_tasks.append(chatwoot_service.toggle_conversation_status(conversation_id, status="resolved", account_id=settings.CHATWOOT_ACCOUNT_ID))
             for d_acc in settings.CHATWOOT_AREA_ACCOUNTS.values():
                 close_tasks.append(chatwoot_service.resolve_other_conversations_for_phone(phone_number, account_id=d_acc))
             await asyncio.gather(*close_tasks, return_exceptions=True)
 
+            # Na Conta 1: Mantém a conversa ABERTA, atribuída ao agente do sistema (12) e com trava anti-bot.
+            # Se for marcada como 'resolved' na Conta 1, o Chatwoot abre uma conversa 'pending' na próxima mensagem e dispara o Typebot!
+            await lifecycle_service.travar_bot_conta_principal(phone_number)
+
             msg_reset = (
                 "🔄 *Ambiente de Testes Resetado com Sucesso!*\n\n"
                 "• Cache de atendimento: Limpo\n"
-                "• Conversas anteriores: Resolvidas\n\n"
+                "• Atendimentos setoriais: Resolvidos\n"
+                "• Trava do bot: Ativa\n\n"
                 "Você já pode enviar uma nova mensagem para iniciar o teste da triagem com IA!"
             )
             if conversation_id:

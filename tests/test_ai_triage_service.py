@@ -443,3 +443,34 @@ def test_processamento_anexo_documento(db):
     assert "• Anexo Recebido: Documento" in res.briefing_nota_privada
 
 
+def test_interceptar_e_processar_dialogo_cordial_ola_sem_area(db):
+    """Valida que saudações como 'Olá' são interceptadas pelo Concierge, respondidas cordialmente e travam o Typebot."""
+    import asyncio
+    from unittest.mock import patch, AsyncMock
+    from app.core.chatwoot_service import chatwoot_service
+
+    payload_ola = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Olá",
+        "conversation": {"id": 836, "account_id": 1},
+        "account": {"id": 1},
+        "sender": {"phone_number": "+5534999721001", "name": "Janio Pontes"}
+    }
+
+    with patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as m_send, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as m_travar:
+
+        m_send.return_value = {"id": 1234}
+        m_travar.return_value = 836
+
+        interceptou = asyncio.run(ai_triage_service.interceptar_e_processar(payload_ola, db=db))
+
+        assert interceptou is True
+        m_send.assert_awaited_once()
+        sent_msg = m_send.call_args[1]["content"]
+        assert "Olá" in sent_msg
+        m_travar.assert_awaited_once_with("+5534999721001")
+
+
+
