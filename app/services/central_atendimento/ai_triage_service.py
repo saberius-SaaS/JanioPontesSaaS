@@ -75,6 +75,10 @@ class EmpresaContext:
     nome_fantasia: Optional[str] = None
     cnpj: Optional[str] = None
     status: Optional[str] = "ATIVO"
+    analista_fiscal: Optional[str] = None
+    analista_pessoal: Optional[str] = None
+    analista_contabil: Optional[str] = None
+    analista_societario: Optional[str] = None
 
     @property
     def nome_exibicao(self) -> str:
@@ -120,6 +124,7 @@ def buscar_contexto_crm(db: Session, telefone: str) -> CRMContext:
     """
     Passo 1: Busca e Enriquecimento Cadastral (CRM Nativo).
     Consulta contatos e clientes pelo telefone com tolerância a formatações e 9º dígito.
+    Aplica bypass_rls para leitura segura em contexto de webhooks assíncronos.
     """
     if not telefone:
         return CRMContext()
@@ -127,6 +132,12 @@ def buscar_contexto_crm(db: Session, telefone: str) -> CRMContext:
     digits_input = re.sub(r'[^0-9]', '', str(telefone))
     if not digits_input:
         return CRMContext()
+
+    try:
+        from sqlalchemy import text
+        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+    except Exception as e_rls:
+        logger.debug(f"[AiTriageService] Bypass RLS ignorado ou não suportado no dialeto: {e_rls}")
 
     # 1. Busca na tabela contatos
     contatos_cand = db.query(Contato).all()
@@ -153,7 +164,11 @@ def buscar_contexto_crm(db: Session, telefone: str) -> CRMContext:
                     razao_social=cliente.cliente,
                     nome_fantasia=cliente.nome_fantasia,
                     cnpj=cliente.cnpj,
-                    status=cliente.status or "ATIVO"
+                    status=cliente.status or "ATIVO",
+                    analista_fiscal=cliente.fiscal,
+                    analista_pessoal=cliente.pessoal,
+                    analista_contabil=cliente.contabil,
+                    analista_societario=cliente.societario
                 )
 
     # 2. Se não achou em contatos ou quer verificar telefones vinculados diretamente ao Cliente
@@ -169,7 +184,11 @@ def buscar_contexto_crm(db: Session, telefone: str) -> CRMContext:
                             razao_social=cl.cliente,
                             nome_fantasia=cl.nome_fantasia,
                             cnpj=cl.cnpj,
-                            status=cl.status or "ATIVO"
+                            status=cl.status or "ATIVO",
+                            analista_fiscal=cl.fiscal,
+                            analista_pessoal=cl.pessoal,
+                            analista_contabil=cl.contabil,
+                            analista_societario=cl.societario
                         )
                     if not nome_contato and cl.responsavel:
                         nome_contato = cl.responsavel
@@ -177,13 +196,25 @@ def buscar_contexto_crm(db: Session, telefone: str) -> CRMContext:
     lista_empresas = list(empresas_dict.values())
     identificado = bool(nome_contato or lista_empresas)
 
+    # Para Administrador com múltiplas empresas, prioriza por padrão a Jânio Pontes Contabilidade
+    empresa_selecionada = None
+    if len(lista_empresas) == 1:
+        empresa_selecionada = lista_empresas[0]
+    elif len(lista_empresas) > 1 and is_admin_phone(telefone):
+        for emp in lista_empresas:
+            if "JANIO PONTES" in emp.razao_social.upper():
+                empresa_selecionada = emp
+                break
+        if not empresa_selecionada:
+            empresa_selecionada = lista_empresas[0]
+
     context = CRMContext(
         identificado=identificado,
         nome_contato=nome_contato,
         cargo_funcao=cargo_funcao,
         telefone=telefone,
         empresas=lista_empresas,
-        empresa_selecionada=lista_empresas[0] if len(lista_empresas) == 1 else None
+        empresa_selecionada=empresa_selecionada
     )
     return context
 
@@ -273,22 +304,33 @@ def gerar_briefing_privado(
     contato_str = f"{nome}{cargo}"
 
     empresa = contexto.empresa_principal
+    analista_resp = None
     if empresa:
         empresa_nome = empresa.nome_exibicao
         cnpj_str = f" (CNPJ: {empresa.cnpj})" if empresa.cnpj else ""
         empresa_str = f"{empresa_nome}{cnpj_str}"
+
+        if area_destino == "PESSOAL":
+            analista_resp = empresa.analista_pessoal
+        elif area_destino == "FISCAL":
+            analista_resp = empresa.analista_fiscal
+        elif area_destino == "CONTABIL":
+            analista_resp = empresa.analista_contabil
+        elif area_destino == "SOCIETARIO":
+            analista_resp = empresa.analista_societario
     else:
         empresa_str = "Não identificada no CRM"
 
     area_info = MATRIZ_DEPARTAMENTOS.get(area_destino, {})
     area_nome = area_info.get("nome", area_destino.capitalize())
 
+    linha_analista = f"\n• Responsável da Conta: {analista_resp}" if analista_resp else ""
     linha_anexo = f"\n• Anexo Recebido: {anexo_tipo.capitalize()}" if anexo_tipo else ""
 
     briefing = (
         f"📌 RESUMO DA TRIAGEM (IA):\n"
         f"• Contato: {contato_str}\n"
-        f"• Empresa: {empresa_str}\n"
+        f"• Empresa: {empresa_str}{linha_analista}\n"
         f"• Setor Solicitado: Departamento {area_nome}\n"
         f"• Demanda: {resumo_demanda or 'Não detalhada'}\n"
         f"• Horário da Triagem: {agora_formatado}{linha_anexo}"
@@ -372,8 +414,9 @@ class AiTriageService:
         """
         t = (texto or "").lower()
 
-        # Gatilhos Departamento Pessoal
+        # Gatilhos Departamento Pessoal (inclui profissionais: Sílvia, Márcia)
         if any(k in t for k in [
+            "silvia", "sílvia", "marcia", "márcia",
             "folha", "salario", "salário", "ferias", "férias", "rescisao", "rescisão",
             "admissao", "admissão", "holerite", "contra cheque", "contracheque", "fgts",
             "esocial", "e-social", "ponto", "demissao", "demissão", "funcionario",
@@ -381,32 +424,36 @@ class AiTriageService:
         ]):
             return "PESSOAL"
 
-        # Gatilhos Departamento Fiscal
+        # Gatilhos Departamento Fiscal (inclui profissionais: Jucélia, Fernanda Silva, Gabrielly)
         if any(k in t for k in [
+            "jucelia", "jucélia", "fernanda", "fernanda silva", "gabrielly", "gabi",
             "imposto", "impostos", "das", "simples nacional", "nota fiscal", "nf",
             "nfe", "nf-e", "icms", "iss", "livro fiscal", "sped fiscal", "retencao",
             "retenção", "tributo", "tributario", "tributário", "darf", "difal"
         ]):
             return "FISCAL"
 
-        # Gatilhos Departamento Contábil
+        # Gatilhos Departamento Contábil (inclui profissionais: Cláudia, Vitória)
         if any(k in t for k in [
+            "claudia", "cláudia", "vitoria", "vitória",
             "balancete", "balanco", "balanço", "dre", "conciliacao", "conciliação",
             "fechamento contabil", "fechamento contábil", "irpj", "distribuicao de lucros",
             "distribuição de lucros", "contabilidade", "extrato bancario", "extrato bancário"
         ]):
             return "CONTABIL"
 
-        # Gatilhos Departamento Societário
+        # Gatilhos Departamento Societário (inclui profissionais: Alriane)
         if any(k in t for k in [
+            "alriane", "cadastro",
             "abertura", "abrir empresa", "alteracao contratual", "alteração contratual",
             "encerramento", "baixa de empresa", "alvara", "alvará", "cnd",
             "certidao negativa", "certidão negativa", "junta comercial", "dbe", "contrato social"
         ]):
             return "SOCIETARIO"
 
-        # Gatilhos Diretoria
+        # Gatilhos Diretoria (inclui profissionais: Pedro Lucas, Jânio Pontes, Jadir Dutra)
         if any(k in t for k in [
+            "pedro", "pedro lucas", "jadir", "jadir dutra", "janio pontes", "jânio pontes",
             "diretoria", "janio", "jânio", "honorarios", "honorários", "reclamacao",
             "reclamação", "elogio", "parceria", "proposta comercial", "sigiloso"
         ]):
@@ -515,19 +562,32 @@ class AiTriageService:
         empresa_obj = contexto.empresa_principal
         empresa_nome = empresa_obj.nome_exibicao if empresa_obj else ""
 
+        analistas_info = []
+        if empresa_obj:
+            if empresa_obj.analista_fiscal:
+                analistas_info.append(f"Fiscal: {empresa_obj.analista_fiscal}")
+            if empresa_obj.analista_pessoal:
+                analistas_info.append(f"Pessoal: {empresa_obj.analista_pessoal}")
+            if empresa_obj.analista_contabil:
+                analistas_info.append(f"Contábil: {empresa_obj.analista_contabil}")
+            if empresa_obj.analista_societario:
+                analistas_info.append(f"Societário: {empresa_obj.analista_societario}")
+        analistas_crm_str = f"- Analistas da conta no CRM: {', '.join(analistas_info)}\n" if analistas_info else ""
+
         instrucoes_concierge = (
             "Você é o assistente virtual da Jânio Pontes Contabilidade no WhatsApp.\n"
             "Seu tom de voz é acolhedor, ágil, educado e elegante, mas EXTREMAMENTE OBJETIVO E DIRETO (padrão WhatsApp moderno).\n\n"
             f"Contexto do Cliente no CRM:\n"
             f"- Nome: {primeiro_nome}\n"
             f"- Empresa vinculada: {empresa_nome or 'Não informada'}\n"
+            f"{analistas_crm_str}"
             f"- Expediente presencial: {'Expediente normal' if not fora_expediente else f'Fora do expediente ({motivo_expediente})'}\n\n"
-            "Departamentos disponíveis para encaminhamento:\n"
-            "- PESSOAL (Folha, férias, rescisão, admissão, holerite, eSocial, ponto, colaboradores)\n"
-            "- FISCAL (Impostos, DAS, notas fiscais, ICMS, ISS, Simples Nacional, guias fiscais)\n"
-            "- CONTABIL (Balancete, balanço, conciliação bancária, DRE, IRPJ, distribuição de lucros)\n"
-            "- SOCIETARIO (Abertura, alteração contratual, certidões negativas CND, encerramento, alvarás, DBE)\n"
-            "- DIRETORIA (Honorários, parcerias, assuntos estratégicos, reclamações ou elogios diretos)\n\n"
+            "Diretório Oficial de Profissionais e Departamentos:\n"
+            "- DIRETORIA: Pedro Lucas, Jânio Pontes, Jadir Dutra (Honorários, parcerias, assuntos estratégicos, reclamações ou elogios)\n"
+            "- PESSOAL: Sílvia, Márcia (Folha, férias, rescisão, admissão, holerite, eSocial, ponto, colaboradores)\n"
+            "- FISCAL: Jucélia, Fernanda Silva, Gabrielly (Impostos, DAS, notas fiscais, ICMS, ISS, Simples Nacional, guias fiscais)\n"
+            "- CONTABIL: Cláudia, Vitória (Balancete, balanço, conciliação bancária, DRE, IRPJ, distribuição de lucros)\n"
+            "- SOCIETARIO: Alriane (Abertura, alteração contratual, certidões negativas CND, encerramento, alvarás, DBE, cadastro)\n\n"
             "Regras Mandatórias de Redação (WhatsApp Conciso):\n"
             "1. NO MÁXIMO 1 A 2 FRASES CURTAS (máximo 25 palavras no total). Seja enxuto, ágil e direto.\n"
             "2. Nunca use formalismos exagerados ou bajulação (NUNCA use 'Sr.', 'absoluto prazer', 'imenso carinho'). Chame apenas pelo primeiro nome de forma natural.\n"
@@ -537,6 +597,8 @@ class AiTriageService:
             f"   - Demanda vaga ('Quero falar no escritório', 'Preciso de ajuda') -> 'Perfeito, {primeiro_nome}! O que você precisa neste momento? Vou te ajudar a identificar a área certa.'\n"
             "   - Demanda identificada ('Preciso da guia do DAS') -> 'Combinado! Já estou encaminhando seu pedido para a equipe do Fiscal. Em instantes eles assumem aqui.'\n"
             "   - Demanda identificada ('Como admitir funcionário') -> 'Entendido! Já estou transferindo sua mensagem para o Departamento Pessoal para te orientarem.'\n"
+            f"   - Pedido nominal de profissional ('Quero falar com o Pedro') -> 'Perfeito, {primeiro_nome}! Já estou transferindo seu contato para a Diretoria para o Pedro te atender.'\n"
+            f"   - Pedido nominal de profissional ('A Sílvia está?') -> 'Olá, {primeiro_nome}! Já estou direcionando você para o Departamento Pessoal com a Sílvia.'\n"
             "5. Se fora do expediente e com área identificada, responda curto informando o retorno (ex: 'Já registrei seu pedido para o setor Fiscal com prioridade. Nossa equipe dará sequência às 08h!').\n\n"
             "Responda EXCLUSIVAMENTE em formato JSON:\n"
             "{\n"
@@ -607,7 +669,8 @@ class AiTriageService:
 
         if resposta_ia:
             corpo_resposta = resposta_ia
-            if f"Departamento {nome_depto}" not in corpo_resposta:
+            termos_depto = [f"departamento {nome_depto.lower()}", f"depto {nome_depto.lower()}", nome_depto.lower()]
+            if not any(termo in corpo_resposta.lower() for termo in termos_depto):
                 corpo_resposta = f"{corpo_resposta.rstrip()}\n\nJá transferi seu atendimento para a equipe do **Departamento {nome_depto}**!"
         else:
             # Fallback semântico determinístico

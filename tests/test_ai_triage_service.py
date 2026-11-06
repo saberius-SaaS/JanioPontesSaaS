@@ -473,4 +473,87 @@ def test_interceptar_e_processar_dialogo_cordial_ola_sem_area(db):
         m_travar.assert_awaited_once_with("+5534999721001")
 
 
+def test_roteamento_nominal_profissionais_da_equipe(db):
+    """Valida o roteamento inteligente direto ao citar profissionais pelo nome."""
+    dt_comercial = datetime(2026, 11, 3, 10, 0, tzinfo=BRT)
+
+    # 1. Pedro -> Diretoria
+    r_pedro = ai_triage_service.processar_triagem(db, "+5534911110001", "Quero falar com o Pedro", dt_evento=dt_comercial)
+    assert r_pedro.area_destino == "DIRETORIA"
+    assert "Diretoria" in r_pedro.resposta_cliente
+
+    # 2. Sílvia -> Pessoal
+    r_silvia = ai_triage_service.processar_triagem(db, "+5534911110002", "A Sílvia está?", dt_evento=dt_comercial)
+    assert r_silvia.area_destino == "PESSOAL"
+    assert "Pessoal" in r_silvia.resposta_cliente
+
+    # 3. Jucélia -> Fiscal
+    r_jucelia = ai_triage_service.processar_triagem(db, "+5534911110003", "Preciso falar com a Jucélia", dt_evento=dt_comercial)
+    assert r_jucelia.area_destino == "FISCAL"
+    assert "Fiscal" in r_jucelia.resposta_cliente
+
+    # 4. Cláudia -> Contábil
+    r_claudia = ai_triage_service.processar_triagem(db, "+5534911110004", "Gostaria de tratar com a Cláudia", dt_evento=dt_comercial)
+    assert r_claudia.area_destino == "CONTABIL"
+    assert "Contábil" in r_claudia.resposta_cliente
+
+    # 5. Alriane -> Societário
+    r_alriane = ai_triage_service.processar_triagem(db, "+5534911110005", "Pode me transferir para a Alriane?", dt_evento=dt_comercial)
+    assert r_alriane.area_destino == "SOCIETARIO"
+    assert "Societário" in r_alriane.resposta_cliente
+
+
+def test_briefing_privado_com_analista_responsavel_da_conta(db):
+    """Valida que o Briefing VIP inclui o analista responsável da conta cadastrado no CRM."""
+    tenant_id = uuid.uuid4()
+    cli = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        cliente="Tech Solution Serviços Ltda",
+        nome_fantasia="Tech Solution",
+        cnpj="11.222.333/0001-44",
+        status="ATIVO",
+        fiscal="Jucélia",
+        pessoal="Sílvia",
+        contabil="Cláudia",
+        societario="Alriane"
+    )
+    db.add(cli)
+    db.commit()
+
+    ct = Contato(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        nome="Lucas Andrade",
+        telefone="+5534997776655",
+        cliente_id=cli.id
+    )
+    db.add(ct)
+    db.commit()
+
+    dt_comercial = datetime(2026, 11, 3, 10, 0, tzinfo=BRT)
+
+    # Teste para o setor Fiscal
+    res_fiscal = ai_triage_service.processar_triagem(
+        db,
+        "+5534997776655",
+        "Dúvida sobre retenção de ISS",
+        dt_evento=dt_comercial
+    )
+    assert res_fiscal.area_destino == "FISCAL"
+    assert "• Responsável da Conta: Jucélia" in res_fiscal.briefing_nota_privada
+    assert "Tech Solution" in res_fiscal.briefing_nota_privada
+    assert "CNPJ: 11.222.333/0001-44" in res_fiscal.briefing_nota_privada
+
+    # Teste para o setor Pessoal
+    res_pessoal = ai_triage_service.processar_triagem(
+        db,
+        "+5534997776655",
+        "Aviso prévio e rescisão",
+        dt_evento=dt_comercial
+    )
+    assert res_pessoal.area_destino == "PESSOAL"
+    assert "• Responsável da Conta: Sílvia" in res_pessoal.briefing_nota_privada
+
+
 
