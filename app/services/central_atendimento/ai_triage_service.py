@@ -276,6 +276,25 @@ def verificar_expediente(dt: Optional[datetime] = None) -> Tuple[bool, str]:
     return True, "Expediente normal"
 
 
+def obter_saudacao_periodo(dt: Optional[datetime] = None) -> str:
+    """
+    Retorna o cumprimento contextual de período no fuso horário de Brasília (BRT):
+    - 05:00 às 11:59: 'Bom dia'
+    - 12:00 às 17:59: 'Boa tarde'
+    - 18:00 às 04:59: 'Boa noite'
+    """
+    agora = para_brasilia(dt) if dt else agora_br()
+    if agora is None:
+        agora = agora_br()
+    h = agora.hour
+    if 5 <= h < 12:
+        return "Bom dia"
+    elif 12 <= h < 18:
+        return "Boa tarde"
+    else:
+        return "Boa noite"
+
+
 def is_admin_phone(telefone: str) -> bool:
     """Verifica se o número pertence à lista de Administradores."""
     if not telefone:
@@ -541,12 +560,14 @@ class AiTriageService:
                 is_admin=is_admin
             )
 
+        saudacao_periodo = obter_saudacao_periodo(dt_ref)
+
         # 3. Desambiguação de Múltiplas Empresas (se houver mais de uma e nenhuma selecionada)
         if contexto.multiplas_empresas and not contexto.empresa_selecionada:
             opcoes_empresas = "\n".join([f"• *{i+1}.* {e.nome_exibicao}" for i, e in enumerate(contexto.empresas)])
             nome_cli = f", {contexto.nome_contato}" if contexto.nome_contato else ""
             resp_desambiguar = (
-                f"Olá{nome_cli}! Que bom falar com você.\n"
+                f"{saudacao_periodo}{nome_cli}! Que bom falar com você.\n"
                 f"Identifiquei que você responde por mais de uma empresa em nossa base:\n\n"
                 f"{opcoes_empresas}\n\n"
                 f"Sobre qual dessas empresas gostaria de falar hoje?"
@@ -601,6 +622,7 @@ class AiTriageService:
             "Seu tom de voz é acolhedor, ágil, educado e elegante, mas EXTREMAMENTE OBJETIVO E DIRETO (padrão WhatsApp moderno).\n\n"
             f"Contexto do Cliente no CRM:\n"
             f"- Nome: {primeiro_nome}\n"
+            f"- Saudação obrigatória de período para este momento: '{saudacao_periodo}'\n"
             f"- Empresa vinculada: {empresa_nome or 'Não informada'}\n"
             f"{analistas_crm_str}"
             f"- Expediente presencial: {'Expediente normal' if not fora_expediente else f'Fora do expediente ({motivo_expediente})'}\n\n"
@@ -613,15 +635,15 @@ class AiTriageService:
             f"{termos_extras_str}"
             "Regras Mandatórias de Redação (WhatsApp Conciso):\n"
             "1. NO MÁXIMO 1 A 2 FRASES CURTAS (máximo 25 palavras no total). Seja enxuto, ágil e direto.\n"
-            "2. Nunca use formalismos exagerados ou bajulação (NUNCA use 'Sr.', 'absoluto prazer', 'imenso carinho'). Chame apenas pelo primeiro nome de forma natural.\n"
+            f"2. Cumprimento contextual obrigatório: sempre use o cumprimento de período '{saudacao_periodo}' ao saudar o cliente (NUNCA use 'Sr.', 'absoluto prazer', 'imenso carinho'). Chame apenas pelo primeiro nome de forma natural.\n"
             "3. Não repita saudações longas. Vá direto ao ponto com gentileza e praticidade.\n"
             "4. Exemplos exatos do tom esperado:\n"
-            f"   - Saudação inicial ('Olá', 'Bom dia') -> 'Olá, {primeiro_nome}! Seja muito bem-vindo. No que posso te ajudar agora?'\n"
+            f"   - Saudação inicial ('Olá', 'Tudo bem') -> '{saudacao_periodo}, {primeiro_nome}! Seja muito bem-vindo. No que posso te ajudar agora?'\n"
             f"   - Demanda vaga ('Quero falar no escritório', 'Preciso de ajuda') -> 'Perfeito, {primeiro_nome}! O que você precisa neste momento? Vou te ajudar a identificar a área certa.'\n"
-            "   - Demanda identificada ('Preciso da guia do DAS') -> 'Combinado! Já estou encaminhando seu pedido para a equipe do Fiscal. Em instantes eles assumem aqui.'\n"
-            "   - Demanda identificada ('Como admitir funcionário') -> 'Entendido! Já estou transferindo sua mensagem para o Departamento Pessoal para te orientarem.'\n"
-            f"   - Pedido nominal de profissional ('Quero falar com o Pedro') -> 'Perfeito, {primeiro_nome}! Já estou transferindo seu contato para a Diretoria para o Pedro te atender.'\n"
-            f"   - Pedido nominal de profissional ('A Sílvia está?') -> 'Olá, {primeiro_nome}! Já estou direcionando você para o Departamento Pessoal com a Sílvia.'\n"
+            f"   - Demanda identificada ('Preciso da guia do DAS') -> '{saudacao_periodo}, {primeiro_nome}! Combinado, já estou encaminhando seu pedido para a equipe do Fiscal.'\n"
+            f"   - Demanda identificada ('Como admitir funcionário') -> 'Entendido, {primeiro_nome}! Já estou transferindo sua mensagem para o Departamento Pessoal para te orientarem.'\n"
+            f"   - Pedido nominal de profissional ('Quero falar com o Pedro') -> '{saudacao_periodo}, {primeiro_nome}! Perfeito, já estou transferindo seu contato para a Diretoria para o Pedro te atender.'\n"
+            f"   - Pedido nominal de profissional ('A Sílvia está?') -> '{saudacao_periodo}, {primeiro_nome}! Já estou direcionando você para o Departamento Pessoal com a Sílvia.'\n"
             "5. Se fora do expediente e com área identificada, responda curto informando o retorno (ex: 'Já registrei seu pedido para o setor Fiscal com prioridade. Nossa equipe dará sequência às 08h!').\n\n"
             "Responda EXCLUSIVAMENTE em formato JSON:\n"
             "{\n"
@@ -664,7 +686,7 @@ class AiTriageService:
             nome_saudacao = f", {primeiro_nome}" if primeiro_nome != "Cliente" else ""
             if clean_msg.lower() in ("menu", "opcoes", "opções"):
                 resp_fallback = (
-                    f"Olá{nome_saudacao}! Para garantir que sua mensagem chegue diretamente aos especialistas responsáveis, "
+                    f"{saudacao_periodo}{nome_saudacao}! Para garantir que sua mensagem chegue diretamente aos especialistas responsáveis, "
                     f"por favor escolha uma das opções abaixo:\n\n"
                     f"{gerar_texto_menu_fallback()}"
                 )
@@ -675,7 +697,7 @@ class AiTriageService:
                 precisa_menu = False
             else:
                 resp_fallback = (
-                    f"Olá{nome_saudacao}! Seja muito bem-vindo.\n"
+                    f"{saudacao_periodo}{nome_saudacao}! Seja muito bem-vindo.\n"
                     f"No que posso te ajudar agora? Conte-me em poucas palavras o que você precisa neste momento!"
                 )
                 precisa_menu = False
@@ -699,11 +721,11 @@ class AiTriageService:
             # Fallback semântico determinístico
             saudacao_parts = []
             if nome_cli:
-                saudacao_parts.append(f"Olá, {nome_cli}!")
+                saudacao_parts.append(f"{saudacao_periodo}, {nome_cli}!")
                 if empresa_nome:
                     saudacao_parts.append(f"Tudo bem por aí na {empresa_nome}?")
             else:
-                saudacao_parts.append("Olá! Que bom falar com você.")
+                saudacao_parts.append(f"{saudacao_periodo}! Que bom falar com você.")
 
             saudacao_str = " ".join(saudacao_parts)
 

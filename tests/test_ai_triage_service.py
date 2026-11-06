@@ -14,6 +14,7 @@ from app.services.central_atendimento.ai_triage_service import (
     AiTriageService,
     buscar_contexto_crm,
     verificar_expediente,
+    obter_saudacao_periodo,
     is_admin_phone,
     gerar_briefing_privado,
     ai_triage_service
@@ -473,8 +474,27 @@ def test_interceptar_e_processar_dialogo_cordial_ola_sem_area(db):
         assert interceptou is True
         m_send.assert_awaited_once()
         sent_msg = m_send.call_args[1]["content"]
-        assert "Olá" in sent_msg
+        assert any(saudacao in sent_msg for saudacao in ["Bom dia", "Boa tarde", "Boa noite"])
+        assert "Seja muito bem-vindo" in sent_msg
         m_travar.assert_awaited_once_with("+5534999721001")
+
+
+def test_obter_saudacao_periodo_fuso_brasilia():
+    """Valida cumprimento contextual de período estritamente no fuso BRT."""
+    # Manhã: 05:00 às 11:59
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 5, 0, tzinfo=BRT)) == "Bom dia"
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 9, 30, tzinfo=BRT)) == "Bom dia"
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 11, 59, tzinfo=BRT)) == "Bom dia"
+
+    # Tarde: 12:00 às 17:59
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 12, 0, tzinfo=BRT)) == "Boa tarde"
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 15, 0, tzinfo=BRT)) == "Boa tarde"
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 17, 59, tzinfo=BRT)) == "Boa tarde"
+
+    # Noite: 18:00 às 04:59
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 18, 0, tzinfo=BRT)) == "Boa noite"
+    assert obter_saudacao_periodo(datetime(2026, 11, 3, 23, 0, tzinfo=BRT)) == "Boa noite"
+    assert obter_saudacao_periodo(datetime(2026, 11, 4, 3, 30, tzinfo=BRT)) == "Boa noite"
 
 
 def test_roteamento_nominal_profissionais_da_equipe(db):
