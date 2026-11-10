@@ -580,4 +580,83 @@ def test_briefing_privado_com_analista_responsavel_da_conta(db):
     assert "• Responsável da Conta: Sílvia" in res_pessoal.briefing_nota_privada
 
 
+def test_controle_turno_ja_saudou_sem_repetir_saudacao(db):
+    """Valida que quando ja_saudou=True a IA não repete saudações de período nem vocativos cansativos."""
+    dt_comercial = datetime(2026, 11, 3, 14, 0, tzinfo=BRT)
+
+    # Turno 1: Primeira mensagem (ja_saudou=False) -> deve conter saudação de período
+    r1 = ai_triage_service.processar_triagem(
+        db,
+        "+5534997776655",
+        "Dúvida sobre apuração de impostos",
+        dt_evento=dt_comercial,
+        ja_saudou=False
+    )
+    assert r1.area_destino == "FISCAL"
+    assert "Boa tarde" in r1.resposta_cliente
+
+    # Turno 2: Mensagem subsequente na mesma conversa (ja_saudou=True) -> NÃO deve conter saudação de período
+    r2 = ai_triage_service.processar_triagem(
+        db,
+        "+5534997776655",
+        "Dúvida sobre apuração de impostos",
+        dt_evento=dt_comercial,
+        ja_saudou=True
+    )
+    assert r2.area_destino == "FISCAL"
+    assert "Boa tarde" not in r2.resposta_cliente
+    assert "Já estou transferindo" in r2.resposta_cliente
+
+
+def test_interceptar_webhook_multiplos_turnos_sessao(db):
+    """Valida que o webhook rastreia o estado da sessão e ativa ja_saudou nos turnos seguintes."""
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    from app.core.config import settings
+    from app.core.chatwoot_service import chatwoot_service
+
+    payload_turno1 = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Olá",
+        "account": {"id": 1},
+        "conversation": {"id": 999, "account_id": 1},
+        "sender": {"phone_number": "+5534999721001", "name": "Janio Pontes"}
+    }
+
+    payload_turno2 = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Consigo falar com alguém do escritório por aqui?",
+        "account": {"id": 1},
+        "conversation": {"id": 999, "account_id": 1},
+        "sender": {"phone_number": "+5534999721001", "name": "Janio Pontes"}
+    }
+
+    with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+         patch.object(settings, "AI_TRIAGE_WHITELIST_ONLY", True), \
+         patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as m_send, \
+         patch.object(chatwoot_service, "ensure_main_account_bot_lock", new_callable=AsyncMock):
+
+        # Limpar sessão prévia
+        ai_triage_service._session_states.clear()
+
+        # Turno 1
+        res1 = asyncio.run(ai_triage_service.interceptar_e_processar(payload_turno1, db=db))
+        assert res1 is True
+        assert m_send.call_count == 1
+        conteudo_turno1 = m_send.call_args[1]["content"]
+        assert "Boa" in conteudo_turno1  # Saudação inicial presente
+
+        # Turno 2
+        res2 = asyncio.run(ai_triage_service.interceptar_e_processar(payload_turno2, db=db))
+        assert res2 is True
+        assert m_send.call_count == 2
+        conteudo_turno2 = m_send.call_args[1]["content"]
+        # No turno 2 de fallback semântico/concierge, não deve repetir a saudação de período
+        assert "Boa tarde, JANIO!" not in conteudo_turno2
+        assert "Boa tarde" not in conteudo_turno2
+
+
+
 

@@ -98,6 +98,19 @@ A IA utilizará estas diretrizes semânticas para identificar a equipe correta d
 * Se o cliente enviar documentos logo no início:
   > *"Recebi o documento que você enviou! Já estou anexando ao seu chamado e direcionando para a nossa equipe do setor..."*
 
+### 4.6 Fluidez Conversacional & Saudação Única (Zero Repetição de Saudação/Nome)
+* **Primeira Mensagem da Interação:**
+  * Realiza a recepção acolhedora e contextualizada com a saudação de período (`Boa tarde, Marcos! Seja muito bem-vindo...`).
+* **Mensagens Subsequentes (Diálogo em Andamento):**
+  * É **terminantemente proibido** repetir a saudação de horário (`Boa tarde`, `Bom dia`) ou o vocativo repetitivo do cliente (`JANIO!`) a cada turno de resposta.
+  * O tom de voz deve ser fluido, dinâmico e natural, como uma pessoa real conversando no WhatsApp:
+    > *Cliente:* "Consigo falar com alguém do escritório por aqui?"  
+    > *IA:* "Com certeza! Do que você precisa neste momento para eu te direcionar?"  
+    > *Cliente:* "Não. Obrigado. Vou cancelar o chamado."  
+    > *IA:* "Sem problemas, chamado cancelado. Qualquer coisa, estamos à disposição!"
+* **Controle de Estado de Conversa:**
+  * O backend identifica se a conversa já possui mensagens prévias enviadas pela IA no atendimento corrente (`ja_saudou=True`). Caso já tenha ocorrido a saudação inicial, o prompt instrui o modelo a responder diretamente sem saudar novamente.
+
 ---
 
 ## 5. Roteiro de Implementação Passo a Passo
@@ -110,7 +123,7 @@ A IA utilizará estas diretrizes semânticas para identificar a equipe correta d
 Criar `app/services/central_atendimento/ai_triage_service.py`:
 * Carrega chaves de API com segurança (Secret Manager / `.env`).
 * Lida com texto, áudio e anexos.
-* Injeta no prompt os dados do cliente, horário de expediente e guardrails contra alucinações.
+* Injeta no prompt os dados do cliente, horário de expediente, histórico/turno da conversa (`ja_saudou`) e guardrails contra repetição de saudações e alucinações.
 * Retorna estrutura determinística (área identificada, resposta ao cliente, resumo executivo, necessidade de fallback).
 
 ### Passo 3: Integração no Webhook do Chatwoot
@@ -158,17 +171,19 @@ ADMIN_PHONES = [
     "+5534999721001",  # Jânio Pontes (Admin Exclusivo de Testes)
 ]
 ```
-1. **Fase Piloto / Canary (Testes Reais Sem Risco):**
-   - Com `AI_TRIAGE_WHITELIST_ONLY=True`, **apenas os administradores** interagem com a IA no WhatsApp oficial da empresa (`+553433186219`).
-   - Todos os clientes continuam sendo atendidos pelo Typebot sem qualquer alteração.
+1. **Fase Piloto / Canary (Homologação Exclusiva com ADMINs - Operação Ativa Protegida):**
+   - Com `AI_TRIAGE_WHITELIST_ONLY=True`, **apenas os administradores** interagem com a IA no WhatsApp oficial (`+553433186219`).
+   - 🛡️ **Preservação Total da Produção Atual (P0):** O Typebot permanece 100% ativo e intocado na Inbox da Conta 1 no Chatwoot para atender todos os clientes normalmente no formato atual. Nenhuma alteração de infraestrutura é feita durante a fase de testes.
+   - ℹ️ **Comportamento Concorrente Conhecido no Piloto:** Devido ao acionamento nativo do Typebot na criação de novas conversas no Chatwoot, o número de teste do Administrador receberá o menu do Typebot simultaneamente à mensagem da IA na 1ª interação. Esse comportamento é exclusivo dos testes de ADMIN e cessa imediatamente na virada definitiva.
+   - **Desvinculação Definitiva do Typebot:** Será executada **exclusivamente no momento da Virada de Chave (Cutover)**, quando a IA assumir 100% do tráfego.
 2. **Fase Definitiva em Produção (Auditoria Contínua):**
    - Os administradores passam **pela mesma experiência normal da IA** vivida pelos clientes, permitindo auditar o tom de voz e assertividade no dia a dia.
    - **Comando `#reset`:** Se um Admin enviar `#reset`, o backend reinicia a sessão de triagem instantaneamente para novas simulações.
 
 ### 6.2 Roteiro da Virada de Chave (Cutover Seguro)
 1. **Homologação Interna:** Testes validados pelos administradores via WhatsApp real.
-2. **Janela de Baixo Movimento:** Virada executada fora do horário de expediente (07h45 ou após as 18h).
-3. **Desativação do Typebot:** No Chatwoot (Conta 1), desvincular o Agent Bot do Typebot da caixa de entrada principal.
+2. **Desativação do Typebot no Chatwoot:** Na Caixa de Entrada principal (Conta 1), definir o Agente Bot como "Nenhum" (eliminando o disparo do menu legado).
+3. **Janela de Baixo Movimento:** Virada executada fora do horário de expediente (07h45 ou após as 18h).
 4. **Habilitação Global no SaaS:** No Cloud Run (`jp-saas-producao`), definir `AI_TRIAGE_ENABLED=True` e `AI_TRIAGE_WHITELIST_ONLY=False`.
 5. **Monitoramento:** Acompanhamento ativo das primeiras interações na Central (`/atendimento`).
 
