@@ -2,9 +2,12 @@ import datetime
 import calendar
 import uuid
 import unicodedata
-from sqlalchemy import or_
+import logging
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 from app import models
+
+logger = logging.getLogger(__name__)
 
 FERIADOS_FIXOS = ["01/01", "21/04", "01/05", "07/09", "12/10", "02/11", "15/11", "25/12"]
 
@@ -77,6 +80,15 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_
         
     inicio_mes = datetime.date(hoje.year, hoje.month, 1)
     mes_ano_ref = inicio_mes.strftime("%m/%Y")
+    
+    # Trava transacional exclusiva por tenant e competência no PostgreSQL
+    # Garante que execuções concorrentes do motor de tarefas sejam serializadas
+    if db.bind and db.bind.dialect.name == "postgresql":
+        try:
+            lock_key = f"task_engine_{tenant_id}_{mes_ano_ref}"
+            db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": lock_key})
+        except Exception as e:
+            logger.warning(f"Não foi possível obter advisory lock no PostgreSQL: {e}")
     
     clientes = db.query(models.Cliente).filter(models.Cliente.tenant_id == tenant_id, models.Cliente.status == "ATIVO").all()
     query_regras = db.query(models.RegraObrigacao).filter(

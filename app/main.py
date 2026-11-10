@@ -381,6 +381,19 @@ def _run_schema_migrations(logger):
             logger.info("[SCHEMA] Tabela 'ai_triage_keywords' e RLS verificados/criados com sucesso.")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao verificar/criar tabela ai_triage_keywords: {e}")
+
+        # Índice único parcial: blindagem contra tarefas duplicadas pendentes/atrasadas
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS uq_tarefas_ativas_pendentes 
+                    ON tarefas (tenant_id, mes_ano, cliente_id, obrigacao_id) 
+                    WHERE status IN ('PENDENTE', 'ATRASADO');
+                """))
+                conn.commit()
+            logger.info("[SCHEMA] Índice parcial 'uq_tarefas_ativas_pendentes' verificado/criado com sucesso.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao criar índice uq_tarefas_ativas_pendentes: {e}")
                 
     except Exception as e:
         logger.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")
