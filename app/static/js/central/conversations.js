@@ -253,6 +253,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         renderDashboardGrid(conversations) {
             const dashboardCardsGrid = document.getElementById('dashboard-cards-grid');
+            const dashboardContainer = document.getElementById('chat-dashboard-container');
             const dashboardTitle = document.getElementById('dashboard-area-title');
             const dashboardCountBadge = document.getElementById('dashboard-area-count-badge');
             if (!dashboardCardsGrid) return;
@@ -278,6 +279,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             }
 
             if (conversations.length === 0) {
+                dashboardCardsGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3';
                 const emptyTitle = CA.state.searchQuery 
                     ? `Nenhum atendimento encontrado para "${CA.escapeHtml(CA.state.searchQuery)}"`
                     : (CA.state.currentStatus === 'resolved' ? 'Nenhum atendimento resolvido neste filtro' : 'Nenhum atendimento pendente neste filtro');
@@ -295,8 +297,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 return;
             }
 
-            let html = '';
-            conversations.forEach(c => {
+            const renderCardHtml = (c) => {
                 if (CA.state.activeConversation && String(CA.state.activeConversation.id) === String(c.id) && String(CA.state.activeConversation.account_id) === String(c.account_id)) {
                     c.unread_count = 0;
                 }
@@ -330,7 +331,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     companyName = '';
                 }
 
-                html += `
+                return `
                     <div 
                         data-id="${c.id}" 
                         data-acc="${c.account_id}" 
@@ -370,11 +371,130 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         </div>
                     </div>
                 `;
-            });
+            };
 
-            const savedScroll = dashboardCardsGrid.scrollTop;
+            const isGroupedByArea = Boolean(CA.state.isAdmin) && CA.state.currentArea === 'ALL';
+            let html = '';
+
+            if (isGroupedByArea) {
+                dashboardCardsGrid.className = 'space-y-6';
+
+                const deptMeta = {
+                    'DIRETORIA': {
+                        icon: '💼',
+                        name: 'Diretoria',
+                        dotClass: 'bg-sky-500',
+                        badgeClass: 'bg-sky-50 text-sky-800 border border-sky-200',
+                        borderClass: 'border-sky-200',
+                        titleClass: 'text-sky-900'
+                    },
+                    'SOCIETARIO': {
+                        icon: '🏛️',
+                        name: 'Societário',
+                        dotClass: 'bg-amber-500',
+                        badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+                        borderClass: 'border-amber-200',
+                        titleClass: 'text-amber-900'
+                    },
+                    'PESSOAL': {
+                        icon: '👥',
+                        name: 'Pessoal',
+                        dotClass: 'bg-indigo-500',
+                        badgeClass: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
+                        borderClass: 'border-indigo-200',
+                        titleClass: 'text-indigo-900'
+                    },
+                    'FISCAL': {
+                        icon: '📊',
+                        name: 'Fiscal',
+                        dotClass: 'bg-teal-500',
+                        badgeClass: 'bg-teal-50 text-teal-800 border border-teal-200',
+                        borderClass: 'border-teal-200',
+                        titleClass: 'text-teal-900'
+                    },
+                    'CONTABIL': {
+                        icon: '📈',
+                        name: 'Contábil',
+                        dotClass: 'bg-emerald-500',
+                        badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+                        borderClass: 'border-emerald-200',
+                        titleClass: 'text-emerald-900'
+                    }
+                };
+
+                const areaPriority = ['DIRETORIA', 'SOCIETARIO', 'PESSOAL', 'FISCAL', 'CONTABIL'];
+                const groups = {};
+
+                conversations.forEach(c => {
+                    const k = (c.area_key || 'OUTROS').toUpperCase().trim();
+                    if (!groups[k]) {
+                        groups[k] = [];
+                    }
+                    groups[k].push(c);
+                });
+
+                // Ordena os grupos: Diretoria primeiro e os demais na ordem definida, depois outros
+                const orderedKeys = [];
+                areaPriority.forEach(k => {
+                    if (groups[k] && groups[k].length > 0) {
+                        orderedKeys.push(k);
+                    }
+                });
+                Object.keys(groups).forEach(k => {
+                    if (!areaPriority.includes(k) && groups[k] && groups[k].length > 0) {
+                        orderedKeys.push(k);
+                    }
+                });
+
+                orderedKeys.forEach(k => {
+                    const areaConvs = groups[k];
+                    const meta = deptMeta[k] || {
+                        icon: '📂',
+                        name: CA.DEPT_NAME_MAP[k] || k,
+                        dotClass: 'bg-slate-500',
+                        badgeClass: 'bg-slate-100 text-slate-800 border border-slate-200',
+                        borderClass: 'border-slate-200',
+                        titleClass: 'text-slate-800'
+                    };
+                    const areaNome = (areaConvs[0] && areaConvs[0].area_nome) ? areaConvs[0].area_nome : meta.name;
+
+                    let areaCardsHtml = '';
+                    areaConvs.forEach(c => {
+                        areaCardsHtml += renderCardHtml(c);
+                    });
+
+                    html += `
+                        <section class="space-y-2.5">
+                            <div class="flex items-center justify-between pb-1.5 border-b ${meta.borderClass}">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full ${meta.dotClass} shadow-2xs"></span>
+                                    <h3 class="text-xs sm:text-sm font-bold ${meta.titleClass} flex items-center gap-1.5">
+                                        <span aria-hidden="true">${meta.icon}</span>
+                                        <span>${CA.escapeHtml(areaNome)}</span>
+                                    </h3>
+                                </div>
+                                <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold rounded-md ${meta.badgeClass} shadow-2xs">
+                                    ${areaConvs.length} ${statusLabel}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+                                ${areaCardsHtml}
+                            </div>
+                        </section>
+                    `;
+                });
+            } else {
+                dashboardCardsGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3';
+                conversations.forEach(c => {
+                    html += renderCardHtml(c);
+                });
+            }
+
+            const savedScroll = dashboardContainer ? dashboardContainer.scrollTop : 0;
             dashboardCardsGrid.innerHTML = html;
-            dashboardCardsGrid.scrollTop = savedScroll;
+            if (dashboardContainer && savedScroll) {
+                dashboardContainer.scrollTop = savedScroll;
+            }
 
             dashboardCardsGrid.querySelectorAll('.dashboard-card').forEach(card => {
                 card.addEventListener('click', () => {
