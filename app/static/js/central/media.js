@@ -351,9 +351,45 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         </div>
                     `;
                 } else if (isVideo) {
+                    const sizeMb = att.file_size ? (Math.round((att.file_size / (1024 * 1024)) * 10) / 10) + ' MB' : (att.file_size ? Math.round(att.file_size / 1024) + ' KB' : '');
+                    let realName = att.file_name || '';
+                    if (!realName || realName === 'Documento' || realName === 'Vídeo') {
+                        try {
+                            const cleanPath = (fileUrl || '').split('?')[0].replace(/\/+$/, '');
+                            const seg = cleanPath.split('/').pop();
+                            if (seg && seg.includes('.') && seg.length < 120) {
+                                realName = decodeURIComponent(seg);
+                            }
+                        } catch (e) {}
+                    }
+                    if (!realName) {
+                        realName = ext ? `Vídeo.${ext}` : 'Vídeo WhatsApp';
+                    }
+                    const safeName = CA.escapeHtml(realName);
+
                     html += `
-                        <div class="my-1 overflow-hidden rounded-xl max-w-xs border border-slate-200">
-                            <video controls class="max-h-56 w-full rounded-xl" src="${fileUrl}"></video>
+                        <div class="my-1 max-w-xs overflow-hidden rounded-xl border border-slate-200/90 shadow-2xs bg-slate-900 text-white">
+                            <video controls playsinline preload="metadata" class="max-h-56 w-full rounded-t-xl bg-black" src="${fileUrl}" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                Seu navegador não suporta a tag de vídeo.
+                            </video>
+                            <div class="hidden p-3 bg-slate-800 text-center text-xs text-amber-300">
+                                <p class="font-semibold mb-1">⚠️ Vídeo não reproduzível no navegador</p>
+                                <p class="text-[10px] text-slate-300">O formato ou codec deste vídeo não é suportado nativamente pelo navegador.</p>
+                            </div>
+                            <div class="p-2 bg-slate-800/95 border-t border-slate-700/80 flex items-center justify-between text-[10.5px]">
+                                <div class="min-w-0 pr-2">
+                                    <span class="font-medium text-slate-200 block truncate" title="${safeName}">🎬 ${safeName}</span>
+                                    ${sizeMb ? `<span class="text-[9px] text-slate-400 font-mono">${sizeMb}</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] font-semibold transition" title="Abrir vídeo em nova aba">
+                                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                    </a>
+                                    <a href="${fileUrl}" target="_blank" download="${safeName}" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold transition flex items-center gap-1" title="Baixar vídeo">
+                                        <i class="fa-solid fa-download"></i> Baixar
+                                    </a>
+                                </div>
+                            </div>
                         </div>
                     `;
                 } else {

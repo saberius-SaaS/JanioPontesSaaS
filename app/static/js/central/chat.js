@@ -245,10 +245,30 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
         addFiles(fileList) {
             if (!fileList || fileList.length === 0) return;
+            const VIDEO_MAX_BYTES = 16 * 1024 * 1024; // 16 MB limite Meta WhatsApp Cloud API
+            let hasOverlimitVideo = false;
+            let overlimitName = '';
+            let overlimitMb = 0;
+
             for (let i = 0; i < fileList.length; i++) {
-                this.stagedFiles.push(fileList[i]);
+                const f = fileList[i];
+                const isVid = (f.type && f.type.startsWith('video/')) || /\.(mp4|webm|mov|3gp|avi|mkv)$/i.test(f.name);
+                if (isVid && f.size > VIDEO_MAX_BYTES) {
+                    hasOverlimitVideo = true;
+                    overlimitName = f.name;
+                    overlimitMb = (Math.round((f.size / (1024 * 1024)) * 10) / 10);
+                }
+                this.stagedFiles.push(f);
             }
             this.updateAttachmentPreview();
+
+            if (hasOverlimitVideo && typeof showToast === 'function') {
+                showToast(
+                    'Vídeo Acima do Limite Meta',
+                    `O vídeo "${overlimitName}" (${overlimitMb} MB) excede o limite de 16 MB da Meta WhatsApp. A Meta recusará o envio. Comprima o vídeo para enviá-lo pelo WhatsApp.`,
+                    'warning'
+                );
+            }
         },
 
         removeFile(index) {
@@ -283,16 +303,25 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 
             let html = '';
             this.stagedFiles.forEach((file, idx) => {
-                const isImage = file.type.startsWith('image/');
-                const iconClass = isImage ? 'fa-image text-indigo-600' : 'fa-file-lines text-slate-500';
+                const isImage = file.type && file.type.startsWith('image/');
+                const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|webm|mov|3gp|avi|mkv)$/i.test(file.name);
+                const isOverlimitVideo = isVideo && file.size > (16 * 1024 * 1024);
+
+                let iconClass = 'fa-file-lines text-slate-500';
+                if (isImage) iconClass = 'fa-image text-indigo-600';
+                else if (isVideo) iconClass = 'fa-video text-purple-600';
+
                 const sizeKb = Math.round(file.size / 1024);
+                const sizeMb = (Math.round((file.size / (1024 * 1024)) * 10) / 10);
+                const sizeDisplay = file.size > (1024 * 1024) ? `${sizeMb} MB` : `${sizeKb} KB`;
 
                 html += `
-                    <div class="flex items-center gap-1.5 bg-white border border-indigo-200 rounded-lg px-2.5 py-1 text-xs shadow-2xs">
+                    <div class="flex items-center gap-1.5 ${isOverlimitVideo ? 'bg-amber-50 border-amber-300 ring-1 ring-amber-400' : 'bg-white border-indigo-200'} border rounded-lg px-2.5 py-1 text-xs shadow-2xs">
                         <i class="fa-solid ${iconClass} text-xs"></i>
-                        <span class="font-semibold text-slate-800 max-w-[140px] truncate">${CA.escapeHtml(file.name)}</span>
-                        <span class="text-[9px] text-slate-400 font-mono">(${sizeKb}KB)</span>
-                        <button type="button" onclick="CentralAtendimento.chat.removeFile(${idx})" class="ml-1 text-red-500 hover:text-red-700 font-bold text-xs hover:bg-red-50 rounded-full w-4 h-4 flex items-center justify-center transition">&times;</button>
+                        <span class="font-semibold text-slate-800 max-w-[140px] truncate" title="${CA.escapeHtml(file.name)}">${CA.escapeHtml(file.name)}</span>
+                        <span class="text-[9px] ${isOverlimitVideo ? 'text-amber-800 font-bold' : 'text-slate-400 font-mono'}">(${sizeDisplay})</span>
+                        ${isOverlimitVideo ? '<span class="text-[9px] bg-amber-200 text-amber-900 font-bold px-1 rounded" title="Limite oficial de vídeos no WhatsApp Cloud API é 16 MB">⚠️ >16MB</span>' : ''}
+                        <button type="button" onclick="CentralAtendimento.chat.removeFile(${idx})" class="ml-1 text-red-500 hover:text-red-700 font-bold text-xs hover:bg-red-50 rounded-full w-4 h-4 flex items-center justify-center transition" title="Remover anexo">&times;</button>
                     </div>
                 `;
             });
@@ -678,6 +707,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     const isFailed = (m.status === 'failed') && !isTemplateLog;
                     const extError = String(contentAttrs.external_error || '');
                     const is24hError = isFailed && (extError.includes('131047') || extError.toLowerCase().includes('re-engagement'));
+                    const isMediaSizeError = isFailed && (extError.includes('131053') || extError.toLowerCase().includes('media upload error'));
 
                     let bubbleBg = isFailed
                         ? 'bg-rose-700 border border-rose-500 text-white shadow-md shadow-rose-900/20'
@@ -687,11 +717,16 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         ? `
                             <div class="mt-2 pt-1.5 border-t border-rose-500/70 flex items-center justify-between text-[10px] text-rose-100">
                                 <span class="flex items-center gap-1 font-bold text-amber-200">
-                                    <i class="fa-solid fa-triangle-exclamation text-amber-300"></i> ${is24hError ? 'Janela 24h Meta Expirada' : 'Falha na entrega Meta'}
+                                    <i class="fa-solid fa-triangle-exclamation text-amber-300"></i> ${
+                                        is24hError
+                                            ? 'Janela 24h Meta Expirada'
+                                            : (isMediaSizeError ? 'Vídeo excede limite de 16 MB da Meta' : 'Falha na entrega Meta')
+                                    }
                                 </span>
                                 <span class="font-mono text-[9px] text-rose-200/90">${createdTime}</span>
                             </div>
                             ${is24hError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-clipboard-list text-amber-300"></i> Dispare um Template Meta para retomar o contato</div>' : ''}
+                            ${isMediaSizeError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-file-circle-exclamation text-amber-300"></i> Limite da Meta WhatsApp Cloud API é 16 MB. Comprima o vídeo para enviá-lo pelo WhatsApp.</div>' : ''}
                         `
                         : `<div class="text-[9px] ${isTemplateLog ? 'text-teal-200/80' : 'text-emerald-100/80'} text-right mt-1 font-mono">${createdTime}</div>`;
 
@@ -791,6 +826,26 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const wasPrivateNote = CA.state.isPrivateNote;
 
             if (!content && filesToSend.length === 0) return;
+
+            // Validação preventiva de vídeos > 16 MB para mensagens públicas (WhatsApp Meta)
+            if (!wasPrivateNote) {
+                const overlimitVideo = filesToSend.find(f => {
+                    const isVid = (f.type && f.type.startsWith('video/')) || /\.(mp4|webm|mov|3gp|avi|mkv)$/i.test(f.name);
+                    return isVid && f.size > (16 * 1024 * 1024);
+                });
+                if (overlimitVideo) {
+                    const vidSizeMb = (Math.round((overlimitVideo.size / (1024 * 1024)) * 10) / 10);
+                    if (typeof showConfirm === 'function') {
+                        const prosseguir = await showConfirm(
+                            `O vídeo "${overlimitVideo.name}" possui ${vidSizeMb} MB, excedendo o limite de 16 MB imposto pela Meta WhatsApp Cloud API. A Meta rejeitará a entrega deste vídeo ao cliente.\n\nRecomendamos comprimir o vídeo para menos de 16 MB antes do envio.\n\nDeseja tentar enviar mesmo assim?`,
+                            '⚠️ Vídeo Excede Limite da Meta (16 MB)'
+                        );
+                        if (!prosseguir) {
+                            return;
+                        }
+                    }
+                }
+            }
 
             this._isSending = true;
             if (btnSendMessage) {
