@@ -291,19 +291,23 @@ def auth_google_callback(
 
     # Troca authorization code por tokens
     try:
-        async_client = httpx.Client(timeout=10)
-        token_resp = async_client.post(GOOGLE_TOKEN_URL, data={
-            "code": code,
-            "client_id": GOOGLE_CLIENT_ID,
-            "client_secret": GOOGLE_CLIENT_SECRET,
-            "redirect_uri": redirect_uri,
-            "grant_type": "authorization_code",
-        })
-        token_resp.raise_for_status()
-        token_data = token_resp.json()
-        async_client.close()
+        with httpx.Client(timeout=10) as async_client:
+            token_resp = async_client.post(GOOGLE_TOKEN_URL, data={
+                "code": code,
+                "client_id": GOOGLE_CLIENT_ID,
+                "client_secret": GOOGLE_CLIENT_SECRET,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            })
+            token_resp.raise_for_status()
+            token_data = token_resp.json()
     except httpx.HTTPStatusError as exc:
         print(f"Google Token Error: {exc.response.text}", flush=True)
+        if "invalid_grant" in exc.response.text:
+            # Código já utilizado (ex: F5 / Voltar no navegador) ou expirado
+            if request.cookies.get("__session"):
+                return RedirectResponse(url="/", status_code=302)
+            return RedirectResponse(url="/login", status_code=302)
         raise HTTPException(status_code=502, detail=f"Erro do Google: {exc.response.text}")
     except Exception as e:
         print(f"Google Token Request Exception: {e}", flush=True)
