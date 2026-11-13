@@ -34,6 +34,8 @@ from app.services.mei import (
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.globals["max"] = max
+templates.env.globals["min"] = min
 
 
 @router.get("/gestao-mei", response_class=HTMLResponse)

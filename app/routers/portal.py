@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 templates.env.filters["brasilia"] = formatar_brasilia
+templates.env.globals["max"] = max
+templates.env.globals["min"] = min
 
 @router.get("/acesso/{protocolo_id}", response_class=HTMLResponse)
 async def acesso_magico(

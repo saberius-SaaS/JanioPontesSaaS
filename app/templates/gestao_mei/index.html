@@ -170,7 +170,7 @@
                 <!-- Limite Vigente -->
                 <td class="py-3.5 px-4 font-mono text-slate-600">
                   R$ {{ "%.2f"|format(ctrl.limite_faturamento_anual)|replace(".", ",") }}
-                  {% if ctrl.meses_ativos < 12 %}
+                  {% if ctrl.meses_ativos and ctrl.meses_ativos < 12 %}
                     <span class="block text-[10px] text-amber-600 font-sans font-bold">Proporcional ({{ ctrl.meses_ativos }} meses)</span>
                   {% endif %}
                 </td>
@@ -187,13 +187,13 @@
                       {{ pct }}%
                     </span>
                     <span class="text-[10px] text-slate-400 font-mono">
-                      Restam R$ {{ "%.2f"|format(max(0, ctrl.limite_faturamento_anual - ctrl.faturamento_acumulado))|replace(".", ",") }}
+                      Restam R$ {{ "%.2f"|format([0, (ctrl.limite_faturamento_anual - ctrl.faturamento_acumulado)]|max)|replace(".", ",") }}
                     </span>
                   </div>
                   <!-- Barra Colorida -->
                   <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                     <div class="h-2.5 rounded-full transition-all duration-500 {% if pct >= 100 %}bg-rose-500{% elif pct >= 80 %}bg-amber-400{% else %}bg-emerald-500{% endif %}"
-                         style="width: {{ min(100, pct) }}%;"></div>
+                         style="width: {{ [100, pct]|min }}%;"></div>
                   </div>
                 </td>
 

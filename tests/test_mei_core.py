@@ -13,7 +13,7 @@ import uuid
 from decimal import Decimal
 import pytest
 
-from app.models.mei import MeiParametroFiscal, MeiRegraClassificacao
+from app.models.mei import MeiParametroFiscal, MeiRegraClassificacao, MeiControleAnual
 from app.services.mei.parametro_service import MeiParametroService
 from app.services.mei.faturamento_service import MeiFaturamentoService
 from app.services.mei.irpf_service import MeiIrpfService
@@ -338,6 +338,7 @@ def test_painel_gestao_mei_renderizacao_html():
     from fastapi.testclient import TestClient
     from unittest.mock import patch, MagicMock
     from app.main import app
+    from app import models
     from app.models.usuario import Usuario
 
     mock_user = Usuario(
@@ -349,27 +350,50 @@ def test_painel_gestao_mei_renderizacao_html():
         ativo=True
     )
 
+    mock_cli = models.Cliente(
+        id=uuid.uuid4(),
+        cliente="Oficina Alfa MEI",
+        regime="SIMPLES - MEI",
+        status="ATIVO",
+        tenant_id=mock_user.tenant_id
+    )
+
+    mock_ctrl = MeiControleAnual(
+        id=uuid.uuid4(),
+        tenant_id=mock_user.tenant_id,
+        cliente_id=mock_cli.id,
+        ano_calendario=2026,
+        limite_faturamento_anual=Decimal("81000.00"),
+        faturamento_acumulado=Decimal("50000.00"),
+        percentual_atingido=Decimal("61.73"),
+        status_limite="REGULAR"
+    )
+    mock_ctrl.cliente = mock_cli
+
     with patch("app.routers.gestao_mei.get_user_from_cookie", return_value=mock_user):
         with patch("app.routers.gestao_mei.get_db") as mock_get_db:
-            mock_session = MagicMock()
-            mock_query = MagicMock()
-            mock_filter = MagicMock()
-            mock_filter.all.return_value = []
-            mock_query.filter.return_value = mock_filter
-            mock_session.query.return_value = mock_query
-            mock_get_db.return_value = mock_session
+            with patch("app.services.mei.faturamento_service.MeiFaturamentoService.obter_ou_inicializar_controle", return_value=mock_ctrl):
+                mock_session = MagicMock()
+                mock_query = MagicMock()
+                mock_filter = MagicMock()
+                mock_filter.all.return_value = [mock_cli]
+                mock_filter.count.return_value = 0
+                mock_query.filter.return_value = mock_filter
+                mock_session.query.return_value = mock_query
+                mock_get_db.return_value = mock_session
 
-            # Sobrescreve dependência do get_db no FastAPI
-            app.dependency_overrides[app.router.dependencies[0].dependency if app.router.dependencies else None] = lambda: mock_session
-            from app.database import get_db
-            app.dependency_overrides[get_db] = lambda: mock_session
+                from app.database import get_db
+                app.dependency_overrides[get_db] = lambda: mock_session
 
-            try:
-                client = TestClient(app)
-                response = client.get("/gestao-mei")
-                assert response.status_code == 200
-                assert "Gestão MEI" in response.text
-            finally:
-                app.dependency_overrides.clear()
+                try:
+                    client = TestClient(app)
+                    response = client.get("/gestao-mei")
+                    assert response.status_code == 200
+                    assert "Gestão MEI" in response.text
+                    assert "Oficina Alfa MEI" in response.text
+                    assert "Restam R$" in response.text
+                finally:
+                    app.dependency_overrides.clear()
+
 
 

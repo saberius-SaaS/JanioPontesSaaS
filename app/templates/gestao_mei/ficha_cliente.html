@@ -61,11 +61,11 @@
       <div>
         <div class="flex justify-between text-[11px] font-semibold text-slate-500 mb-1">
           <span>Consumo: <strong class="text-slate-800 font-mono">{{ controle.percentual_atingido }}%</strong></span>
-          <span>Restam: <strong class="text-slate-800 font-mono">R$ {{ "%.2f"|format(max(0, controle.limite_faturamento_anual - controle.faturamento_acumulado))|replace(".", ",") }}</strong></span>
+          <span>Restam: <strong class="text-slate-800 font-mono">R$ {{ "%.2f"|format([0, (controle.limite_faturamento_anual - controle.faturamento_acumulado)]|max)|replace(".", ",") }}</strong></span>
         </div>
         <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
           <div class="h-3 rounded-full transition-all duration-500 {% if controle.percentual_atingido >= 100 %}bg-rose-500{% elif controle.percentual_atingido >= 80 %}bg-amber-400{% else %}bg-emerald-500{% endif %}"
-               style="width: {{ min(100, controle.percentual_atingido) }}%;"></div>
+               style="width: {{ [100, controle.percentual_atingido]|min }}%;"></div>
         </div>
       </div>
     </div>
