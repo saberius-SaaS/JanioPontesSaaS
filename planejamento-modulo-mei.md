@@ -183,15 +183,31 @@ Para garantir que nenhum extrato fique esquecido na fila:
 
 Seguindo o padrão do sistema (`TenantMixin`, UUIDs nativos, índices otimizados e auditoria):
 
-### 4.1 Tabela `mei_controles_anuais`
+### 4.1 Tabela `mei_parametros_fiscais` (Tabela de Vigência e Limites Legais)
+Garante **zero código fixo (zero hardcode)** e suporte a mudanças na legislação (como PLP 108/2021 ou novas resoluções do CGSN):
+- `id`: UUID (PK)
+- `tenant_id`: UUID (Multi-tenant)
+- `ano_calendario`: Integer (indexed, ex: 2025, 2026, 2027)
+- `teto_anual`: Numeric(12, 2) (padrão atual: R$ 81.000,00)
+- `teto_mensal_proporcional`: Numeric(12, 2) (padrão atual: R$ 6.750,00)
+- `tolerancia_excesso_percentual`: Numeric(5, 2) (padrão: 20.00% — teto até R$ 97.200,00)
+- `aliquota_presuncao_comercio`: Numeric(5, 2) (padrão: 8.00%)
+- `aliquota_presuncao_transporte`: Numeric(5, 2) (padrão: 16.00%)
+- `aliquota_presuncao_servicos`: Numeric(5, 2) (padrão: 32.00%)
+- `descricao_legislacao`: String(255) (Ex: *"Resolução CGSN nº 140/2018 - Limite R$ 81k"*)
+- `ativo`: Boolean (default True)
+- `created_at`, `updated_at`: Timestamps
+
+### 4.2 Tabela `mei_controles_anuais`
 Armazena os parâmetros e indicadores do exercício de cada MEI:
 - `id`: UUID (PK)
 - `tenant_id`: UUID (Multi-tenant)
 - `cliente_id`: UUID (FK `clientes.id`, indexed)
+- `parametro_fiscal_id`: UUID (FK `mei_parametros_fiscais.id`)
 - `ano_calendario`: Integer (ex: 2026)
 - `data_inicio_atividade`: Date (para cálculo de proporcionalidade)
 - `meses_ativos`: Integer (1 a 12)
-- `limite_faturamento_anual`: Numeric(12, 2) (R$ 81.000,00 ou proporcional)
+- `limite_faturamento_anual`: Numeric(12, 2) (apurado com base nos parâmetros vigentes)
 - `faturamento_acumulado`: Numeric(12, 2)
 - `despesas_acumuladas`: Numeric(12, 2)
 - `lucro_contabil_acumulado`: Numeric(12, 2)
@@ -199,7 +215,7 @@ Armazena os parâmetros e indicadores do exercício de cada MEI:
 - `status_limite`: String(20) (`REGULAR`, `ATENCAO`, `EXCESSO_LEVE`, `EXCESSO_GRAVE`)
 - `created_at`, `updated_at`: Timestamps
 
-### 4.2 Tabela `mei_movimentacoes_caixa`
+### 4.3 Tabela `mei_movimentacoes_caixa`
 Registro detalhado do Livro Caixa:
 - `id`: UUID (PK)
 - `tenant_id`: UUID
@@ -216,7 +232,7 @@ Registro detalhado do Livro Caixa:
 - `conciliado`: Boolean (default True)
 - `created_at`, `updated_at`: Timestamps
 
-### 4.3 Tabela `mei_relatorios_mensais`
+### 4.4 Tabela `mei_relatorios_mensais`
 Consolidação do Relatório Mensal de Receitas Brutas (fechamento oficial):
 - `id`: UUID (PK)
 - `tenant_id`: UUID
@@ -232,7 +248,7 @@ Consolidação do Relatório Mensal de Receitas Brutas (fechamento oficial):
 - `data_fechamento`: Date
 - `gerado_por`: UUID (FK `usuarios.id`)
 
-### 4.4 Tabela `mei_regras_classificacao`
+### 4.5 Tabela `mei_regras_classificacao`
 Memória de auto-aprendizado de padrões para conciliação automática:
 - `id`: UUID (PK)
 - `tenant_id`: UUID

@@ -1,0 +1,334 @@
+"""
+Testes Unitários do Núcleo Matemático e Tributário do Módulo MEI.
+Valida:
+  - Cálculo de limites proporcionais (meses de abertura)
+  - Termômetro e faixas de risco (REGULAR, ATENCAO, EXCESSO_LEVE, EXCESSO_GRAVE)
+  - Análise preditiva de faturamento anual
+  - Cálculo da Parcela Isenta do IRPF do Titular (Art. 14 LC 123/06)
+  - Motor de auto-classificação inteligente de extratos bancários
+Regras P0: 100% síncronos (def test_...), zero rede real, execução rápida (< 500ms).
+"""
+import datetime
+import uuid
+from decimal import Decimal
+import pytest
+
+from app.models.mei import MeiParametroFiscal, MeiRegraClassificacao
+from app.services.mei.parametro_service import MeiParametroService
+from app.services.mei.faturamento_service import MeiFaturamentoService
+from app.services.mei.irpf_service import MeiIrpfService
+from app.services.mei.classificacao_service import MeiClassificacaoService
+
+
+def test_calculo_proporcionalidade_abertura():
+    """Valida o cálculo do teto proporcional conforme o mês de abertura."""
+    param = MeiParametroFiscal(
+        ano_calendario=2026,
+        teto_anual=Decimal("81000.00"),
+        teto_mensal_proporcional=Decimal("6750.00")
+    )
+
+    # 1. Empresa aberta no ano anterior (12 meses completos)
+    limite, meses = MeiParametroService.calcular_limite_proporcional(
+        parametro=param,
+        data_abertura=datetime.date(2025, 5, 10),
+        ano_calendario=2026
+    )
+    assert meses == 12
+    assert limite == Decimal("81000.00")
+
+    # 2. Empresa aberta em Setembro de 2026 (4 meses: set, out, nov, dez)
+    limite, meses = MeiParametroService.calcular_limite_proporcional(
+        parametro=param,
+        data_abertura=datetime.date(2026, 9, 15),
+        ano_calendario=2026
+    )
+    assert meses == 4
+    assert limite == Decimal("27000.00")
+
+    # 3. Empresa aberta em Dezembro de 2026 (1 mês)
+    limite, meses = MeiParametroService.calcular_limite_proporcional(
+        parametro=param,
+        data_abertura=datetime.date(2026, 12, 1),
+        ano_calendario=2026
+    )
+    assert meses == 1
+    assert limite == Decimal("6750.00")
+
+    # 4. Empresa aberta em Janeiro de 2026 (12 meses)
+    limite, meses = MeiParametroService.calcular_limite_proporcional(
+        parametro=param,
+        data_abertura=datetime.date(2026, 1, 5),
+        ano_calendario=2026
+    )
+    assert meses == 12
+    assert limite == Decimal("81000.00")
+
+
+def test_faixas_de_risco_termometro():
+    """Valida as 4 faixas de risco tributário do MEI."""
+    limite = Decimal("81000.00")
+
+    # 1. Faixa Normal / Segura (< 80%)
+    pct, status = MeiFaturamentoService.calcular_status_limite(
+        faturamento_acumulado=Decimal("50000.00"),
+        limite_anual=limite
+    )
+    assert pct == Decimal("61.73")
+    assert status == "REGULAR"
+
+    # 2. Faixa Atenção (80% a 100%)
+    pct, status = MeiFaturamentoService.calcular_status_limite(
+        faturamento_acumulado=Decimal("68000.00"),
+        limite_anual=limite
+    )
+    assert pct == Decimal("83.95")
+    assert status == "ATENCAO"
+
+    # 3. Faixa Excesso Leve (100.01% a 120% / até R$ 97.200,00)
+    pct, status = MeiFaturamentoService.calcular_status_limite(
+        faturamento_acumulado=Decimal("85000.00"),
+        limite_anual=limite
+    )
+    assert pct == Decimal("104.94")
+    assert status == "EXCESSO_LEVE"
+
+    # 4. Faixa Excesso Grave (> 120% / acima de R$ 97.200,00)
+    pct, status = MeiFaturamentoService.calcular_status_limite(
+        faturamento_acumulado=Decimal("98000.00"),
+        limite_anual=limite
+    )
+    assert pct == Decimal("120.99")
+    assert status == "EXCESSO_GRAVE"
+
+
+def test_projecao_anual_faturamento():
+    """Valida a análise preditiva do ritmo de faturamento."""
+    limite = Decimal("81000.00")
+
+    # Faturou R$ 42.000 em 6 meses (média 7.000/mês). Projeção = 84.000 (ultrapassa)
+    resultado = MeiFaturamentoService.calcular_projecao_anual(
+        faturamento_acumulado=Decimal("42000.00"),
+        mes_referencia=6,
+        limite_vigente=limite
+    )
+    assert resultado["media_mensal"] == Decimal("7000.00")
+    assert resultado["projecao_anual"] == Decimal("84000.00")
+    assert resultado["ultrapassa_limite"] is True
+    assert resultado["valor_excedente_projetado"] == Decimal("3000.00")
+    assert resultado["mes_estimado_estouro"] == 12
+
+
+def test_calculo_irpf_titular_servicos():
+    """Valida a memória de cálculo de IRPF para prestador de serviços (32%)."""
+    # Receita: 60k | Despesas: 10k | Lucro: 50k
+    res = MeiIrpfService.calcular_demonstrativo_irpf(
+        receita_bruta_anual=Decimal("60000.00"),
+        despesas_comprovadas=Decimal("10000.00"),
+        tipo_atividade="SERVICO"
+    )
+
+    assert res["lucro_efetivo"] == Decimal("50000.00")
+    assert res["aliquota_presuncao_pct"] == Decimal("32.00")
+
+    # Cenário Presumido (sem contabilidade regular)
+    # Parcela Isenta = 60.000 * 32% = 19.200,00
+    assert res["cenario_presumido"]["parcela_isenta"] == Decimal("19200.00")
+    # Rendimento Tributável = 50.000 - 19.200 = 30.800,00
+    assert res["cenario_presumido"]["rendimento_tributavel"] == Decimal("30800.00")
+
+    # Cenário com Contabilidade Regular (SaaS JP)
+    assert res["cenario_contabil"]["parcela_isenta"] == Decimal("50000.00")
+    assert res["cenario_contabil"]["rendimento_tributavel"] == Decimal("0.00")
+    assert res["economia_rendimento_protegido"] == Decimal("30800.00")
+
+
+def test_calculo_irpf_titular_comercio():
+    """Valida a memória de cálculo de IRPF para comércio/indústria (8%)."""
+    # Receita: 50k | Despesas: 20k | Lucro: 30k
+    res = MeiIrpfService.calcular_demonstrativo_irpf(
+        receita_bruta_anual=Decimal("50000.00"),
+        despesas_comprovadas=Decimal("20000.00"),
+        tipo_atividade="COMERCIO"
+    )
+
+    assert res["lucro_efetivo"] == Decimal("30000.00")
+    assert res["aliquota_presuncao_pct"] == Decimal("8.00")
+    # Parcela Isenta Presumida = 50.000 * 8% = 4.000,00
+    assert res["cenario_presumido"]["parcela_isenta"] == Decimal("4000.00")
+    # Rendimento Tributável = 30.000 - 4.000 = 26.000,00
+    assert res["cenario_presumido"]["rendimento_tributavel"] == Decimal("26000.00")
+
+
+def test_auto_classificacao_extratos():
+    """Valida a identificação inteligente de extratos via dicionário nativo e regras aprendidas."""
+    # 1. Guia DAS
+    res_das = MeiClassificacaoService.classificar_transacao(
+        descricao="PAGAMENTO GUIA DAS SIMPLES NACIONAL 10/2026",
+        valor=Decimal("75.00"),
+        tipo_bancario="DEBITO"
+    )
+    assert res_das["tipo"] == "SAIDA"
+    assert res_das["natureza_saida"] == "TRIBUTO_DAS"
+    assert res_das["confianca"] == "ALTA"
+
+    # 2. Despesa Bancária / Tarifa
+    res_tarifa = MeiClassificacaoService.classificar_transacao(
+        descricao="TARIFA PIX ENVIADO CONTA PJ",
+        valor=Decimal("1.50"),
+        tipo_bancario="DEBITO"
+    )
+    assert res_tarifa["tipo"] == "SAIDA"
+    assert res_tarifa["natureza_saida"] == "DESPESA_OPERACIONAL"
+
+    # 3. Posto de Combustível
+    res_posto = MeiClassificacaoService.classificar_transacao(
+        descricao="COMPRA CARTAO AUTO POSTO IPIRANGA LTDA",
+        valor=Decimal("150.00"),
+        tipo_bancario="DEBITO"
+    )
+    assert res_posto["tipo"] == "SAIDA"
+    assert res_posto["natureza_saida"] == "DESPESA_OPERACIONAL"
+    assert "Combustível" in res_posto["categoria"]
+
+    # 4. Recebimento Maquininha Stone
+    res_stone = MeiClassificacaoService.classificar_transacao(
+        descricao="RECEBIMENTO PIX STONE PAGAMENTOS CRED",
+        valor=Decimal("450.00"),
+        tipo_bancario="CREDITO"
+    )
+    assert res_stone["tipo"] == "ENTRADA"
+    assert res_stone["origem_receita"] == "SERVICO_SEM_NF"
+
+    # 5. Regra Aprendida Customizada com Prioridade Máxima
+    regra_custom = MeiRegraClassificacao(
+        padrao_texto="FORNECEDOR BETA",
+        tipo="SAIDA",
+        natureza_saida="COMPRA_MERCADORIA",
+        categoria="Matéria-Prima",
+        prioridade=100,
+        ativo=True
+    )
+    res_custom = MeiClassificacaoService.classificar_transacao(
+        descricao="TED TRANSF PARA FORNECEDOR BETA PECAS",
+        valor=Decimal("1200.00"),
+        tipo_bancario="DEBITO",
+        regras_customizadas=[regra_custom]
+    )
+    assert res_custom["tipo"] == "SAIDA"
+    assert res_custom["natureza_saida"] == "COMPRA_MERCADORIA"
+    assert res_custom["categoria"] == "Matéria-Prima"
+    assert res_custom["regra_origem"] == "REQUISITO_APRENDIDO"
+
+
+def test_gestao_mei_rota_protegida():
+    """Valida que a rota /gestao-mei está devidamente registrada e exige autenticação."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    response = client.get("/gestao-mei", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/login"
+
+
+def test_geracao_relatorio_cgsn_pdf():
+    """Valida a emissão do PDF oficial do Relatório Mensal CGSN nº 140/2018."""
+    from app.services.mei.relatorio_cgsn_pdf import MeiRelatorioCgsnPdfService
+
+    totais = {
+        "comercio_sem_nf": Decimal("1500.00"),
+        "comercio_com_nf": Decimal("2500.00"),
+        "industria_sem_nf": Decimal("0.00"),
+        "industria_com_nf": Decimal("0.00"),
+        "servico_sem_nf": Decimal("3000.00"),
+        "servico_com_nf": Decimal("4000.00")
+    }
+
+    pdf_bytes = MeiRelatorioCgsnPdfService.gerar_pdf(
+        razao_social="Oficina Auto Peças e Serviços MEI",
+        cnpj="12.345.678/0001-90",
+        competencia_formatada="Outubro de 2026",
+        totais_quadrantes=totais,
+        cidade="Uberaba - MG",
+        data_emissao_str="13/11/2026"
+    )
+
+    assert isinstance(pdf_bytes, bytes)
+    assert len(pdf_bytes) > 1000
+    # Verifica assinatura mágica de arquivo PDF
+    assert pdf_bytes.startswith(b"%PDF")
+
+
+def test_portal_meu_mei_rota_protegida():
+    """Valida que a rota do portal do cliente /portal/meu-mei exige login e redireciona."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    response = client.get("/portal/meu-mei", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/portal/login"
+
+
+def test_alertas_service_triagem():
+    """Valida a lógica de triagem preventiva de alertas nos limites de 80% e 100%."""
+    from unittest.mock import MagicMock
+    from app.services.mei.alertas_service import MeiAlertasService
+    from app.models.cliente import Cliente
+    from app.models.mei import MeiControleAnual
+
+    cli_atencao = Cliente(
+        id=uuid.uuid4(),
+        cliente="Oficina Alfa MEI",
+        cnpj="11.111.111/0001-11",
+        telefone="34999990001",
+        email="alfa@teste.com",
+        status="ATIVO"
+    )
+    ctrl_atencao = MeiControleAnual(
+        cliente_id=cli_atencao.id,
+        faturamento_acumulado=Decimal("68000.00"),
+        limite_faturamento_anual=Decimal("81000.00"),
+        percentual_atingido=Decimal("83.95"),
+        status_limite="ATENCAO"
+    )
+    ctrl_atencao.cliente = cli_atencao
+
+    cli_excesso = Cliente(
+        id=uuid.uuid4(),
+        cliente="Mecânica Beta MEI",
+        cnpj="22.222.222/0001-22",
+        telefone="34999990002",
+        email="beta@teste.com",
+        status="ATIVO"
+    )
+    ctrl_excesso = MeiControleAnual(
+        cliente_id=cli_excesso.id,
+        faturamento_acumulado=Decimal("85000.00"),
+        limite_faturamento_anual=Decimal("81000.00"),
+        percentual_atingido=Decimal("104.94"),
+        status_limite="EXCESSO_LEVE"
+    )
+    ctrl_excesso.cliente = cli_excesso
+
+    mock_db = MagicMock()
+    mock_query = MagicMock()
+    mock_filter = MagicMock()
+    mock_filter.all.return_value = [ctrl_atencao, ctrl_excesso]
+    mock_query.filter.return_value = mock_filter
+    mock_db.query.return_value = mock_query
+
+    resultado = MeiAlertasService.verificar_e_gerar_alertas_carteira(
+        db=mock_db,
+        tenant_id=uuid.uuid4(),
+        ano_calendario=2026
+    )
+
+    assert resultado["total_analisados"] == 2
+    assert resultado["total_alertas_80"] == 1
+    assert resultado["total_alertas_100"] == 1
+    assert resultado["clientes_atencao"][0]["razao_social"] == "Oficina Alfa MEI"
+    assert resultado["clientes_criticos"][0]["razao_social"] == "Mecânica Beta MEI"
+    assert "83.95%" in resultado["clientes_atencao"][0]["mensagem_sugerida"]
+

@@ -382,6 +382,47 @@ def _run_schema_migrations(logger):
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao verificar/criar tabela ai_triage_keywords: {e}")
 
+        # Migração: Tabelas do Módulo MEI (Parâmetros, Controles, Caixa, Relatórios, Regras)
+        try:
+            from app.models.mei import (
+                MeiParametroFiscal,
+                MeiControleAnual,
+                MeiMovimentacaoCaixa,
+                MeiRelatorioMensal,
+                MeiRegraClassificacao
+            )
+            MeiParametroFiscal.__table__.create(engine, checkfirst=True)
+            MeiControleAnual.__table__.create(engine, checkfirst=True)
+            MeiMovimentacaoCaixa.__table__.create(engine, checkfirst=True)
+            MeiRelatorioMensal.__table__.create(engine, checkfirst=True)
+            MeiRegraClassificacao.__table__.create(engine, checkfirst=True)
+
+            with engine.connect() as conn:
+                for tbl in [
+                    "mei_parametros_fiscais",
+                    "mei_controles_anuais",
+                    "mei_movimentacoes_caixa",
+                    "mei_relatorios_mensais",
+                    "mei_regras_classificacao"
+                ]:
+                    conn.execute(text(f"ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY;"))
+                    conn.execute(text(f"""
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_policies WHERE tablename = '{tbl}' AND policyname = 'tenant_isolation_policy'
+                        ) THEN
+                            CREATE POLICY tenant_isolation_policy ON {tbl}
+                            USING (tenant_id::text = current_setting('app.current_tenant', true) OR current_setting('app.bypass_rls', true) = 'on');
+                        END IF;
+                    END
+                    $$;
+                    """))
+                conn.commit()
+            logger.info("[SCHEMA] Tabelas do Módulo MEI e políticas RLS verificadas/criadas com sucesso.")
+        except Exception as e:
+            logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas do Módulo MEI: {e}")
+
         # Índice único parcial: blindagem contra tarefas duplicadas pendentes/atrasadas
         try:
             with engine.connect() as conn:
@@ -463,6 +504,9 @@ app.include_router(justificativa.router, tags=["Justificativas"])
 
 from app.routers import reforma_tributaria
 app.include_router(reforma_tributaria.router, tags=["Reforma Tributária"])
+
+from app.routers import gestao_mei
+app.include_router(gestao_mei.router, tags=["Gestão MEI"])
 
 
 @app.get("/", response_class=HTMLResponse)

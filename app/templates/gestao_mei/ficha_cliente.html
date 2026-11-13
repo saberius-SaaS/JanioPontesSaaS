@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+
+{% block title %}{{ cliente.cliente }} — Ficha MEI & Livro Caixa{% endblock %}
+{% block page_title %}Ficha do MEI: {{ cliente.cliente }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 pb-16">
+
+  <!-- ==================== HEADER DA FICHA DO MEI ==================== -->
+  <div class="card-premium p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white">
+    <div class="flex items-center gap-4">
+      <a href="/gestao-mei?ano={{ ano_vigente }}" class="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors">
+        <i class="fa-solid fa-arrow-left"></i>
+      </a>
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="text-xl font-bold tracking-tight text-white">{{ cliente.cliente }}</h1>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950">MEI</span>
+        </div>
+        <p class="text-xs text-slate-300 mt-0.5 flex items-center gap-2">
+          <span class="font-mono">{{ cliente.cnpj or 'CNPJ não informado' }}</span>
+          {% if cliente.email %}<span>•</span><span>{{ cliente.email }}</span>{% endif %}
+          {% if cliente.telefone %}<span>•</span><span>{{ cliente.telefone }}</span>{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <!-- Botões de Ação Rápida -->
+    <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+      <button onclick="abrirModalLancamento()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-md transition-all flex items-center gap-2">
+        <i class="fa-solid fa-plus-circle text-sm"></i> Novo Lançamento
+      </button>
+      <button onclick="abrirModalOfx()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs shadow-md transition-all flex items-center gap-2">
+        <i class="fa-solid fa-file-import text-sm"></i> Importar Extrato (.OFX)
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== TERMÔMETRO & CARDS DO EXERCÍCIO ==================== -->
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <!-- Card Termômetro Principal -->
+    <div class="card-premium p-5 md:col-span-2 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase text-slate-400 tracking-wider">Termômetro de Faturamento {{ ano_vigente }}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {% if controle.status_limite == 'REGULAR' %}bg-emerald-100 text-emerald-800{% elif controle.status_limite == 'ATENCAO' %}bg-amber-100 text-amber-800{% else %}bg-rose-100 text-rose-800{% endif %}">
+            {{ controle.status_limite }}
+          </span>
+        </div>
+        <div class="flex items-baseline gap-3 my-2">
+          <span class="text-3xl font-black font-mono text-slate-800">
+            R$ {{ "%.2f"|format(controle.faturamento_acumulado)|replace(".", ",") }}
+          </span>
+          <span class="text-xs text-slate-400 font-mono">
+            de R$ {{ "%.2f"|format(controle.limite_faturamento_anual)|replace(".", ",") }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Barra de Progresso com Marcador de 80% e 100% -->
+      <div>
+        <div class="flex justify-between text-[11px] font-semibold text-slate-500 mb-1">
+          <span>Consumo: <strong class="text-slate-800 font-mono">{{ controle.percentual_atingido }}%</strong></span>
+          <span>Restam: <strong class="text-slate-800 font-mono">R$ {{ "%.2f"|format(max(0, controle.limite_faturamento_anual - controle.faturamento_acumulado))|replace(".", ",") }}</strong></span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+          <div class="h-3 rounded-full transition-all duration-500 {% if controle.percentual_atingido >= 100 %}bg-rose-500{% elif controle.percentual_atingido >= 80 %}bg-amber-400{% else %}bg-emerald-500{% endif %}"
+               style="width: {{ min(100, controle.percentual_atingido) }}%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card Total de Despesas -->
+    <div class="card-premium p-5 flex flex-col justify-between">
+      <div class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center justify-between">
+        <span>Despesas Operacionais</span>
+        <i class="fa-solid fa-arrow-trend-down text-rose-500"></i>
+      </div>
+      <div>
+        <span class="text-2xl font-black font-mono text-rose-600">
+          R$ {{ "%.2f"|format(controle.despesas_acumuladas)|replace(".", ",") }}
+        </span>
+        <p class="text-[11px] text-slate-400 mt-1">Custos e despesas comprovadas</p>
+      </div>
+      <div class="text-[10px] text-slate-500 pt-2 border-t border-slate-100">
+        Abatem o lucro para cálculo do IRPF
+      </div>
+    </div>
+
+    <!-- Card Lucro Contábil -->
+    <div class="card-premium p-5 flex flex-col justify-between">
+      <div class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center justify-between">
+        <span>Lucro Apurado</span>
+        <i class="fa-solid fa-wallet text-emerald-500"></i>
+      </div>
+      <div>
+        <span class="text-2xl font-black font-mono text-emerald-600">
+          R$ {{ "%.2f"|format(controle.lucro_contabil_acumulado)|replace(".", ",") }}
+        </span>
+        <p class="text-[11px] text-slate-400 mt-1">Receitas líquidas do MEI</p>
+      </div>
+      <div class="text-[10px] text-emerald-700 font-semibold pt-2 border-t border-slate-100">
+        100% Isento de IRPF via SaaS
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CARD BENEFÍCIO IRPF DO TITULAR ==================== -->
+  <div class="card-premium p-6 border-l-4 border-l-indigo-600 bg-gradient-to-r from-white via-indigo-50/20 to-white">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-700 uppercase tracking-wider">Benefício Contábil Exclusivo</span>
+          <span class="text-xs text-slate-400 font-mono">Art. 14 LC 123/2006</span>
+        </div>
+        <h3 class="text-base font-extrabold text-slate-800 mt-1">Isenção Fiscal do Titular na Declaração de Pessoa Física (IRPF)</h3>
+        <p class="text-xs text-slate-500 mt-0.5 max-w-2xl">
+          Graças à escrituração do Livro Caixa pelo escritório, 
+          <strong class="text-indigo-900 font-bold">100% do lucro apurado (R$ {{ "%.2f"|format(irpf.lucro_efetivo)|replace(".", ",") }})</strong> 
+          é distribuído como rendimento isento, protegendo <strong class="text-emerald-700 font-bold">R$ {{ "%.2f"|format(irpf.economia_rendimento_protegido)|replace(".", ",") }}</strong> da tabela progressiva do IRPF.
+        </p>
+      </div>
+      <div class="bg-indigo-900 text-white p-4 rounded-xl text-center shrink-0 shadow-sm">
+        <span class="text-[10px] uppercase font-bold text-indigo-200 block">Rendimento Isento Protegido</span>
+        <span class="text-xl font-black font-mono text-amber-300">
+          R$ {{ "%.2f"|format(irpf.cenario_contabil.parcela_isenta)|replace(".", ",") }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TABELA DO LIVRO CAIXA ==================== -->
+  <div class="card-premium overflow-hidden">
+    <div class="p-5 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-slate-50/60">
+      <div>
+        <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-book text-indigo-600"></i> Livro Caixa — Movimentações de {{ ano_vigente }}
+        </h3>
+        <p class="text-xs text-slate-400 mt-0.5">Lançamentos de receitas e despesas auditados pelo escritório.</p>
+      </div>
+      <span class="text-xs text-slate-500 font-mono font-bold">{{ movimentacoes|length }} lançamentos registrados</span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-200/80 text-[11px] font-black uppercase text-slate-500 tracking-wider">
+            <th class="py-3 px-4">Data</th>
+            <th class="py-3 px-4">Tipo</th>
+            <th class="py-3 px-4">Descrição / Histórico</th>
+            <th class="py-3 px-4">Classificação / Categoria</th>
+            <th class="py-3 px-4">Origem</th>
+            <th class="py-3 px-4 text-right">Valor</th>
+            <th class="py-3 px-4 text-center">Ações</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 font-sans">
+          {% if movimentacoes %}
+            {% for m in movimentacoes %}
+              <tr class="hover:bg-slate-50/80 transition-colors">
+                <td class="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
+                  {{ m.data_movimento.strftime('%d/%m/%Y') }}
+                </td>
+                <td class="py-3 px-4">
+                  {% if m.tipo == 'ENTRADA' %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                      <i class="fa-solid fa-arrow-down mr-1 text-[8px]"></i> Entrada
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">
+                      <i class="fa-solid fa-arrow-up mr-1 text-[8px]"></i> Saída
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="py-3 px-4 text-slate-800 font-medium">
+                  {{ m.descricao }}
+                  {% if m.numero_documento %}
+                    <span class="text-[10px] text-slate-400 font-mono ml-1">(Doc: {{ m.numero_documento }})</span>
+                  {% endif %}
+                </td>
+                <td class="py-3 px-4 text-slate-600">
+                  <span class="text-slate-700 font-semibold block">{{ m.categoria or 'Geral' }}</span>
+                  <span class="text-[10px] text-slate-400 font-mono">{{ m.origem_receita or m.natureza_saida or '' }}</span>
+                </td>
+                <td class="py-3 px-4 text-slate-400 text-[10px]">
+                  {{ m.origem_registro|replace("_", " ") }}
+                </td>
+                <td class="py-3 px-4 text-right font-mono font-bold text-sm {% if m.tipo == 'ENTRADA' %}text-emerald-600{% else %}text-rose-600{% endif %}">
+                  {% if m.tipo == 'ENTRADA' %}+{% else %}-{% endif %} R$ {{ "%.2f"|format(m.valor)|replace(".", ",") }}
+                </td>
+                <td class="py-3 px-4 text-center">
+                  <form method="POST" action="/gestao-mei/movimentacoes/{{ m.id }}/excluir" onsubmit="return confirm('Deseja realmente excluir este lançamento? O termômetro será recalculado.')">
+                    <button type="submit" class="text-slate-400 hover:text-rose-600 transition-colors p-1" title="Excluir Lançamento">
+                      <i class="fa-regular fa-trash-can"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="7" class="py-12 text-center text-slate-400">
+                <i class="fa-solid fa-receipt text-3xl mb-2 text-slate-300 block"></i>
+                <p class="font-bold text-sm text-slate-600">Nenhum lançamento no Livro Caixa para {{ ano_vigente }}.</p>
+                <p class="text-xs text-slate-400 mt-1">Cadastre um lançamento manual ou importe o extrato bancário (.OFX).</p>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== MODAL DE NOVO LANÇAMENTO MANUAL ==================== -->
+<div id="modalLancamento" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div class="card-premium p-6 w-full max-w-lg bg-white rounded-2xl shadow-2xl space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-plus-circle text-emerald-600"></i> Novo Lançamento no Livro Caixa
+      </h3>
+      <button onclick="fecharModalLancamento()" class="text-slate-400 hover:text-slate-600 text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <form method="POST" action="/gestao-mei/cliente/{{ cliente.id }}/movimentacoes" class="space-y-4 text-xs">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tipo de Operação *</label>
+          <select name="tipo" id="tipoLancamento" onchange="alternarCamposClassificacao()" class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500">
+            <option value="ENTRADA">🟢 Entrada (Receita)</option>
+            <option value="SAIDA">🔴 Saída (Despesa / Retirada)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Data *</label>
+          <input type="date" name="data_movimento" value="{{ agora_br().strftime('%Y-%m-%d') }}" required class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-slate-800">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Valor (R$) *</label>
+          <input type="text" name="valor" placeholder="Ex: 1500,00" required class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-mono font-bold text-slate-800">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Nº Documento / NF</label>
+          <input type="text" name="numero_documento" placeholder="Opcional" class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-slate-800">
+        </div>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Descrição / Histórico *</label>
+        <input type="text" name="descricao" placeholder="Ex: Prestação de serviços de consultoria" required class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-slate-800">
+      </div>
+
+      <!-- Classificação Legal CGSN para Receitas -->
+      <div id="campoOrigemReceita">
+        <label class="block font-bold text-slate-700 mb-1">Classificação Legal CGSN nº 140/2018</label>
+        <select name="origem_receita" class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-slate-800">
+          <option value="SERVICO_SEM_NF">Serviço sem Nota Fiscal</option>
+          <option value="SERVICO_COM_NF">Serviço com Nota Fiscal</option>
+          <option value="COMERCIO_SEM_NF">Comércio / Revenda sem Nota Fiscal</option>
+          <option value="COMERCIO_COM_NF">Comércio / Revenda com Nota Fiscal</option>
+          <option value="INDUSTRIA_SEM_NF">Indústria sem Nota Fiscal</option>
+          <option value="INDUSTRIA_COM_NF">Indústria com Nota Fiscal</option>
+        </select>
+      </div>
+
+      <!-- Classificação para Despesas -->
+      <div id="campoNaturezaSaida" class="hidden">
+        <label class="block font-bold text-slate-700 mb-1">Natureza da Saída</label>
+        <select name="natureza_saida" class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-slate-800">
+          <option value="DESPESA_OPERACIONAL">Despesa Operacional Comum</option>
+          <option value="COMPRA_MERCADORIA">Compra de Mercadorias / Insumos</option>
+          <option value="RETIRADA_TITULAR">Retirada Pessoal do Titular (Pró-labore)</option>
+          <option value="TRIBUTO_DAS">Pagamento Guia DAS-MEI</option>
+          <option value="OUTROS">Outras Saídas</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Categoria Gerencial</label>
+        <input type="text" name="categoria" placeholder="Ex: Aluguel, Combustível, Softwares" class="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-slate-800">
+      </div>
+
+      <div class="flex items-center gap-2 pt-2">
+        <input type="checkbox" name="lembrar_regra" id="lembrarRegra" value="sim" class="rounded text-indigo-600 focus:ring-indigo-500">
+        <label for="lembrarRegra" class="text-slate-600 font-medium cursor-pointer">
+          Lembrar esta classificação para futuros extratos deste cliente (Auto-aprendizado)
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-4 border-t border-slate-100">
+        <button type="button" onclick="fecharModalLancamento()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold">Cancelar</button>
+        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold shadow-md">Salvar Lançamento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== MODAL DE IMPORTAÇÃO OFX ==================== -->
+<div id="modalOfx" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div class="card-premium p-6 w-full max-w-md bg-white rounded-2xl shadow-2xl space-y-4">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-file-import text-indigo-600"></i> Importar Extrato Bancário (.OFX)
+      </h3>
+      <button onclick="fecharModalOfx()" class="text-slate-400 hover:text-slate-600 text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <form method="POST" action="/gestao-mei/cliente/{{ cliente.id }}/importar-ofx" enctype="multipart/form-data" class="space-y-4 text-xs">
+      <div class="p-4 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 text-center hover:border-indigo-400 transition-colors">
+        <i class="fa-solid fa-cloud-arrow-up text-3xl text-indigo-500 mb-2"></i>
+        <p class="font-bold text-slate-700">Selecione o arquivo OFX exportado pelo banco</p>
+        <p class="text-[10px] text-slate-400 mt-0.5">Compatível com Nubank PJ, Inter, Cora, C6 Bank e Mercado Pago</p>
+        <input type="file" name="arquivo_ofx" accept=".ofx" required class="mt-3 block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+      </div>
+
+      <div class="text-[11px] text-slate-500 bg-amber-50 p-3 rounded-xl border border-amber-200 flex items-start gap-2">
+        <i class="fa-solid fa-lightbulb text-amber-600 mt-0.5"></i>
+        <span>O sistema aplicará o motor de auto-classificação inteligente e as regras aprendidas da carteira para organizar as transações.</span>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="fecharModalOfx()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold">Cancelar</button>
+        <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold shadow-md">Processar Extrato</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function abrirModalLancamento() {
+  document.getElementById('modalLancamento').classList.remove('hidden');
+}
+function fecharModalLancamento() {
+  document.getElementById('modalLancamento').classList.add('hidden');
+}
+function abrirModalOfx() {
+  document.getElementById('modalOfx').classList.remove('hidden');
+}
+function fecharModalOfx() {
+  document.getElementById('modalOfx').classList.add('hidden');
+}
+function alternarCamposClassificacao() {
+  const tipo = document.getElementById('tipoLancamento').value;
+  const origem = document.getElementById('campoOrigemReceita');
+  const natureza = document.getElementById('campoNaturezaSaida');
+  if (tipo === 'ENTRADA') {
+    origem.classList.remove('hidden');
+    natureza.classList.add('hidden');
+  } else {
+    origem.classList.add('hidden');
+    natureza.classList.remove('hidden');
+  }
+}
+</script>
+{% endblock %}

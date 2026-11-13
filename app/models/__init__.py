@@ -36,6 +36,13 @@ from app.models.reforma_tributaria import (
     SimulacaoReforma
 )
 from app.models.ai_triage_keyword import AiTriageKeyword
+from app.models.mei import (
+    MeiParametroFiscal,
+    MeiControleAnual,
+    MeiMovimentacaoCaixa,
+    MeiRelatorioMensal,
+    MeiRegraClassificacao
+)
 
 __all__ = [
     "Base",
@@ -85,7 +92,12 @@ __all__ = [
     "ParametrosReforma",
     "ClienteDossieReforma",
     "SimulacaoReforma",
-    "AiTriageKeyword"
+    "AiTriageKeyword",
+    "MeiParametroFiscal",
+    "MeiControleAnual",
+    "MeiMovimentacaoCaixa",
+    "MeiRelatorioMensal",
+    "MeiRegraClassificacao"
 ]
 
 

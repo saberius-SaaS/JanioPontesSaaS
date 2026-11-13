@@ -106,6 +106,11 @@
                         <i class="fa-solid fa-chart-line w-6 text-slate-400 group-hover:text-indigo-500 transition-colors"></i> 
                         Análise Contábil (CFO)
                     </a>
+                    <a href="{% if preview_mode %}/portal/preview/{{ cliente_id }}/meu-mei{% else %}/portal/meu-mei{% endif %}" class="flex items-center px-4 py-3 text-sm font-semibold text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 rounded-xl transition-all group border border-emerald-200/50">
+                        <i class="fa-solid fa-store w-6 text-emerald-600 group-hover:text-emerald-700 transition-colors"></i> 
+                        <span>Meu MEI & Caixa</span>
+                        <span class="ml-auto px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-400 text-slate-900">MEI</span>
+                    </a>
                 </div>
             </nav>
         </aside>

@@ -1,0 +1,191 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Meu MEI & Caixa — Portal do Cliente{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- ==================== HERO CABEÇALHO MEI ==================== -->
+    <div class="glass-panel p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white shadow-xl relative overflow-hidden">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 tracking-wider">MICROEMPREENDEDOR INDIVIDUAL</span>
+                    <span class="text-xs text-slate-300 font-mono">Exercício {{ ano_vigente }}</span>
+                </div>
+                <h1 class="text-2xl font-black tracking-tight text-white">Meu MEI & Gestão de Caixa</h1>
+                <p class="text-xs text-slate-300 mt-1">Acompanhe seu limite legal de faturamento, consulte seu extrato auditado e envie documentos mensais.</p>
+            </div>
+            
+            <button onclick="document.getElementById('cardUpload').scrollIntoView({behavior: 'smooth'})" class="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold rounded-xl text-xs shadow-lg transition-all flex items-center gap-2">
+                <i class="fa-solid fa-cloud-arrow-up text-sm"></i> Enviar Extrato do Mês
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== ALERTA DE STATUS DE ENVIO SE HOUVER ==================== -->
+    {% if pendencias_count and pendencias_count > 0 %}
+    <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm flex items-start gap-3">
+        <i class="fa-solid fa-clock-rotate-left text-amber-600 text-lg mt-0.5"></i>
+        <div>
+            <h4 class="font-bold text-amber-900 text-xs">Extrato em Auditoria pela Contabilidade</h4>
+            <p class="text-[11px] text-amber-700 mt-0.5">
+                Recebemos seu extrato bancário recentemente. Nossa equipe contábil está auditando e conciliando as entradas e saídas. Seus números finais serão atualizados assim que o fechamento for concluído.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ==================== TERMÔMETRO PRINCIPAL DE FATURAMENTO ==================== -->
+    <div class="glass-panel p-6 rounded-2xl bg-white shadow-sm border border-slate-200">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+            <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Monitoramento de Limite Fiscal</span>
+                <h2 class="text-lg font-black text-slate-800">Termômetro de Faturamento Anual</h2>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold {% if controle.status_limite == 'REGULAR' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif controle.status_limite == 'ATENCAO' %}bg-amber-50 text-amber-700 border border-amber-200{% else %}bg-rose-50 text-rose-700 border border-rose-200{% endif %}">
+                {% if controle.status_limite == 'REGULAR' %}🟢 Limite Confortável e Seguro{% elif controle.status_limite == 'ATENCAO' %}🟡 Atenção: Próximo ao Teto{% else %}🔴 Risco de Desenquadramento{% endif %}
+            </span>
+        </div>
+
+        <!-- Indicador de Faturamento -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center my-4">
+            <!-- Valor Faturado -->
+            <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
+                <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Faturado em {{ ano_vigente }}</span>
+                <span class="text-2xl font-black font-mono text-slate-800 mt-1 block">
+                    R$ {{ "%.2f"|format(controle.faturamento_acumulado)|replace(".", ",") }}
+                </span>
+                <span class="text-[11px] text-slate-400 mt-0.5 block">Consumo: <strong class="text-slate-700 font-mono">{{ controle.percentual_atingido }}%</strong> do teto</span>
+            </div>
+
+            <!-- Limite Permitido -->
+            <div class="p-4 bg-slate-50 rounded-xl border border-slate-100">
+                <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Teto Permitido no Ano</span>
+                <span class="text-2xl font-black font-mono text-slate-700 mt-1 block">
+                    R$ {{ "%.2f"|format(controle.limite_faturamento_anual)|replace(".", ",") }}
+                </span>
+                <span class="text-[11px] text-slate-400 mt-0.5 block">
+                    {% if controle.meses_ativos < 12 %}Proporcional ({{ controle.meses_ativos }} meses ativos){% else %}Limite Integral Anual{% endif %}
+                </span>
+            </div>
+
+            <!-- Quanto ainda pode faturar -->
+            <div class="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200">
+                <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">Você Ainda Pode Emitir</span>
+                <span class="text-2xl font-black font-mono text-emerald-600 mt-1 block">
+                    R$ {{ "%.2f"|format(max(0, controle.limite_faturamento_anual - controle.faturamento_acumulado))|replace(".", ",") }}
+                </span>
+                <span class="text-[11px] text-emerald-700 font-medium mt-0.5 block">Saldo seguro até 31 de dezembro</span>
+            </div>
+        </div>
+
+        <!-- Barra Visual de Progresso -->
+        <div class="mt-4">
+            <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden p-0.5 border border-slate-200">
+                <div class="h-3 rounded-full transition-all duration-700 {% if controle.percentual_atingido >= 100 %}bg-rose-500{% elif controle.percentual_atingido >= 80 %}bg-amber-400{% else %}bg-emerald-500{% endif %}"
+                     style="width: {{ min(100, controle.percentual_atingido) }}%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CARD BENEFÍCIO IRPF ==================== -->
+    <div class="glass-panel p-6 rounded-2xl bg-gradient-to-r from-indigo-900 to-slate-900 text-white shadow-md">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 uppercase tracking-wider">Vantagem Exclusiva da Contabilidade</span>
+                <h3 class="text-lg font-bold text-white mt-1">Isenção de Imposto de Renda Pessoa Física (IRPF)</h3>
+                <p class="text-xs text-slate-300 mt-1 max-w-xl">
+                    Por manter a escrituração mensal do seu Livro Caixa no escritório, 
+                    <strong class="text-amber-300">100% do lucro apurado pela sua empresa é isento de imposto</strong> na sua declaração pessoal, sem risco de malha fina.
+                </p>
+            </div>
+            <div class="bg-white/10 p-4 rounded-xl border border-white/20 text-center shrink-0">
+                <span class="text-[10px] uppercase tracking-wider text-slate-300 block">Seu Lucro Isento Comprovado</span>
+                <span class="text-xl font-black font-mono text-emerald-300">
+                    R$ {{ "%.2f"|format(irpf.cenario_contabil.parcela_isenta)|replace(".", ",") }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== UPLOAD DE EXTRATO MENSAL ==================== -->
+    <div id="cardUpload" class="glass-panel p-6 rounded-2xl bg-white shadow-sm border border-slate-200">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm font-bold">
+                <i class="fa-solid fa-file-arrow-up"></i>
+            </div>
+            <div>
+                <h3 class="text-sm font-bold text-slate-800">Enviar Extrato Bancário Mensal</h3>
+                <p class="text-xs text-slate-400">Baixe o arquivo .OFX ou PDF no app do seu banco e envie para a equipe contábil.</p>
+            </div>
+        </div>
+
+        <form method="POST" action="{% if preview_mode %}#{% else %}/portal/meu-mei/upload-extrato{% endif %}" enctype="multipart/form-data" class="space-y-4">
+            <div class="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-6 text-center bg-slate-50/50 transition-colors">
+                <i class="fa-solid fa-cloud-arrow-up text-3xl text-indigo-500 mb-2"></i>
+                <p class="text-xs font-bold text-slate-700">Arraste seu arquivo aqui ou clique para selecionar</p>
+                <p class="text-[10px] text-slate-400 mt-1">Formatos aceitos: Extrato bancário em .OFX ou .PDF (Nubank, Inter, Cora, C6, Mercado Pago, etc.)</p>
+                <input type="file" name="arquivo_extrato" accept=".ofx,.pdf" required class="mt-4 block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" {% if preview_mode %}disabled{% endif %} class="px-6 py-2.5 bg-jp-navy hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md transition-all flex items-center gap-2">
+                    <i class="fa-solid fa-paper-plane text-xs"></i> Enviar para Conciliação
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ==================== ÚLTIMAS MOVIMENTAÇÕES AUDITADAS ==================== -->
+    <div class="glass-panel p-6 rounded-2xl bg-white shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-receipt text-indigo-600"></i> Últimas Movimentações Auditadas
+            </h3>
+            <span class="text-[11px] text-slate-400">Exibindo os lançamentos recentes do Livro Caixa</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-black tracking-wider">
+                        <th class="py-2.5 px-3">Data</th>
+                        <th class="py-2.5 px-3">Tipo</th>
+                        <th class="py-2.5 px-3">Descrição</th>
+                        <th class="py-2.5 px-3">Categoria</th>
+                        <th class="py-2.5 px-3 text-right">Valor</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-sans">
+                    {% if movimentacoes %}
+                        {% for m in movimentacoes %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-2.5 px-3 font-mono text-slate-600">{{ m.data_movimento.strftime('%d/%m/%Y') }}</td>
+                            <td class="py-2.5 px-3">
+                                {% if m.tipo == 'ENTRADA' %}
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Entrada</span>
+                                {% else %}
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">Saída</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-2.5 px-3 font-medium text-slate-800">{{ m.descricao }}</td>
+                            <td class="py-2.5 px-3 text-slate-500">{{ m.categoria or 'Geral' }}</td>
+                            <td class="py-2.5 px-3 text-right font-mono font-bold {% if m.tipo == 'ENTRADA' %}text-emerald-600{% else %}text-rose-600{% endif %}">
+                                {% if m.tipo == 'ENTRADA' %}+{% else %}-{% endif %} R$ {{ "%.2f"|format(m.valor)|replace(".", ",") }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="5" class="py-8 text-center text-slate-400">
+                                <p class="font-medium text-xs">Nenhuma movimentação auditada para exibir no momento.</p>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
