@@ -36,6 +36,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 templates.env.globals["max"] = max
 templates.env.globals["min"] = min
+templates.env.globals["agora_br"] = agora_br
 
 
 @router.get("/gestao-mei", response_class=HTMLResponse)
@@ -237,7 +238,8 @@ def ficha_cliente_mei(
         "movimentacoes": movimentacoes,
         "projecao": projecao,
         "irpf": demonstrativo_irpf,
-        "regras": regras
+        "regras": regras,
+        "data_hoje": agora_br().strftime('%Y-%m-%d')
     })
 
 

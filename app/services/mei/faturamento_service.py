@@ -164,8 +164,16 @@ class MeiFaturamentoService:
             extract("year", MeiMovimentacaoCaixa.data_movimento) == ano_calendario
         ).scalar()
 
-        fat = Decimal(str(total_entradas))
-        desp = Decimal(str(total_saidas))
+        try:
+            fat = Decimal(str(total_entradas)) if total_entradas is not None else Decimal("0.00")
+        except Exception:
+            fat = Decimal("0.00")
+
+        try:
+            desp = Decimal(str(total_saidas)) if total_saidas is not None else Decimal("0.00")
+        except Exception:
+            desp = Decimal("0.00")
+
         lucro = fat - desp
 
         pct, status = cls.calcular_status_limite(
