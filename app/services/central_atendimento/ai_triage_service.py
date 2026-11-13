@@ -28,6 +28,13 @@ GATILHOS_MENU_FALLBACK = {
     "voltar", "ajuda", "0", "#"
 }
 
+# Palavras-chave que caracterizam saudação pura e abertura explícita de atendimento
+GATILHOS_ABERTURA = {
+    "ola", "olá", "oi", "oie", "opa", "bom dia", "boa tarde", "boa noite",
+    "ola!", "olá!", "oi!", "oie!", "opa!", "bom dia!", "boa tarde!", "boa noite!",
+    "iniciar", "inicio", "início", "comecar", "começar"
+}
+
 # Matriz Oficial de Mapeamento Departamental
 MATRIZ_DEPARTAMENTOS = {
     "PESSOAL": {
@@ -295,6 +302,70 @@ def obter_saudacao_periodo(dt: Optional[datetime] = None) -> str:
         return "Boa noite"
 
 
+def aplicar_diretriz_saudacao_turno(
+    texto_resposta: str,
+    ja_saudou: bool,
+    saudacao_periodo: str,
+    nome_contato: Optional[str] = None
+) -> str:
+    """
+    Garante deterministicamente a regra de ouro conversacional do atendimento:
+    - Turno 1 (ja_saudou == False):
+      OBRIGATORIAMENTE contém a saudação de período ('Bom dia', 'Boa tarde', 'Boa noite')
+      e o primeiro nome do cliente (se cadastrado no CRM).
+      Ex: 'Bom dia, Jânio! No que posso te ajudar hoje?'
+    - Turnos Subsequentes (ja_saudou == True):
+      TERMINANTEMENTE PROIBIDO conter saudação de período ('Bom dia', 'Boa tarde', 'Boa noite', 'Olá')
+      ou vocativo do cliente no início. Vai direto ao ponto com fluidez e dinamismo humano.
+    """
+    t = (texto_resposta or "").strip()
+    if not t:
+        return t
+
+    primeiro_nome = ""
+    if nome_contato:
+        cand_nome = nome_contato.strip().split()[0].capitalize()
+        if cand_nome.lower() not in ("cliente", "whatsapp", "não", "nao", "desconhecido", "contato"):
+            primeiro_nome = cand_nome
+
+    if not ja_saudou:
+        # Turno 1: Garante saudação de período e nome do cliente
+        tem_saudacao = any(
+            re.search(rf'^{re.escape(saud)}[\s,!.-]', t, re.IGNORECASE) or t.lower().startswith(saud.lower())
+            for saud in ("bom dia", "boa tarde", "boa noite", "olá", "ola")
+        )
+
+        saudacao_completa = f"{saudacao_periodo}, {primeiro_nome}!" if primeiro_nome else f"{saudacao_periodo}!"
+
+        if not tem_saudacao:
+            # Não tem saudação: prefixa a saudação contextual obrigatória
+            t = f"{saudacao_completa} {t}"
+        else:
+            # Já tem saudação, mas e o nome do cliente?
+            if primeiro_nome and primeiro_nome.lower() not in t[:45].lower():
+                # Substitui a saudação inicial para incluir o nome
+                t = re.sub(
+                    r'^(?:bom dia|boa tarde|boa noite|olá|ola)[\s,!.-]*',
+                    f"{saudacao_completa} ",
+                    t,
+                    count=1,
+                    flags=re.IGNORECASE
+                ).strip()
+    else:
+        # Turnos Seguintes: PROIBIDO saudações repetidas e vocativos no início
+        # 1. Remove qualquer saudação de período/cumprimento no início da resposta
+        t = re.sub(r'^(?:bom dia|boa tarde|boa noite|olá|ola|oi|oie)[\s,!.-]*', '', t, flags=re.IGNORECASE).strip()
+        # 2. Remove vocativo de nome no início se presente (ex: "Jânio! " ou "Jânio, ")
+        if primeiro_nome:
+            t = re.sub(rf'^{re.escape(primeiro_nome)}[\s,!.-]*', '', t, flags=re.IGNORECASE).strip()
+        t = re.sub(r'^cliente[\s,!.-]*', '', t, flags=re.IGNORECASE).strip()
+        # 3. Garante primeira letra maiúscula para elegância visual
+        if t:
+            t = t[0].upper() + t[1:]
+
+    return t
+
+
 def is_admin_phone(telefone: str) -> bool:
     """Verifica se o número pertence à lista de Administradores."""
     if not telefone:
@@ -512,7 +583,8 @@ class AiTriageService:
         anexo_tipo: Optional[str] = None,
         empresa_id_escolhida: Optional[str] = None,
         dt_evento: Optional[datetime] = None,
-        ja_saudou: bool = False
+        ja_saudou: bool = False,
+        nome_remetente: Optional[str] = None
     ) -> AiTriageResult:
         """
         Executa a triagem completa:
@@ -539,6 +611,10 @@ class AiTriageService:
 
         # 1. Busca e Enriquecimento CRM
         contexto = buscar_contexto_crm(db, telefone)
+        if not contexto.nome_contato and nome_remetente:
+            cand_rem = str(nome_remetente).strip()
+            if cand_rem.lower() not in ("cliente whatsapp", "cliente", "desconhecido", "não identificado"):
+                contexto.nome_contato = cand_rem
 
         # Se o cliente já escolheu explicitamente uma empresa na etapa anterior
         if empresa_id_escolhida and contexto.multiplas_empresas:
@@ -646,11 +722,11 @@ class AiTriageService:
         else:
             instrucoes_saudacao = (
                 f"- Estado da Conversa: PRIMEIRA MENSAGEM (Início do atendimento).\n"
-                f"- Saudação obrigatória de período para abertura: '{saudacao_periodo}'\n"
+                f"- Saudação OBRIGATÓRIA de período para abertura: '{saudacao_periodo}'\n"
             )
             regra_cumprimento = (
-                f"2. Cumprimento contextual obrigatório de abertura: use o cumprimento de período '{saudacao_periodo}' "
-                f"ao saudar o cliente ({primeiro_nome}) na primeira mensagem da conversa de forma acolhedora e natural (NUNCA use 'Sr.', 'absoluto prazer').\n"
+                f"2. Cumprimento contextual OBRIGATÓRIO de abertura: inicie impreterivelmente com '{saudacao_periodo}, {primeiro_nome}!' "
+                f"ao saudar o cliente na primeira mensagem da conversa de forma acolhedora e natural (NUNCA use 'Sr.', 'absoluto prazer').\n"
             )
             exemplos_tom = (
                 "4. Exemplos exatos do tom na abertura:\n"
@@ -730,7 +806,12 @@ class AiTriageService:
                 precisa_menu = True
             elif resposta_ia:
                 # Resposta interativa e personalizada gerada pelo Gemini Concierge
-                resp_fallback = resposta_ia
+                resp_fallback = aplicar_diretriz_saudacao_turno(
+                    texto_resposta=resposta_ia,
+                    ja_saudou=ja_saudou,
+                    saudacao_periodo=saudacao_periodo,
+                    nome_contato=contexto.nome_contato
+                )
                 precisa_menu = False
             else:
                 if ja_saudou:
@@ -743,6 +824,12 @@ class AiTriageService:
                         f"{saudacao_periodo}{nome_saudacao}! Seja muito bem-vindo.\n"
                         f"No que posso te ajudar agora? Conte-me em poucas palavras o que você precisa neste momento!"
                     )
+                resp_fallback = aplicar_diretriz_saudacao_turno(
+                    texto_resposta=resp_fallback,
+                    ja_saudou=ja_saudou,
+                    saudacao_periodo=saudacao_periodo,
+                    nome_contato=contexto.nome_contato
+                )
                 precisa_menu = False
             return AiTriageResult(
                 resposta_cliente=resp_fallback,
@@ -760,6 +847,12 @@ class AiTriageService:
             termos_depto = [f"departamento {nome_depto.lower()}", f"depto {nome_depto.lower()}", nome_depto.lower()]
             if not any(termo in corpo_resposta.lower() for termo in termos_depto):
                 corpo_resposta = f"{corpo_resposta.rstrip()}\n\nJá transferi seu atendimento para a equipe do **Departamento {nome_depto}**!"
+            corpo_resposta = aplicar_diretriz_saudacao_turno(
+                texto_resposta=corpo_resposta,
+                ja_saudou=ja_saudou,
+                saudacao_periodo=saudacao_periodo,
+                nome_contato=contexto.nome_contato
+            )
         else:
             # Fallback semântico determinístico
             if ja_saudou:
@@ -809,6 +902,13 @@ class AiTriageService:
                     f"{frase_acolhimento} Já estou transferindo seu atendimento para a equipe do "
                     f"**Departamento {nome_depto}**. Em instantes um de nossos especialistas dará sequência à sua solicitação!"
                 ).strip()
+
+            corpo_resposta = aplicar_diretriz_saudacao_turno(
+                texto_resposta=corpo_resposta,
+                ja_saudou=ja_saudou,
+                saudacao_periodo=saudacao_periodo,
+                nome_contato=contexto.nome_contato
+            )
 
         # 7. Geração do Briefing Privado para a Equipe
         briefing = gerar_briefing_privado(
@@ -1014,12 +1114,25 @@ class AiTriageService:
                         anexo_tipo = "documento" if ft == "file" or data_url.endswith(".pdf") else "imagem"
 
         # Recuperar estado de sessão em memória se houver (para desambiguação multi-empresa e turnos de diálogo)
+        import time
+        agora_ts = time.time()
         digits = re.sub(r'[^0-9]', '', str(phone_number))
         sessao = self._session_states.get(digits) or {}
 
+        # 1. Expiração por inatividade (20 minutos)
+        if sessao and (agora_ts - sessao.get("updated_at", 0) > 1200):
+            sessao = {}
+            self._session_states.pop(digits, None)
+
+        # 2. Se a mensagem for uma saudação pura de abertura ("Olá", "Oi", "Bom dia", etc.), força Turno 1
+        eh_gatilho_abertura = content.strip().lower() in GATILHOS_ABERTURA
+
         # Determina se a IA já enviou saudação nesta conversa (controle de turno)
         ja_saudou = False
-        if conversation_id and sessao.get("conversation_id") == conversation_id:
+        if eh_gatilho_abertura:
+            ja_saudou = False
+            sessao.pop("ja_saudou", None)
+        elif conversation_id and sessao.get("conversation_id") == conversation_id:
             ja_saudou = bool(sessao.get("ja_saudou", False))
         elif conversation_id:
             # Fallback de persistência caso o worker tenha reiniciado durante a conversa
@@ -1028,10 +1141,17 @@ class AiTriageService:
                 msgs_resp = await chatwoot_service._request("GET", f"conversations/{conversation_id}/messages", account_id=settings.CHATWOOT_ACCOUNT_ID)
                 payload_msgs = extract_conversations_payload(msgs_resp) if msgs_resp else []
                 if payload_msgs and isinstance(payload_msgs, list):
-                    ja_saudou = any(
-                        m.get("message_type") in (1, "outgoing") and not m.get("private")
-                        for m in payload_msgs if isinstance(m, dict)
-                    )
+                    def msg_recente_outgoing(m: dict) -> bool:
+                        if not isinstance(m, dict) or m.get("private"):
+                            return False
+                        if m.get("message_type") not in (1, "outgoing"):
+                            return False
+                        c_at = m.get("created_at")
+                        if isinstance(c_at, (int, float)):
+                            return (agora_ts - c_at) < 1200
+                        return False
+
+                    ja_saudou = any(msg_recente_outgoing(m) for m in payload_msgs)
             except Exception as e_hist:
                 logger.debug(f"[AiTriageService] Verificação de histórico de mensagens ignorada: {e_hist}")
 
@@ -1057,7 +1177,8 @@ class AiTriageService:
             audio_bytes=audio_bytes,
             anexo_tipo=anexo_tipo,
             empresa_id_escolhida=empresa_escolhida_id,
-            ja_saudou=ja_saudou
+            ja_saudou=ja_saudou,
+            nome_remetente=contact_name
         )
 
         if result.is_reset:
@@ -1078,7 +1199,8 @@ class AiTriageService:
                 "conversation_id": conversation_id,
                 "ja_saudou": True,
                 "stage": "awaiting_company",
-                "empresas": ctx.empresas
+                "empresas": ctx.empresas,
+                "updated_at": agora_ts
             }
             if conversation_id:
                 await chatwoot_service.send_message_with_attachments(
@@ -1094,7 +1216,8 @@ class AiTriageService:
         if result.precisa_fallback_menu:
             self._session_states[digits] = {
                 "conversation_id": conversation_id,
-                "ja_saudou": True
+                "ja_saudou": True,
+                "updated_at": agora_ts
             }
             if conversation_id:
                 await chatwoot_service.send_message_with_attachments(
@@ -1135,7 +1258,8 @@ class AiTriageService:
             logger.info(f"[AiTriageService] Enviando resposta cordial Concierge para {phone_number} na Conta 1: '{result.resposta_cliente[:80]}...'")
             self._session_states[digits] = {
                 "conversation_id": conversation_id,
-                "ja_saudou": True
+                "ja_saudou": True,
+                "updated_at": agora_ts
             }
             await chatwoot_service.send_message_with_attachments(
                 conversation_id=conversation_id,

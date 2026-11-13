@@ -647,14 +647,68 @@ def test_interceptar_webhook_multiplos_turnos_sessao(db):
         assert m_send.call_count == 1
         conteudo_turno1 = m_send.call_args[1]["content"]
         assert any(s in conteudo_turno1 for s in ("Bom dia", "Boa tarde", "Boa noite", "Olá"))  # Saudação inicial presente conforme horário
+        assert "Janio" in conteudo_turno1  # Nome do cliente presente na primeira mensagem
 
         # Turno 2
         res2 = asyncio.run(ai_triage_service.interceptar_e_processar(payload_turno2, db=db))
         assert res2 is True
         assert m_send.call_count == 2
         conteudo_turno2 = m_send.call_args[1]["content"]
-        # No turno 2 de fallback semântico/concierge, não deve repetir a saudação de período
+        # No turno 2 de fallback semântico/concierge, não deve repetir a saudação de período nem o nome
         assert not any(s in conteudo_turno2 for s in ("Bom dia", "Boa tarde", "Boa noite"))
+        assert not conteudo_turno2.lower().startswith("janio")
+
+        # Turno 3: Se o cliente enviar novamente apenas uma saudação ("Olá"), deve reiniciar como Turno 1
+        res3 = asyncio.run(ai_triage_service.interceptar_e_processar(payload_turno1, db=db))
+        assert res3 is True
+        assert m_send.call_count == 3
+        conteudo_turno3 = m_send.call_args[1]["content"]
+        assert any(s in conteudo_turno3 for s in ("Bom dia", "Boa tarde", "Boa noite", "Olá"))
+        assert "Janio" in conteudo_turno3
+
+
+def test_aplicar_diretriz_saudacao_turno_unitario():
+    """Valida deterministicamente a regra de formatação para Turno 1 e Turnos Subsequentes."""
+    from app.services.central_atendimento.ai_triage_service import aplicar_diretriz_saudacao_turno
+
+    # Caso 1: Turno 1 sem saudação gerada pelo modelo -> deve injetar saudação e nome
+    t1 = aplicar_diretriz_saudacao_turno(
+        texto_resposta="Como posso te ajudar hoje? Pode me dizer do que você precisa eu te direcionar.",
+        ja_saudou=False,
+        saudacao_periodo="Bom dia",
+        nome_contato="Janio Pontes"
+    )
+    assert t1.startswith("Bom dia, Janio!")
+    assert "Como posso te ajudar hoje?" in t1
+
+    # Caso 2: Turno 1 com saudação mas sem nome do cliente -> deve injetar nome do cliente
+    t2 = aplicar_diretriz_saudacao_turno(
+        texto_resposta="Boa tarde! Seja muito bem-vindo. No que posso te ajudar hoje?",
+        ja_saudou=False,
+        saudacao_periodo="Boa tarde",
+        nome_contato="Marcos da Silva"
+    )
+    assert t2.startswith("Boa tarde, Marcos!")
+
+    # Caso 3: Turno 2 com saudação repetida e nome repetido gerado pelo modelo -> deve higienizar e remover
+    t3 = aplicar_diretriz_saudacao_turno(
+        texto_resposta="Boa tarde, Janio! Já estou transferindo seu contato para o Fiscal.",
+        ja_saudou=True,
+        saudacao_periodo="Boa tarde",
+        nome_contato="Janio Pontes"
+    )
+    assert not any(s in t3.lower() for s in ("boa tarde", "bom dia", "olá"))
+    assert not t3.lower().startswith("janio")
+    assert t3.startswith("Já estou transferindo seu contato para o Fiscal.")
+
+    # Caso 4: Turno 2 sem saudações -> deve manter intacto e direto
+    t4 = aplicar_diretriz_saudacao_turno(
+        texto_resposta="Sim, com certeza! Do que você precisa neste momento para eu te direcionar?",
+        ja_saudou=True,
+        saudacao_periodo="Bom dia",
+        nome_contato="Janio Pontes"
+    )
+    assert t4 == "Sim, com certeza! Do que você precisa neste momento para eu te direcionar?"
 
 
 
