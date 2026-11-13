@@ -646,7 +646,7 @@ def test_interceptar_webhook_multiplos_turnos_sessao(db):
         assert res1 is True
         assert m_send.call_count == 1
         conteudo_turno1 = m_send.call_args[1]["content"]
-        assert "Boa" in conteudo_turno1  # Saudação inicial presente
+        assert any(s in conteudo_turno1 for s in ("Bom dia", "Boa tarde", "Boa noite", "Olá"))  # Saudação inicial presente conforme horário
 
         # Turno 2
         res2 = asyncio.run(ai_triage_service.interceptar_e_processar(payload_turno2, db=db))
@@ -654,8 +654,7 @@ def test_interceptar_webhook_multiplos_turnos_sessao(db):
         assert m_send.call_count == 2
         conteudo_turno2 = m_send.call_args[1]["content"]
         # No turno 2 de fallback semântico/concierge, não deve repetir a saudação de período
-        assert "Boa tarde, JANIO!" not in conteudo_turno2
-        assert "Boa tarde" not in conteudo_turno2
+        assert not any(s in conteudo_turno2 for s in ("Bom dia", "Boa tarde", "Boa noite"))
 
 
 

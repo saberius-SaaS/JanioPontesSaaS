@@ -1427,6 +1427,29 @@ def test_conversas_separa_nome_contato_e_empresa(client):
         assert conv["client_name"] == "Fernanda Lima (Contabilidade Alfa)"
 
 
+def test_get_conversation_messages_paginacao_completa():
+    """Garante que conversas com 20+ mensagens paginam via cursor 'before' para carregar todo o histórico."""
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    from app.core.chatwoot_service import chatwoot_service
+
+    page1 = [{"id": i, "content": f"Mensagem {i}", "created_at": 1000 + i} for i in range(21, 41)]
+    page2 = [{"id": i, "content": f"Mensagem {i}", "created_at": 1000 + i} for i in range(1, 21)]
+
+    async def mock_request(method, endpoint, *args, **kwargs):
+        if "before=" in endpoint:
+            return {"payload": page2}
+        return {"payload": page1}
+
+    with patch.object(chatwoot_service, "_request", new=AsyncMock(side_effect=mock_request)):
+        result = asyncio.run(chatwoot_service.get_conversation_messages(conversation_id=123, account_id=1))
+        assert result is not None
+        payload = result["payload"] if isinstance(result, dict) else result
+        assert len(payload) == 40
+        ids = {m["id"] for m in payload}
+        assert ids == set(range(1, 41))
+
+
 
 
 

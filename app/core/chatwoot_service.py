@@ -1165,11 +1165,77 @@ class ChatwootService:
                 logger.error(f"Erro na Platform API do Chatwoot ({url}): {str(e)}")
                 return None
 
-    async def get_conversation_messages(self, conversation_id: int, account_id: Optional[int] = None) -> Optional[dict]:
+    async def get_conversation_messages(
+        self,
+        conversation_id: int,
+        account_id: Optional[int] = None,
+        fetch_all: bool = True,
+        max_messages: int = 200
+    ) -> Optional[dict]:
         """
-        Retorna o histórico de mensagens da conversa.
+        Retorna o histórico completo de mensagens da conversa.
+        Se fetch_all=True e a conversa possuir paginação ativa (>= 20 mensagens na página inicial),
+        busca as páginas anteriores utilizando o cursor 'before' da API do Chatwoot para garantir
+        que toda a conversa fique acessível e navegável na rolagem de tela da Central.
         """
-        return await self._request("GET", f"conversations/{conversation_id}/messages", account_id=account_id)
+        first_resp = await self._request("GET", f"conversations/{conversation_id}/messages", account_id=account_id)
+        if not first_resp or not fetch_all:
+            return first_resp
+
+        if isinstance(first_resp, dict):
+            messages = list(first_resp.get("payload") or [])
+            is_dict = True
+        elif isinstance(first_resp, list):
+            messages = list(first_resp)
+            is_dict = False
+        else:
+            return first_resp
+
+        # Se retornou menos que 20 mensagens, a conversa é curta e já está completa
+        if len(messages) < 20:
+            return first_resp
+
+        seen_ids = {m.get("id") for m in messages if isinstance(m, dict) and m.get("id") is not None}
+        max_iterations = 8  # Até 8 páginas adicionais (cobrindo até 160-200 mensagens)
+
+        for _ in range(max_iterations):
+            if len(messages) >= max_messages:
+                break
+
+            valid_ids = [m.get("id") for m in messages if isinstance(m, dict) and isinstance(m.get("id"), int)]
+            if not valid_ids:
+                break
+            oldest_id = min(valid_ids)
+
+            prev_resp = await self._request(
+                "GET",
+                f"conversations/{conversation_id}/messages?before={oldest_id}",
+                account_id=account_id
+            )
+            if not prev_resp:
+                break
+
+            prev_list = prev_resp.get("payload", []) if isinstance(prev_resp, dict) else (prev_resp if isinstance(prev_resp, list) else [])
+            if not prev_list:
+                break
+
+            new_msgs_added = 0
+            for pm in prev_list:
+                if isinstance(pm, dict):
+                    pm_id = pm.get("id")
+                    if pm_id is not None and pm_id not in seen_ids:
+                        seen_ids.add(pm_id)
+                        messages.append(pm)
+                        new_msgs_added += 1
+
+            # Se não vieram novas mensagens ou página veio incompleta (< 20), chegou ao início do histórico
+            if new_msgs_added == 0 or len(prev_list) < 20:
+                break
+
+        if is_dict:
+            first_resp["payload"] = messages
+            return first_resp
+        return messages
 
     async def toggle_conversation_status(self, conversation_id: int, status: str = "open", account_id: Optional[int] = None) -> bool:
         """

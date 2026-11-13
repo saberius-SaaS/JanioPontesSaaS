@@ -676,7 +676,15 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 return;
             }
 
-            let html = '';
+            let html = `
+                <div class="flex items-center justify-center my-3 text-slate-400 text-[11px] gap-2 select-none">
+                    <span class="h-px bg-slate-200/80 flex-1"></span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100/90 border border-slate-200/80 text-slate-500 font-medium flex items-center gap-1.5 shadow-2xs">
+                        <i class="fa-solid fa-clock-rotate-left text-slate-400 text-[10px]"></i> Início do histórico da conversa
+                    </span>
+                    <span class="h-px bg-slate-200/80 flex-1"></span>
+                </div>
+            `;
 
             messages.forEach(m => {
                 // Pula ruído ou atividade de sistema
@@ -761,6 +769,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 html = '<div class="text-center text-slate-400 text-xs py-8">Nenhuma mensagem registrada nesta conversa.</div>';
             }
 
+            // Preserva posição do scroll antes de atualizar o DOM
+            const currentConvKey = CA.state.activeConversation ? `${CA.state.activeConversation.account_id}_${CA.state.activeConversation.id}` : null;
+            const isFirstLoadForThisConv = (CA.state.lastScrolledConvKey !== currentConvKey);
+            const isNearBottom = (messagesContainer.scrollHeight - messagesContainer.scrollTop - messagesContainer.clientHeight) < 140;
+            const prevScrollTop = messagesContainer.scrollTop;
+            const prevScrollHeight = messagesContainer.scrollHeight;
+
             // Preserva áudio em reprodução caso ocorra atualização em tempo real
             const activeAudio = Array.from(messagesContainer.querySelectorAll('audio.ca-audio-element')).find(a => !a.paused && !a.ended);
             let restoreAudioState = null;
@@ -788,8 +803,18 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         newAudio.play().catch(() => {});
                     }
                 }
-            } else {
+            } else if (isFirstLoadForThisConv || isNearBottom || this._forceScrollToBottom) {
+                // Ao abrir a conversa pela primeira vez, ao enviar mensagem ou se já estiver no rodapé, rola para o final
                 messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                this._forceScrollToBottom = false;
+            } else {
+                // Se o usuário subiu a barra de rolagem para ler mensagens do topo, preserva a posição exata
+                const heightDiff = messagesContainer.scrollHeight - prevScrollHeight;
+                messagesContainer.scrollTop = prevScrollTop + (heightDiff > 0 ? heightDiff : 0);
+            }
+
+            if (currentConvKey) {
+                CA.state.lastScrolledConvKey = currentConvKey;
             }
         },
 
@@ -889,6 +914,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         CA.conversations.showDashboardView();
                         await CA.conversations.loadConversations();
                     } else {
+                        this._forceScrollToBottom = true;
                         await this.loadMessages(CA.state.activeConversation.account_id, CA.state.activeConversation.id, true, true);
                     }
                 } else {
