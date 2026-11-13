@@ -156,7 +156,7 @@ def painel_gestao_mei(
         reverse=True
     )
 
-    return templates.TemplateResponse("gestao_mei/index.html", {
+    return templates.TemplateResponse(request, "gestao_mei/index.html", {
         "request": request,
         "user": user,
         "ano_vigente": ano_vigente,
@@ -226,7 +226,7 @@ def ficha_cliente_mei(
         (MeiRegraClassificacao.cliente_id == cliente_id) | (MeiRegraClassificacao.cliente_id.is_(None))
     ).order_by(MeiRegraClassificacao.prioridade.desc()).all()
 
-    return templates.TemplateResponse("gestao_mei/ficha_cliente.html", {
+    return templates.TemplateResponse(request, "gestao_mei/ficha_cliente.html", {
         "request": request,
         "user": user,
         "cliente": cliente,

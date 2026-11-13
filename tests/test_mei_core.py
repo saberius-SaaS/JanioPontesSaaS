@@ -332,3 +332,44 @@ def test_alertas_service_triagem():
     assert resultado["clientes_criticos"][0]["razao_social"] == "Mecânica Beta MEI"
     assert "83.95%" in resultado["clientes_atencao"][0]["mensagem_sugerida"]
 
+
+def test_painel_gestao_mei_renderizacao_html():
+    """Valida a renderização real do template gestao_mei/index.html (garante compatibilidade com Starlette)."""
+    from fastapi.testclient import TestClient
+    from unittest.mock import patch, MagicMock
+    from app.main import app
+    from app.models.usuario import Usuario
+
+    mock_user = Usuario(
+        id=uuid.uuid4(),
+        nome="Janio Admin",
+        email="janio@teste.com",
+        tenant_id=uuid.uuid4(),
+        nivel="ADMIN",
+        ativo=True
+    )
+
+    with patch("app.routers.gestao_mei.get_user_from_cookie", return_value=mock_user):
+        with patch("app.routers.gestao_mei.get_db") as mock_get_db:
+            mock_session = MagicMock()
+            mock_query = MagicMock()
+            mock_filter = MagicMock()
+            mock_filter.all.return_value = []
+            mock_query.filter.return_value = mock_filter
+            mock_session.query.return_value = mock_query
+            mock_get_db.return_value = mock_session
+
+            # Sobrescreve dependência do get_db no FastAPI
+            app.dependency_overrides[app.router.dependencies[0].dependency if app.router.dependencies else None] = lambda: mock_session
+            from app.database import get_db
+            app.dependency_overrides[get_db] = lambda: mock_session
+
+            try:
+                client = TestClient(app)
+                response = client.get("/gestao-mei")
+                assert response.status_code == 200
+                assert "Gestão MEI" in response.text
+            finally:
+                app.dependency_overrides.clear()
+
+
