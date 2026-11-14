@@ -16,3 +16,4 @@
 - [testes-sync] **Proibição de Testes Assíncronos (`async def`)**: Todo teste DEVE ser síncrono `def test_...()` chamando corrotinas com `asyncio.run()`.
 - [token-saver] **Zero Diários/Changelogs no MEMORY.md**: Histórico de alterações pertence exclusivamente ao Git. O MEMORY.md armazena apenas convenções e decisões arquiteturais ativas.
 - [testes-lean] **Zero Testes Preliminares**: Nunca rodar testes no início de tarefas. Testar apenas pontualmente no final da alteração o arquivo específico afetado.
+- [integracao-dominio] **Planejamento de Integração SaaS ⇄ Domínio Sistemas (Thomson Reuters)**: Arquitetura híbrida, casos de uso, segurança, LGPD e roadmap em fases → planejamento-integracao-dominio.md

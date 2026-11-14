@@ -29,7 +29,7 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 ## CRONJOBS (Cloud Scheduler - southamerica-east1)
 - `job-check-overdue` (`1 0 * * *`) -> `/scheduler/check-overdue`
 - `job-daily-report` (`0 18 * * 1-5`) -> `/scheduler/daily-report`
-- `job-whatsapp-reminders` (`0 9 * * *`) -> `/scheduler/whatsapp-reminders`
+- `job-whatsapp-reminders` (`0 9 * * 1-5` / validado via `is_dia_util`) -> `/scheduler/whatsapp-reminders`
 - `job-run-engine` (`0 1 1 * *`) -> `/scheduler/run-engine`
 - `job-cron-solicitacoes` (`0 8 * * 1-5`) -> `/scheduler/run-cron-solicitacoes`
 

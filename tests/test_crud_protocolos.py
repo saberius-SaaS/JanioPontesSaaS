@@ -95,6 +95,22 @@ class TestSchedulerEndpoints:
         assert data["status"] == "success"
         assert "report_sent_to" in data
 
+    def test_whatsapp_reminders_ignora_fim_de_semana_e_feriado(self, client, monkeypatch):
+        monkeypatch.setattr("app.routers.scheduler.is_dia_util", lambda d: False)
+        response = client.post("/scheduler/whatsapp-reminders")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "skipped"
+        assert data["reason"] == "not_business_day"
+
+    def test_whatsapp_reminders_executa_em_dia_util(self, client, monkeypatch):
+        monkeypatch.setattr("app.routers.scheduler.is_dia_util", lambda d: True)
+        response = client.post("/scheduler/whatsapp-reminders")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "success"
+        assert "clientes_notificados" in data
+
 
 class TestWebhookEndpoints:
     """Testa a rota de recepção de webhooks do Chatwoot."""

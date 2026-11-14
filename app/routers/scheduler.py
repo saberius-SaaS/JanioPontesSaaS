@@ -11,7 +11,7 @@ from app import models
 from app.database import get_db
 from app.core.email_service import email_service
 from app.api.deps import verify_scheduler_key
-from app.core.task_engine import run_task_engine
+from app.core.task_engine import run_task_engine, is_dia_util
 from app.core.cron_solicitacoes import run_cron_solicitacoes_recorrentes
 
 router = APIRouter()
@@ -204,12 +204,18 @@ async def send_whatsapp_reminders(
     """
     Envia lembrete via Chatwoot (WhatsApp) para clientes com protocolos não lidos.
     Protegida por X-Scheduler-Key header. Chamada pelo Cloud Scheduler.
+    Apenas executa em dias úteis (ignora finais de semana e feriados).
     """
     from sqlalchemy import not_, or_, text
     from datetime import timedelta
     from app.core.chatwoot_service import chatwoot_service
     from collections import defaultdict
     import re
+
+    agora = agora_br()
+    if not is_dia_util(agora.date()):
+        logger.info(f"[WPP] {agora.date()} não é dia útil (fim de semana ou feriado). Ignorando envio.")
+        return {"status": "skipped", "reason": "not_business_day", "message": "Disparo ignorado: hoje não é dia útil."}
     
     try:
         db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
