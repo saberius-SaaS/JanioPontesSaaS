@@ -137,13 +137,13 @@ def painel_gestao_mei(
 
         # Filtro de status se solicitado
         if filtro_status:
-            if filtro_status == "SEGURO" and controle.status_limite != "REGULAR":
-                continue
-            if filtro_status == "ATENCAO" and controle.status_limite != "ATENCAO":
-                continue
-            if filtro_status == "EXCESSO" and controle.status_limite not in ["EXCESSO_LEVE", "EXCESSO_GRAVE"]:
-                continue
-            if filtro_status == "PENDENTE" and pendencias == 0:
+            status_map = {
+                "SEGURO": controle.status_limite == "REGULAR",
+                "ATENCAO": controle.status_limite == "ATENCAO",
+                "EXCESSO": controle.status_limite in ["EXCESSO_LEVE", "EXCESSO_GRAVE"],
+                "PENDENTE": pendencias > 0,
+            }
+            if not status_map.get(filtro_status, True):
                 continue
 
         lista_cards.append({
@@ -277,26 +277,17 @@ def cadastrar_movimentacao_manual(
     except Exception:
         val_dec = Decimal("0.00")
 
-    mov = MeiMovimentacaoCaixa(
-        tenant_id=user.tenant_id,
-        cliente_id=cliente_id,
-        data_movimento=dt_mov,
-        tipo=tipo.upper(),
-        valor=abs(val_dec),
-        origem_receita=origem_receita if tipo.upper() == "ENTRADA" else None,
-        natureza_saida=natureza_saida if tipo.upper() == "SAIDA" else None,
-        descricao=descricao.strip(),
-        categoria=categoria.strip() if categoria else None,
-        numero_documento=numero_documento.strip() if numero_documento else None,
-        origem_registro="MANUAL_ESCRITORIO",
-        conciliado=True
-    )
-    db.add(mov)
+    db.add(MeiMovimentacaoCaixa(
+        tenant_id=user.tenant_id, cliente_id=cliente_id, data_movimento=dt_mov, tipo=tipo.upper(),
+        valor=abs(val_dec), origem_receita=origem_receita if tipo.upper() == "ENTRADA" else None,
+        natureza_saida=natureza_saida if tipo.upper() == "SAIDA" else None, descricao=descricao.strip(),
+        categoria=categoria.strip() if categoria else None, numero_documento=numero_documento.strip() if numero_documento else None,
+        origem_registro="MANUAL_ESCRITORIO", conciliado=True
+    ))
 
     # Se marcou para salvar como regra aprendida
     if lembrar_regra and descricao.strip():
-        padrao = descricao.strip().split()[0:4]  # Pega as primeiras palavras
-        padrao_texto = " ".join(padrao).upper()
+        padrao_texto = " ".join(descricao.strip().split()[0:4]).upper()
         regra_existente = db.query(MeiRegraClassificacao).filter(
             MeiRegraClassificacao.tenant_id == user.tenant_id,
             MeiRegraClassificacao.cliente_id == cliente_id,
@@ -304,18 +295,12 @@ def cadastrar_movimentacao_manual(
         ).first()
 
         if not regra_existente:
-            nova_regra = MeiRegraClassificacao(
-                tenant_id=user.tenant_id,
-                cliente_id=cliente_id,
-                padrao_texto=padrao_texto,
-                tipo=tipo.upper(),
-                origem_receita=origem_receita if tipo.upper() == "ENTRADA" else None,
+            db.add(MeiRegraClassificacao(
+                tenant_id=user.tenant_id, cliente_id=cliente_id, padrao_texto=padrao_texto,
+                tipo=tipo.upper(), origem_receita=origem_receita if tipo.upper() == "ENTRADA" else None,
                 natureza_saida=natureza_saida if tipo.upper() == "SAIDA" else None,
-                categoria=categoria.strip() if categoria else None,
-                prioridade=50,
-                ativo=True
-            )
-            db.add(nova_regra)
+                categoria=categoria.strip() if categoria else None, prioridade=50, ativo=True
+            ))
 
     db.commit()
 
@@ -435,21 +420,13 @@ async def importar_extrato_ofx(
             regras_customizadas=regras
         )
 
-        mov = MeiMovimentacaoCaixa(
-            tenant_id=user.tenant_id,
-            cliente_id=cliente_id,
-            data_movimento=data_mov,
-            tipo=classif["tipo"],
-            valor=abs(val_num),
-            origem_receita=classif["origem_receita"],
-            natureza_saida=classif["natureza_saida"],
-            descricao=descricao,
-            categoria=classif["categoria"],
-            numero_documento=doc_num,
-            origem_registro="IMPORTACAO_OFX",
-            conciliado=True
-        )
-        db.add(mov)
+        db.add(MeiMovimentacaoCaixa(
+            tenant_id=user.tenant_id, cliente_id=cliente_id, data_movimento=data_mov,
+            tipo=classif["tipo"], valor=abs(val_num), origem_receita=classif["origem_receita"],
+            natureza_saida=classif["natureza_saida"], descricao=descricao,
+            categoria=classif["categoria"], numero_documento=doc_num,
+            origem_registro="IMPORTACAO_OFX", conciliado=True
+        ))
         importadas += 1
 
     db.commit()
@@ -464,6 +441,35 @@ async def importar_extrato_ofx(
 
     return RedirectResponse(
         url=f"/gestao-mei/cliente/{cliente_id}?ano={ano_referencia}&importadas={importadas}",
+        status_code=status.HTTP_302_FOUND
+    )
+
+
+@router.post("/gestao-mei/cliente/{cliente_id}/sincronizar-cnpj")
+async def sincronizar_cnpj_mei(
+    cliente_id: uuid.UUID,
+    request: Request,
+    ano: Optional[int] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Sincroniza os dados cadastrais e a data de abertura do CNPJ na Receita Federal
+    recalculando o limite vigente proporcional e o termômetro.
+    """
+    user = get_user_from_cookie(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
+
+    ano_vigente = ano or agora_br().year
+    await MeiFaturamentoService.sincronizar_dados_cnpj(
+        db=db,
+        tenant_id=user.tenant_id,
+        cliente_id=cliente_id,
+        ano_calendario=ano_vigente
+    )
+
+    return RedirectResponse(
+        url=f"/gestao-mei/cliente/{cliente_id}?ano={ano_vigente}&sincronizado=1",
         status_code=status.HTTP_302_FOUND
     )
 
@@ -521,21 +527,9 @@ def baixar_relatorio_mensal_cgsn_pdf(
 
     for m in movs:
         origem = (m.origem_receita or "").lower()
-        if "comercio" in origem:
-            if "com_nf" in origem:
-                totais["comercio_com_nf"] += Decimal(str(m.valor))
-            else:
-                totais["comercio_sem_nf"] += Decimal(str(m.valor))
-        elif "industria" in origem:
-            if "com_nf" in origem:
-                totais["industria_com_nf"] += Decimal(str(m.valor))
-            else:
-                totais["industria_sem_nf"] += Decimal(str(m.valor))
-        else:
-            if "com_nf" in origem:
-                totais["servico_com_nf"] += Decimal(str(m.valor))
-            else:
-                totais["servico_sem_nf"] += Decimal(str(m.valor))
+        setor = "comercio" if "comercio" in origem else ("industria" if "industria" in origem else "servico")
+        sufixo = "com_nf" if "com_nf" in origem else "sem_nf"
+        totais[f"{setor}_{sufixo}"] += Decimal(str(m.valor))
 
     meses_nomes = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
     mes_nome = meses_nomes[mes_int - 1]

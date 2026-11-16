@@ -1,0 +1,6 @@
+{
+  "mode": "artifact-first",
+  "verbosity": 0,
+  "allowExplanations": false,
+  "diffOnly": true
+}

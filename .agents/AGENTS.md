@@ -40,5 +40,24 @@
    - **Diálogos de Confirmação**: Usar obrigatoriamente `await showConfirm(mensagem, titulo)` (modal customizado assíncrono padrão do SaaS definido em `base.html`).
    - **Avisos, Notificações e Erros**: Usar obrigatoriamente `showToast(titulo, mensagem, tipo)` (tipos: 'success', 'error', 'warning', 'info') ou `await showAlert(mensagem, titulo)`.
 
+## 📐 Limites de Arquitetura e Modularização (Anti-Monólito em Produção Ativa - P0)
+
+1. **TETO RÍGIDO DE 500 LINHAS POR ARQUIVO**:
+   - Todo e qualquer novo arquivo de código Python (`app/`) DEVE ter no máximo **500 linhas**.
+   - A faixa entre **150 e 300 linhas** é a meta ideal de arquitetura (Responsabilidade Única / SRP).
+   - A faixa entre **301 e 500 linhas** entra em status de **Atenção (Modularizar)** e requer planejamento de cisão antes de receber novas regras de negócio.
+
+2. **PROTEÇÃO DE LEGADOS (BASELINE CONGELADA & ANTI-INCHAÇO)**:
+   - Os 16 arquivos legados que atualmente excedem 500 linhas estão catalogados com seus tamanhos exatos na baseline do projeto (`.agents/config/module_size_baseline.json`).
+   - É terminantemente proibido adicionar novas regras de negócio ou linhas a esses arquivos que façam seu tamanho ultrapassar a baseline registrada.
+   - A verificação automatizada `python .agents/scripts/audit_module_sizes.py --check` valida e bloqueia qualquer inchaço ou criação de arquivos volumosos.
+
+3. **METODOLOGIA DE REFATORAÇÃO SEGURA (ZERO RISCO EM PRODUÇÃO ATIVA)**:
+   - **Passo Unitário e Isolado**: Refatorar um único módulo por vez. Nunca refatorar múltiplos módulos críticos simultaneamente.
+   - **Padrão Facade e Compatibilidade Retroativa Total**: Ao converter um arquivo em pacote modular, o ponto de entrada original DEVE obrigatoriamente reexportar todas as classes, funções e constantes originais (`from .submodulo import ...`). Zero alteração obrigatória de imports em arquivos chamadores existentes.
+   - **Validação de Testes Rigorosa (Pré e Pós)**: Cada módulo alvo deve ter sua suíte de testes executada antes e depois da quebra, mantendo 100% de mocks (zero network calls) e execução < 500ms por teste.
+   - **Auditoria de AST e Rastreamento de Referências**: Toda função, método e rota pública extraída deve ter suas referências cruzadas validadas no projeto antes de qualquer deploy.
+
+
 
 

@@ -53,5 +53,6 @@ class Cliente(TenantMixin, Base):
     chave_portal_gerada_em = Column(DateTime(timezone=True), nullable=True, comment="Data de geracao da ultima chave")
     chaves_acesso = Column(Text, nullable=True, comment="JSON mapping: {'email': {'hash': '...', 'gerada_em': '...'}}")
 
-    # --- Controle de Entrada ---
+    # --- Controle de Entrada e Registro Cadastral ---
     data_entrada = Column(Date, nullable=True, default=datetime.date.today, comment="Data de entrada do cliente na carteira. Tarefas não serão geradas para competências anteriores a este mês.")
+    data_abertura = Column(Date, nullable=True, comment="Data oficial de abertura/registro do CNPJ na Receita Federal")

@@ -17,8 +17,15 @@
           <h1 class="text-xl font-bold tracking-tight text-white">{{ cliente.cliente }}</h1>
           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950">MEI</span>
         </div>
-        <p class="text-xs text-slate-300 mt-0.5 flex items-center gap-2">
+        <p class="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-2">
           <span class="font-mono">{{ cliente.cnpj or 'CNPJ não informado' }}</span>
+          {% if cliente.data_abertura %}
+            <span>•</span>
+            <span class="text-emerald-400 font-medium"><i class="fa-regular fa-calendar-check mr-1"></i>Abertura CNPJ: {{ cliente.data_abertura.strftime('%d/%m/%Y') }}</span>
+          {% elif controle.data_inicio_atividade %}
+            <span>•</span>
+            <span class="text-slate-300"><i class="fa-regular fa-calendar mr-1"></i>Abertura: {{ controle.data_inicio_atividade.strftime('%d/%m/%Y') }}</span>
+          {% endif %}
           {% if cliente.email %}<span>•</span><span>{{ cliente.email }}</span>{% endif %}
           {% if cliente.telefone %}<span>•</span><span>{{ cliente.telefone }}</span>{% endif %}
         </p>
@@ -27,6 +34,13 @@
 
     <!-- Botões de Ação Rápida -->
     <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+      {% if cliente.cnpj %}
+      <form method="POST" action="/gestao-mei/cliente/{{ cliente.id }}/sincronizar-cnpj?ano={{ ano_vigente }}" class="inline">
+        <button type="submit" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 font-bold rounded-xl text-xs shadow-md transition-all flex items-center gap-2" title="Consulta a Receita Federal para atualizar data de abertura e limite vigente">
+          <i class="fa-solid fa-arrows-rotate text-sm"></i> Sincronizar Receita Federal
+        </button>
+      </form>
+      {% endif %}
       <button onclick="abrirModalLancamento()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-md transition-all flex items-center gap-2">
         <i class="fa-solid fa-plus-circle text-sm"></i> Novo Lançamento
       </button>
@@ -35,6 +49,15 @@
       </button>
     </div>
   </div>
+
+  {% if request.query_params.get('sincronizado') %}
+  <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+      <span>Dados sincronizados com sucesso na Receita Federal! A data oficial de registro do CNPJ e o limite anual vigente foram atualizados.</span>
+    </div>
+  </div>
+  {% endif %}
 
   <!-- ==================== TERMÔMETRO & CARDS DO EXERCÍCIO ==================== -->
   <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -189,7 +212,7 @@
                   {% if m.tipo == 'ENTRADA' %}+{% else %}-{% endif %} R$ {{ "%.2f"|format(m.valor)|replace(".", ",") }}
                 </td>
                 <td class="py-3 px-4 text-center">
-                  <form method="POST" action="/gestao-mei/movimentacoes/{{ m.id }}/excluir" onsubmit="return confirm('Deseja realmente excluir este lançamento? O termômetro será recalculado.')">
+                  <form method="POST" action="/gestao-mei/movimentacoes/{{ m.id }}/excluir" onsubmit="event.preventDefault(); showConfirm('Deseja realmente excluir este lançamento? O termômetro será recalculado.', 'Excluir Lançamento').then(res => { if(res) this.submit(); });">
                     <button type="submit" class="text-slate-400 hover:text-rose-600 transition-colors p-1" title="Excluir Lançamento">
                       <i class="fa-regular fa-trash-can"></i>
                     </button>

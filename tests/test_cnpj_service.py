@@ -206,3 +206,32 @@ def test_auto_preenchimento_dossie_com_cnae(client, db):
         assert dossie is not None
         assert dossie.cnae_principal == "8610-1/01"
         assert dossie.setor_atuacao == "SAUDE"
+
+
+def test_consultar_cnpj_com_data_abertura_e_opcao_mei():
+    """Valida extração de data_inicio_atividade e método obter_data_abertura."""
+    import datetime
+    mock_payload = {
+        "cnpj": "11222333000144",
+        "razao_social": "JOAO SILVA ELETRICA MEI",
+        "descricao_situacao_cadastral": "ATIVA",
+        "data_inicio_atividade": "2021-06-15",
+        "opcao_pelo_simples": True,
+        "opcao_pelo_mei": True,
+        "cnae_fiscal": 4321500,
+        "cnae_fiscal_descricao": "Instalação e manutenção elétrica",
+        "cnaes_secundarios": []
+    }
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = mock_payload
+
+    with patch("httpx.AsyncClient", _criar_mock_async_client(mock_resp)):
+        resultado = asyncio.run(CNPJService.consultar_cnpj("11.222.333/0001-44"))
+        data_abertura = asyncio.run(CNPJService.obter_data_abertura("11.222.333/0001-44"))
+
+    assert resultado is not None
+    assert resultado["data_inicio_atividade"] == "2021-06-15"
+    assert resultado["opcao_pelo_mei"] is True
+    assert data_abertura == datetime.date(2021, 6, 15)

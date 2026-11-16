@@ -1,0 +1,182 @@
+# 📐 Plano Mestre de Refatoração Modular Anti-Monólito (P0)
+
+> **Status:** Planejamento Aprovado para Execução  
+> **Diretriz Máxima:** Zero disrupção na operação ativa, 100% retrocompatibilidade (Padrão Facade), testes com 100% mocks (< 500ms).
+
+---
+
+## 🎯 1. Visão Geral e Indicadores do Sistema
+
+Após a auditoria estática inicial (`python .agents/scripts/audit_module_sizes.py`), a distribuição do código Python em `app/` é:
+
+| Faixa de Tamanho | Arquivos | Percentual | Ação no Plano |
+| :--- | :---: | :---: | :--- |
+| 🟢 **Ideal ($\le$ 300 lin)** | 101 | 77.7% | Manter sob vigilância do guardião |
+| 🟡 **Atenção (301 a 500 lin)** | 13 | 10.0% | Monitorar para evitar inchaço |
+| 🔴 **Crítico (> 500 lin)** | **16** | **12.3%** | **Cisão modular obrigatória (Alvo deste Plano)** |
+
+---
+
+## 🛡️ 2. Metodologia de Execução com Zero Risco (Protocolo P0)
+
+Toda refatoração individual seguirá rigorosamente este ciclo auditável:
+
+```
+[1. Auditoria AST] ──> [2. Testes Pré-Cisão] ──> [3. Extração em Pacote] ──> [4. Facade Re-export] ──> [5. Testes Pós-Cisão] ──> [6. Abate na Baseline]
+```
+
+1. **Passo Unitário e Isolado**: Um único módulo refatorado por ciclo. Nunca mexer em múltiplos arquivos críticos em paralelo.
+2. **Padrão Facade (Retrocompatibilidade Absoluta)**: O arquivo original permanece no mesmo caminho, reexportando rigorosamente todas as classes, funções e constantes para que nenhum dos arquivos chamadores precise ser alterado.
+3. **Mocks Obrigatórios (Zero Network)**: Nenhuma chamada externa (Chatwoot, WhatsApp Meta, Google Cloud, Domínio) pode ser executada em testes.
+4. **Performance de Testes**: Todo teste novo ou existente deve rodar em $< 500\text{ms}$.
+5. **Atualização da Baseline**: Ao atingir $\le 500$ linhas, o script `audit_module_sizes.py` abate o arquivo da lista de legados.
+
+---
+
+## 🗺️ 3. Roadmap de Execução em 4 Fases
+
+```mermaid
+graph TD
+    subgraph Fase 1: Central de Atendimento & Canais (P0)
+        A1[chatwoot_service.py - 1.464 lin]
+        A2[ai_triage_service.py - 1.369 lin]
+        A3[conversations.py - 720 lin]
+        A4[contacts.py - 602 lin]
+        A5[metrics.py - 588 lin]
+        A6[diagnostic_service.py - 548 lin]
+    end
+
+    subgraph Fase 2: Reforma Tributária & Relatórios Pesados
+        B1[report_ingestion_service.py - 1.266 lin]
+        B2[reforma_tributaria.py router - 1.140 lin]
+        B3[pdf_generator.py - 683 lin]
+    end
+
+    subgraph Fase 3: Core Operacional & Portal
+        C1[portal.py router - 1.600 lin]
+        C2[tarefa.py router - 1.177 lin]
+        C3[main.py - 863 lin]
+        C4[cliente.py router - 682 lin]
+    end
+
+    subgraph Fase 4: Gestão Complementar & Utilidades
+        D1[gestao_mei.py router - 560 lin]
+        D2[comunicacoes.py router - 521 lin]
+        D3[ferramentas.py router - 512 lin]
+    end
+
+    Fase 1 --> Fase 2 --> Fase 3 --> Fase 4
+```
+
+---
+
+## 📋 4. Detalhamento Módulo a Módulo
+
+### 🔴 FASE 1: Central de Atendimento & WhatsApp (Prioridade Máxima)
+*Ambiente em operação ativa com clientes e atendentes reais.*
+
+#### 1.1 `app/core/chatwoot_service.py` (1.464 linhas)
+- **Impacto / Referências**: 41 arquivos importam este serviço.
+- **Estrutura Proposta (`app/services/chatwoot/`)**:
+  - `client.py` (~150 lin): Conexão HTTP, headers, timeouts, retries e autenticação.
+  - `conversations.py` (~250 lin): Obtenção, criação, atualização de status e atribuição de atendentes.
+  - `messages.py` (~200 lin): Envio de mensagens de texto, HSM templates e notas internas.
+  - `media.py` (~180 lin): Upload e download de anexos, imagens, PDFs e áudios.
+  - `webhooks.py` (~250 lin): Parse de eventos recebidos e injeção Meta.
+  - `__init__.py`: Exporta a classe unificada `ChatwootService`.
+- **Arquivo Facade**: `app/core/chatwoot_service.py` reduzido para ~30 linhas reexportando `ChatwootService`.
+
+#### 1.2 `app/services/central_atendimento/ai_triage_service.py` (1.369 linhas)
+- **Impacto / Referências**: 16 arquivos importam.
+- **Estrutura Proposta (`app/services/central_atendimento/triage/`)**:
+  - `prompts.py` (~200 lin): Engenharia de contexto, personas e instruções do sistema.
+  - `crm_tools.py` (~250 lin): Tool calls, busca de clientes, validação de CNPJ/CPF e protocolos.
+  - `router.py` (~200 lin): Roteamento por departamento e cálculo de confiança.
+  - `engine.py` (~300 lin): Orquestração da chamada LLM e sanitização de respostas.
+  - `__init__.py`: Facade mantendo a classe `AITriageService`.
+
+#### 1.3 `app/routers/central_atendimento/conversations.py` (720 linhas)
+- **Estrutura Proposta**:
+  - Delegar queries pesadas e orquestração para `conversation_service.py`.
+  - Router focado apenas em contratos HTTP (Pydantic / Depends / Responses), ficando abaixo de 300 linhas.
+
+#### 1.4 `app/routers/central_atendimento/contacts.py` (602 linhas)
+- **Estrutura Proposta**:
+  - Extrair lógicas de mesclagem de contatos e sincronia com Chatwoot para `contact_service.py`.
+  - Router restrito a endpoints REST (< 250 linhas).
+
+#### 1.5 `app/routers/central_atendimento/metrics.py` (588 linhas)
+- **Estrutura Proposta**:
+  - Mover agregações analíticas (SLA, tempo de resposta, volume horário) para `app/services/central_atendimento/metrics_aggregator.py`.
+
+#### 1.6 `app/services/central_atendimento/diagnostic_service.py` (548 linhas)
+- **Estrutura Proposta**:
+  - Separar verificações de infraestrutura (banco, redis, storage) dos testes de integração externos (Meta/Chatwoot).
+
+---
+
+### 🟠 FASE 2: Reforma Tributária & Relatórios Pesados
+
+#### 2.1 `app/services/reforma_tributaria/report_ingestion_service.py` (1.266 linhas)
+- **Estrutura Proposta (`app/services/reforma_tributaria/ingestion/`)**:
+  - `balancete_parser.py` (~250 lin): Leitura e higienização de balancetes ECD/PDF.
+  - `dre_parser.py` (~250 lin): Extração de contas de receitas e custos.
+  - `tributos_parser.py` (~250 lin): Mapeamento de impostos indiretos (PIS, COFINS, ICMS, ISS).
+  - `validator.py` (~200 lin): Validação contábil e consistência de somas.
+  - `facade.py` / `__init__.py`: Interface unificada `ReportIngestionService`.
+
+#### 2.2 `app/routers/reforma_tributaria.py` (1.140 linhas)
+- **Estrutura Proposta**:
+  - Cisão em sub-roteadores: `reforma_analise_routes.py`, `reforma_simulador_routes.py` e `reforma_relatorios_routes.py`.
+
+#### 2.3 `app/services/reforma_tributaria/pdf_generator.py` (683 linhas)
+- **Estrutura Proposta**:
+  - Separação entre montagem de dados, componentes visuais (tabelas/gráficos ReportLab) e renderização final.
+
+---
+
+### 🟡 FASE 3: Core Operacional & Portal
+
+#### 3.1 `app/routers/portal.py` (1.600 linhas)
+- **Impacto**: O maior router do sistema.
+- **Estrutura Proposta (`app/routers/portal/`)**:
+  - `auth_routes.py` (~200 lin): Login direto, validação de tokens e sessões do cliente.
+  - `protocolos_routes.py` (~250 lin): Visualização e download de protocolos contábeis.
+  - `solicitacoes_routes.py` (~250 lin): Abertura e acompanhamento de demandas.
+  - `documentos_routes.py` (~250 lin): Gestão de guias e relatórios do cliente.
+  - `__init__.py`: Inclui todos os sub-roteadores no router pai `portal_router`.
+
+#### 3.2 `app/routers/tarefa.py` (1.177 linhas)
+- **Estrutura Proposta**:
+  - Extrair lógicas de justificativas para `app/services/justificativa_service.py` e ações de conclusão para `app/services/tarefa_service.py`.
+
+#### 3.3 `app/main.py` (863 linhas)
+- **Estrutura Proposta**:
+  - Extrair handlers de exceção, middlewares de segurança e rotas internas (badges/healthchecks) para módulos dedicados em `app/core/`.
+
+#### 3.4 `app/routers/cliente.py` (682 linhas)
+- **Estrutura Proposta**:
+  - Migrar filtros complexos de banco e regras de sincronização para `app/services/cliente_service.py`.
+
+---
+
+### 🟢 FASE 4: Gestão Complementar & Utilidades
+
+#### 4.1 `app/routers/gestao_mei.py` (560 linhas)
+- Separar endpoints de importação de extrato OFX/PDF da camada de regras de classificação.
+
+#### 4.2 `app/routers/comunicacoes.py` (521 linhas)
+- Extrair montagem de e-mails e histórico para serviço especializado.
+
+#### 4.3 `app/routers/ferramentas.py` (512 linhas)
+- Dividir utilitários por propósito (validação fiscal, cálculos avulsos, conversões).
+
+---
+
+## 📊 5. Critérios de Aceite e Verificação Final de Cada Módulo
+
+Para cada arquivo refatorado ser considerado concluído e seguro para deploy:
+1. `audit_module_sizes.py` valida que nenhum dos submódulos criados ultrapassa 300 linhas e que o Facade está abaixo de 50 linhas.
+2. `pytest` do módulo executa em $< 500\text{ms}$ com 100% dos testes passando e zero chamadas HTTP reais.
+3. Rastreamento de imports valida que todos os 41 chamadores (no caso do chatwoot) continuam importando `ChatwootService` sem falha.
+4. Remoção do arquivo da baseline em `module_size_baseline.json`.

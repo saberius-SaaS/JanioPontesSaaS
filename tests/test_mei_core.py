@@ -11,6 +11,7 @@ Regras P0: 100% síncronos (def test_...), zero rede real, execução rápida (<
 import datetime
 import uuid
 from decimal import Decimal
+from unittest.mock import patch, MagicMock, AsyncMock
 import pytest
 
 from app.models.mei import MeiParametroFiscal, MeiRegraClassificacao, MeiControleAnual
@@ -462,6 +463,198 @@ def test_ficha_cliente_mei_renderizacao_html():
                     assert "Art. 14 LC 123/2006" in response.text
                 finally:
                     app.dependency_overrides.clear()
+
+
+def test_obter_ou_inicializar_controle_com_data_abertura_receita_vs_data_entrada_escritorio():
+    """
+    Garante que o Limite Vigente é calculado pela data de abertura do CNPJ na Receita Federal,
+    e NUNCA pela data de entrada do cliente no escritório de contabilidade.
+    """
+    import asyncio
+    from unittest.mock import MagicMock
+    from app.models.cliente import Cliente
+    from app.models.mei import MeiParametroFiscal, MeiControleAnual
+    from app.services.mei.faturamento_service import MeiFaturamentoService
+
+    tenant_id = uuid.uuid4()
+    cliente_id = uuid.uuid4()
+
+    # Cliente entrou no escritório em Outubro/2026, mas tem CNPJ aberto na Receita desde 2021
+    cli = Cliente(
+        id=cliente_id,
+        tenant_id=tenant_id,
+        cliente="Oficina Eletro Peças MEI",
+        cnpj="12.345.678/0001-90",
+        data_entrada=datetime.date(2026, 10, 1),  # Entrada no escritório
+        data_abertura=datetime.date(2021, 5, 10), # Abertura na Receita Federal
+        status="ATIVO"
+    )
+
+    param = MeiParametroFiscal(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        ano_calendario=2026,
+        teto_anual=Decimal("81000.00"),
+        teto_mensal_proporcional=Decimal("6750.00"),
+        ativo=True
+    )
+
+    mock_db = MagicMock()
+    # Primeiro retorno para filtro de MeiControleAnual (não existe ainda)
+    # Segundo retorno para filtro de Cliente
+    mock_query = MagicMock()
+    mock_filter = MagicMock()
+    mock_filter.first.side_effect = [None, cli]
+    mock_query.filter.return_value = mock_filter
+    mock_db.query.return_value = mock_query
+
+    with patch("app.services.mei.parametro_service.MeiParametroService.obter_ou_criar_parametros", return_value=param):
+        controle = MeiFaturamentoService.obter_ou_inicializar_controle(
+            db=mock_db,
+            tenant_id=tenant_id,
+            cliente_id=cliente_id,
+            ano_calendario=2026
+        )
+
+    # Como o CNPJ foi aberto em 2021, o MEI tem direito aos 12 meses integrais em 2026 (R$ 81.000,00)
+    # e NÃO apenas 3 meses (R$ 20.250,00) da data de entrada no escritório!
+    assert controle.meses_ativos == 12
+    assert controle.limite_faturamento_anual == Decimal("81000.00")
+    assert controle.data_inicio_atividade == datetime.date(2021, 5, 10)
+
+
+def test_obter_ou_inicializar_controle_proporcional_abertura_no_ano():
+    """Garante proporcionalidade correta quando o CNPJ foi aberto no próprio ano corrente."""
+    from unittest.mock import MagicMock
+    from app.models.cliente import Cliente
+    from app.models.mei import MeiParametroFiscal
+    from app.services.mei.faturamento_service import MeiFaturamentoService
+
+    tenant_id = uuid.uuid4()
+    cliente_id = uuid.uuid4()
+
+    # CNPJ aberto em Maio/2026 na Receita Federal (maio a dezembro = 8 meses)
+    cli = Cliente(
+        id=cliente_id,
+        tenant_id=tenant_id,
+        cliente="Nova Lanchonete MEI",
+        cnpj="99.888.777/0001-66",
+        data_entrada=datetime.date(2026, 9, 1),   # Entrou no escritório em setembro
+        data_abertura=datetime.date(2026, 5, 20), # Aberta na Receita em maio
+        status="ATIVO"
+    )
+
+    param = MeiParametroFiscal(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        ano_calendario=2026,
+        teto_anual=Decimal("81000.00"),
+        teto_mensal_proporcional=Decimal("6750.00"),
+        ativo=True
+    )
+
+    mock_db = MagicMock()
+    mock_query = MagicMock()
+    mock_filter = MagicMock()
+    mock_filter.first.side_effect = [None, cli]
+    mock_query.filter.return_value = mock_filter
+    mock_db.query.return_value = mock_query
+
+    with patch("app.services.mei.parametro_service.MeiParametroService.obter_ou_criar_parametros", return_value=param):
+        controle = MeiFaturamentoService.obter_ou_inicializar_controle(
+            db=mock_db,
+            tenant_id=tenant_id,
+            cliente_id=cliente_id,
+            ano_calendario=2026
+        )
+
+    # 12 - 5 + 1 = 8 meses ativos
+    # 8 * 6.750,00 = 54.000,00
+    assert controle.meses_ativos == 8
+    assert controle.limite_faturamento_anual == Decimal("54000.00")
+    assert controle.data_inicio_atividade == datetime.date(2026, 5, 20)
+
+
+def test_sincronizar_dados_cnpj_receita_federal():
+    """Valida o método sincronizar_dados_cnpj mockando chamada à BrasilAPI (zero rede real)."""
+    import asyncio
+    from unittest.mock import MagicMock, AsyncMock
+    from app.models.cliente import Cliente
+    from app.models.mei import MeiParametroFiscal, MeiControleAnual
+    from app.services.mei.faturamento_service import MeiFaturamentoService
+    from app.services.cnpj_service import CNPJService
+
+    tenant_id = uuid.uuid4()
+    cliente_id = uuid.uuid4()
+
+    cli = Cliente(
+        id=cliente_id,
+        tenant_id=tenant_id,
+        cliente="Oficina Teste MEI",
+        cnpj="33.444.555/0001-66",
+        data_abertura=None,  # Inicialmente sem data
+        status="ATIVO"
+    )
+
+    controle_existente = MeiControleAnual(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        cliente_id=cliente_id,
+        ano_calendario=2026,
+        data_inicio_atividade=None,
+        meses_ativos=12,
+        limite_faturamento_anual=Decimal("81000.00"),
+        faturamento_acumulado=Decimal("10000.00"),
+        percentual_atingido=Decimal("12.35"),
+        status_limite="REGULAR"
+    )
+
+    param = MeiParametroFiscal(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        ano_calendario=2026,
+        teto_anual=Decimal("81000.00"),
+        teto_mensal_proporcional=Decimal("6750.00"),
+        ativo=True
+    )
+
+    mock_db = MagicMock()
+    mock_query = MagicMock()
+    mock_filter = MagicMock()
+    mock_filter.first.return_value = cli
+    mock_query.filter.return_value = mock_filter
+    mock_db.query.return_value = mock_query
+
+    mock_cnpj_info = {
+        "sucesso": True,
+        "cnpj": "33444555000166",
+        "razao_social": "OFICINA TESTE MEI LTDA",
+        "nome_fantasia": "OFICINA TESTE",
+        "data_inicio_atividade": "2026-07-01",  # Aberta em Julho/2026
+        "cnae_principal": "4520-0/01",
+        "opcao_pelo_mei": True
+    }
+
+    with patch.object(CNPJService, "consultar_cnpj", new_callable=AsyncMock) as mock_consultar, \
+         patch.object(MeiFaturamentoService, "obter_ou_inicializar_controle", return_value=controle_existente), \
+         patch("app.services.mei.parametro_service.MeiParametroService.obter_ou_criar_parametros", return_value=param):
+        mock_consultar.return_value = mock_cnpj_info
+
+        ctrl_atualizado, dados = asyncio.run(
+            MeiFaturamentoService.sincronizar_dados_cnpj(
+                db=mock_db,
+                tenant_id=tenant_id,
+                cliente_id=cliente_id,
+                ano_calendario=2026
+            )
+        )
+
+    # 12 - 7 + 1 = 6 meses ativos
+    # 6 * 6.750,00 = 40.500,00
+    assert cli.data_abertura == datetime.date(2026, 7, 1)
+    assert ctrl_atualizado.meses_ativos == 6
+    assert ctrl_atualizado.limite_faturamento_anual == Decimal("40500.00")
+    assert ctrl_atualizado.data_inicio_atividade == datetime.date(2026, 7, 1)
 
 
 

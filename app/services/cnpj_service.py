@@ -2,6 +2,7 @@
 Serviço de Consulta Cadastral de CNPJ e CNAEs (BrasilAPI / Dados Públicos da Receita Federal).
 Permite enquadramento setorial automático para a Reforma Tributária (EC 132/2023).
 """
+import datetime
 import re
 import logging
 from typing import Dict, Any, Optional
@@ -97,6 +98,11 @@ class CNPJService:
             "razao_social": data.get("razao_social") or "",
             "nome_fantasia": data.get("nome_fantasia") or "",
             "situacao_cadastral": data.get("descricao_situacao_cadastral") or "",
+            "data_inicio_atividade": data.get("data_inicio_atividade") or None,
+            "opcao_pelo_simples": data.get("opcao_pelo_simples"),
+            "data_opcao_pelo_simples": data.get("data_opcao_pelo_simples") or None,
+            "opcao_pelo_mei": data.get("opcao_pelo_mei"),
+            "data_opcao_pelo_mei": data.get("data_opcao_pelo_mei") or None,
             "cnae_principal": cnae_fiscal_fmt,
             "cnae_principal_limpo": cnae_fiscal_raw,
             "cnae_principal_descricao": cnae_fiscal_desc,
@@ -104,3 +110,21 @@ class CNPJService:
             "regras_setor": regras_principal,
             "cnaes_secundarios": cnaes_secundarios
         }
+
+    @classmethod
+    async def obter_data_abertura(cls, cnpj: Optional[str]) -> Optional[datetime.date]:
+        """
+        Consulta o CNPJ e retorna a data oficial de início de atividade / abertura na Receita Federal
+        como objeto datetime.date, ou None se indisponível.
+        """
+        info = await cls.consultar_cnpj(cnpj)
+        if not info:
+            return None
+        dt_raw = info.get("data_inicio_atividade")
+        if not dt_raw:
+            return None
+        try:
+            return datetime.date.fromisoformat(str(dt_raw).strip()[:10])
+        except Exception:
+            return None
+
