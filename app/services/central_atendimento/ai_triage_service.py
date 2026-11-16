@@ -32,8 +32,103 @@ GATILHOS_MENU_FALLBACK = {
 GATILHOS_ABERTURA = {
     "ola", "olá", "oi", "oie", "opa", "bom dia", "boa tarde", "boa noite",
     "ola!", "olá!", "oi!", "oie!", "opa!", "bom dia!", "boa tarde!", "boa noite!",
+    "ola bom dia", "olá bom dia", "olá, bom dia", "ola, bom dia", "olá, bom dia!", "ola, bom dia!",
+    "oi bom dia", "oi, bom dia", "oi, bom dia!", "opa bom dia", "opa, bom dia", "opa, bom dia!",
+    "ola boa tarde", "olá boa tarde", "olá, boa tarde", "ola, boa tarde", "olá, boa tarde!", "ola, boa tarde!",
+    "oi boa tarde", "oi, boa tarde", "oi, boa tarde!", "opa boa tarde", "opa, boa tarde", "opa, boa tarde!",
+    "ola boa noite", "olá boa noite", "olá, boa noite", "ola, boa noite", "olá, boa noite!", "ola, boa noite!",
+    "oi boa noite", "oi, boa noite", "oi, boa noite!", "opa boa noite", "opa, boa noite", "opa, boa noite!",
+    "ola tudo bem", "olá tudo bem", "olá, tudo bem", "ola, tudo bem", "olá, tudo bem?", "ola, tudo bem?",
+    "oi tudo bem", "oi, tudo bem", "oi, tudo bem?", "opa tudo bem", "opa, tudo bem", "opa, tudo bem?",
+    "tudo bem", "tudo bem?", "tudo bom", "tudo bom?", "como vai", "como vai?",
     "iniciar", "inicio", "início", "comecar", "começar"
 }
+
+
+def eh_mensagem_abertura(texto: str) -> bool:
+    """
+    Identifica se a mensagem é uma saudação ou abertura de conversa,
+    com tolerância a pontuações, saudações compostas ('Olá, bom dia!') e pequenas variações.
+    """
+    if not texto:
+        return False
+    t_clean = re.sub(r'[\r\n\t]+', ' ', str(texto).lower()).strip()
+    t_sem_pont = re.sub(r'[^\w\s]', ' ', t_clean)
+    t_norm = re.sub(r'\s+', ' ', t_sem_pont).strip()
+
+    if not t_norm:
+        return False
+
+    if t_clean in GATILHOS_ABERTURA or t_norm in GATILHOS_ABERTURA:
+        return True
+
+    # Padrão flexível para saudações compostas comuns
+    padrao = (
+        r'^(?:ol[aá]|oi|oie|opa)?\s*'
+        r'(?:bom dia|boa tarde|boa noite)?\s*'
+        r'(?:tudo bem|tudo bom|como vai|como est[aá])?\s*$'
+    )
+    if re.match(padrao, t_norm):
+        return True
+
+    return False
+
+
+def verificar_se_ja_saudou_pelo_historico(payload_msgs: list, agora_ts: float) -> bool:
+    """
+    Verifica se a IA já enviou uma saudação válida nesta interação ativa.
+    Ignora mensagens de reset administrativo (#reset, 'Ambiente de Testes Resetado', etc.).
+    Se houver um comando #reset no histórico, considera apenas mensagens POSTERIORES ao reset.
+    """
+    if not payload_msgs or not isinstance(payload_msgs, list):
+        return False
+
+    def get_msg_time(m: dict) -> float:
+        if not isinstance(m, dict):
+            return 0.0
+        c_at = m.get("created_at")
+        if isinstance(c_at, (int, float)):
+            return float(c_at)
+        return 0.0
+
+    msgs_ordenadas = sorted(payload_msgs, key=get_msg_time)
+
+    # Identifica o timestamp do último comando/mensagem de reset
+    ultimo_reset_ts = 0.0
+    for m in msgs_ordenadas:
+        content_m = str(m.get("content") or "").strip().lower()
+        if (
+            content_m in ("#reset", "#reiniciar", "#limpar")
+            or "resetado com sucesso" in content_m
+            or "sessão de triagem reiniciada" in content_m
+            or "ambiente de testes resetado" in content_m
+        ):
+            t = get_msg_time(m)
+            if t > ultimo_reset_ts:
+                ultimo_reset_ts = t
+
+    # Verifica se existe mensagem de saída (outgoing) que NÃO seja reset e POSTERIOR ao último reset
+    for m in msgs_ordenadas:
+        if not isinstance(m, dict) or m.get("private"):
+            continue
+        if m.get("message_type") not in (1, "outgoing"):
+            continue
+        t = get_msg_time(m)
+        if ultimo_reset_ts > 0 and t <= ultimo_reset_ts:
+            continue
+        if (agora_ts - t) > 1200:
+            continue
+        content_m = str(m.get("content") or "").strip().lower()
+        if (
+            "resetado com sucesso" in content_m
+            or "sessão de triagem reiniciada" in content_m
+            or "ambiente de testes resetado" in content_m
+        ):
+            continue
+        # Encontrou resposta real da IA enviada ao cliente após o reset e dentro da janela de 20min
+        return True
+
+    return False
 
 # Matriz Oficial de Mapeamento Departamental
 MATRIZ_DEPARTAMENTOS = {
@@ -615,6 +710,8 @@ class AiTriageService:
             cand_rem = str(nome_remetente).strip()
             if cand_rem.lower() not in ("cliente whatsapp", "cliente", "desconhecido", "não identificado"):
                 contexto.nome_contato = cand_rem
+        if is_admin and not contexto.nome_contato:
+            contexto.nome_contato = "Jânio Pontes"
 
         # Se o cliente já escolheu explicitamente uma empresa na etapa anterior
         if empresa_id_escolhida and contexto.multiplas_empresas:
@@ -1125,14 +1222,15 @@ class AiTriageService:
             self._session_states.pop(digits, None)
 
         # 2. Se a mensagem for uma saudação pura de abertura ("Olá", "Oi", "Bom dia", etc.), força Turno 1
-        eh_gatilho_abertura = content.strip().lower() in GATILHOS_ABERTURA
+        eh_gatilho_abertura = eh_mensagem_abertura(content)
 
         # Determina se a IA já enviou saudação nesta conversa (controle de turno)
         ja_saudou = False
         if eh_gatilho_abertura:
             ja_saudou = False
-            sessao.pop("ja_saudou", None)
-        elif conversation_id and sessao.get("conversation_id") == conversation_id:
+            if sessao:
+                sessao["ja_saudou"] = False
+        elif conversation_id and sessao.get("conversation_id") == conversation_id and "ja_saudou" in sessao:
             ja_saudou = bool(sessao.get("ja_saudou", False))
         elif conversation_id:
             # Fallback de persistência caso o worker tenha reiniciado durante a conversa
@@ -1140,18 +1238,7 @@ class AiTriageService:
                 from app.core.chatwoot_service import extract_conversations_payload
                 msgs_resp = await chatwoot_service._request("GET", f"conversations/{conversation_id}/messages", account_id=settings.CHATWOOT_ACCOUNT_ID)
                 payload_msgs = extract_conversations_payload(msgs_resp) if msgs_resp else []
-                if payload_msgs and isinstance(payload_msgs, list):
-                    def msg_recente_outgoing(m: dict) -> bool:
-                        if not isinstance(m, dict) or m.get("private"):
-                            return False
-                        if m.get("message_type") not in (1, "outgoing"):
-                            return False
-                        c_at = m.get("created_at")
-                        if isinstance(c_at, (int, float)):
-                            return (agora_ts - c_at) < 1200
-                        return False
-
-                    ja_saudou = any(msg_recente_outgoing(m) for m in payload_msgs)
+                ja_saudou = verificar_se_ja_saudou_pelo_historico(payload_msgs, agora_ts)
             except Exception as e_hist:
                 logger.debug(f"[AiTriageService] Verificação de histórico de mensagens ignorada: {e_hist}")
 
@@ -1182,7 +1269,12 @@ class AiTriageService:
         )
 
         if result.is_reset:
-            self._session_states.pop(digits, None)
+            self._session_states[digits] = {
+                "conversation_id": conversation_id,
+                "ja_saudou": False,
+                "reset_at": agora_ts,
+                "updated_at": agora_ts
+            }
             if conversation_id:
                 await chatwoot_service.send_message_with_attachments(
                     conversation_id=conversation_id,

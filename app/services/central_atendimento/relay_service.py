@@ -137,7 +137,14 @@ class MessageRelayService:
             logger.info(f"[RELAY RESET] Comando de reset recebido do Administrador {phone_number}. Limpando histórico e cache.")
             chatwoot_service.limpar_ativo_departamento(phone_number)
             digits = re.sub(r'[^0-9]', '', str(phone_number))
-            ai_triage_service._session_states.pop(digits, None)
+            import time
+            agora_ts = time.time()
+            ai_triage_service._session_states[digits] = {
+                "conversation_id": conversation_id,
+                "ja_saudou": False,
+                "reset_at": agora_ts,
+                "updated_at": agora_ts
+            }
             
             # Encerra conversas nos departamentos setoriais em paralelo
             close_tasks = []

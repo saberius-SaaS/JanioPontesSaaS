@@ -711,5 +711,65 @@ def test_aplicar_diretriz_saudacao_turno_unitario():
     assert t4 == "Sim, com certeza! Do que você precisa neste momento para eu te direcionar?"
 
 
+def test_reset_seguido_de_ola_bom_dia_garante_saudacao_turno1(db):
+    """
+    Garante que após a execução do comando #reset (ou mensagens de reset no histórico do Chatwoot),
+    uma saudação como 'Olá, bom dia!' seja rigorosamente tratada como Turno 1, contendo
+    o nome do cliente e a saudação de horário.
+    """
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    from app.core.config import settings
+    from app.core.chatwoot_service import chatwoot_service
+    from app.services.central_atendimento.relay_service import MessageRelayService
+    relay = MessageRelayService()
+
+    payload_reset = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "#reset",
+        "account": {"id": 1},
+        "conversation": {"id": 888, "account_id": 1},
+        "sender": {"phone_number": "+5534999721001", "name": "Janio Pontes"}
+    }
+
+    payload_ola_bom_dia = {
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Olá, bom dia!",
+        "account": {"id": 1},
+        "conversation": {"id": 888, "account_id": 1},
+        "sender": {"phone_number": "+5534999721001", "name": "Janio Pontes"}
+    }
+
+    with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+         patch.object(settings, "AI_TRIAGE_WHITELIST_ONLY", True), \
+         patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as m_send, \
+         patch.object(chatwoot_service, "resolve_other_conversations_for_phone", new_callable=AsyncMock), \
+         patch.object(chatwoot_service, "ensure_main_account_bot_lock", new_callable=AsyncMock):
+
+        # 1. Executa o #reset via relay
+        r_reset = asyncio.run(relay.processar_mensagem_incoming(payload_reset, db=db))
+        assert r_reset is True
+
+        # Verifica se o estado de sessão foi marcado como ja_saudou=False
+        digits = "5534999721001"
+        assert digits in ai_triage_service._session_states
+        assert ai_triage_service._session_states[digits]["ja_saudou"] is False
+
+        # 2. Envia 'Olá, bom dia!'
+        r_ola = asyncio.run(ai_triage_service.interceptar_e_processar(payload_ola_bom_dia, db=db))
+        assert r_ola is True
+
+        # Deve ter enviado a resposta ao cliente com saudação e nome
+        msg_cliente = m_send.call_args[1]["content"]
+        assert any(s in msg_cliente for s in ("Bom dia", "Boa tarde", "Boa noite"))
+        assert "Jânio" in msg_cliente or "Janio" in msg_cliente
+
+        # A sessão agora deve estar marcada como ja_saudou=True
+        assert ai_triage_service._session_states[digits]["ja_saudou"] is True
+
+
+
 
 
