@@ -108,15 +108,9 @@ def painel_gestao_mei(
         )
 
         totais["faturamento_total"] += controle.faturamento_acumulado
-
-        if controle.status_limite == "REGULAR":
-            totais["seguros"] += 1
-        elif controle.status_limite == "ATENCAO":
-            totais["atencao"] += 1
-        elif controle.status_limite == "EXCESSO_LEVE":
-            totais["excesso_leve"] += 1
-        elif controle.status_limite == "EXCESSO_GRAVE":
-            totais["excesso_grave"] += 1
+        status_key = {"REGULAR": "seguros", "ATENCAO": "atencao", "EXCESSO_LEVE": "excesso_leve", "EXCESSO_GRAVE": "excesso_grave"}.get(controle.status_limite)
+        if status_key:
+            totais[status_key] += 1
 
         # Conta pendências de conciliação
         pendencias = db.query(MeiMovimentacaoCaixa).filter(
@@ -194,7 +188,8 @@ def ficha_cliente_mei(
     if not cliente:
         raise HTTPException(status_code=404, detail="Cliente MEI não encontrado.")
 
-    # Recalcula o controle para garantir dados 100% atualizados
+    # Recalcula o controle e saneia eventuais descrições legadas com tags OFX
+    MeiClassificacaoService.sanitizar_descricoes_banco(db=db, tenant_id=user.tenant_id, cliente_id=cliente_id)
     controle = MeiFaturamentoService.recalcular_controle(
         db=db,
         tenant_id=user.tenant_id,
@@ -330,32 +325,47 @@ def excluir_movimentacao(
     user = get_user_from_cookie(request, db)
     if not user:
         return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
-
-    mov = db.query(MeiMovimentacaoCaixa).filter(
-        MeiMovimentacaoCaixa.id == mov_id,
-        MeiMovimentacaoCaixa.tenant_id == user.tenant_id
-    ).first()
-
+    mov = db.query(MeiMovimentacaoCaixa).filter_by(id=mov_id, tenant_id=user.tenant_id).first()
     if not mov:
         raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
-
-    cliente_id = mov.cliente_id
-    ano_mov = mov.data_movimento.year
-
+    cid, ano_mov = mov.cliente_id, mov.data_movimento.year
     db.delete(mov)
     db.commit()
+    MeiFaturamentoService.recalcular_controle(db, user.tenant_id, cid, ano_mov)
+    return RedirectResponse(url=f"/gestao-mei/cliente/{cid}?ano={ano_mov}", status_code=status.HTTP_302_FOUND)
 
-    MeiFaturamentoService.recalcular_controle(
-        db=db,
-        tenant_id=user.tenant_id,
-        cliente_id=cliente_id,
-        ano_calendario=ano_mov
-    )
 
-    return RedirectResponse(
-        url=f"/gestao-mei/cliente/{cliente_id}?ano={ano_mov}",
-        status_code=status.HTTP_302_FOUND
+@router.post("/gestao-mei/movimentacoes/{mov_id}/editar")
+def editar_movimentacao_caixa(
+    mov_id: uuid.UUID,
+    request: Request,
+    data_movimento: str = Form(...),
+    tipo: str = Form(...),
+    valor: str = Form(...),
+    descricao: str = Form(...),
+    origem_receita: Optional[str] = Form(None),
+    natureza_saida: Optional[str] = Form(None),
+    categoria: Optional[str] = Form(None),
+    numero_documento: Optional[str] = Form(None),
+    lembrar_regra: Optional[str] = Form(None),
+    db: Session = Depends(get_db)
+):
+    """Edita uma movimentação do Livro Caixa e atualiza o termômetro."""
+    user = get_user_from_cookie(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
+    try:
+        dt_mov = datetime.date.fromisoformat(data_movimento)
+    except ValueError:
+        dt_mov = agora_br().date()
+    val_dec = Decimal(valor.replace("R$", "").replace(".", "").replace(",", ".").strip() or "0")
+    mov, ano_mov = MeiClassificacaoService.editar_movimentacao(
+        db=db, tenant_id=user.tenant_id, mov_id=mov_id, data_movimento=dt_mov, tipo=tipo,
+        valor=val_dec, descricao=descricao, origem_receita=origem_receita,
+        natureza_saida=natureza_saida, categoria=categoria, numero_documento=numero_documento,
+        lembrar_regra=bool(lembrar_regra)
     )
+    return RedirectResponse(url=f"/gestao-mei/cliente/{mov.cliente_id}?ano={ano_mov}&editado=1", status_code=status.HTTP_302_FOUND)
 
 
 @router.post("/gestao-mei/cliente/{cliente_id}/importar-ofx")
@@ -409,7 +419,7 @@ async def importar_extrato_ofx(
             continue
 
         tipo_bancario = "CREDITO" if val_num > Decimal("0.00") else "DEBITO"
-        descricao = memo_match.group(1).strip() if memo_match else "Lançamento bancário"
+        descricao = MeiClassificacaoService.sanitizar_descricao_ofx(memo_match.group(1) if memo_match else "Lançamento bancário")
         doc_num = doc_match.group(1).strip() if doc_match else None
 
         # Auto-classifica
@@ -516,14 +526,7 @@ def baixar_relatorio_mensal_cgsn_pdf(
         extract("month", MeiMovimentacaoCaixa.data_movimento) == mes_int
     ).all()
 
-    totais = {
-        "comercio_sem_nf": Decimal("0.00"),
-        "comercio_com_nf": Decimal("0.00"),
-        "industria_sem_nf": Decimal("0.00"),
-        "industria_com_nf": Decimal("0.00"),
-        "servico_sem_nf": Decimal("0.00"),
-        "servico_com_nf": Decimal("0.00")
-    }
+    totais = {f"{s}_{t}": Decimal("0.00") for s in ["comercio", "industria", "servico"] for t in ["sem_nf", "com_nf"]}
 
     for m in movs:
         origem = (m.origem_receita or "").lower()

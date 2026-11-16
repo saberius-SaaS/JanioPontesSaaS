@@ -657,5 +657,74 @@ def test_sincronizar_dados_cnpj_receita_federal():
     assert ctrl_atualizado.data_inicio_atividade == datetime.date(2026, 7, 1)
 
 
+def test_sanitizar_descricao_ofx():
+    """Garante a remoção estrita de resíduos de tags OFX (</MEMO>, </NAME>, etc.)."""
+    from app.services.mei.classificacao_service import MeiClassificacaoService
+
+    # 1. Caso relatado: tag </MEMO> no final
+    assert MeiClassificacaoService.sanitizar_descricao_ofx("PIX ENVIADO FORNECEDOR ABC</MEMO>") == "PIX ENVIADO FORNECEDOR ABC"
+    assert MeiClassificacaoService.sanitizar_descricao_ofx("PAGAMENTO POSTO IPIRANGA</memo>") == "PAGAMENTO POSTO IPIRANGA"
+    # 2. Tag <NAME> e tags SGML/XML
+    assert MeiClassificacaoService.sanitizar_descricao_ofx("<NAME>RECEBIMENTO CLIENTE</NAME>") == "RECEBIMENTO CLIENTE"
+    # 3. Descrição nula ou vazia
+    assert MeiClassificacaoService.sanitizar_descricao_ofx(None) == "Lançamento bancário"
+    assert MeiClassificacaoService.sanitizar_descricao_ofx("   ") == "Lançamento bancário"
+
+
+def test_editar_movimentacao_classificacao():
+    """Valida a edição de movimentação e criação de regra de auto-aprendizado."""
+    from unittest.mock import MagicMock
+    from app.models.mei import MeiMovimentacaoCaixa, MeiControleAnual
+    from app.services.mei.classificacao_service import MeiClassificacaoService
+
+    tenant_id = uuid.uuid4()
+    cliente_id = uuid.uuid4()
+    mov_id = uuid.uuid4()
+
+    mov = MeiMovimentacaoCaixa(
+        id=mov_id,
+        tenant_id=tenant_id,
+        cliente_id=cliente_id,
+        data_movimento=datetime.date(2026, 10, 15),
+        tipo="SAIDA",
+        valor=Decimal("150.00"),
+        descricao="POSTO SHELL COMBUSTIVEL</MEMO>",
+        categoria="Despesas Gerais",  # Classificado inicialmente como despesas gerais
+        natureza_saida="DESPESA_OPERACIONAL",
+        conciliado=True
+    )
+
+    mock_db = MagicMock()
+    mock_query = MagicMock()
+    mock_filter = MagicMock()
+    # Primeiro retorno para MeiMovimentacaoCaixa, segundo para MeiRegraClassificacao (não existe ainda)
+    mock_filter.first.side_effect = [mov, None]
+    mock_query.filter.return_value = mock_filter
+    mock_db.query.return_value = mock_query
+
+    with patch("app.services.mei.faturamento_service.MeiFaturamentoService.recalcular_controle"):
+        mov_editada, ano = MeiClassificacaoService.editar_movimentacao(
+            db=mock_db,
+            tenant_id=tenant_id,
+            mov_id=mov_id,
+            data_movimento=datetime.date(2026, 10, 15),
+            tipo="SAIDA",
+            valor=Decimal("150.00"),
+            descricao="POSTO SHELL COMBUSTIVEL",
+            origem_receita=None,
+            natureza_saida="DESPESA_OPERACIONAL",
+            categoria="Combustível e Transporte",
+            numero_documento="NF-1234",
+            lembrar_regra=True
+        )
+
+    assert mov_editada.categoria == "Combustível e Transporte"
+    assert mov_editada.descricao == "POSTO SHELL COMBUSTIVEL"
+    assert mov_editada.numero_documento == "NF-1234"
+    assert ano == 2026
+    # Verifica que adicionou nova regra aprendida
+    assert mock_db.add.called
+
+
 
 

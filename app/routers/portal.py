@@ -1552,7 +1552,7 @@ async def portal_meu_mei_upload_extrato(
                 continue
 
             tipo_bancario = "CREDITO" if val_num > Decimal("0.00") else "DEBITO"
-            descricao = memo_match.group(1).strip() if memo_match else "Extrato enviado pelo cliente"
+            descricao = MeiClassificacaoService.sanitizar_descricao_ofx(memo_match.group(1) if memo_match else "Extrato enviado pelo cliente")
             doc_num = doc_match.group(1).strip() if doc_match else None
 
             classif = MeiClassificacaoService.classificar_transacao(

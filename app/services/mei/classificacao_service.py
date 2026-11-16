@@ -2,12 +2,16 @@
 Serviço de Auto-Classificação Inteligente de Extratos Bancários.
 Aplica regras aprendidas do banco e dicionário nativo de padrões bancários.
 """
+import datetime
+import uuid
 import re
 import unicodedata
 from decimal import Decimal
 from typing import Dict, Any, List, Optional
+from sqlalchemy.orm import Session
+from sqlalchemy import text
 
-from app.models.mei import MeiRegraClassificacao
+from app.models.mei import MeiRegraClassificacao, MeiMovimentacaoCaixa
 
 
 class MeiClassificacaoService:
@@ -149,3 +153,120 @@ class MeiClassificacaoService:
                 "confianca": "BAIXA",
                 "regra_origem": "HEURISTICA_PADRAO"
             }
+
+    @staticmethod
+    def sanitizar_descricao_ofx(raw_desc: Optional[str]) -> str:
+        """
+        Limpa resíduos de tags XML/SGML do padrão OFX (ex: </MEMO>, </NAME>, </STMTTRN>).
+        """
+        if not raw_desc:
+            return "Lançamento bancário"
+        limpo = re.sub(r"</?(?:MEMO|NAME|STMTTRN|TRNTYPE|CHECKNUM|REFNUM)[^>]*>", "", str(raw_desc), flags=re.IGNORECASE)
+        limpo = limpo.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+        return " ".join(limpo.split()).strip() or "Lançamento bancário"
+
+    @classmethod
+    def sanitizar_descricoes_banco(
+        cls,
+        db: Session,
+        tenant_id: uuid.UUID,
+        cliente_id: Optional[uuid.UUID] = None
+    ) -> int:
+        """
+        Saneia descrições legadas que foram gravadas com tags residuais </MEMO> ou </NAME>.
+        """
+        try:
+            sql = """
+                UPDATE mei_movimentacoes_caixa
+                SET descricao = TRIM(REGEXP_REPLACE(descricao, '</?(MEMO|NAME|STMTTRN)[^>]*>', '', 'gi'))
+                WHERE tenant_id = :tenant_id
+                  AND (descricao ILIKE '%</memo%' OR descricao ILIKE '%</name%' OR descricao ILIKE '%<memo%')
+            """
+            params = {"tenant_id": tenant_id}
+            if cliente_id:
+                sql += " AND cliente_id = :cliente_id"
+                params["cliente_id"] = cliente_id
+
+            res = db.execute(text(sql), params)
+            db.commit()
+            return res.rowcount or 0
+        except Exception:
+            db.rollback()
+            return 0
+
+    @classmethod
+    def editar_movimentacao(
+        cls,
+        db: Session,
+        tenant_id: uuid.UUID,
+        mov_id: uuid.UUID,
+        data_movimento: datetime.date,
+        tipo: str,
+        valor: Decimal,
+        descricao: str,
+        origem_receita: Optional[str],
+        natureza_saida: Optional[str],
+        categoria: Optional[str],
+        numero_documento: Optional[str],
+        lembrar_regra: bool = False
+    ) -> tuple[MeiMovimentacaoCaixa, int]:
+        """
+        Atualiza uma movimentação existente e opcionalmente cria/atualiza uma regra de aprendizado.
+        """
+        from app.services.mei.faturamento_service import MeiFaturamentoService
+
+        mov = db.query(MeiMovimentacaoCaixa).filter(
+            MeiMovimentacaoCaixa.id == mov_id,
+            MeiMovimentacaoCaixa.tenant_id == tenant_id
+        ).first()
+
+        if not mov:
+            raise ValueError("Movimentação não encontrada.")
+
+        ano_antigo = mov.data_movimento.year
+        tipo_upper = tipo.upper()
+
+        mov.data_movimento = data_movimento
+        mov.tipo = tipo_upper
+        mov.valor = abs(valor)
+        mov.origem_receita = origem_receita if tipo_upper == "ENTRADA" else None
+        mov.natureza_saida = natureza_saida if tipo_upper == "SAIDA" else None
+        mov.descricao = cls.sanitizar_descricao_ofx(descricao)
+        mov.categoria = categoria.strip() if categoria else None
+        mov.numero_documento = numero_documento.strip() if numero_documento else None
+
+        if lembrar_regra and mov.descricao:
+            padrao_texto = " ".join(mov.descricao.split()[0:4]).upper()
+            regra = db.query(MeiRegraClassificacao).filter(
+                MeiRegraClassificacao.tenant_id == tenant_id,
+                MeiRegraClassificacao.cliente_id == mov.cliente_id,
+                MeiRegraClassificacao.padrao_texto == padrao_texto
+            ).first()
+
+            if regra:
+                regra.tipo = tipo_upper
+                regra.origem_receita = mov.origem_receita
+                regra.natureza_saida = mov.natureza_saida
+                regra.categoria = mov.categoria
+                regra.ativo = True
+            else:
+                db.add(MeiRegraClassificacao(
+                    tenant_id=tenant_id,
+                    cliente_id=mov.cliente_id,
+                    padrao_texto=padrao_texto,
+                    tipo=tipo_upper,
+                    origem_receita=mov.origem_receita,
+                    natureza_saida=mov.natureza_saida,
+                    categoria=mov.categoria,
+                    prioridade=60,
+                    ativo=True
+                ))
+
+        db.commit()
+
+        MeiFaturamentoService.recalcular_controle(db, tenant_id, mov.cliente_id, data_movimento.year)
+        if ano_antigo != data_movimento.year:
+            MeiFaturamentoService.recalcular_controle(db, tenant_id, mov.cliente_id, ano_antigo)
+
+        return mov, data_movimento.year
+
