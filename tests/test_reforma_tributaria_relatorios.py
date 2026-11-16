@@ -78,44 +78,57 @@ def ambiente_relatorios(db):
 # ==================== TESTES UNITÁRIOS: CHECKLIST ====================
 
 def test_checklist_por_regime_tributario():
-    """Garante que o checklist solicita os relatórios adequados a cada regime tributário."""
-    # Simples Nacional: exatamente 3 relatórios (PGDAS, Balancete e Serviços Prestados)
-    chk_simples = ReportChecklistService.obter_checklist("SIMPLES NACIONAL")
+    """Garante que o checklist solicita os relatórios adequados a cada regime tributário e atividade econômica."""
+    # Simples Nacional (Serviços): 4 relatórios (PGDAS, Balancete, Serviços e Folha)
+    chk_simples = ReportChecklistService.obter_checklist("SIMPLES NACIONAL", tipo_atividade="SERVICOS")
     ids_simples = [item["id"] for item in chk_simples]
-    assert len(ids_simples) == 3
-    assert ids_simples == ["PGDAS_EXTRATO", "DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+    assert len(ids_simples) == 4
+    assert ids_simples == ["PGDAS_EXTRATO", "DOMINIO_BALANCETE", "DOMINIO_SERVICOS", "DOMINIO_FOLHA"]
 
-    # Lucro Presumido: exatamente 2 relatórios (Balancete Completo e Serviços Prestados)
-    chk_presumido = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
+    # Lucro Presumido (Serviços): 3 relatórios (Balancete Completo, Serviços Prestados e Folha)
+    chk_presumido = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO", tipo_atividade="SERVICOS")
     ids_presumido = [item["id"] for item in chk_presumido]
-    assert len(ids_presumido) == 2
-    assert ids_presumido == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+    assert len(ids_presumido) == 3
+    assert ids_presumido == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS", "DOMINIO_FOLHA"]
 
-    # Lucro Real: exatamente 2 relatórios (Balancete Completo e Serviços Prestados)
-    chk_real = ReportChecklistService.obter_checklist("LUCRO REAL")
+    # Lucro Real (Serviços): 3 relatórios (Balancete Completo, Serviços Prestados e Folha)
+    chk_real = ReportChecklistService.obter_checklist("LUCRO REAL", tipo_atividade="SERVICOS")
     ids_real = [item["id"] for item in chk_real]
-    assert len(ids_real) == 2
-    assert ids_real == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+    assert len(ids_real) == 3
+    assert ids_real == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS", "DOMINIO_FOLHA"]
+
+    # Indústria (Lucro Presumido): 4 relatórios (Balancete, Saídas de Produtos, Entradas de Insumos e Folha)
+    chk_ind_presumido = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO", tipo_atividade="INDUSTRIA")
+    ids_ind_presumido = [item["id"] for item in chk_ind_presumido]
+    assert len(ids_ind_presumido) == 4
+    assert ids_ind_presumido == ["DOMINIO_BALANCETE", "DOMINIO_SAIDAS", "DOMINIO_ENTRADAS", "DOMINIO_FOLHA"]
+
+    # Atividade Mista (Indústria/Comércio + Serviços no Lucro Presumido): 5 relatórios
+    chk_misto = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO", tipo_atividade="MISTO")
+    ids_misto = [item["id"] for item in chk_misto]
+    assert len(ids_misto) == 5
+    assert ids_misto == ["DOMINIO_BALANCETE", "DOMINIO_SAIDAS", "DOMINIO_SERVICOS", "DOMINIO_ENTRADAS", "DOMINIO_FOLHA"]
 
 
 def test_validar_status_envio_checklist():
     """Valida o cálculo de progresso e detecção de faltantes no checklist."""
-    checklist = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO")
+    checklist = ReportChecklistService.obter_checklist("LUCRO PRESUMIDO", tipo_atividade="SERVICOS")
     enviados_parcial = [
         {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete_2024.pdf", "enviado_em": "19/10/2026"}
     ]
 
     status = ReportChecklistService.validar_status_envio(checklist, enviados_parcial)
-    assert status["total_obrigatorios"] == 2
+    assert status["total_obrigatorios"] == 3
     assert status["total_obrigatorios_enviados"] == 1
     assert status["checklist_completo"] is False
-    assert status["percentual_conclusao"] == 50.0
-    assert len(status["obrigatorios_faltantes"]) == 1
+    assert status["percentual_conclusao"] == 33.3
+    assert len(status["obrigatorios_faltantes"]) == 2
 
-    # Agora simula 100% dos obrigatórios enviados
+    # Agora simula 100% dos obrigatórios enviados (Balancete, Serviços e Folha)
     enviados_completo = [
         {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete.pdf"},
-        {"tipo_relatorio": "DOMINIO_SERVICOS", "nome_arquivo": "servicos.pdf"}
+        {"tipo_relatorio": "DOMINIO_SERVICOS", "nome_arquivo": "servicos.pdf"},
+        {"tipo_relatorio": "DOMINIO_FOLHA", "nome_arquivo": "resumo_folha.pdf"}
     ]
     status_completo = ReportChecklistService.validar_status_envio(checklist, enviados_completo)
     assert status_completo["checklist_completo"] is True
@@ -218,10 +231,19 @@ def test_endpoint_get_checklist_cliente(client, db, ambiente_relatorios):
     data = res.json()
     assert data["cliente_id"] == str(cliente.id)
     assert data["regime"] == "LUCRO PRESUMIDO"
-    # Padrão Domínio Sistemas: 2 obrigatórios (DOMINIO_BALANCETE e DOMINIO_SERVICOS)
-    assert data["total_obrigatorios"] == 2
+    # Padrão Serviços: 3 obrigatórios (DOMINIO_BALANCETE, DOMINIO_SERVICOS e DOMINIO_FOLHA)
+    assert data["total_obrigatorios"] == 3
     assert data["checklist_completo"] is False
-    assert len(data["checklist"]) >= 2
+    assert len(data["checklist"]) >= 3
+
+    # Testa sobreposição dinâmica via parâmetro de atividade (Indústria no Lucro Presumido)
+    res_ind = client.get(f"/reforma-tributaria/cliente/{cliente.id}/checklist-relatorios?atividade=INDUSTRIA")
+    assert res_ind.status_code == 200
+    data_ind = res_ind.json()
+    assert data_ind["tipo_atividade"] == "INDUSTRIA"
+    assert data_ind["total_obrigatorios"] == 4
+    ids_ind = [item["id"] for item in data_ind["checklist"]]
+    assert ids_ind == ["DOMINIO_BALANCETE", "DOMINIO_SAIDAS", "DOMINIO_ENTRADAS", "DOMINIO_FOLHA"]
 
 
 def test_endpoint_upload_relatorios_com_mock_storage(client, db, ambiente_relatorios):
@@ -619,8 +641,8 @@ def test_extracao_folha_multi_competencia_soma_meses():
     assert dados["despesas_folha_salarios"] == round(soma_esperada, 2)
 
 
-def test_consolidacao_balancete_prevalece_soberanamente_sobre_folha():
-    """Valida a regra P0 de prevalência soberana do Balancete Consolidado de 12 meses sobre a Folha."""
+def test_consolidacao_folha_oficial_prevalece_sobre_balancete():
+    """Valida que o Resumo Oficial da Folha (DOMINIO_FOLHA) com encargos prevalece sobre subcontas parciais do balancete."""
     balancete = {
         "sucesso": True,
         "tipo_relatorio": "DOMINIO_BALANCETE",
@@ -630,27 +652,31 @@ def test_consolidacao_balancete_prevalece_soberanamente_sobre_folha():
             "faturamento_anual_total": 33281916.33,
             "faturamento_servicos": 33281916.33,
             "compras_insumos_com_credito": 15520194.92,
-            "despesas_folha_salarios": 13394565.48
+            "despesas_folha_salarios": 1972536.65  # Apenas salários e ordenados parciais
         }
     }
-    folha_parcial = {
+    folha_oficial = {
         "sucesso": True,
         "tipo_relatorio": "DOMINIO_FOLHA",
         "nome_arquivo": "Resumo Mensal HSMU 10.2025 A 09.2026.pdf",
-        "periodo_detectado": "10/2025",
+        "periodo_detectado": "10/2025 a 09/2026 (12 meses)",
         "dados_extraidos": {
-            "despesas_folha_salarios": 848743.79
+            "despesas_folha_salarios": 2853162.76  # Custo integral: salários + pró-labore + encargos patronais
         }
     }
 
-    # Mesmo com a folha enviada após o balancete, o balancete prevalece
-    proposta = ReportIngestionService.consolidar_relatorios([balancete, folha_parcial])
+    # O Resumo Oficial da Folha prevalece sobre o balancete
+    proposta = ReportIngestionService.consolidar_relatorios([balancete, folha_oficial])
     dc = proposta["dados_consolidados"]
 
-    assert dc["despesas_folha_salarios"] == 13394565.48  # Balancete soberano!
+    assert dc["despesas_folha_salarios"] == 2853162.76  # Folha analítica oficial soberana!
     assert dc["faturamento_anual_total"] == 33281916.33
     assert dc["compras_insumos_com_credito"] == 15520194.92
     assert proposta["competencia_base"] == "01/10/2025 - 30/09/2026"
+
+    # Se a folha oficial não for enviada, o balancete serve de fallback
+    proposta_so_balancete = ReportIngestionService.consolidar_relatorios([balancete])
+    assert proposta_so_balancete["dados_consolidados"]["despesas_folha_salarios"] == 1972536.65
 
 
 def test_identificacao_dominio_servicos_prestados():
@@ -756,37 +782,40 @@ def test_catalogo_e_checklist_contemplam_dominio_servicos():
 
 
 def test_checklist_simples_nacional_trio_essencial():
-    """Valida que o Simples Nacional exige exatamente o Trio Essencial (PGDAS, Balancete e Faturamento B2B)."""
-    chk = ReportChecklistService.obter_checklist("SIMPLES NACIONAL")
+    """Valida que o Simples Nacional exige PGDAS, Balancete, Faturamento B2B e Folha."""
+    chk = ReportChecklistService.obter_checklist("SIMPLES NACIONAL", tipo_atividade="SERVICOS")
     obrigatorios = [item for item in chk if item["obrigatorio"]]
-    assert len(obrigatorios) == 3
+    assert len(obrigatorios) == 4
 
     ids_obrig = [item["id"] for item in obrigatorios]
     assert "PGDAS_EXTRATO" in ids_obrig
     assert "DOMINIO_BALANCETE" in ids_obrig
     assert "DOMINIO_SERVICOS" in ids_obrig
+    assert "DOMINIO_FOLHA" in ids_obrig
 
-    # Cenário 1: Enviado com Domínio Serviços
+    # Cenário 1: Enviado com Domínio Serviços e Folha
     enviados_dominio = [
         {"tipo_relatorio": "PGDAS_EXTRATO", "nome_arquivo": "pgdas.pdf"},
         {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete.pdf"},
-        {"tipo_relatorio": "DOMINIO_SERVICOS", "nome_arquivo": "servicos.pdf"}
+        {"tipo_relatorio": "DOMINIO_SERVICOS", "nome_arquivo": "servicos.pdf"},
+        {"tipo_relatorio": "DOMINIO_FOLHA", "nome_arquivo": "resumo_folha.pdf"}
     ]
     status1 = ReportChecklistService.validar_status_envio(chk, enviados_dominio)
     assert status1["checklist_completo"] is True
-    assert status1["total_obrigatorios"] == 3
-    assert status1["total_obrigatorios_enviados"] == 3
+    assert status1["total_obrigatorios"] == 4
+    assert status1["total_obrigatorios_enviados"] == 4
     assert status1["percentual_conclusao"] == 100.0
 
-    # Cenário 2: Enviado com A10 Faturamento
+    # Cenário 2: Enviado com A10 Faturamento (equivalente) e Folha
     enviados_a10 = [
         {"tipo_relatorio": "PGDAS_EXTRATO", "nome_arquivo": "pgdas.pdf"},
         {"tipo_relatorio": "DOMINIO_BALANCETE", "nome_arquivo": "balancete.pdf"},
-        {"tipo_relatorio": "A10_FATURAMENTO", "nome_arquivo": "vendas_a10.xlsx"}
+        {"tipo_relatorio": "A10_FATURAMENTO", "nome_arquivo": "vendas_a10.xlsx"},
+        {"tipo_relatorio": "DOMINIO_FOLHA", "nome_arquivo": "resumo_folha.pdf"}
     ]
     status2 = ReportChecklistService.validar_status_envio(chk, enviados_a10)
     assert status2["checklist_completo"] is True
-    assert status2["total_obrigatorios_enviados"] == 3
+    assert status2["total_obrigatorios_enviados"] == 4
 
 
 def test_extracao_balancete_simples_nacional_real():
@@ -809,6 +838,92 @@ def test_extracao_balancete_simples_nacional_real():
     assert dados["simples_nacional_recolhido"] == 113053.78
     assert dados["aliquota_das_atual"] == 9.34
     assert dados["aliquota_iss_atual"] == 9.34
+
+
+def test_extracao_dominio_saidas_e_entradas():
+    """Valida a extração de Faturamento de Produtos, ICMS destacado e Compras com Crédito nos relatórios Domínio."""
+    texto_saidas = """
+    DOMINIO SISTEMAS - ACOMPANHAMENTO DE SAÍDAS
+    EMPRESA: C A B INDUSTRIAL LTDA
+    PERÍODO: 01/01/2024 A 31/12/2024
+    
+    12.345.678/0001-90 EMPRESA CLIENTE LTDA MG 100.000,00 12.000,00 ICMS
+    123.456.789-00 CLIENTE CONSUMIDOR FINAL MG 10.000,00 1.200,00 ICMS
+    
+    TOTAL GERAL 1.622.753,9116.572.537,95 ICMS 16.572.537,95
+    """
+    dados_saidas = ReportIngestionService._extrair_dados_dominio_saidas(texto_saidas)
+    assert dados_saidas["faturamento_produtos"] == 16572537.95
+    assert dados_saidas["aliquota_icms_media_atual"] == 9.79
+    assert dados_saidas["percentual_b2b"] == 90.91
+    assert dados_saidas["percentual_b2c"] == 9.09
+
+    texto_entradas = """
+    DOMINIO SISTEMAS - ACOMPANHAMENTO DE ENTRADAS
+    EMPRESA: C A B INDUSTRIAL LTDA
+    PERÍODO: 01/01/2024 A 31/12/2024
+    
+    TOTAL GERAL 15.710,484.994.515,247.430.424,12 ICMS 7.430.424,12
+    """
+    dados_entradas = ReportIngestionService._extrair_dados_dominio_entradas(texto_entradas)
+    assert dados_entradas["compras_insumos_com_credito"] == 7430424.12
+
+
+def test_consolidacao_empresa_mista_produtos_e_servicos():
+    """Valida consolidação de empresa mista com receita simultânea de produtos e prestação de serviços."""
+    saidas = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_SAIDAS",
+        "nome_arquivo": "saidas_industria.pdf",
+        "dados_extraidos": {
+            "faturamento_produtos": 10000000.00,
+            "percentual_b2b": 90.00,
+            "percentual_b2c": 10.00,
+            "aliquota_icms_media_atual": 12.00
+        }
+    }
+    servicos = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_SERVICOS",
+        "nome_arquivo": "servicos_prestados.pdf",
+        "dados_extraidos": {
+            "faturamento_servicos": 2000000.00,
+            "percentual_b2b": 60.00,
+            "percentual_b2c": 40.00
+        }
+    }
+    entradas = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_ENTRADAS",
+        "nome_arquivo": "entradas_insumos.pdf",
+        "dados_extraidos": {
+            "compras_insumos_com_credito": 5000000.00
+        }
+    }
+    folha = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_FOLHA",
+        "nome_arquivo": "resumo_folha.pdf",
+        "dados_extraidos": {
+            "despesas_folha_salarios": 1800000.00
+        }
+    }
+
+    proposta = ReportIngestionService.consolidar_relatorios([saidas, servicos, entradas, folha])
+    dc = proposta["dados_consolidados"]
+
+    # Faturamento total = soma dos produtos (10M) + serviços (2M) = 12M
+    assert dc["faturamento_produtos"] == 10000000.00
+    assert dc["faturamento_servicos"] == 2000000.00
+    assert dc["faturamento_anual_total"] == 12000000.00
+    assert dc["compras_insumos_com_credito"] == 5000000.00
+    assert dc["despesas_folha_salarios"] == 1800000.00
+
+    # Mix B2B ponderado: (10M * 90% + 2M * 60%) / 12M = (9M + 1.2M) / 12M = 10.2M / 12M = 85.0%
+    assert dc["percentual_b2b"] == 85.00
+    assert dc["percentual_b2c"] == 15.00
+    assert dc["origem_b2b"] == "MISTO_SAIDAS_SERVICOS_AUDITADO"
+
 
 
 

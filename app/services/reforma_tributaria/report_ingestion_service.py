@@ -145,10 +145,26 @@ class ReportIngestionService:
             ("SERVIÇOS PRESTADOS" in t_up or "SERVICOS PRESTADOS" in t_up or "SERVIC" in fn_clean) and (
                 "TOTAL CLIENTE" in t_up or "VALOR CONTABIL" in t_up or "VALOR CONTÁBIL" in t_up or "ISS" in t_up
             )
-        )) and "FOLHA" not in fn_clean and "RESUMO DA FOLHA" not in t_up:
+        )) and "FOLHA" not in fn_clean and "RESUMO DA FOLHA" not in t_up and "SAIDA" not in fn_clean:
             return "DOMINIO_SERVICOS", "DOMINIO"
 
-        # 5. Domínio Folha de Pagamento
+        # 5. Domínio Acompanhamento de Saídas (Mercadorias e Produtos Industriais / ICMS)
+        if ("ACOMPANHAMENTO DE SAÍDAS" in t_up or "ACOMPANHAMENTO DE SAIDAS" in t_up or (
+            ("SAÍDAS" in t_up or "SAIDAS" in t_up or "SAIDA" in fn_clean) and (
+                "ICMS" in t_up or "TOTAL CLIENTE" in t_up or "TOTAL GERAL" in t_up or "CFOP" in t_up or "VALOR CONTABIL" in t_up
+            )
+        )) and "FOLHA" not in fn_clean and "ENTRADA" not in fn_clean:
+            return "DOMINIO_SAIDAS", "DOMINIO"
+
+        # 6. Domínio Acompanhamento de Entradas (Matérias-primas e Insumos / Compras)
+        if ("ACOMPANHAMENTO DE ENTRADAS" in t_up or (
+            ("ENTRADAS" in t_up or "ENTRADA" in fn_clean) and (
+                "TOTAL FORNECEDOR" in t_up or "TOTAL GERAL" in t_up or "CFOP" in t_up or "FORNECEDOR" in t_up
+            ) and "JETTAX" not in fn_clean and "JETTAX" not in t_up
+        )) and "FOLHA" not in fn_clean and "SAIDA" not in fn_clean:
+            return "DOMINIO_ENTRADAS", "DOMINIO"
+
+        # 7. Domínio Folha de Pagamento
         if "RESUMO DA FOLHA" in t_up or "FOLHA DE PAGAMENTO" in t_up or "TOTAL GERAL DA FOLHA" in t_up or (
             ("DOMINIO" in t_up or "DOMÍNIO" in t_up or "FOLHA" in fn_clean) and (
                 "BASE INSS" in t_up or "SALÁRIO BASE" in t_up or "PRO-LABORE" in t_up or "PROVENTOS" in t_up
@@ -156,19 +172,19 @@ class ReportIngestionService:
         ):
             return "DOMINIO_FOLHA", "DOMINIO"
 
-        # 6. Jettax Entradas / Insumos
-        if ("JETTAX" in t_up or "JETTAX" in fn_clean or "ENTRADA" in fn_clean or "COMPRA" in fn_clean) and (
+        # 8. Jettax Entradas / Insumos
+        if ("JETTAX" in t_up or "JETTAX" in fn_clean) and (
             "CFOP" in t_up or "ENTRADA" in t_up or "VALOR CONTABIL" in t_up or "COMPRA" in t_up
         ):
             return "JETTAX_ENTRADAS", "JETTAX"
 
-        # 7. Jettax Apuração Fiscal
+        # 9. Jettax Apuração Fiscal
         if ("JETTAX" in t_up or "JETTAX" in fn_clean or "APURACAO" in fn_clean) and (
             "APURAÇÃO" in t_up or "APURACAO" in t_up or "ALIQUOTA" in t_up or "PIS" in t_up
         ):
             return "JETTAX_APURACAO", "JETTAX"
 
-        # 8. A10 Faturamento / Vendas
+        # 10. A10 Faturamento / Vendas
         # Usa \bA10\b para evitar falsos positivos com códigos contábeis internos
         if (re.search(r"\bA10\b", t_up) or "A10" in fn_clean) and (
             "VENDAS" in t_up or "FATURAMENTO" in t_up or "DESTINATARIO" in t_up
@@ -176,6 +192,10 @@ class ReportIngestionService:
             return "A10_FATURAMENTO", "A10"
 
         # Fallbacks baseados no nome do arquivo se o conteúdo for puramente tabular
+        if "SAIDA" in fn_clean and "ENTRADA" not in fn_clean and "FOLHA" not in fn_clean:
+            return "DOMINIO_SAIDAS", "DOMINIO"
+        if "ENTRADA" in fn_clean and "SAIDA" not in fn_clean and "FOLHA" not in fn_clean:
+            return "DOMINIO_ENTRADAS", "DOMINIO"
         if "SERVIC" in fn_clean and "FOLHA" not in fn_clean:
             return "DOMINIO_SERVICOS", "DOMINIO"
         if "FOLHA" in fn_clean:
@@ -184,8 +204,8 @@ class ReportIngestionService:
             return "DOMINIO_DRE", "DOMINIO"
         if "BALANCETE" in fn_clean or "BALANCO" in fn_clean:
             return "DOMINIO_BALANCETE", "DOMINIO"
-        if "ENTRADA" in fn_clean or "COMPRA" in fn_clean:
-            return "JETTAX_ENTRADAS", "JETTAX"
+        if "COMPRA" in fn_clean:
+            return "DOMINIO_ENTRADAS", "DOMINIO"
         if "FATURAMENTO" in fn_clean or "VENDA" in fn_clean:
             return "A10_FATURAMENTO", "A10"
         if "PGDAS" in fn_clean or "SIMPLES" in fn_clean:
@@ -264,7 +284,11 @@ class ReportIngestionService:
                 fn_up = filename.upper()
                 fn_clean = re.sub(r"[\s._\-]+", "", fn_up)
                 if sistema_sugerido == "DOMINIO":
-                    if "SERVIC" in fn_clean and "FOLHA" not in fn_clean:
+                    if "SAIDA" in fn_clean:
+                        tipo_rel = "DOMINIO_SAIDAS"
+                    elif "ENTRADA" in fn_clean or "COMPRA" in fn_clean:
+                        tipo_rel = "DOMINIO_ENTRADAS"
+                    elif "SERVIC" in fn_clean and "FOLHA" not in fn_clean:
                         tipo_rel = "DOMINIO_SERVICOS"
                     elif "FOLHA" in fn_clean:
                         tipo_rel = "DOMINIO_FOLHA"
@@ -285,7 +309,11 @@ class ReportIngestionService:
         periodo = cls.extrair_periodo(texto)
         valores_extraidos: Dict[str, float] = {}
 
-        if tipo_rel == "DOMINIO_FOLHA":
+        if tipo_rel == "DOMINIO_SAIDAS":
+            valores_extraidos = cls._extrair_dados_dominio_saidas(texto)
+        elif tipo_rel == "DOMINIO_ENTRADAS":
+            valores_extraidos = cls._extrair_dados_dominio_entradas(texto)
+        elif tipo_rel == "DOMINIO_FOLHA":
             valores_extraidos = cls._extrair_dados_folha(texto)
         elif tipo_rel in ("DOMINIO_SERVICOS", "FATURAMENTO_DESTINATARIOS"):
             valores_extraidos = cls._extrair_dados_dominio_servicos(texto)
@@ -301,6 +329,10 @@ class ReportIngestionService:
             valores_extraidos = cls._extrair_dados_faturamento_a10(texto)
         elif tipo_rel == "JETTAX_ENTRADAS":
             valores_extraidos = cls._extrair_dados_jettax_entradas(texto)
+            if not valores_extraidos or not valores_extraidos.get("compras_insumos_com_credito"):
+                alt_ent = cls._extrair_dados_dominio_entradas(texto)
+                if alt_ent:
+                    valores_extraidos.update(alt_ent)
         elif tipo_rel == "JETTAX_APURACAO":
             valores_extraidos = cls._extrair_dados_jettax_apuracao(texto)
         elif tipo_rel == "PGDAS_EXTRATO":
@@ -707,6 +739,131 @@ class ReportIngestionService:
         return valores
 
     @classmethod
+    def _extrair_dados_dominio_saidas(cls, texto: str) -> Dict[str, float]:
+        """
+        Extrai faturamento de produtos/mercadorias, ICMS destacado e apura
+        o mix B2B vs B2C nota a nota a partir do relatório
+        'Acompanhamento de Saídas' do Domínio Sistemas.
+        """
+        valores: Dict[str, float] = {}
+        if not texto:
+            return valores
+
+        # 1. Total Geral de Saídas
+        fat_produtos = 0.0
+        icms_destacado = 0.0
+        base_icms = 0.0
+
+        idx_tg = texto.upper().find("TOTAL GERAL")
+        if idx_tg != -1:
+            bloco_tg = texto[idx_tg:idx_tg + 1500]
+            # No Domínio Saídas: após 'ICMS' vem o Valor Contábil Total
+            m_icms_tg = re.search(r"ICMS\s+([\d.,]+)", bloco_tg, re.IGNORECASE)
+            if m_icms_tg:
+                fat_produtos = parse_float_br(m_icms_tg.group(1))
+
+            m_det = re.search(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*ICMS", bloco_tg)
+            if m_det:
+                icms_destacado = parse_float_br(m_det.group(1))
+                base_icms = parse_float_br(m_det.group(2))
+            else:
+                m_det_unico = re.search(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*ICMS", bloco_tg)
+                if m_det_unico:
+                    icms_destacado = parse_float_br(m_det_unico.group(1))
+        else:
+            m_tot = re.search(r"(?:Total\s+Geral\s+das\s+Sa[ií]das|Total\s+Geral\s+Sa[ií]das)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+            if m_tot:
+                fat_produtos = parse_float_br(m_tot.group(1))
+
+        if fat_produtos > 0:
+            valores["faturamento_produtos"] = fat_produtos
+            valores["faturamento_anual_total"] = fat_produtos
+
+        if icms_destacado > 0 and fat_produtos > 0:
+            aliq = round((icms_destacado / fat_produtos) * 100, 2)
+            if 0 < aliq < 35:
+                valores["aliquota_icms_media_atual"] = aliq
+                valores["icms_total_apurado"] = icms_destacado
+
+        # 2. Varredura nota a nota de CNPJ (B2B) vs CPF (B2C)
+        cnpj_regex = re.compile(r"(\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2})")
+        cpf_regex = re.compile(r"(\d{3}\.\d{3}\.\d{3}-\d{2})")
+        m_emitente = re.search(r"CNPJ:\s*[:|;,\t=]?\s*(\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2})", texto, re.IGNORECASE)
+        cnpj_emitente = m_emitente.group(1) if m_emitente else None
+
+        total_pj = 0.0
+        total_pf = 0.0
+
+        for line in texto.split("\n"):
+            line_up = line.upper()
+            if "TOTAL GERAL" in line_up or "TOTAL CLIENTE" in line_up or "ACOMPANHAMENTO DE SA" in line_up:
+                continue
+
+            cnpjs = cnpj_regex.findall(line)
+            cpfs = cpf_regex.findall(line)
+            if cnpj_emitente:
+                cnpjs = [c for c in cnpjs if c != cnpj_emitente]
+
+            if not cnpjs and not cpfs:
+                continue
+
+            nums = [parse_float_br(n) for n in re.findall(r"\b\d{1,3}(?:\.\d{3})*,\d{2}\b", line)]
+            if nums:
+                val = max(nums)
+                if cnpjs:
+                    total_pj += val
+                else:
+                    total_pf += val
+
+        soma = total_pj + total_pf
+        if soma > 0:
+            p_b2b = round((total_pj / soma) * 100, 2)
+            p_b2c = round(100.0 - p_b2b, 2)
+            valores["percentual_b2b"] = p_b2b
+            valores["percentual_b2c"] = p_b2c
+            valores["origem_b2b"] = "DOMINIO_SAIDAS_AUDITADO"
+            valores["total_faturamento_pj"] = round(total_pj, 2)
+            valores["total_faturamento_pf"] = round(total_pf, 2)
+
+        return valores
+
+    @classmethod
+    def _extrair_dados_dominio_entradas(cls, texto: str) -> Dict[str, float]:
+        """
+        Extrai compras de insumos e matérias-primas a partir do relatório
+        'Acompanhamento de Entradas' do Domínio Sistemas.
+        """
+        valores: Dict[str, float] = {}
+        if not texto:
+            return valores
+
+        val_entradas = 0.0
+        idx_tg = texto.upper().find("TOTAL GERAL")
+        if idx_tg != -1:
+            bloco_tg = texto[idx_tg:idx_tg + 1500]
+            # No Domínio Entradas, o Valor Contábil vem imediatamente antes de 'ICMS'
+            # Ex: 15.710,484.994.515,247.430.424,12 ICMS
+            m_e1 = re.search(r"(?:,\d{2}|\s|^)([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*ICMS", bloco_tg)
+            if m_e1:
+                val_entradas = parse_float_br(m_e1.group(1))
+
+            m_e_depois = re.search(r"ICMS\s+([\d.,]+)", bloco_tg)
+            if m_e_depois:
+                v_depois = parse_float_br(m_e_depois.group(1))
+                if v_depois > val_entradas:
+                    val_entradas = v_depois
+
+        if val_entradas == 0.0:
+            m_tot = re.search(r"(?:Total\s+Geral\s+das\s+Entradas|Total\s+Geral\s+Entradas|Total\s+de\s+Compras)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+            if m_tot:
+                val_entradas = parse_float_br(m_tot.group(1))
+
+        if val_entradas > 0:
+            valores["compras_insumos_com_credito"] = val_entradas
+
+        return valores
+
+    @classmethod
     def _extrair_dados_jettax_entradas(cls, texto: str) -> Dict[str, float]:
         """Extrai compras de insumos e percentual estimado de fornecedores Simples."""
         valores: Dict[str, float] = {}
@@ -916,13 +1073,15 @@ class ReportIngestionService:
         balancete_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "DOMINIO_BALANCETE"), None)
         dre_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "DOMINIO_DRE"), None)
         folha_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "DOMINIO_FOLHA"), None)
-        servicos_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") == "DOMINIO_SERVICOS"), None)
+        servicos_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") in ("DOMINIO_SERVICOS", "FATURAMENTO_DESTINATARIOS")), None)
+        saidas_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") in ("DOMINIO_SAIDAS", "A10_FATURAMENTO")), None)
+        entradas_rel = next((r for r in resultados_individuais if r.get("sucesso") and r.get("tipo_relatorio") in ("DOMINIO_ENTRADAS", "JETTAX_ENTRADAS")), None)
 
         # 2. Varredura base de todos os relatórios válidos
         for item in resultados_individuais:
             if not item.get("sucesso"):
                 continue
-            
+
             tipo = item.get("tipo_relatorio", "OUTROS")
             periodo = item.get("periodo_detectado")
             if periodo:
@@ -937,53 +1096,97 @@ class ReportIngestionService:
                     dados_consolidados[campo] = valor
 
         # 3. REGRA SOBERANA DE CONSOLIDAÇÃO DE FOLHA (P0):
-        # Quando houver Balancete Consolidado com Despesas com Pessoal apuradas:
-        # O Balancete Consolidado DEVE PREVALECER soberanamente sobre relatórios de folha!
-        if balancete_rel:
+        # Quando houver Resumo Oficial da Folha (DOMINIO_FOLHA), ele reflete com exatidão
+        # analítica todos os empregados, pró-labore e encargos patronais (sem direito a crédito).
+        # Deve prevalecer soberanamente sobre subcontas parciais de pessoal do balancete!
+        if folha_rel and folha_rel.get("dados_extraidos", {}).get("despesas_folha_salarios", 0.0) > 0:
+            dados_consolidados["despesas_folha_salarios"] = folha_rel["dados_extraidos"]["despesas_folha_salarios"]
+            campos_detectados.add("despesas_folha_salarios")
+        elif balancete_rel:
             bal_dados = balancete_rel.get("dados_extraidos", {})
             folha_balancete = bal_dados.get("despesas_folha_salarios", 0.0)
             if folha_balancete > 0:
                 dados_consolidados["despesas_folha_salarios"] = folha_balancete
                 campos_detectados.add("despesas_folha_salarios")
 
-        # 4. Faturamento Anual e de Serviços: se Balancete ou DRE tem faturamento oficial, assegura a precedência
-        if balancete_rel and balancete_rel.get("dados_extraidos", {}).get("faturamento_anual_total", 0.0) > 0:
+        # 4. Faturamento de Produtos, Serviços e Total:
+        fat_p = saidas_rel.get("dados_extraidos", {}).get("faturamento_produtos", 0.0) if saidas_rel else 0.0
+        fat_s = servicos_rel.get("dados_extraidos", {}).get("faturamento_servicos", 0.0) if servicos_rel else 0.0
+
+        if fat_p > 0:
+            dados_consolidados["faturamento_produtos"] = fat_p
+            campos_detectados.add("faturamento_produtos")
+
+        if fat_s > 0:
+            dados_consolidados["faturamento_servicos"] = fat_s
+            campos_detectados.add("faturamento_servicos")
+
+        # Se houver Saídas de produtos mas não houver Serviços, zera faturamento_servicos (evita que balancete contamine)
+        if fat_p > 0 and not servicos_rel:
+            dados_consolidados["faturamento_servicos"] = 0.0
+
+        # Se há tanto produtos quanto serviços (MISTO): faturamento total é a soma
+        if fat_p > 0 and fat_s > 0:
+            dados_consolidados["faturamento_anual_total"] = round(fat_p + fat_s, 2)
+            campos_detectados.add("faturamento_anual_total")
+        elif fat_p > 0:
+            dados_consolidados["faturamento_anual_total"] = fat_p
+            campos_detectados.add("faturamento_anual_total")
+        elif fat_s > 0:
+            dados_consolidados["faturamento_anual_total"] = fat_s
+            campos_detectados.add("faturamento_anual_total")
+        elif balancete_rel and balancete_rel.get("dados_extraidos", {}).get("faturamento_anual_total", 0.0) > 0:
             dados_consolidados["faturamento_anual_total"] = balancete_rel["dados_extraidos"]["faturamento_anual_total"]
             campos_detectados.add("faturamento_anual_total")
         elif dre_rel and dre_rel.get("dados_extraidos", {}).get("faturamento_anual_total", 0.0) > 0:
             dados_consolidados["faturamento_anual_total"] = dre_rel["dados_extraidos"]["faturamento_anual_total"]
             campos_detectados.add("faturamento_anual_total")
-        elif servicos_rel and servicos_rel.get("dados_extraidos", {}).get("faturamento_servicos", 0.0) > 0:
-            # Caso não haja Balancete ou DRE, o relatório analítico de serviços estabelece o faturamento
-            if dados_consolidados["faturamento_anual_total"] == 0.0:
-                dados_consolidados["faturamento_anual_total"] = servicos_rel["dados_extraidos"]["faturamento_servicos"]
-                campos_detectados.add("faturamento_anual_total")
 
-        # Faturamento de Serviços: se ainda não preenchido por DRE/Balancete, adota o valor do relatório analítico de serviços
-        if servicos_rel and dados_consolidados["faturamento_servicos"] == 0.0:
-            fat_s = servicos_rel.get("dados_extraidos", {}).get("faturamento_servicos", 0.0)
-            if fat_s > 0:
-                dados_consolidados["faturamento_servicos"] = fat_s
-                campos_detectados.add("faturamento_servicos")
+        # 5. Compras de Insumos com Crédito (Entradas):
+        if entradas_rel and entradas_rel.get("dados_extraidos", {}).get("compras_insumos_com_credito", 0.0) > 0:
+            dados_consolidados["compras_insumos_com_credito"] = entradas_rel["dados_extraidos"]["compras_insumos_com_credito"]
+            campos_detectados.add("compras_insumos_com_credito")
+        elif balancete_rel and balancete_rel.get("dados_extraidos", {}).get("compras_insumos_com_credito", 0.0) > 0:
+            if dados_consolidados["compras_insumos_com_credito"] == 0.0:
+                dados_consolidados["compras_insumos_com_credito"] = balancete_rel["dados_extraidos"]["compras_insumos_com_credito"]
+                campos_detectados.add("compras_insumos_com_credito")
 
-        # 5. Se temos faturamento de serviços e produtos mas faturamento anual total não veio explícito, soma
-        if dados_consolidados["faturamento_anual_total"] == 0.0:
-            soma_sp = dados_consolidados["faturamento_servicos"] + dados_consolidados["faturamento_produtos"]
-            if soma_sp > 0:
-                dados_consolidados["faturamento_anual_total"] = soma_sp
-                campos_detectados.add("faturamento_anual_total")
+        # Alíquota de ICMS apurada nas saídas
+        if saidas_rel and saidas_rel.get("dados_extraidos", {}).get("aliquota_icms_media_atual"):
+            dados_consolidados["aliquota_icms_media_atual"] = saidas_rel["dados_extraidos"]["aliquota_icms_media_atual"]
+            campos_detectados.add("aliquota_icms_media_atual")
 
-        # 6. Mix B2B vs B2C: Auditoria Documental via Domínio Serviços ou Sistema A10
+        # 6. Mix B2B vs B2C: Auditoria Documental via Domínio Saídas, Domínio Serviços ou A10
         tem_a10 = any(
             (r.get("sistema_origem") == "A10" or r.get("tipo_relatorio") == "A10_FATURAMENTO" or "A10" in str(r.get("nome_arquivo", "")).upper())
             for r in resultados_individuais if r.get("sucesso")
         )
         tem_dom_servicos = servicos_rel is not None
+        tem_dom_saidas = saidas_rel is not None and saidas_rel.get("tipo_relatorio") == "DOMINIO_SAIDAS"
 
-        if tem_dom_servicos:
-            # Relatório do Domínio Serviços apura matematicamente linha a linha cada CNPJ tomador
-            dados_consolidados["percentual_b2b"] = servicos_rel["dados_extraidos"].get("percentual_b2b", 50.0)
-            dados_consolidados["percentual_b2c"] = servicos_rel["dados_extraidos"].get("percentual_b2c", 50.0)
+        if saidas_rel and servicos_rel:
+            # Empresa mista: calcula média ponderada pelo faturamento de produtos e serviços
+            p_b2b_saidas = saidas_rel["dados_extraidos"].get("percentual_b2b", 50.0)
+            p_b2b_servicos = servicos_rel["dados_extraidos"].get("percentual_b2b", 50.0)
+            total_fat = fat_p + fat_s
+            if total_fat > 0:
+                p_b2b_ponderado = round(((fat_p * p_b2b_saidas) + (fat_s * p_b2b_servicos)) / total_fat, 2)
+            else:
+                p_b2b_ponderado = 50.0
+            dados_consolidados["percentual_b2b"] = p_b2b_ponderado
+            dados_consolidados["percentual_b2c"] = round(100.0 - p_b2b_ponderado, 2)
+            dados_consolidados["origem_b2b"] = "MISTO_SAIDAS_SERVICOS_AUDITADO"
+            campos_detectados.add("percentual_b2b")
+            campos_detectados.add("percentual_b2c")
+        elif saidas_rel and saidas_rel.get("dados_extraidos", {}).get("percentual_b2b"):
+            dados_consolidados["percentual_b2b"] = saidas_rel["dados_extraidos"]["percentual_b2b"]
+            dados_consolidados["percentual_b2c"] = saidas_rel["dados_extraidos"].get("percentual_b2c", round(100.0 - saidas_rel["dados_extraidos"]["percentual_b2b"], 2))
+            dados_consolidados["origem_b2b"] = "DOMINIO_SAIDAS_AUDITADO"
+            campos_detectados.add("percentual_b2b")
+            campos_detectados.add("percentual_b2c")
+        elif servicos_rel and servicos_rel.get("dados_extraidos", {}).get("percentual_b2b"):
+            dados_consolidados["percentual_b2b"] = servicos_rel["dados_extraidos"]["percentual_b2b"]
+            dados_consolidados["percentual_b2c"] = servicos_rel["dados_extraidos"].get("percentual_b2c", round(100.0 - servicos_rel["dados_extraidos"]["percentual_b2b"], 2))
             dados_consolidados["origem_b2b"] = "DOMINIO_SERVICOS_AUDITADO"
             campos_detectados.add("percentual_b2b")
             campos_detectados.add("percentual_b2c")
@@ -991,6 +1194,7 @@ class ReportIngestionService:
             dados_consolidados["origem_b2b"] = "A10_AUDITADO"
             campos_detectados.add("percentual_b2b")
             campos_detectados.add("percentual_b2c")
+
         # 7. REGRA SOBERANA DE ALÍQUOTA DO SIMPLES NACIONAL / GUIA DAS (P0):
         # Se Balancete Analítico ou Extrato PGDAS apurou recolhimento ou alíquota real do DAS:
         # Prevalece com prioridade absoluta sobre alíquotas genéricas!
@@ -1022,9 +1226,9 @@ class ReportIngestionService:
                 f"Divergência de competência temporal detectada entre os relatórios: {', '.join(detalhes)}. Verifique se as datas correspondem ao mesmo exercício antes de confirmar."
             )
 
-        if not tem_a10 and not tem_dom_servicos:
+        if not tem_a10 and not tem_dom_servicos and not tem_dom_saidas:
             avisos_inconsistencia.append(
-                "Relatório analítico de destinatários/clientes (A10 ou Domínio Serviços) não anexado: O mix de vendas B2B adotado é uma estimativa preliminar. "
+                "Relatório analítico de destinatários/clientes (Domínio Saídas, Domínio Serviços ou A10) não anexado: O mix de vendas B2B adotado é uma estimativa preliminar. "
                 "Somente com o relatório analítico é possível apurar com exatidão matemática o percentual de clientes interessados em créditos tributários na Reforma."
             )
 

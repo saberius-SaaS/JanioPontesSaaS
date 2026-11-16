@@ -196,14 +196,31 @@
               Para empresas do Simples Nacional, o sistema exige apenas 3 relatórios principais para apuração completa e simulação do Simples Tradicional vs Misto.
             </p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <!-- Seletor Rápido de Perfil de Atividade da Empresa -->
+            <div class="flex items-center gap-1.5 bg-slate-950/80 px-2 py-1 rounded-xl border border-slate-700 text-xs">
+              <span class="text-slate-400 font-medium flex items-center gap-1">
+                <i class="fa-solid fa-sliders text-sky-400 text-[11px]"></i>
+                <span class="hidden sm:inline">Perfil:</span>
+              </span>
+              <select id="select-perfil-atividade" 
+                      onchange="alternarPerfilAtividade(this.value)" 
+                      class="bg-transparent text-xs font-semibold text-white outline-none cursor-pointer">
+                <option value="AUTO" class="bg-slate-900 text-white">Auto (Detectado)</option>
+                <option value="INDUSTRIA" class="bg-slate-900 text-white">Indústria</option>
+                <option value="MISTO" class="bg-slate-900 text-white">Misto (Indústria/Serviços)</option>
+                <option value="SERVICOS" class="bg-slate-900 text-white">Serviços</option>
+                <option value="COMERCIO" class="bg-slate-900 text-white">Comércio</option>
+              </select>
+            </div>
+
             <button type="button" 
                     onclick="copiarSolicitacaoCliente()" 
                     id="btn-copiar-solicitacao"
                     class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-sky-300 hover:text-white transition-all flex items-center gap-2 shadow-sm"
                     title="Copia uma mensagem pronta com os relatórios pendentes para envio ao cliente via WhatsApp ou e-mail">
               <i class="fa-brands fa-whatsapp text-emerald-400 text-sm"></i>
-              <span>Copiar Solicitação p/ Cliente</span>
+              <span class="hidden sm:inline">Copiar Solicitação</span>
             </button>
           </div>
         </div>
@@ -2337,17 +2354,37 @@ async function carregarSnapshotNaTela(simulacaoId) {
 let checklistAtual = null;
 let ultimaPropostaExtracao = null;
 let tipoRelatorioForcadoUpload = null;
+let atividadeForcadaChecklist = null;
 
-async function carregarChecklistRelatorios(clienteId) {
+function alternarPerfilAtividade(val) {
+  atividadeForcadaChecklist = (val === 'AUTO') ? null : val;
+  const clienteId = document.getElementById('cliente-select') ? document.getElementById('cliente-select').value : null;
+  if (clienteId) {
+    carregarChecklistRelatorios(clienteId, atividadeForcadaChecklist);
+  }
+}
+
+async function carregarChecklistRelatorios(clienteId, atividadeSelecionada = null) {
   if (!clienteId) return;
   const badgeStatus = document.getElementById('badge-checklist-status');
   if (badgeStatus) badgeStatus.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Verificando...';
 
   try {
-    const res = await fetch(`/reforma-tributaria/cliente/${clienteId}/checklist-relatorios`);
+    const ativParam = atividadeSelecionada || atividadeForcadaChecklist;
+    const url = ativParam 
+      ? `/reforma-tributaria/cliente/${clienteId}/checklist-relatorios?atividade=${encodeURIComponent(ativParam)}`
+      : `/reforma-tributaria/cliente/${clienteId}/checklist-relatorios`;
+
+    const res = await fetch(url);
     if (!res.ok) throw new Error('Falha ao carregar checklist');
     const data = await res.json();
     checklistAtual = data;
+
+    // Sincroniza o dropdown de perfil se não estiver forçado manualmente
+    const selectAtiv = document.getElementById('select-perfil-atividade');
+    if (selectAtiv && !atividadeForcadaChecklist && data.tipo_atividade) {
+      selectAtiv.value = data.tipo_atividade;
+    }
 
     if (badgeStatus) {
       if (data.checklist_completo) {
@@ -2382,15 +2419,19 @@ function renderizarChecklistDinamico(data) {
   const qtdOpcionais = document.getElementById('qtd-opcionais');
 
   if (tagRegime) tagRegime.textContent = regime;
+  const tipoAtiv = data.tipo_atividade || '';
+  const ativLabel = tipoAtiv === 'INDUSTRIA' ? 'Indústria' : (tipoAtiv === 'COMERCIO' ? 'Comércio' : (tipoAtiv === 'MISTO' ? 'Atividade Mista (Indústria/Serviços)' : 'Prestador de Serviços'));
   if (tituloChecklist) {
     tituloChecklist.textContent = isSimples 
-      ? 'Relatórios Solicitados pelo Sistema: Trio Essencial (Simples Nacional)' 
-      : `Relatórios Solicitados pelo Sistema (${regime})`;
+      ? `Relatórios Solicitados pelo Sistema: Simples Nacional • ${ativLabel}` 
+      : `Relatórios Solicitados pelo Sistema: ${regime} • ${ativLabel}`;
   }
   if (subtituloChecklist) {
-    subtituloChecklist.textContent = isSimples
-      ? 'Para empresas do Simples Nacional, o sistema exige apenas 3 relatórios principais para apuração completa e simulação do Simples Tradicional vs Misto.'
-      : 'Envie os relatórios contábeis e fiscais solicitados para alimentar automaticamente o Dossiê da Reforma Tributária.';
+    subtituloChecklist.textContent = tipoAtiv === 'INDUSTRIA'
+      ? 'Para indústrias, o sistema requer o Balancete, Relatório de Saídas (faturamento de produtos e B2B/B2C), Relatório de Entradas (insumos com crédito de IBS/CBS) e o Resumo Mensal da Folha.'
+      : (tipoAtiv === 'MISTO' 
+        ? 'Para empresas com atividade mista, o sistema requer Saídas de mercadorias, Serviços prestados, Entradas de insumos, Folha e Balancete.'
+        : 'Envie os relatórios contábeis e fiscais solicitados para alimentar automaticamente o Dossiê da Reforma Tributária.');
   }
 
   // Divide entre obrigatórios e opcionais
@@ -2402,7 +2443,10 @@ function renderizarChecklistDinamico(data) {
       let icon = 'fa-file-lines text-sky-400';
       if (item.id === 'PGDAS_EXTRATO') icon = 'fa-file-invoice-dollar text-amber-400';
       else if (item.id === 'DOMINIO_BALANCETE') icon = 'fa-scale-balanced text-indigo-400';
-      else if (item.id === 'FATURAMENTO_DESTINATARIOS' || item.id === 'A10_FATURAMENTO' || item.id === 'DOMINIO_SERVICOS') icon = 'fa-users-between-lines text-emerald-400';
+      else if (item.id === 'DOMINIO_SAIDAS') icon = 'fa-truck-ramp-box text-emerald-400';
+      else if (item.id === 'DOMINIO_ENTRADAS' || item.id === 'JETTAX_ENTRADAS') icon = 'fa-boxes-packing text-cyan-400';
+      else if (item.id === 'DOMINIO_FOLHA') icon = 'fa-people-group text-violet-400';
+      else if (item.id === 'FATURAMENTO_DESTINATARIOS' || item.id === 'A10_FATURAMENTO' || item.id === 'DOMINIO_SERVICOS') icon = 'fa-users-between-lines text-teal-400';
       else if (item.id === 'DOMINIO_DRE') icon = 'fa-chart-pie text-cyan-400';
 
       const enviado = item.enviado;

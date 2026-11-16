@@ -3,10 +3,11 @@ Router da Reforma Tributária (FastAPI).
 Endpoints protegidos por RBAC para apuração, dossiê contínuo, snapshots versionados,
 sincronização normativa e governança de aprovação técnica.
 """
-from fastapi import APIRouter, Depends, Request, HTTPException, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, Request, HTTPException, status, UploadFile, File, Form, Query
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy import select, func, desc
 from datetime import datetime
 import uuid
@@ -276,10 +277,11 @@ async def consultar_dados_cnpj(
 @router.get("/cliente/{cliente_id}/checklist-relatorios")
 async def obter_checklist_relatorios(
     cliente_id: str,
+    atividade: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login)
 ):
-    """Retorna o checklist adaptativo de relatórios exigidos para o regime do cliente."""
+    """Retorna o checklist adaptativo de relatórios exigidos para o regime e atividade do cliente."""
     try:
         c_uuid = uuid.UUID(cliente_id)
     except ValueError:
@@ -297,8 +299,26 @@ async def obter_checklist_relatorios(
 
     regime_cliente = dossie.regime_apurado if (dossie and dossie.regime_apurado) else cliente.regime
     setor_cliente = dossie.setor_atuacao if (dossie and dossie.setor_atuacao) else None
+    cnae_cliente = dossie.cnae_principal if (dossie and dossie.cnae_principal) else getattr(cliente, "cnae", None)
 
-    checklist_base = ReportChecklistService.obter_checklist(regime_cliente, setor_cliente)
+    tipo_atividade = ReportChecklistService.normalizar_tipo_atividade(
+        tipo_atividade=atividade,
+        setor_chave=setor_cliente,
+        cnae=cnae_cliente,
+        razao_social=cliente.cliente
+    )
+
+    if atividade and dossie and dossie.setor_atuacao != tipo_atividade:
+        dossie.setor_atuacao = tipo_atividade
+        db.commit()
+
+    checklist_base = ReportChecklistService.obter_checklist(
+        regime=regime_cliente,
+        setor_chave=setor_cliente,
+        tipo_atividade=tipo_atividade,
+        razao_social=cliente.cliente,
+        cnae=cnae_cliente
+    )
     relatorios_enviados = dossie.relatorios_anexados if (dossie and dossie.relatorios_anexados) else []
 
     status_validado = ReportChecklistService.validar_status_envio(checklist_base, relatorios_enviados)
@@ -306,6 +326,7 @@ async def obter_checklist_relatorios(
         "cliente_id": str(cliente.id),
         "razao_social": cliente.cliente,
         "regime": ReportChecklistService.normalizar_regime(regime_cliente),
+        "tipo_atividade": tipo_atividade,
         **status_validado,
         "relatorios_enviados": relatorios_enviados
     }
@@ -414,6 +435,7 @@ async def upload_relatorios(
             relatorios_preservados.append(r_antigo)
 
     dossie.relatorios_anexados = relatorios_preservados + novos_processados
+    flag_modified(dossie, "relatorios_anexados")
     dossie.atualizado_por = current_user.nome or current_user.email
 
     proposta_conferencia = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
@@ -422,10 +444,12 @@ async def upload_relatorios(
     dc = proposta_conferencia.get("dados_consolidados", {})
     if dc.get("faturamento_anual_total", 0.0) > 0:
         dossie.faturamento_anual_total = dc["faturamento_anual_total"]
-    if dc.get("faturamento_servicos", 0.0) > 0:
-        dossie.faturamento_servicos = dc["faturamento_servicos"]
     if dc.get("faturamento_produtos", 0.0) > 0:
         dossie.faturamento_produtos = dc["faturamento_produtos"]
+        if dc.get("faturamento_servicos", 0.0) == 0.0:
+            dossie.faturamento_servicos = 0.0
+    if dc.get("faturamento_servicos", 0.0) > 0:
+        dossie.faturamento_servicos = dc["faturamento_servicos"]
     if dc.get("compras_insumos_com_credito", 0.0) > 0:
         dossie.compras_insumos_com_credito = dc["compras_insumos_com_credito"]
     if dc.get("despesas_folha_salarios", 0.0) > 0:
@@ -439,6 +463,8 @@ async def upload_relatorios(
         dossie.percentual_compras_mei_sem_credito = dc["percentual_compras_mei_sem_credito"]
     if dc.get("aliquota_iss_atual", 0.0) > 0:
         dossie.aliquota_iss_atual = dc["aliquota_iss_atual"]
+    if dc.get("aliquota_icms_media_atual", 0.0) > 0:
+        dossie.aliquota_icms_media_atual = dc["aliquota_icms_media_atual"]
     if proposta_conferencia.get("competencia_base"):
         dossie.competencia_base = proposta_conferencia["competencia_base"]
 
@@ -521,15 +547,18 @@ async def reprocessar_relatorios(
             relatorios_atualizados.append(rel)
 
     dossie.relatorios_anexados = relatorios_atualizados
+    flag_modified(dossie, "relatorios_anexados")
     proposta_conferencia = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
 
     dc = proposta_conferencia.get("dados_consolidados", {})
     if dc.get("faturamento_anual_total", 0.0) > 0:
         dossie.faturamento_anual_total = dc["faturamento_anual_total"]
-    if dc.get("faturamento_servicos", 0.0) > 0:
-        dossie.faturamento_servicos = dc["faturamento_servicos"]
     if dc.get("faturamento_produtos", 0.0) > 0:
         dossie.faturamento_produtos = dc["faturamento_produtos"]
+        if dc.get("faturamento_servicos", 0.0) == 0.0:
+            dossie.faturamento_servicos = 0.0
+    if dc.get("faturamento_servicos", 0.0) > 0:
+        dossie.faturamento_servicos = dc["faturamento_servicos"]
     if dc.get("compras_insumos_com_credito", 0.0) > 0:
         dossie.compras_insumos_com_credito = dc["compras_insumos_com_credito"]
     if dc.get("despesas_folha_salarios", 0.0) > 0:
@@ -543,6 +572,8 @@ async def reprocessar_relatorios(
         dossie.percentual_compras_mei_sem_credito = dc["percentual_compras_mei_sem_credito"]
     if dc.get("aliquota_iss_atual", 0.0) > 0:
         dossie.aliquota_iss_atual = dc["aliquota_iss_atual"]
+    if dc.get("aliquota_icms_media_atual", 0.0) > 0:
+        dossie.aliquota_icms_media_atual = dc["aliquota_icms_media_atual"]
     if proposta_conferencia.get("competencia_base"):
         dossie.competencia_base = proposta_conferencia["competencia_base"]
 

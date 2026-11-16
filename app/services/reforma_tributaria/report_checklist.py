@@ -4,6 +4,7 @@ Mapeia os relatórios necessários dos sistemas Domínio, Jettax e A10
 para alimentação e apuração do Dossiê da Reforma Tributária (EC 132/2023).
 """
 from typing import List, Dict, Any, Optional
+import re
 
 
 CATALOGO_RELATORIOS = {
@@ -58,6 +59,28 @@ CATALOGO_RELATORIOS = {
         "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
         "campos_alimentados": ["faturamento_servicos", "faturamento_produtos", "percentual_b2b", "percentual_b2c"]
     },
+    "DOMINIO_SAIDAS": {
+        "id": "DOMINIO_SAIDAS",
+        "sistema": "Domínio Sistemas",
+        "codigo_sistema": "DOMINIO",
+        "titulo": "Relatório de Acompanhamento de Saídas (Domínio)",
+        "descricao": "Relatório analítico de saídas de mercadorias e produtos emitidos, discriminando notas fiscais, destinatários por CNPJ/CPF, valor contábil, ICMS e IPI. Determina o faturamento de produtos e o percentual de vendas para PJ (% B2B) vs PF (% B2C).",
+        "caminho_exportacao": "Domínio Escrita Fiscal > Relatórios > Acompanhamentos > Saídas",
+        "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
+        "campos_alimentados": ["faturamento_produtos", "percentual_b2b", "percentual_b2c", "aliquota_icms_media_atual"],
+        "equivalentes": ["A10_FATURAMENTO"]
+    },
+    "DOMINIO_ENTRADAS": {
+        "id": "DOMINIO_ENTRADAS",
+        "sistema": "Domínio Sistemas",
+        "codigo_sistema": "DOMINIO",
+        "titulo": "Relatório de Acompanhamento de Entradas (Domínio)",
+        "descricao": "Relatório analítico de entradas e compras de matérias-primas, insumos industriais e mercadorias. Essencial para apurar aquisições geradoras de créditos de IBS/CBS na cadeia não-cumulativa e compras de fornecedores do Simples.",
+        "caminho_exportacao": "Domínio Escrita Fiscal > Relatórios > Acompanhamentos > Entradas",
+        "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
+        "campos_alimentados": ["compras_insumos_com_credito", "percentual_compras_simples"],
+        "equivalentes": ["JETTAX_ENTRADAS"]
+    },
     "JETTAX_ENTRADAS": {
         "id": "JETTAX_ENTRADAS",
         "sistema": "Jettax",
@@ -66,7 +89,8 @@ CATALOGO_RELATORIOS = {
         "descricao": "Mapa analítico das notas fiscais de entrada, segregando aquisições de insumos com crédito e identificando compras de fornecedores optantes pelo Simples Nacional.",
         "caminho_exportacao": "Jettax > Módulo Fiscal > Relatórios > Entradas Analíticas por CFOP/CST",
         "formatos_aceitos": [".pdf", ".xlsx", ".csv"],
-        "campos_alimentados": ["compras_insumos_com_credito", "percentual_compras_simples"]
+        "campos_alimentados": ["compras_insumos_com_credito", "percentual_compras_simples"],
+        "equivalentes": ["DOMINIO_ENTRADAS"]
     },
     "JETTAX_APURACAO": {
         "id": "JETTAX_APURACAO",
@@ -103,7 +127,7 @@ CATALOGO_RELATORIOS = {
 
 
 class ReportChecklistService:
-    """Gerenciador de checklists dinâmicos por regime tributário e perfil do cliente."""
+    """Gerenciador de checklists dinâmicos por regime tributário e perfil/atividade do cliente."""
 
     @classmethod
     def normalizar_regime(cls, regime: Optional[str]) -> str:
@@ -120,39 +144,197 @@ class ReportChecklistService:
         return "SIMPLES NACIONAL"
 
     @classmethod
+    def normalizar_tipo_atividade(
+        cls,
+        tipo_atividade: Optional[str] = None,
+        setor_chave: Optional[str] = None,
+        cnae: Optional[str] = None,
+        razao_social: Optional[str] = None
+    ) -> str:
+        """
+        Determina deterministicamente a atividade econômica da empresa:
+        'INDUSTRIA', 'COMERCIO', 'MISTO' ou 'SERVICOS'.
+        """
+        if tipo_atividade:
+            t = tipo_atividade.strip().upper()
+            if "MIST" in t:
+                return "MISTO"
+            if "IND" in t or "FABR" in t:
+                return "INDUSTRIA"
+            if "COM" in t or "VAREJ" in t or "ATACAD" in t:
+                return "COMERCIO"
+            if "SERV" in t:
+                return "SERVICOS"
+
+        if setor_chave:
+            s = setor_chave.strip().upper()
+            if "INDUSTRIA" in s:
+                return "INDUSTRIA"
+            if "COMERCIO" in s:
+                return "COMERCIO"
+            if "MISTO" in s:
+                return "MISTO"
+
+        if razao_social:
+            rz = razao_social.upper()
+            if any(term in rz for term in ["INDUSTRIAL", "INDUSTRIA", "INDÚSTRIA", "FABRICA", "FÁBRICA", "MANUFATURA"]):
+                return "INDUSTRIA"
+            if any(term in rz for term in ["COMERCIO", "COMÉRCIO", "DISTRIBUIDORA", "MERCANTIL"]):
+                return "COMERCIO"
+
+        if cnae:
+            cnae_limpo = re.sub(r"[^\d]", "", cnae)
+            if len(cnae_limpo) >= 2:
+                divisao = int(cnae_limpo[:2])
+                # Divisões 05 a 33: Indústrias Extrativas e de Transformação
+                if 5 <= divisao <= 33:
+                    return "INDUSTRIA"
+                # Divisões 45 a 47: Comércio / Reparação de Veículos
+                if 45 <= divisao <= 47:
+                    return "COMERCIO"
+
+        return "SERVICOS"
+
+    @classmethod
     def obter_checklist(
         cls,
         regime: Optional[str],
-        setor_chave: Optional[str] = None
+        setor_chave: Optional[str] = None,
+        tipo_atividade: Optional[str] = None,
+        razao_social: Optional[str] = None,
+        cnae: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """
-        Retorna a lista adaptativa de relatórios necessários conforme o regime tributário.
+        Retorna a lista adaptativa de relatórios necessários conforme o regime tributário
+        e o tipo de atividade (Indústria, Comércio, Serviços ou Misto).
         Cada item contém a chave 'obrigatorio' (bool) indicando se é indispensável.
         """
         regime_norm = cls.normalizar_regime(regime)
+        atividade = cls.normalizar_tipo_atividade(
+            tipo_atividade=tipo_atividade,
+            setor_chave=setor_chave,
+            cnae=cnae,
+            razao_social=razao_social
+        )
         checklist: List[Dict[str, Any]] = []
 
-        if regime_norm == "SIMPLES NACIONAL" or regime_norm == "MEI":
-            # Simples Nacional: Somente PGDAS, Balancete Analítico e Serviços Prestados (Domínio)
-            checklist = [
-                {**CATALOGO_RELATORIOS["PGDAS_EXTRATO"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: captura receita bruta acumulada e alíquota efetiva apurada na guia DAS."},
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 2, "motivo_recomendado": "Essencial: captura custos, insumos dedutíveis, despesas operacionais e folha de pagamento."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 3, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: audita nota por nota o percentual de clientes PJ (B2B) vs PF (B2C) para a decisão Simples Tradicional vs Misto."},
-            ]
+        is_simples = regime_norm in ("SIMPLES NACIONAL", "MEI")
+        ordem = 1
 
-        elif regime_norm == "LUCRO PRESUMIDO":
-            # Lucro Presumido: Somente Balancete Analítico Completo (inclui DRE) e Serviços Prestados (Domínio)
-            checklist = [
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: balancete analítico completo contendo receitas brutas, insumos/custos dedutíveis e folha de salários com encargos (inclui DRE)."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de serviços prestados para PJ (% B2B) vs PF (% B2C)."},
-            ]
+        # 1. Simples Nacional sempre exige Extrato PGDAS-D acumulado
+        if is_simples:
+            checklist.append({
+                **CATALOGO_RELATORIOS["PGDAS_EXTRATO"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial: captura receita bruta acumulada e alíquota efetiva apurada na guia DAS."
+            })
+            ordem += 1
 
-        else:  # LUCRO REAL
-            # Lucro Real: Somente Balancete Analítico Completo (inclui DRE) e Serviços Prestados (Domínio)
-            checklist = [
-                {**CATALOGO_RELATORIOS["DOMINIO_BALANCETE"], "obrigatorio": True, "ordem": 1, "motivo_recomendado": "Essencial: balancete analítico completo contendo receitas, custos/insumos geradores de créditos de CBS/IBS e despesas com folha e encargos (inclui DRE)."},
-                {**CATALOGO_RELATORIOS["DOMINIO_SERVICOS"], "obrigatorio": True, "ordem": 2, "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"], "motivo_recomendado": "Essencial: determina nota a nota o percentual de serviços prestados para PJ (% B2B) vs PF (% B2C)."},
-            ]
+        # 2. Balancete Analítico Completo (Obrigatório para todos os regimes e atividades)
+        checklist.append({
+            **CATALOGO_RELATORIOS["DOMINIO_BALANCETE"],
+            "obrigatorio": True,
+            "ordem": ordem,
+            "motivo_recomendado": "Essencial: base contábil oficial com receitas, custos, despesas operacionais e folha com encargos."
+        })
+        ordem += 1
+
+        # 3. Relatórios Específicos por Atividade:
+        if atividade == "INDUSTRIA":
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_SAIDAS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Indústria: apura nota a nota as saídas de produtos acabados, faturamento de produtos, ICMS/IPI e o percentual de clientes B2B vs B2C."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_ENTRADAS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Indústria: apura as compras de matérias-primas e insumos industriais com direito a créditos de IBS/CBS na cadeia não-cumulativa."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_FOLHA"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Indústria: apura o total anual de salários e encargos dos funcionários (sem direito a crédito na CBS/IBS), fundamental para o termômetro insumos/folha."
+            })
+            ordem += 1
+
+        elif atividade == "COMERCIO":
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_SAIDAS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Comércio: apura o faturamento de mercadorias, ICMS destacado e a segregação B2B vs B2C."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_ENTRADAS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Comércio: apura compras de mercadorias para revenda com aproveitamento de créditos futuros de IBS/CBS."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_FOLHA"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Comércio: apura os custos de pessoal e encargos sociais acumulados do período."
+            })
+            ordem += 1
+
+        elif atividade == "MISTO":
+            # Indústria ou Comércio combinados com Prestação de Serviços
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_SAIDAS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Atividade Mista: apura as saídas de mercadorias e produtos fabris, ICMS e o mix B2B/B2C de produtos."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_SERVICOS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"],
+                "motivo_recomendado": "Essencial para Atividade Mista: apura notas de serviços prestados sujeitas a ISS e a segregação de clientes B2B/B2C dos serviços."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_ENTRADAS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Atividade Mista: apura entradas de insumos, mercadorias e materiais com créditos de IBS/CBS."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_FOLHA"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Atividade Mista: apura folha e encargos integrais de pessoal de produção e serviços."
+            })
+            ordem += 1
+
+        else:  # SERVICOS
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_SERVICOS"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"],
+                "motivo_recomendado": "Essencial para Prestador de Serviços: determina nota a nota o faturamento de serviços e o mix B2B vs B2C."
+            })
+            ordem += 1
+            checklist.append({
+                **CATALOGO_RELATORIOS["DOMINIO_FOLHA"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial para Prestador de Serviços: custos de folha e encargos (custo sem crédito de IBS/CBS) para cálculo do termômetro da Reforma."
+            })
+            ordem += 1
 
         return sorted(checklist, key=lambda x: x.get("ordem", 99))
 
