@@ -423,16 +423,17 @@ def _run_schema_migrations(logger):
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao verificar/criar tabelas do Módulo MEI: {e}")
 
-        # Índice único parcial: blindagem contra tarefas duplicadas pendentes/atrasadas
+        # Índice único parcial: blindagem contra tarefas duplicadas pendentes/atrasadas (apenas esteira regular, exceto tarefas avulsas)
         try:
             with engine.connect() as conn:
                 conn.execute(text("""
+                    DROP INDEX IF EXISTS uq_tarefas_ativas_pendentes;
                     CREATE UNIQUE INDEX IF NOT EXISTS uq_tarefas_ativas_pendentes 
                     ON tarefas (tenant_id, mes_ano, cliente_id, obrigacao_id) 
-                    WHERE status IN ('PENDENTE', 'ATRASADO');
+                    WHERE status IN ('PENDENTE', 'ATRASADO') AND id_controle NOT LIKE 'AVULSA-%';
                 """))
                 conn.commit()
-            logger.info("[SCHEMA] Índice parcial 'uq_tarefas_ativas_pendentes' verificado/criado com sucesso.")
+            logger.info("[SCHEMA] Índice parcial 'uq_tarefas_ativas_pendentes' verificado/criado com sucesso (excluindo avulsas).")
         except Exception as e:
             logger.warning(f"[SCHEMA] Erro ao criar índice uq_tarefas_ativas_pendentes: {e}")
                 

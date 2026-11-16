@@ -25,6 +25,7 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 - SA: `jpsaas-backend@jp-saas-producao.iam.gserviceaccount.com`
 - Secrets: `JPSAAS_DB_PASSWORD`, `JPSAAS_SECRET_KEY`, `JPSAAS_GOOGLE_CLIENT_SECRET`, `JPSAAS_GCP_CREDENTIALS`
 - Email: Gmail delegated (`janiopontes@janiopontes.com.br`, EMAIL_MODE=production)
+- Monitoramento: Alert Policy ativa no Cloud Monitoring (HTTP 5xx > 0 em jp-saas-app) notificando `janiopontes@janiopontes.com.br`.
 
 ## CRONJOBS (Cloud Scheduler - southamerica-east1)
 - `job-check-overdue` (`1 0 * * *`) -> `/scheduler/check-overdue`

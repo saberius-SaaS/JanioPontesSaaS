@@ -81,7 +81,7 @@
             </select>
         </div>
         <div class="md:col-span-4 flex justify-end mt-2">
-            <button type="submit" class="px-8 bg-jp-navy hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center h-[40px] shadow-sm">
+            <button type="submit" id="btnSalvarAvulsa" class="px-8 bg-jp-navy hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center h-[40px] shadow-sm">
                 <i class="fa-solid fa-check mr-2"></i> Confirmar Criação
             </button>
         </div>
@@ -806,6 +806,25 @@ document.addEventListener('keydown', (e) => {
         } else {
             fecharModal();
         }
+// Prevenção de duplo clique no formulário de tarefa avulsa
+document.getElementById('formAvulsa')?.addEventListener('submit', function() {
+    const btn = document.getElementById('btnSalvarAvulsa');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Criando...';
+        btn.classList.add('opacity-75', 'cursor-not-allowed');
+    }
+});
+
+// Feedback via Toast de sucesso ou erro ao criar tarefa avulsa
+window.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sucesso') === '1') {
+        showToast('Sucesso', 'Tarefa avulsa criada com sucesso!', 'success');
+        window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('erro')) {
+        showToast('Erro ao Criar Tarefa', 'Não foi possível cadastrar a tarefa avulsa. Verifique se os dados estão corretos ou tente novamente.', 'error');
+        window.history.replaceState({}, document.title, window.location.pathname);
     }
 });
 </script>

@@ -657,8 +657,13 @@ async def create_tarefa_avulsa(
         nivel=1
     )
     db.add(nova_tarefa)
-    db.commit()
-    return RedirectResponse(url="/tarefas", status_code=303)
+    try:
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        logger.error(f"[TAREFA_AVULSA] Erro ao gravar tarefa avulsa no banco: {e}")
+        return RedirectResponse(url="/tarefas?erro=1", status_code=303)
+    return RedirectResponse(url="/tarefas?sucesso=1", status_code=303)
 
 
 @router.post("/tarefas/{tarefa_id}/baixa-admin", response_class=JSONResponse)
