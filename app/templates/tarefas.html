@@ -99,7 +99,7 @@
         {% set acao = (t.acao or 'ENVIAR')|upper %}
         <div class="task-card flex items-center justify-between p-2.5 bg-white border border-slate-100 rounded-lg shadow-sm hover:shadow hover:bg-slate-50 transition group cursor-pointer border-l-4 {% if t.status == 'ATRASADO' %}border-l-red-500{% elif 'COMUNICAR' in acao %}border-l-indigo-500{% elif 'ARQUIVAR' in acao %}border-l-slate-400{% elif 'AUDITAR' in acao %}border-l-amber-400{% else %}border-l-emerald-500{% endif %}"
              id="row-{{ t.id }}"
-             onclick="abrirModal('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}', '{{ t.acao or 'ENVIAR' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.precisa_revisao_flag }}', {{ t.notas_validacao | tojson | default('null') }})">
+             onclick="abrirModal('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}', '{{ t.acao or 'ENVIAR' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.precisa_revisao_flag }}', '{{ (t.notas_validacao or '') | string | replace('\'', '\\\'') }}', '{{ t.exige_comprovante_flag or 'N' }}')">
             
             <div class="flex-1 min-w-0 flex items-center justify-between gap-4">
                 <!-- Info Principal: Cliente -->
@@ -356,7 +356,8 @@ let tarefaAtual = null;
 const nivelUsuario = "{{ user.nivel }}";
 
 async function executarBaixaAdmin(tarefaId, btnEl) {
-    if (!confirm('Confirma a BAIXA ADMINISTRATIVA desta tarefa?\n\nA tarefa será finalizada sem envio ao cliente.')) return;
+    const confirmado = await showConfirm('Confirma a BAIXA ADMINISTRATIVA desta tarefa?\n\nA tarefa será finalizada sem envio ao cliente.', 'Baixa Administrativa');
+    if (!confirmado) return;
     
     btnEl.disabled = true;
     btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
@@ -461,8 +462,9 @@ function fecharModalJustificativa() {
     setTimeout(() => m.classList.add('hidden'), 300);
 }
 
-function pularJustificativa() {
-    if (confirm("Atenção: Se você não enviar a justificativa com as provas agora, a tarefa poderá ser penalizada financeiramente. Deseja fechar mesmo assim?")) {
+async function pularJustificativa() {
+    const confirmado = await showConfirm("Atenção: Se você não enviar a justificativa com as provas agora, a tarefa poderá ser penalizada financeiramente. Deseja fechar mesmo assim?", "Atenção");
+    if (confirmado) {
         fecharModalJustificativa();
     }
 }
@@ -806,6 +808,9 @@ document.addEventListener('keydown', (e) => {
         } else {
             fecharModal();
         }
+    }
+});
+
 // Prevenção de duplo clique no formulário de tarefa avulsa
 document.getElementById('formAvulsa')?.addEventListener('submit', function() {
     const btn = document.getElementById('btnSalvarAvulsa');
