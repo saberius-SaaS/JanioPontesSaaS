@@ -522,7 +522,8 @@ def test_endpoint_reprocessar_relatorios(client, db, ambiente_relatorios):
     mock_client.__aenter__.return_value = mock_client
     mock_client.__aexit__.return_value = None
 
-    with patch("httpx.AsyncClient", return_value=mock_client):
+    with patch("httpx.AsyncClient", return_value=mock_client), \
+         patch("app.core.storage_service.storage_service.download_file_bytes", return_value=conteudo_mock):
         res = client.post(f"/reforma-tributaria/cliente/{cliente.id}/reprocessar-relatorios")
         assert res.status_code == 200
         data = res.json()

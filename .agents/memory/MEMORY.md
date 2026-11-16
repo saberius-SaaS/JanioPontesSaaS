@@ -17,3 +17,4 @@
 - [token-saver] **Zero Diários/Changelogs no MEMORY.md**: Histórico de alterações pertence exclusivamente ao Git. O MEMORY.md armazena apenas convenções e decisões arquiteturais ativas.
 - [testes-lean] **Zero Testes Preliminares**: Nunca rodar testes no início de tarefas. Testar apenas pontualmente no final da alteração o arquivo específico afetado.
 - [integracao-dominio] **Planejamento de Integração SaaS ⇄ Domínio Sistemas (Thomson Reuters)**: Arquitetura híbrida, casos de uso, segurança, LGPD e roadmap em fases → docs/planejamento/planejamento-integracao-dominio.md
+- [ambiente-local-drive] **Operação Google Drive & Área Local**: O workspace principal está em `g:\Meu Drive\JanioPontesSaas`. Para instalação/download de dependências de arquivos ou operações com I/O intensivo para evitar bloqueios de streaming do Google Drive, utilizar a área local `c:\Projetos\JanioPontesSaaS`.

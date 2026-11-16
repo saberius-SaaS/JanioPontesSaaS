@@ -120,6 +120,40 @@ class StorageService:
             logger.error(f"[GCS ERRO] Falha ao atualizar Signed URL: {str(e)}")
             return old_url
 
+    def download_file_bytes(self, url_or_path: str):
+        """
+        Baixa o conteúdo em bytes de um arquivo diretamente do GCS via client nativo,
+        evitando latência de chamadas HTTP externas e contornando URLs assinadas expiradas.
+        """
+        if not url_or_path:
+            return None
+
+        try:
+            from urllib.parse import urlparse, unquote
+            blob_name = url_or_path
+
+            if "storage.googleapis.com" in url_or_path:
+                parsed = urlparse(url_or_path)
+                path = parsed.path
+                bucket_prefix = f"/{GCS_BUCKET_NAME}/"
+                if path.startswith(bucket_prefix):
+                    blob_name = path[len(bucket_prefix):]
+                elif parsed.netloc == f"{GCS_BUCKET_NAME}.storage.googleapis.com":
+                    blob_name = path.lstrip('/')
+                else:
+                    parts = path.lstrip("/").split("/", 1)
+                    if len(parts) > 1:
+                        blob_name = parts[1]
+
+            blob_name = unquote(blob_name)
+            client = self._get_client()
+            bucket = client.bucket(GCS_BUCKET_NAME)
+            blob = bucket.blob(blob_name)
+            return blob.download_as_bytes()
+        except Exception as e:
+            logger.error(f"[GCS ERRO] Falha ao baixar bytes do arquivo {url_or_path}: {e}")
+            return None
+
     async def upload_file(self, file: UploadFile, cliente_nome: str = "Geral") -> str:
         """
         Recebe um arquivo do FastAPI e faz o upload para o Google Cloud Storage.

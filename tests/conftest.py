@@ -44,7 +44,8 @@ def guardiao_bloqueio_requisicoes_http_reais():
     with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as default_req, \
          patch("app.core.chatwoot_service.chatwoot_service.send_message_with_attachments", new_callable=AsyncMock) as default_send_msg, \
          patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as default_inject, \
-         patch("app.services.central_atendimento.ai_triage_service.ai_triage_service._get_gemini_model", return_value=None):
+         patch("app.services.central_atendimento.ai_triage_service.ai_triage_service._get_gemini_model", return_value=None), \
+         patch("app.core.storage_service.storage_service.download_file_bytes", return_value=None):
         default_req.return_value = {"payload": []}
         default_send_msg.return_value = {"id": 123}
         default_inject.return_value = True

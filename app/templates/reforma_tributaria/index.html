@@ -2845,26 +2845,20 @@ async function reprocessarRelatoriosCliente() {
 
     if (data.proposta_conferencia) {
       const propDados = data.proposta_conferencia.dados_consolidados || {};
-      if (propDados.faturamento_anual_total) {
-        document.getElementById('f-receita-bruta').value = propDados.faturamento_anual_total;
-      }
-      if (propDados.despesas_folha_salarios) {
-        document.getElementById('f-folha-salarios').value = propDados.despesas_folha_salarios;
-      }
-      if (propDados.compras_insumos_com_credito) {
-        document.getElementById('f-compras-insumos').value = propDados.compras_insumos_com_credito;
-      }
-      if (propDados.aliquota_das_atual) {
-        document.getElementById('f-aliquota-atual').value = propDados.aliquota_das_atual;
-      } else if (propDados.aliquota_iss_atual) {
-        document.getElementById('f-aliquota-atual').value = propDados.aliquota_iss_atual;
-      }
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && val !== undefined && val !== null) el.value = val;
+      };
+      setVal('f-receita-bruta', propDados.faturamento_anual_total);
+      setVal('f-folha-salarios', propDados.despesas_folha_salarios);
+      setVal('f-compras-insumos', propDados.compras_insumos_com_credito);
+      setVal('f-aliquota-atual', propDados.aliquota_das_atual || propDados.aliquota_iss_atual);
       if (propDados.percentual_b2b !== undefined) {
-        document.getElementById('f-perc-vendas-b2b').value = propDados.percentual_b2b;
-        document.getElementById('f-perc-vendas-b2c').value = Math.max(0, 100 - propDados.percentual_b2b);
+        setVal('f-perc-vendas-b2b', propDados.percentual_b2b);
+        setVal('f-perc-vendas-b2c', Math.max(0, 100 - propDados.percentual_b2b));
       }
       if (propDados.percentual_compras_simples !== undefined) {
-        document.getElementById('f-perc-fornecedores-simples').value = propDados.percentual_compras_simples;
+        setVal('f-perc-fornecedores-simples', propDados.percentual_compras_simples);
       }
       abrirModalConferencia(data.proposta_conferencia);
     }

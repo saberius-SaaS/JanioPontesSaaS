@@ -507,44 +507,54 @@ async def reprocessar_relatorios(
     if not dossie or not dossie.relatorios_anexados:
         raise HTTPException(status_code=400, detail="Nenhum relatório anexado encontrado para este cliente.")
 
+    import asyncio
     import httpx
-    relatorios_atualizados = []
 
-    async with httpx.AsyncClient(timeout=10.0) as client_http:
-        for rel in dossie.relatorios_anexados:
-            storage_path = rel.get("storage_path")
-            nome_arquivo = rel.get("nome_arquivo", "documento.pdf")
+    async def _processar_unico_relatorio(rel: dict, client_http: httpx.AsyncClient) -> dict:
+        storage_path = rel.get("storage_path")
+        nome_arquivo = rel.get("nome_arquivo", "documento.pdf")
+        conteudo = None
+
+        # 1. Tenta baixar diretamente via client nativo do GCS (muito mais rápido e imune a expiração)
+        try:
+            conteudo = storage_service.download_file_bytes(storage_path)
+        except Exception:
             conteudo = None
 
-            if storage_path and storage_path.startswith("http"):
+        # 2. Fallback via HTTP com retentativa de refresh de URL assinada
+        if not conteudo and storage_path and storage_path.startswith("http"):
+            try:
+                resp = await client_http.get(storage_path)
+                if resp.status_code == 200:
+                    conteudo = resp.content
+            except Exception:
                 try:
-                    resp = await client_http.get(storage_path)
-                    if resp.status_code == 200:
-                        conteudo = resp.content
+                    nova_url = storage_service.refresh_signed_url(storage_path)
+                    if nova_url and nova_url != storage_path:
+                        rel["storage_path"] = nova_url
+                        resp = await client_http.get(nova_url)
+                        if resp.status_code == 200:
+                            conteudo = resp.content
                 except Exception:
-                    try:
-                        nova_url = storage_service.refresh_signed_url(storage_path)
-                        if nova_url and nova_url != storage_path:
-                            rel["storage_path"] = nova_url
-                            resp = await client_http.get(nova_url)
-                            if resp.status_code == 200:
-                                conteudo = resp.content
-                    except Exception:
-                        pass
+                    pass
 
-            if conteudo:
-                extracao = ReportIngestionService.processar_relatorio(
-                    content=conteudo,
-                    filename=nome_arquivo,
-                    sistema_sugerido=rel.get("sistema_origem")
-                )
-                rel["tipo_relatorio"] = extracao.get("tipo_relatorio", rel.get("tipo_relatorio"))
-                rel["sistema_origem"] = extracao.get("sistema_origem", rel.get("sistema_origem"))
-                rel["periodo_detectado"] = extracao.get("periodo_detectado") or rel.get("periodo_detectado")
-                rel["dados_extraidos"] = extracao.get("dados_extraidos", {})
-                rel["sucesso"] = extracao.get("sucesso", True)
+        if conteudo:
+            extracao = ReportIngestionService.processar_relatorio(
+                content=conteudo,
+                filename=nome_arquivo,
+                sistema_sugerido=rel.get("sistema_origem")
+            )
+            rel["tipo_relatorio"] = extracao.get("tipo_relatorio", rel.get("tipo_relatorio"))
+            rel["sistema_origem"] = extracao.get("sistema_origem", rel.get("sistema_origem"))
+            rel["periodo_detectado"] = extracao.get("periodo_detectado") or rel.get("periodo_detectado")
+            rel["dados_extraidos"] = extracao.get("dados_extraidos", {})
+            rel["sucesso"] = extracao.get("sucesso", True)
 
-            relatorios_atualizados.append(rel)
+        return rel
+
+    async with httpx.AsyncClient(timeout=10.0) as client_http:
+        tasks = [_processar_unico_relatorio(dict(rel), client_http) for rel in dossie.relatorios_anexados]
+        relatorios_atualizados = await asyncio.gather(*tasks)
 
     dossie.relatorios_anexados = relatorios_atualizados
     flag_modified(dossie, "relatorios_anexados")
