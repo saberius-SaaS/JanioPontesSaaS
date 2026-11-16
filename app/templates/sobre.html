@@ -27,12 +27,27 @@
             <i class="fa-solid fa-rocket text-indigo-500"></i> 1. Visão Geral do Sistema
         </h3>
         <p class="text-sm text-slate-600 mb-3">
-            O <strong>Janio Pontes SaaS</strong> é a plataforma de gestão interna e portal do cliente da Janio Pontes Contabilidade, Soluções e Negócios Ltda. Ele gerencia tarefas, protocolos, automação de WhatsApp, e-mails e área do cliente.
+            O <strong>Janio Pontes SaaS</strong> é a plataforma integrada de gestão contábil, operacional e de relacionamento com clientes da <strong>Janio Pontes Contabilidade, Soluções e Negócios Ltda</strong>. Centraliza toda a esteira de serviços, comunicação e inteligência do escritório.
         </p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-1">Módulos Operacionais & Fiscais</span>
+                <p class="text-xs text-slate-600">Tarefas e Rotinas Recorrentes, Protocolos Digitais com Rastreamento, Reforma Tributária (Simulador LC 214/2024 IBS/CBS), Gestão MEI, Processos Internos, Controle Societário, Balancetes e Gestão de Certificados Digitais.</p>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-1">Comunicação, Atendimento & Clientes</span>
+                <p class="text-xs text-slate-600">Central de Atendimento Omnichannel Headless (WhatsApp Meta Cloud API / Chatwoot), Métricas & SLA em Tempo Real, Automações de Cobrança/Avisos e Portal do Cliente com autosserviço.</p>
+            </div>
+        </div>
+
         <ul class="space-y-2 text-sm text-slate-600 ml-5 list-disc">
             <li><strong>URL do Sistema:</strong> <a href="https://app.janiopontes.com.br" target="_blank" class="text-indigo-600 hover:underline">app.janiopontes.com.br</a></li>
-            <li><strong>Central de Atendimento Nativa (SaaS):</strong> <a href="/atendimento" class="text-indigo-600 hover:underline font-semibold">/atendimento</a> (Interface Headless em 3 colunas)</li>
-            <li><strong>URL do Chatwoot (WhatsApp):</strong> <a href="https://chat.janiopontes.com.br" target="_blank" class="text-indigo-600 hover:underline">chat.janiopontes.com.br</a></li>
+            <li><strong>Central de Atendimento Nativa:</strong> <a href="/atendimento" class="text-indigo-600 hover:underline font-semibold">/atendimento</a> (Interface Headless em 3 colunas)</li>
+            <li><strong>Analytics & SLAs da Central:</strong> <a href="/atendimento/metricas" class="text-indigo-600 hover:underline font-semibold">/atendimento/metricas</a> (Dashboard operacional e tempos de resposta)</li>
+            <li><strong>Módulo Reforma Tributária:</strong> <a href="/reforma-tributaria" class="text-indigo-600 hover:underline font-semibold">/reforma-tributaria</a> (Simulação comparativa Simples Nacional vs IBS/CBS)</li>
+            <li><strong>Portal do Cliente:</strong> <a href="/portal" class="text-indigo-600 hover:underline font-semibold">/portal</a> (Acesso restrito para consulta de guias e solicitações)</li>
+            <li><strong>URL do Chatwoot (Servidor VM WhatsApp):</strong> <a href="https://chat.janiopontes.com.br" target="_blank" class="text-indigo-600 hover:underline">chat.janiopontes.com.br</a></li>
         </ul>
     </div>
 
@@ -41,23 +56,31 @@
         <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-layer-group text-indigo-500"></i> 2. Tecnologias Utilizadas (Tech Stack)
         </h3>
-        <p class="text-sm text-slate-600 mb-3">Um novo desenvolvedor precisará destas tecnologias para dar continuidade ao projeto:</p>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <p class="text-sm text-slate-600 mb-3">Tecnologias e arquitetura adotadas para sustentabilidade, manutenção e evolução contínua:</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Linguagem & Backend</span>
-                <span class="text-sm text-slate-700 font-semibold">Python 3.12, FastAPI, Uvicorn</span>
+                <span class="text-sm text-slate-700 font-semibold">Python 3.12, FastAPI, Uvicorn, SQLAlchemy 2.0, Alembic</span>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Banco de Dados</span>
-                <span class="text-sm text-slate-700 font-semibold">PostgreSQL (SQLAlchemy / Alembic)</span>
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Banco de Dados & Segurança</span>
+                <span class="text-sm text-slate-700 font-semibold">PostgreSQL (Cloud SQL) com Row-Level Security (RLS)</span>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Frontend & Central Headless</span>
-                <span class="text-sm text-slate-700 font-semibold">HTML (Jinja2), Tailwind CSS v4, Vanilla JS / Polling Live</span>
+                <span class="text-sm text-slate-700 font-semibold">HTML5 (Jinja2), Tailwind CSS v4, Vanilla JS / Polling Live</span>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Automação IA & Chatwoot</span>
-                <span class="text-sm text-slate-700 font-semibold">Estruturado em IA Agent (Pasta .agents) e Multi-Account Chatwoot API</span>
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Fuso Horário & Localização</span>
+                <span class="text-sm text-slate-700 font-semibold">BRT (America/Sao_Paulo / UTC-3) padronizado em <code>app.core.timezone</code></span>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Automação IA & WhatsApp</span>
+                <span class="text-sm text-slate-700 font-semibold">Meta Cloud API, Chatwoot REST API Multi-Conta e Agentes IA (.agents)</span>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Infraestrutura & Hosting</span>
+                <span class="text-sm text-slate-700 font-semibold">Google Cloud Run, Compute Engine VM, Cloud Storage & Firebase Hosting</span>
             </div>
         </div>
     </div>
@@ -67,35 +90,95 @@
         <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-brands fa-google text-indigo-500"></i> 3. Infraestrutura de Produção (GCP)
         </h3>
-        <p class="text-sm text-slate-600 mb-3">O sistema está inteiramente hospedado no ecossistema do <strong>Google Cloud Platform (GCP)</strong>.</p>
-        <ul class="space-y-3 text-sm text-slate-600">
-            <li class="flex items-start gap-2"><i class="fa-solid fa-cloud text-slate-400 mt-1 w-4"></i> <span><strong>Projeto GCP:</strong> <code>jp-saas-producao</code></span></li>
-            <li class="flex items-start gap-2"><i class="fa-solid fa-server text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Run:</strong> Serviço <code>jp-saas-app</code> (us-east1)</span></li>
-            <li class="flex items-start gap-2"><i class="fa-solid fa-server text-slate-400 mt-1 w-4"></i> <span><strong>Compute Engine (VM):</strong> Instância <code>chatwoot-server-us</code> (us-east1-c) — Hospeda o Chatwoot e Typebot nativamente via Docker Compose.</span></li>
-            <li class="flex items-start gap-2"><i class="fa-solid fa-database text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud SQL:</strong> Instância <code>jpsaas-db-us</code> (us-east1)</span></li>
-            <li class="flex items-start gap-2"><i class="fa-solid fa-hard-drive text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Storage (GCS):</strong> Bucket <code>janio-pontes-saas-docs-us</code></span></li>
-            <li class="flex items-start gap-2"><i class="fa-solid fa-globe text-slate-400 mt-1 w-4"></i> <span><strong>Firebase Hosting:</strong> Conectado ao Cloud Run para gerenciar o domínio.</span></li>
-            <li class="flex items-start gap-2"><i class="fa-solid fa-clock text-slate-400 mt-1 w-4"></i> <span><strong>Cloud Scheduler (Cronjobs):</strong> Região southamerica-east1 para alertas e relatórios.</span></li>
+        <p class="text-sm text-slate-600 mb-3">O sistema está inteiramente hospedado no ecossistema de nuvem corporativo do <strong>Google Cloud Platform (GCP)</strong>:</p>
+        
+        <ul class="space-y-3 text-sm text-slate-600 mb-5">
+            <li class="flex items-start gap-2"><i class="fa-solid fa-cloud text-slate-400 mt-1 w-4"></i> <span><strong>Projeto GCP Oficial:</strong> <code>jp-saas-producao</code></span></li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-server text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Run (App Principal):</strong> Serviço <code>jp-saas-app</code> (us-east1, port 8080, 2 workers Uvicorn, escalabilidade automática até 10 instâncias).</span></li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-microchip text-slate-400 mt-1 w-4"></i> <span><strong>Compute Engine (VM Chatwoot/Typebot):</strong> Instância <code>chatwoot-server-us</code> (us-east1-c, e2-medium) — Executa Chatwoot, Typebot e Redis nativamente via Docker Compose.</span></li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-database text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud SQL (PostgreSQL):</strong> Instância <code>jpsaas-db-us</code> (us-east1, conexões via unix socket seguro <code>/cloudsql/...</code>).</span></li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-hard-drive text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Storage (GCS):</strong> Bucket de Documentos <code>janio-pontes-saas-docs-us</code> e Bucket de Backups <code>jp-saas-backups-producao</code>.</span></li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-globe text-slate-400 mt-1 w-4"></i> <span><strong>Firebase Hosting:</strong> Proxy reverso CDN gerenciando certificados SSL e tráfego de <code>app.janiopontes.com.br</code> direcionado ao Cloud Run.</span></li>
         </ul>
+
+        <!-- Tabela de Cronjobs -->
+        <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-clock text-indigo-500"></i> Cloud Scheduler (Rotinas Automatizadas e Cronjobs Ativos)
+        </h4>
+        <div class="overflow-x-auto rounded-lg border border-slate-100 mb-2">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-200">
+                    <tr>
+                        <th class="p-2.5">Nome do Job</th>
+                        <th class="p-2.5">Agendamento (Cron)</th>
+                        <th class="p-2.5">Endpoint Disparado</th>
+                        <th class="p-2.5">Objetivo e Regra de Execução</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-600">
+                    <tr>
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-check-overdue</td>
+                        <td class="p-2.5 font-mono text-indigo-600">1 0 * * *</td>
+                        <td class="p-2.5 font-mono">/scheduler/check-overdue</td>
+                        <td class="p-2.5">Verificação diária de vencimentos e prazos de tarefas à 00:01h.</td>
+                    </tr>
+                    <tr>
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-daily-report</td>
+                        <td class="p-2.5 font-mono text-indigo-600">0 18 * * 1-5</td>
+                        <td class="p-2.5 font-mono">/scheduler/daily-report</td>
+                        <td class="p-2.5">Disparo do relatório de fechamento de produtividade (Seg-Sex às 18:00h).</td>
+                    </tr>
+                    <tr>
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-whatsapp-reminders</td>
+                        <td class="p-2.5 font-mono text-indigo-600">0 9 * * 1-5</td>
+                        <td class="p-2.5 font-mono">/scheduler/whatsapp-reminders</td>
+                        <td class="p-2.5">Envio de lembretes de obrigações via WhatsApp às 09:00h em dias úteis (<code class="text-[10px]">is_dia_util</code>).</td>
+                    </tr>
+                    <tr>
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-run-engine</td>
+                        <td class="p-2.5 font-mono text-indigo-600">0 1 1 * *</td>
+                        <td class="p-2.5 font-mono">/scheduler/run-engine</td>
+                        <td class="p-2.5">Motor de recorrência mensal: geração em lote de obrigações todo dia 1º à 01:00h.</td>
+                    </tr>
+                    <tr>
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-cron-solicitacoes</td>
+                        <td class="p-2.5 font-mono text-indigo-600">0 8 * * 1-5</td>
+                        <td class="p-2.5 font-mono">/scheduler/run-cron-solicitacoes</td>
+                        <td class="p-2.5">Processamento matinal de solicitações automáticas de clientes às 08:00h (Seg-Sex).</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="text-[11px] text-slate-400 italic">Todos os jobs do Cloud Scheduler estão alocados na região <code>southamerica-east1</code> e autenticados via OIDC/Service Account.</p>
     </div>
 
     <!-- Acessos e Credenciais -->
     <div class="card-premium p-6">
         <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
-            <i class="fa-solid fa-key text-indigo-500"></i> 4. Acessos, Credenciais e Co-Propriedade
+            <i class="fa-solid fa-key text-indigo-500"></i> 4. Acessos, Credenciais, Co-Propriedade & Regras de Banco
         </h3>
-        <p class="text-sm text-slate-600 mb-3">Para evitar pontos únicos de falha, a infraestrutura deve sempre possuir mais de uma conta administrativa (Co-Propriedade). Os acessos fundamentais são:</p>
+        <p class="text-sm text-slate-600 mb-3">Para garantir a perenidade operacional e eliminar pontos únicos de falha, a gestão de acessos obedece aos seguintes parâmetros:</p>
         <ul class="space-y-2 text-sm text-slate-600 ml-5 list-decimal mb-4">
-            <li>Administrador e Proprietário (Owner) no <strong>Google Cloud (IAM)</strong> do projeto <code>jp-saas-producao</code>. Estão configurados como proprietários o e-mail principal (janiopontes@janiopontes.com.br) e o e-mail de contingência oficial (<code>tecnologia@janiopontes.com.br</code>).</li>
-            <li>Acesso Técnico/Administrativo ao <strong>Registro.br</strong> (domínio janiopontes.com.br). O acesso de contingência está vinculado ao ID <strong>JAPTE25</strong>.</li>
-            <li>Acesso Root (Administrador) na plataforma do <strong>Chatwoot</strong> (utilizando a conta tecnologia@janiopontes.com.br). O servidor pode ser acessado via terminal com: <code class="bg-slate-100 px-1 py-0.5 rounded text-xs">gcloud compute ssh chatwoot-server-us --zone=us-east1-c --project=jp-saas-producao</code>.</li>
-            <li>Acesso ao provedor onde o <strong>Código Fonte</strong> está hospedado (Google Drive / Repositório Git).</li>
+            <li><strong>Google Cloud (IAM):</strong> Proprietários (Owners) do projeto <code>jp-saas-producao</code>: e-mail principal (<code>janiopontes@janiopontes.com.br</code>) e contingência oficial (<code>tecnologia@janiopontes.com.br</code>). Service Account principal: <code>jpsaas-backend@jp-saas-producao.iam.gserviceaccount.com</code>.</li>
+            <li><strong>Registro.br:</strong> Domínio oficial <code>janiopontes.com.br</code> com ID de contato técnico de contingência vinculado a <strong>JAPTE25</strong>.</li>
+            <li><strong>Acesso SSH à VM Chatwoot:</strong> Acesso direto via console GCP ou terminal: <code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono">gcloud compute ssh chatwoot-server-us --zone=us-east1-c --project=jp-saas-producao</code>.</li>
+            <li><strong>Código-Fonte & Versionamento:</strong> Repositório Git e sincronização via Google Drive corporativo.</li>
         </ul>
         
-        <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
-            <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-terminal mr-1"></i> Deploy & Segredos</h4>
-            <p class="text-xs text-indigo-800 mb-2">As variáveis de ambiente estão configuradas diretamente no Cloud Run: <code>JPSAAS_DB_PASSWORD</code>, <code>JPSAAS_SECRET_KEY</code>, <code>JPSAAS_GOOGLE_CLIENT_SECRET</code>, <code>JPSAAS_GCP_CREDENTIALS</code>.</p>
-            <p class="text-xs text-indigo-800">Comando padrão de publicação (via PowerShell local na pasta do projeto):<br><code class="bg-white px-2 py-1 rounded text-indigo-900 font-bold mt-1 inline-block">.\deploy.ps1</code></p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
+                <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-terminal mr-1"></i> Deploy & Variáveis de Ambiente</h4>
+                <p class="text-xs text-indigo-800 mb-2">Secrets injetados nativamente no Cloud Run: <code>JPSAAS_DB_PASSWORD</code>, <code>JPSAAS_SECRET_KEY</code>, <code>JPSAAS_GOOGLE_CLIENT_SECRET</code>, <code>JPSAAS_GCP_CREDENTIALS</code>.</p>
+                <p class="text-xs text-indigo-800 mb-2">Comando padrão de publicação (via PowerShell local na pasta raiz):<br><code class="bg-white px-2 py-1 rounded text-indigo-900 font-bold mt-1 inline-block font-mono">.\deploy.ps1</code></p>
+                <p class="text-[11px] text-indigo-700">O deploy executa testes em isolamento, valida migrações Alembic e realiza o build/deploy automático no Cloud Run.</p>
+            </div>
+
+            <div class="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                <h4 class="font-bold text-amber-900 text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-database mr-1"></i> Atenção Crítica: Banco & RLS (Row-Level Security)</h4>
+                <p class="text-xs text-amber-800 mb-2">O banco de dados conectado localmente é o ambiente real de produção do Cloud SQL via unix socket seguro.</p>
+                <p class="text-xs text-amber-800 mb-2">Devido à política de isolamento RLS ativada no PostgreSQL, qualquer query manual ou script Python utilitário que for executado fora do ciclo de requisição web retornará 0 linhas se não habilitar o bypass explicitamente:</p>
+                <code class="bg-white px-2 py-1 rounded text-amber-900 font-mono text-[11px] font-bold block border border-amber-300">db.execute(text("SET LOCAL app.bypass_rls = 'on';"))</code>
+            </div>
         </div>
     </div>
 
@@ -105,7 +188,7 @@
             <i class="fa-solid fa-shield-halved text-indigo-500"></i> 5. Plano de Backup e Restauração (Disaster Recovery)
         </h3>
         <p class="text-sm text-slate-600 mb-4">
-            Todos os backups do sistema estão centralizados no bucket seguro <code>jp-saas-backups-producao</code> no GCS, com políticas de retenção automática (transição para Nearline em 30 dias e exclusão permanente em 90 dias).
+            Todos os backups do sistema estão centralizados no bucket seguro <code>jp-saas-backups-producao</code> no GCS, com políticas automáticas de ciclo de vida (transição para classe Nearline em 30 dias e expiração/exclusão definitiva em 90 dias).
         </p>
 
         <div class="space-y-4">
@@ -113,13 +196,13 @@
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
                 <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-cloud mr-1"></i> Core SaaS & Banco de Dados (Cloud SQL)</h4>
                 <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
-                    <li><strong>Backup do Sistema:</strong> Rota <code>/backup-database</code> (via Cloud Scheduler) que exporta tabelas compactadas para <code>gs://jp-saas-backups-producao/core-saas/</code>.</li>
-                    <li><strong>Ponto de Recuperação (RPO):</strong> Quase nulo, devido ao <strong>Point-in-Time Recovery (PITR)</strong> habilitado no Cloud SQL.</li>
+                    <li><strong>Backup do Sistema:</strong> Rota interna <code>/backup-database</code> (disparada via Cloud Scheduler) que exporta tabelas compactadas para <code>gs://jp-saas-backups-producao/core-saas/</code>.</li>
+                    <li><strong>Ponto de Recuperação (RPO):</strong> Quase nulo, devido ao <strong>Point-in-Time Recovery (PITR)</strong> contínuo habilitado no Cloud SQL (recuperação até o segundo exato).</li>
                 </ul>
                 <p class="text-xs text-slate-700 font-semibold mb-1">Passos para Restauração:</p>
                 <ol class="space-y-1 text-xs text-slate-600 ml-4 list-decimal">
-                    <li>Para restaurar a qualquer segundo específico do banco de dados (ex: antes de uma corrupção), utilize a função <strong>Restaurar (Point-in-Time Recovery)</strong> diretamente no console do Cloud SQL no GCP.</li>
-                    <li>Caso precise restaurar a partir de um backup manual, extraia o arquivo ZIP mais recente de <code>gs://jp-saas-backups-producao/core-saas/</code> e reimporte as tabelas exportadas em formato CSV.</li>
+                    <li>Para restaurar o banco a um segundo específico (ex: falha humana ou corrupção), utilize a opção <strong>Restaurar (Point-in-Time Recovery)</strong> diretamente no painel do Cloud SQL no Console GCP.</li>
+                    <li>Para restauração de cópia exportada, baixe o arquivo ZIP da data desejada em <code>gs://jp-saas-backups-producao/core-saas/</code> e execute o processo de reimportação das tabelas.</li>
                 </ol>
             </div>
 
@@ -127,41 +210,70 @@
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
                 <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-server mr-1"></i> Instância Chatwoot / Typebot (VM)</h4>
                 <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
-                    <li><strong>Backup da VM:</strong> Script agendado <code>/opt/jpsaas/backup.sh</code> (executado via cron diariamente às 02:00h) que realiza o dump do Postgres do Chatwoot e compacta a pasta de armazenamento <code>/data/storage</code>, enviando para <code>gs://jp-saas-backups-producao/chatwoot-typebot/</code>.</li>
-                    <li><strong>Ponto de Recuperação (RPO):</strong> Máximo de 12 a 24 horas de perda (entre o último backup às 02:00h e o horário do incidente).</li>
+                    <li><strong>Backup da VM:</strong> Script agendado <code>/opt/jpsaas/backup.sh</code> (executado via cron diariamente às 02:00h) que realiza o dump do Postgres do Chatwoot e compacta a mídia de <code>/data/storage</code>, enviando para <code>gs://jp-saas-backups-producao/chatwoot-typebot/</code>.</li>
+                    <li><strong>Ponto de Recuperação (RPO):</strong> Máximo de 12 a 24 horas (intervalo entre backups da madrugada).</li>
                 </ul>
                 <p class="text-xs text-slate-700 font-semibold mb-1">Passos para Restauração (VM Corrompida ou Nova VM):</p>
                 <ol class="space-y-1 text-xs text-slate-600 ml-4 list-decimal">
-                    <li>Acesse a VM via SSH ou crie uma nova VM <code>chatwoot-server-us</code>.</li>
-                    <li>Certifique-se de que a VM possui acesso de leitura ao bucket GCS e faça o download dos arquivos mais recentes:
+                    <li>Acesse a VM via SSH ou provisione uma nova instância <code>chatwoot-server-us</code>.</li>
+                    <li>Baixe os arquivos mais recentes do bucket:
                         <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">gcloud storage cp gs://jp-saas-backups-producao/chatwoot-typebot/*_DATA.dump /tmp/</code>
                         <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">gcloud storage cp gs://jp-saas-backups-producao/chatwoot-typebot/storage_*.tar.gz /tmp/</code>
                     </li>
-                    <li>Extraia a mídia compactada no diretório apropriado:
+                    <li>Extraia o volume de anexos e mídias:
                         <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">tar -xzf /tmp/storage_*.tar.gz -C /</code>
                     </li>
-                    <li>Inicie os containers do Docker Compose e restaure o banco utilizando o arquivo de dump:
-                        <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">docker exec -i janiopontes-postgres pg_restore -U postgres -d janiopontes < /tmp/chatwoot_db_*.dump</code>
+                    <li>Inicie os containers do Docker Compose e restaure o banco Postgres:
+                        <br><code class="bg-white px-2 py-0.5 rounded text-xs border inline-block mt-1 font-mono">docker exec -i janiopontes-postgres pg_restore -U postgres -d janiopontes &lt; /tmp/chatwoot_db_*.dump</code>
                     </li>
                 </ol>
             </div>
         </div>
     </div>
 
-    <!-- Central de Atendimento & Multi-Conta WhatsApp -->
+    <!-- Central de Atendimento, SLAs & Horário Oficial -->
     <div class="card-premium p-6">
         <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
-            <i class="fa-solid fa-headset text-indigo-500"></i> 6. Central de Atendimento Nativa & Roteamento Multi-Conta WhatsApp
+            <i class="fa-solid fa-headset text-indigo-500"></i> 6. Central de Atendimento Nativa, SLAs & Horário Oficial
         </h3>
         <p class="text-sm text-slate-600 mb-4">
-            A central de atendimento evoluiu de um iFrame simples para uma <strong>interface Headless nativa em 3 colunas</strong> integrando a API REST do Chatwoot e webhooks bidirecionais em tempo real.
+            A central de atendimento opera como uma <strong>interface Headless nativa em 3 colunas</strong> com integração bidirecional direta à API REST do Chatwoot e à Meta Cloud API do WhatsApp.
         </p>
+
+        <!-- Destaques Operacionais: Fuso & Expediente e Métricas SLA -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div class="bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                <h4 class="font-bold text-emerald-900 text-xs uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i> Fuso Horário BRT & Expediente Oficial
+                </h4>
+                <p class="text-xs text-emerald-800 mb-2">Todo o sistema de atendimento, agendamentos e registros de histórico opera estritamente no <strong>Horário Oficial de Brasília (BRT / UTC-3)</strong> via <code>app.core.timezone</code>.</p>
+                <div class="bg-white p-2.5 rounded border border-emerald-100 text-xs text-emerald-900 space-y-1">
+                    <p><strong>Expediente Oficial de Atendimento:</strong></p>
+                    <p class="flex items-center gap-2"><i class="fa-solid fa-sun text-amber-500"></i> Manhã: <strong>08:00 às 12:00</strong></p>
+                    <p class="flex items-center gap-2"><i class="fa-solid fa-utensils text-slate-400"></i> Intervalo de Almoço: <strong>12:00 às 13:00</strong> (Pausa operacional)</p>
+                    <p class="flex items-center gap-2"><i class="fa-solid fa-briefcase text-emerald-600"></i> Tarde: <strong>13:00 às 17:00</strong></p>
+                    <p class="text-[11px] text-slate-500 mt-1">Dias de Funcionamento: <strong>Segunda a Sexta-feira</strong> (exceto feriados municipais/nacionais).</p>
+                </div>
+            </div>
+
+            <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-200">
+                <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                    <i class="fa-solid fa-chart-line text-indigo-600"></i> Analytics & SLA de Primeiro Atendimento (5 Min)
+                </h4>
+                <p class="text-xs text-indigo-800 mb-2">A Central conta com painel exclusivo de inteligência analítica (<a href="/atendimento/metricas" class="font-bold underline text-indigo-900">/atendimento/metricas</a>):</p>
+                <ul class="space-y-1.5 text-xs text-indigo-900 ml-4 list-disc">
+                    <li><strong>Meta de SLA (Primeiro Atendimento):</strong> Meta estrita de atendimento inicial em até <strong>5 minutos</strong> durante o expediente.</li>
+                    <li><strong>Indicadores Chave (KPIs):</strong> Tempo Médio de Resposta (TMR), Tempo Médio de Resolução (TMRs), taxa de cumprimento de SLA e volume de conversas por canal.</li>
+                    <li><strong>Controle de Acesso RBAC:</strong> Métricas operacionais acessíveis para atendentes, supervisores e diretoria com visões consolidadas e individuais.</li>
+                </ul>
+            </div>
+        </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-sitemap text-indigo-500 mr-1"></i> Arquitetura Multi-Conta (1 Número Meta API)</h4>
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-sitemap text-indigo-500 mr-1"></i> Arquitetura Multi-Conta (1 Número Físico Meta API)</h4>
                 <p class="text-xs text-slate-600 mb-2">
-                    Opera com <strong>1 linha oficial física WhatsApp Cloud API (+553433186219)</strong> conectada à Conta Principal (Conta 1 - Triagem e Typebot Bot) e distribui os atendimentos para 5 contas setorizadas e isoladas no Chatwoot:
+                    Opera com <strong>1 linha física oficial WhatsApp Cloud API (+553433186219)</strong> vinculada à Conta Principal e roteia as conversas para as 5 contas setorizadas e isoladas no Chatwoot:
                 </p>
                 <ul class="space-y-1 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>Conta 1 (Principal/Triagem):</strong> Linha Física WhatsApp + Bot Typebot (Inbox 1)</li>
@@ -176,12 +288,12 @@
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
                 <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-bolt text-indigo-500 mr-1"></i> Injeção de Meta Webhook (Janela 24h)</h4>
                 <p class="text-xs text-slate-600 mb-2">
-                    Para permitir o envio de <strong>Templates Oficiais da Meta</strong> e liberação da caixa de resposta nos departamentos sem bloquear o Chatwoot:
+                    Garante o envio de <strong>Templates Oficiais da Meta</strong> e liberação imediata da caixa de resposta nos departamentos:
                 </p>
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
-                    <li><strong>Mecanismo Webhook Injection:</strong> O backend FastAPI dispara um payload no formato oficial do Meta Webhook para o endpoint interno <code>/webhooks/whatsapp/{inbox_phone}</code>.</li>
-                    <li><strong>Janela 24h Habilitada:</strong> O Chatwoot reconhece a mensagem como nativa de cliente (<code>can_reply: True</code>), liberando o envio de mensagens e de Modelos/Templates Meta.</li>
-                    <li><strong>Gestão Anti-Loop:</strong> A conversa de origem na Conta 1 permanece aberta com etiqueta <code>sistema/proativo</code> para desativar o bot sem re-exibir o menu inicial ao cliente.</li>
+                    <li><strong>Webhook Injection:</strong> O backend FastAPI emite payload no formato Meta Webhook oficial para o endpoint interno <code>/webhooks/whatsapp/{inbox_phone}</code>.</li>
+                    <li><strong>Janela 24h Liberada:</strong> O Chatwoot reconhece a mensagem como nativa do cliente (<code>can_reply: True</code>), habilitando envio de mensagens normais e HSM templates.</li>
+                    <li><strong>Gestão Anti-Loop:</strong> A conversa de origem na Conta 1 permanece aberta com a etiqueta <code>sistema/proativo</code> para desativar o bot sem reiniciar o menu ao cliente.</li>
                 </ul>
             </div>
         </div>
@@ -189,7 +301,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
                 <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-right-left text-indigo-500 mr-1"></i> Atalhos de Transferência & Encerramento</h4>
-                <p class="text-xs text-slate-600 mb-2">Atendentes podem transferir conversas instantaneamente digitando comandos no chat:</p>
+                <p class="text-xs text-slate-600 mb-2">Atendentes podem transferir conversas instantaneamente digitando atalhos rápidos no chat:</p>
                 <ul class="space-y-1 text-xs text-slate-600 ml-4 list-disc mb-2">
                     <li><code>#f</code> ou <code>#fiscal</code> → Setor Fiscal</li>
                     <li><code>#p</code> ou <code>#pessoal</code> → Setor Pessoal</li>
@@ -201,18 +313,18 @@
             </div>
 
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-desktop text-indigo-500 mr-1"></i> Interface Nativa 3 Colunas & Respostas Rápidas</h4>
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-wand-magic-sparkles text-indigo-500 mr-1"></i> IA Nativa & Produtividade da Equipe</h4>
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
-                    <li><strong>Painel 3 Colunas:</strong> Lista filtrada por perfil/equipe (RBAC), composer centralizado com alternador mensagem/nota privada e Raio-X do cliente (coluna da direita).</li>
-                    <li><strong>Respostas Rápidas com RLS:</strong> Tabela <code>respostas_rapidas</code> com isolamento por usuário no PostgreSQL. Atendentes cadastram e editam seus próprios atalhos com acionamento por botão rápido (⚡).</li>
-                    <li><strong>Relé de Eventos:</strong> Endpoint <code>/webhook/chatwoot</code> processa trocas de status, etiquetas e novas mensagens sem travamentos de sincronia.</li>
+                    <li><strong>Interface 3 Colunas:</strong> Painel lateral com lista filtrada por perfil/setor (RBAC), chat centralizado com notas privadas e Raio-X do cliente com dados contábeis em tempo real.</li>
+                    <li><strong>Respostas Rápidas com RLS:</strong> Tabela <code>respostas_rapidas</code> com isolamento por usuário. Atendentes cadastram e editam atalhos com acionamento por botão rápido (⚡).</li>
+                    <li><strong>Arquitetura IA Nativa:</strong> Inteligência artificial operando diretamente no backend FastAPI, integrada com CRM ativo e histórico cadastral sem intermediários externos.</li>
                 </ul>
             </div>
         </div>
     </div>
     
     <div class="text-center mt-4 mb-8">
-        <p class="text-xs text-slate-400 italic">Documento criado para garantir a perenidade, estabilidade e segurança das operações da Janio Pontes Contabilidade, Soluções e Negócios Ltda.</p>
+        <p class="text-xs text-slate-400 italic">Documento técnico e gerencial elaborado para garantir a perenidade, estabilidade, transparência e segurança contínua das operações da Janio Pontes Contabilidade, Soluções e Negócios Ltda.</p>
     </div>
 
 </div>
