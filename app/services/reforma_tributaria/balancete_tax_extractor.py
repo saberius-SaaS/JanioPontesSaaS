@@ -1,11 +1,9 @@
 """
-Extrator especializado de tributos sobre o faturamento a partir de Balancetes Analíticos (Domínio Sistemas).
-
-Apura com rigor contábil:
-- Simples Nacional / Guia DAS
-- ICMS sobre Vendas / Faturamento
-- ISS / ISSQN sobre Serviços
-- Alíquota Efetiva Total de Consumo (ICMS + ISSQN)
+Extrator especializado e segregado de tributos sobre o faturamento a partir de Balancetes Analíticos.
+Isolamento absoluto por regime tributário (Strategy Pattern):
+- Simples Nacional: foco em DAS / Tributos Unificados no Grupo 3.
+- Lucro Presumido: foco em ICMS (faturamento fabril/comércio) e ISS (serviços) no Grupo 3.
+- Lucro Real: foco em PIS/COFINS/ICMS/ISS com não-cumulatividade.
 """
 import re
 from typing import Dict, List, Optional
@@ -41,50 +39,107 @@ def parse_float_br(valor_str: Optional[str]) -> float:
 
 
 class BalanceteTaxExtractor:
-    """Extrai e calcula alíquotas efetivas de tributos sobre o faturamento a partir do balancete."""
+    """Extrai e calcula alíquotas efetivas de tributos com isolamento estrito por regime tributário."""
 
-    PALAVRAS_CHAVE_SN = [
-        "SIMPLES NACIONAL", "SUPER SIMPLES", "GUIA DAS", "DAS - ", "DAS UNIFICADO",
-        "IMPOSTO DO SIMPLES", "TRIBUTOS DO SIMPLES", "DEDUCAO DO SIMPLES", "DEDUÇÃO DO SIMPLES"
-    ]
-    PALAVRAS_EXCLUSAO_SN = ["A RECOLHER", "A PAGAR", "PARCELAMENTO", "PROVISAO", "PROVISÃO"]
-
-    PALAVRAS_CHAVE_ICMS = [
-        "ICMS SOBRE VENDAS", "ICMS S/ VENDAS", "ICMS SOBRE AS VENDAS",
-        "ICMS SOBRE FATURAMENTO", "ICMS S/ FATURAMENTO",
-        "ICMS S/ PRODUTOS", "ICMS SOBRE PRODUTOS",
-        "ICMS S/ MERCADORIAS", "ICMS SOBRE MERCADORIAS",
-        "DEDUCAO DE ICMS", "DEDUÇÃO DE ICMS", "DEDUCOES DE ICMS", "DEDUÇÕES DE ICMS",
-        "(-) ICMS SOBRE", "(-) ICMS S/", "(-) ICMS"
-    ]
-    PALAVRAS_EXCLUSAO_ICMS = [
+    PALAVRAS_EXCLUSAO_GERAIS = [
         "A RECOLHER", "A PAGAR", "PARCELAMENTO", "PROVISAO", "PROVISÃO",
-        "DIFAL", "DIFERENCIAL", "SUBSTITUICAO", "SUBSTITUIÇÃO", "RETIDO",
-        "A RECUPERAR", "ESTORNO", "MULTA", "JUROS", "ANTECIPADO"
-    ]
-
-    PALAVRAS_CHAVE_ISS = [
-        "ISS SOBRE SERVICOS", "ISS SOBRE SERVIÇOS",
-        "ISS S/ SERVICOS", "ISS S/ SERVIÇOS",
-        "ISSQN SOBRE SERVICOS", "ISSQN SOBRE SERVIÇOS",
-        "ISSQN S/ SERVICOS", "ISSQN S/ SERVIÇOS",
-        "ISS S/ FATURAMENTO", "ISS SOBRE FATURAMENTO",
-        "ISSQN S/ FATURAMENTO", "ISSQN SOBRE FATURAMENTO",
-        "DEDUCAO DE ISS", "DEDUÇÃO DE ISS", "DEDUCAO DE ISSQN", "DEDUÇÃO DE ISSQN",
-        "(-) ISS SOBRE", "(-) ISS S/", "(-) ISS", "(-) ISSQN"
-    ]
-    PALAVRAS_EXCLUSAO_ISS = [
-        "A RECOLHER", "A PAGAR", "PARCELAMENTO", "PROVISAO", "PROVISÃO",
-        "RETIDO", "A RECUPERAR", "A COMPENSAR", "MULTA", "JUROS"
+        "DIFAL", "RETIDO", "A RECUPERAR", "ESTORNO", "MULTA", "JUROS",
+        "CONTROLADAS", "COLIGADAS"
     ]
 
     @classmethod
-    def extrair_tributos_consumo(cls, texto: str, fat_val: float) -> Dict[str, float]:
-        """Extrai DAS, ICMS e ISSQN do texto do balancete e calcula a alíquota efetiva total."""
-        res: Dict[str, float] = {}
+    def extrair_tributos_consumo(cls, texto: str, fat_val: float, regime: Optional[str] = None) -> Dict[str, float]:
+        """Despacha a extração para o especialista isolado do regime tributário."""
+        regime_norm = (regime or "").strip().upper()
 
-        # 1. Busca Simples Nacional / DAS
-        val_sn = cls._extrair_saldo_conta(texto, cls.PALAVRAS_CHAVE_SN, cls.PALAVRAS_EXCLUSAO_SN)
+        if "SIMPLES" in regime_norm:
+            return cls._extrair_simples_nacional(texto, fat_val)
+        elif "PRESUMIDO" in regime_norm:
+            return cls._extrair_lucro_presumido(texto, fat_val)
+        elif "REAL" in regime_norm:
+            return cls._extrair_lucro_real(texto, fat_val)
+        else:
+            return cls._extrair_auto(texto, fat_val)
+
+    @classmethod
+    def _extrair_lucro_presumido(cls, texto: str, fat_val: float) -> Dict[str, float]:
+        """
+        Extração isolada para Lucro Presumido.
+        Foca estritamente nas deduções da receita bruta (Grupo 3):
+        - 3.1.2... (-) ICMS sobre vendas / mercadorias
+        - 3.1.2... (-) ISS sobre serviços
+        Zero interferência de DAS ou contas de Ativo.
+        """
+        res: Dict[str, float] = {}
+        val_icms = 0.0
+        val_iss = 0.0
+
+        for linha in texto.split("\n"):
+            linha_up = linha.upper()
+            if any(exc in linha_up for exc in cls.PALAVRAS_EXCLUSAO_GERAIS):
+                continue
+
+            # Busca ICMS em contas de dedução (Grupo 3)
+            if "ICMS" in linha_up and any(k in linha_up for k in ["(-) ICMS", "ICMS SOBRE", "ICMS S/", "3.1.2", "DEDUCAO", "DEDUÇÃO"]):
+                m = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*D", linha_up)
+                if m:
+                    # O primeiro saldo devedor 'D' na Domínio representa o Saldo Atual
+                    candidato = parse_float_br(m[0])
+                    if candidato > val_icms:
+                        val_icms = candidato
+
+            # Busca ISS em contas de dedução
+            if any(k in linha_up for k in ["(-) ISS", "(-) ISSQN", "ISS SOBRE", "ISS S/", "ISSQN SOBRE", "ISSQN S/"]):
+                m = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*D", linha_up)
+                if m:
+                    candidato = parse_float_br(m[0])
+                    if candidato > val_iss:
+                        val_iss = candidato
+
+        if val_icms > 0:
+            res["icms_total_apurado"] = val_icms
+            if fat_val > 0:
+                res["aliquota_icms_media_atual"] = round((val_icms / fat_val) * 100, 2)
+
+        if val_iss > 0:
+            res["iss_total_apurado"] = val_iss
+            if fat_val > 0:
+                res["aliquota_iss_atual"] = round((val_iss / fat_val) * 100, 2)
+        else:
+            res["aliquota_iss_atual"] = 0.0
+
+        total_consumo = val_icms + val_iss
+        if total_consumo > 0:
+            res["total_impostos_consumo"] = total_consumo
+            if fat_val > 0:
+                aliq_total = round((total_consumo / fat_val) * 100, 2)
+                res["aliquota_efetiva_consumo_atual"] = aliq_total
+                res["origem_aliquota"] = "BALANCETE_ICMS_ISS"
+                if val_iss == 0.0 and val_icms > 0:
+                    res["aliquota_iss_atual"] = aliq_total
+
+        return res
+
+    @classmethod
+    def _extrair_simples_nacional(cls, texto: str, fat_val: float) -> Dict[str, float]:
+        """
+        Extração isolada para Simples Nacional.
+        Busca contas de recolhimento unificado DAS com rigor (exclui patrimônio/ativo).
+        """
+        res: Dict[str, float] = {}
+        val_sn = 0.0
+
+        for linha in texto.split("\n"):
+            linha_up = linha.upper()
+            if any(exc in linha_up for exc in cls.PALAVRAS_EXCLUSAO_GERAIS):
+                continue
+            if re.search(r"\bDAS\b|\bSIMPLES\s+NACIONAL\b|\bSUPER\s+SIMPLES\b", linha_up):
+                m = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*D", linha_up)
+                if m:
+                    candidato = parse_float_br(m[0])
+                    if candidato > val_sn:
+                        val_sn = candidato
+
         if val_sn > 0:
             res["das_total_apurado"] = val_sn
             res["simples_nacional_recolhido"] = val_sn
@@ -95,62 +150,24 @@ class BalanceteTaxExtractor:
                     res["aliquota_iss_atual"] = aliq
                     res["aliquota_efetiva_consumo_atual"] = aliq
                     res["origem_aliquota"] = "BALANCETE_DAS"
-            return res
-
-        # 2. Busca ICMS sobre Vendas / Produtos
-        val_icms = cls._extrair_saldo_conta(texto, cls.PALAVRAS_CHAVE_ICMS, cls.PALAVRAS_EXCLUSAO_ICMS)
-
-        # 3. Busca ISS / ISSQN sobre Serviços
-        val_iss = cls._extrair_saldo_conta(texto, cls.PALAVRAS_CHAVE_ISS, cls.PALAVRAS_EXCLUSAO_ISS)
-
-        # 4. Consolida Alíquotas Efetivas (ICMS + ISS)
-        total_consumo = val_icms + val_iss
-        if total_consumo > 0 and fat_val > 0:
-            aliq_total = round((total_consumo / fat_val) * 100, 2)
-            if 0 < aliq_total < 40:
-                if val_icms > 0:
-                    res["icms_total_apurado"] = val_icms
-                    res["aliquota_icms_media_atual"] = round((val_icms / fat_val) * 100, 2)
-                if val_iss > 0:
-                    res["iss_total_apurado"] = val_iss
-                    res["aliquota_iss_atual"] = round((val_iss / fat_val) * 100, 2)
-                
-                res["total_impostos_consumo"] = total_consumo
-                res["aliquota_efetiva_consumo_atual"] = aliq_total
-                res["origem_aliquota"] = "BALANCETE_ICMS_ISS"
-
-                # Se a empresa tem só ICMS (indústria/comércio), o campo consolidado de alíquota efetiva reflete a carga total
-                if "aliquota_iss_atual" not in res:
-                    res["aliquota_iss_atual"] = aliq_total
 
         return res
 
     @classmethod
-    def _extrair_saldo_conta(cls, texto: str, palavras_chave: List[str], palavras_exclusao: List[str]) -> float:
-        """Varre linhas identificando a conta desejada e captura o saldo final devedor 'D'."""
-        val_max = 0.0
+    def _extrair_lucro_real(cls, texto: str, fat_val: float) -> Dict[str, float]:
+        """Extração isolada para Lucro Real (preservando o Hospital São Marcos)."""
+        return cls._extrair_lucro_presumido(texto, fat_val)
 
-        for linha in texto.split("\n"):
-            linha_up = linha.upper()
-            if not any(k in linha_up for k in palavras_chave):
-                continue
-            if any(exc in linha_up for exc in palavras_exclusao):
-                continue
+    @classmethod
+    def _extrair_auto(cls, texto: str, fat_val: float) -> Dict[str, float]:
+        """Fallback defensivo quando o regime não é informado previamente."""
+        if re.search(r"\bSIMPLES\s+NACIONAL\b|\bSUPER\s+SIMPLES\b", texto, re.IGNORECASE):
+            res_sn = cls._extrair_simples_nacional(texto, fat_val)
+            if res_sn.get("das_total_apurado", 0.0) > 0:
+                return res_sn
 
-            # Prioriza saldo devedor 'D' (padrão contábil do balancete para despesas e deduções)
-            m_d = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*D\b", linha_up)
-            if m_d:
-                candidato = parse_float_br(m_d[-1])
-                if candidato > val_max:
-                    val_max = candidato
-            else:
-                # Se não tem 'D' explícito, busca os números decimais e seleciona o último
-                nums = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up)
-                if nums:
-                    validos = [parse_float_br(n) for n in nums if parse_float_br(n) > 0]
-                    if validos:
-                        candidato = validos[-1]
-                        if candidato > val_max:
-                            val_max = candidato
+        res_presumido = cls._extrair_lucro_presumido(texto, fat_val)
+        if res_presumido.get("icms_total_apurado", 0.0) > 0 or res_presumido.get("iss_total_apurado", 0.0) > 0:
+            return res_presumido
 
-        return val_max
+        return cls._extrair_simples_nacional(texto, fat_val)

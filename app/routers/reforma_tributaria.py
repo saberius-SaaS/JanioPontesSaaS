@@ -207,11 +207,13 @@ async def obter_dados_cliente(
 
     dossie_data = None
     if dossie:
-        aliq_sugerida = float(dossie.aliquota_iss_atual)
+        is_ind = float(dossie.faturamento_produtos or 0) > 0 and float(dossie.faturamento_servicos or 0) == 0
+        aliq_sugerida = float(dossie.aliquota_icms_media_atual if is_ind else dossie.aliquota_iss_atual)
         if dossie.relatorios_anexados:
             try:
                 prop = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
-                aliq_extraida = prop.get("dados_consolidados", {}).get("aliquota_das_atual") or prop.get("dados_consolidados", {}).get("aliquota_iss_atual")
+                dc = prop.get("dados_consolidados", {})
+                aliq_extraida = dc.get("aliquota_efetiva_consumo_atual") or dc.get("aliquota_das_atual") or (dc.get("aliquota_icms_media_atual") if is_ind else dc.get("aliquota_iss_atual"))
                 if aliq_extraida and aliq_extraida > 0:
                     aliq_sugerida = float(aliq_extraida)
             except Exception:
@@ -232,9 +234,10 @@ async def obter_dados_cliente(
             "despesas_folha_salarios": float(dossie.despesas_folha_salarios),
             "percentual_compras_simples": float(dossie.percentual_compras_simples),
             "percentual_compras_mei_sem_credito": float(getattr(dossie, "percentual_compras_mei_sem_credito", 0.0) or 0.0),
-            "aliquota_iss_atual": aliq_sugerida,
+            "aliquota_iss_atual": 0.0 if is_ind else aliq_sugerida,
             "aliquota_das_atual": aliq_sugerida,
-            "aliquota_icms_media_atual": float(dossie.aliquota_icms_media_atual),
+            "aliquota_icms_media_atual": float(dossie.aliquota_icms_media_atual or aliq_sugerida),
+            "aliquota_efetiva_consumo_atual": aliq_sugerida,
             "relatorios_anexados": dossie.relatorios_anexados or [],
             "atualizado_por": dossie.atualizado_por,
             "atualizado_em": dossie.atualizado_em.strftime("%d/%m/%Y %H:%M") if dossie.atualizado_em else "-"
@@ -542,7 +545,8 @@ async def reprocessar_relatorios(
             extracao = ReportIngestionService.processar_relatorio(
                 content=conteudo,
                 filename=nome_arquivo,
-                sistema_sugerido=rel.get("sistema_origem")
+                sistema_sugerido=rel.get("sistema_origem"),
+                regime=dossie.regime_apurado or cliente.regime
             )
             rel["tipo_relatorio"] = extracao.get("tipo_relatorio", rel.get("tipo_relatorio"))
             rel["sistema_origem"] = extracao.get("sistema_origem", rel.get("sistema_origem"))
@@ -561,26 +565,16 @@ async def reprocessar_relatorios(
     proposta_conferencia = ReportIngestionService.consolidar_relatorios(dossie.relatorios_anexados)
 
     dc = proposta_conferencia.get("dados_consolidados", {})
-    if dc.get("faturamento_anual_total", 0.0) > 0:
-        dossie.faturamento_anual_total = dc["faturamento_anual_total"]
-    if dc.get("faturamento_produtos", 0.0) > 0:
-        dossie.faturamento_produtos = dc["faturamento_produtos"]
-        if dc.get("faturamento_servicos", 0.0) == 0.0:
-            dossie.faturamento_servicos = 0.0
-    if dc.get("faturamento_servicos", 0.0) > 0:
-        dossie.faturamento_servicos = dc["faturamento_servicos"]
-    if dc.get("compras_insumos_com_credito", 0.0) > 0:
-        dossie.compras_insumos_com_credito = dc["compras_insumos_com_credito"]
-    if dc.get("despesas_folha_salarios", 0.0) > 0:
-        dossie.despesas_folha_salarios = dc["despesas_folha_salarios"]
+    dc = proposta_conferencia.get("dados_consolidados", {})
+    for k in ["faturamento_anual_total", "faturamento_produtos", "faturamento_servicos", "compras_insumos_com_credito", "despesas_folha_salarios", "percentual_b2b", "percentual_compras_simples", "percentual_compras_mei_sem_credito"]:
+        if dc.get(k, 0.0) > 0:
+            setattr(dossie, k, dc[k])
     if dc.get("percentual_b2b", 0.0) > 0:
-        dossie.percentual_b2b = dc["percentual_b2b"]
         dossie.percentual_b2c = dc.get("percentual_b2c", max(0.0, 100.0 - dc["percentual_b2b"]))
-    if dc.get("percentual_compras_simples", 0.0) > 0:
-        dossie.percentual_compras_simples = dc["percentual_compras_simples"]
-    if dc.get("percentual_compras_mei_sem_credito", 0.0) > 0:
-        dossie.percentual_compras_mei_sem_credito = dc["percentual_compras_mei_sem_credito"]
-    if dc.get("aliquota_iss_atual", 0.0) > 0:
+    if dc.get("faturamento_produtos", 0.0) > 0 and dc.get("faturamento_servicos", 0.0) == 0.0:
+        dossie.faturamento_servicos = 0.0
+        dossie.aliquota_iss_atual = 0.0
+    elif dc.get("aliquota_iss_atual", 0.0) > 0:
         dossie.aliquota_iss_atual = dc["aliquota_iss_atual"]
     if dc.get("aliquota_icms_media_atual", 0.0) > 0:
         dossie.aliquota_icms_media_atual = dc["aliquota_icms_media_atual"]

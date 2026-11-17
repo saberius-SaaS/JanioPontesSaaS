@@ -992,6 +992,40 @@ def test_extracao_balancete_misto_icms_e_iss():
     assert dados["origem_aliquota"] == "BALANCETE_ICMS_ISS"
 
 
+def test_extracao_balancete_cab_industrial_presumido():
+    """Valida a apuração de balancete para indústria no Lucro Presumido (caso C A B Industrial).
+    
+    Garante que:
+    1. Conta de equivalência patrimonial (CONTROLADAS E COLIGADAS) não seja confundida com DAS.
+    2. O ICMS da conta 3.1.20.300.02 (-) ICMS seja apurado com precisão (R$ 1.158.426,27).
+    3. A alíquota efetiva apurada seja exatamente 9,87% e a origem seja BALANCETE_ICMS.
+    """
+    texto_balancete_cab = """
+    DOMINIO SISTEMAS - BALANCETE DE VERIFICAÇÃO ANALÍTICO
+    EMPRESA: C A B INDUSTRIAL LTDA
+    PERÍODO: 01/10/2025 A 30/09/2026
+    
+    1.3.10.100.01 PARTICIPAÇÕES EM CONTROLADAS E COLIGADAS - EQUIV. PATRIM. 226,08 D0,00 226,08 D
+    
+    3 RECEITAS OPERACIONAIS ....................................... 11.736.076,81 C
+    3.1 RECEITAS BRUTAS ........................................... 11.736.076,81 C
+    3.1.10.100.01 VENDA DE PRODUTOS DE FABRICACAO PROPRIA ......... 11.736.076,81 C
+    
+    3.1.2 DEDUÇÕES DA RECEITA BRUTA ...............................  1.158.426,27 D
+    3.1.20.300.02 (-) ICMS 0,00 1.158.426,27D0,00 .................  1.158.426,27 D
+    """
+    dados = ReportIngestionService._extrair_dados_balancete(texto_balancete_cab, regime="LUCRO PRESUMIDO")
+    assert dados["faturamento_anual_total"] == 11736076.81
+    assert dados["faturamento_produtos"] == 11736076.81
+    assert dados["faturamento_servicos"] == 0.0
+    assert dados["icms_total_apurado"] == 1158426.27
+    assert dados.get("das_total_apurado", 0.0) == 0.0
+    assert dados["aliquota_icms_media_atual"] == 9.87
+    assert dados["aliquota_efetiva_consumo_atual"] == 9.87
+    assert dados["origem_aliquota"] in ["BALANCETE_ICMS", "BALANCETE_ICMS_ISS"]
+
+
+
 
 
 

@@ -253,7 +253,8 @@ class ReportIngestionService:
         content: bytes,
         filename: str,
         tipo_forcado: Optional[str] = None,
-        sistema_sugerido: Optional[str] = None
+        sistema_sugerido: Optional[str] = None,
+        regime: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Processa um único relatório: extrai texto, identifica tipo, competência
@@ -326,7 +327,7 @@ class ReportIngestionService:
         elif tipo_rel == "DOMINIO_DRE":
             valores_extraidos = cls._extrair_dados_dre(texto)
         elif tipo_rel == "DOMINIO_BALANCETE":
-            valores_extraidos = cls._extrair_dados_balancete(texto)
+            valores_extraidos = cls._extrair_dados_balancete(texto, regime=regime)
         elif tipo_rel == "A10_FATURAMENTO":
             valores_extraidos = cls._extrair_dados_faturamento_a10(texto)
         elif tipo_rel == "JETTAX_ENTRADAS":
@@ -579,58 +580,50 @@ class ReportIngestionService:
         return valores
 
     @classmethod
-    def _extrair_dados_balancete(cls, texto: str) -> Dict[str, float]:
+    def _extrair_dados_balancete(cls, texto: str, regime: Optional[str] = None) -> Dict[str, float]:
         """Extrai contas de receitas, custos e despesas operacionais do Balancete Analítico."""
         valores: Dict[str, float] = {}
 
         # 1. Receita Bruta / Serviços (Saldo credor C - ignora deduções/abatimentos/devoluções)
         candidatos_c: List[float] = []
         candidatos_gerais: List[float] = []
-
         palavras_exclusao = ["DEDUC", "DEDUÇ", "ABATIMENT", "DEVOLUC", "DEVOLUÇ", "IMPOSTOS INCIDENTES", "(-)"]
         palavras_receita = [
             "RECEITA BRUTA", "RECEITAS BRUTAS", "RECEITAS OPERACIONAIS BRUTAS",
             "RECEITA OPERACIONAL BRUTA", "RECEITA DE SERVICOS", "RECEITA DE SERVIÇOS",
             "PRESTACAO DE SERVICOS", "PRESTAÇÃO DE SERVIÇOS", "SERVICOS PRESTADOS",
-            "SERVIÇOS PRESTADOS", "RECEITA OPERACIONAL", "RECEITAS OPERACIONAIS"
+            "SERVIÇOS PRESTADOS", "RECEITA OPERACIONAL", "RECEITAS OPERACIONAIS", "VENDA DE PRODUTOS"
         ]
 
         for linha in texto.split("\n"):
             linha_up = linha.upper()
-            # Descarta linhas com deduções ou sinais de subtração
             if any(exc in linha_up for exc in palavras_exclusao):
                 continue
-
             if any(rec in linha_up for rec in palavras_receita):
-                # Saldo Credor 'C' (padrão contábil indiscutível para receita)
                 m_c = re.findall(r"([\d.,]+)\s*C", linha_up)
                 for v_str in m_c:
                     v = parse_float_br(v_str)
                     if v > 0:
                         candidatos_c.append(v)
-
-                # Se não achou 'C', verifica se não é saldo devedor 'D'
                 if not m_c and not re.search(r"[\d.,]+\s*D", linha_up):
-                    m_num = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up)
-                    for v_str in m_num:
+                    for v_str in re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up):
                         v = parse_float_br(v_str)
                         if v > 0:
                             candidatos_gerais.append(v)
 
-        fat = 0.0
-        if candidatos_c:
-            fat = max(candidatos_c)
-        elif candidatos_gerais:
-            fat = max(candidatos_gerais)
-        else:
-            # Fallback defensivo: regex amplo com exclusão de DEDUCOES
+        fat = max(candidatos_c) if candidatos_c else (max(candidatos_gerais) if candidatos_gerais else 0.0)
+        if fat == 0.0:
             m_rec = re.search(r"(?<!DEDUÇÕES DA )(?<!DEDUCOES DA )RECEITA\s+BRUTA\s*\d*\s*[\d.]*\s*([\d.,]+)C", texto, re.IGNORECASE)
             if m_rec:
                 fat = parse_float_br(m_rec.group(1))
 
         if fat > 0:
             valores["faturamento_anual_total"] = fat
-            valores["faturamento_servicos"] = fat
+            if re.search(r"VENDA\s+DE\s+PRODUTOS|MERCADORIA|FABRICAC|FABRICAÇ", texto, re.IGNORECASE):
+                valores["faturamento_produtos"] = fat
+                valores["faturamento_servicos"] = 0.0
+            else:
+                valores["faturamento_servicos"] = fat
 
         # 2. Custos dos Serviços Prestados
         m_custo = re.search(r"CUSTOS\s+DOS\s+SERVI[ÇC]OS\s+PRESTADOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
@@ -640,24 +633,21 @@ class ReportIngestionService:
             valores["compras_insumos_com_credito"] = parse_float_br(m_custo.group(1))
 
         # 3. Despesas com Pessoal
-        padroes_pessoal_balancete = [
+        for p in [
             r"DESPESAS\s+(?:COM|DE)\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
             r"PESSOAL\s+E\s+ENCARGOS\s+SOCIAIS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
             r"ORDENADOS\s+E\s+SAL[AÁ]RIOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
             r"REMUNERA[ÇC][AÃ]O\s+A\s+EMPREGADOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
             r"CUSTOS?\s+COM\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
-            r"DESPESAS\s+COM\s+PESSOAL\s*[:|;,\t=]?\s*([R$\s\d.,]+)",
             r"PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]"
-        ]
-        for p in padroes_pessoal_balancete:
+        ]:
             m_pes = re.search(p, texto, re.IGNORECASE)
             if m_pes:
                 valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
                 break
 
-        # 4. Apuração de Tributos de Consumo do Balancete (DAS / ICMS / ISS / Alíquota Efetiva Total)
-        fat_val = valores.get("faturamento_anual_total", 0.0)
-        dados_tributos = BalanceteTaxExtractor.extrair_tributos_consumo(texto, fat_val)
+        # 4. Apuração de Tributos de Consumo Segregada por Regime (DAS / ICMS / ISS / Alíquota Efetiva)
+        dados_tributos = BalanceteTaxExtractor.extrair_tributos_consumo(texto, fat, regime=regime)
         valores.update(dados_tributos)
 
         return valores
@@ -1080,15 +1070,8 @@ class ReportIngestionService:
         if fat_p > 0 and not servicos_rel:
             dados_consolidados["faturamento_servicos"] = 0.0
 
-        # Se há tanto produtos quanto serviços (MISTO): faturamento total é a soma
-        if fat_p > 0 and fat_s > 0:
-            dados_consolidados["faturamento_anual_total"] = round(fat_p + fat_s, 2)
-            campos_detectados.add("faturamento_anual_total")
-        elif fat_p > 0:
-            dados_consolidados["faturamento_anual_total"] = fat_p
-            campos_detectados.add("faturamento_anual_total")
-        elif fat_s > 0:
-            dados_consolidados["faturamento_anual_total"] = fat_s
+        if fat_p > 0 or fat_s > 0:
+            dados_consolidados["faturamento_anual_total"] = round(fat_p + fat_s, 2) if (fat_p > 0 and fat_s > 0) else (fat_p or fat_s)
             campos_detectados.add("faturamento_anual_total")
         elif balancete_rel and balancete_rel.get("dados_extraidos", {}).get("faturamento_anual_total", 0.0) > 0:
             dados_consolidados["faturamento_anual_total"] = balancete_rel["dados_extraidos"]["faturamento_anual_total"]
@@ -1186,6 +1169,46 @@ class ReportIngestionService:
             if pgdas_rel["dados_extraidos"].get("das_total_apurado"):
                 dados_consolidados["das_total_apurado"] = pgdas_rel["dados_extraidos"]["das_total_apurado"]
                 campos_detectados.add("das_total_apurado")
+        else:
+            # Apuração de Consumo para Lucro Presumido / Real (Saídas ICMS e/ou Serviços ISS)
+            aliq_icms = saidas_rel.get("dados_extraidos", {}).get("aliquota_icms_media_atual") if saidas_rel else None
+            icms_apurado = saidas_rel.get("dados_extraidos", {}).get("icms_total_apurado", 0.0) if saidas_rel else 0.0
+            aliq_iss = servicos_rel.get("dados_extraidos", {}).get("aliquota_iss_atual") if servicos_rel else None
+            iss_apurado = servicos_rel.get("dados_extraidos", {}).get("iss_total_apurado", 0.0) if servicos_rel else 0.0
+
+            if aliq_icms is not None:
+                dados_consolidados["aliquota_icms_media_atual"] = aliq_icms
+                campos_detectados.add("aliquota_icms_media_atual")
+            if icms_apurado > 0:
+                dados_consolidados["icms_total_apurado"] = icms_apurado
+
+            if aliq_iss is not None:
+                dados_consolidados["aliquota_iss_atual"] = aliq_iss
+                campos_detectados.add("aliquota_iss_atual")
+            if iss_apurado > 0:
+                dados_consolidados["iss_total_apurado"] = iss_apurado
+
+            fat_tot = dados_consolidados.get("faturamento_anual_total", 0.0)
+            fat_p_val = dados_consolidados.get("faturamento_produtos", 0.0)
+            fat_s_val = dados_consolidados.get("faturamento_servicos", 0.0)
+
+            if fat_p_val > 0 and fat_s_val == 0.0:
+                dados_consolidados["aliquota_iss_atual"] = 0.0
+                if aliq_icms is not None:
+                    dados_consolidados["aliquota_efetiva_consumo_atual"] = aliq_icms
+                    dados_consolidados["origem_aliquota"] = "DOMINIO_SAIDAS_ICMS"
+                    campos_detectados.add("aliquota_efetiva_consumo_atual")
+            elif fat_p_val > 0 and fat_s_val > 0:
+                if (icms_apurado > 0 or iss_apurado > 0) and fat_tot > 0:
+                    dados_consolidados["aliquota_efetiva_consumo_atual"] = round(((icms_apurado + iss_apurado) / fat_tot) * 100, 2)
+                elif aliq_icms is not None:
+                    dados_consolidados["aliquota_efetiva_consumo_atual"] = round(((fat_p_val * aliq_icms) + (fat_s_val * (aliq_iss or 5.0))) / fat_tot, 2) if fat_tot > 0 else aliq_icms
+                dados_consolidados["origem_aliquota"] = "MISTO_ICMS_ISS"
+                campos_detectados.add("aliquota_efetiva_consumo_atual")
+            elif aliq_icms is not None:
+                dados_consolidados["aliquota_efetiva_consumo_atual"] = aliq_icms
+                dados_consolidados["origem_aliquota"] = "DOMINIO_SAIDAS_ICMS"
+                campos_detectados.add("aliquota_efetiva_consumo_atual")
 
         # Validação temporal entre relatórios
         periodos_unicos = set(periodos_encontrados.values())
