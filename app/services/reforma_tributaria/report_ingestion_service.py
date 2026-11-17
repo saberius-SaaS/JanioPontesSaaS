@@ -9,6 +9,8 @@ import csv
 import logging
 from typing import Dict, Any, List, Optional, Tuple
 
+from .balancete_tax_extractor import BalanceteTaxExtractor
+
 logger = logging.getLogger(__name__)
 
 
@@ -653,57 +655,10 @@ class ReportIngestionService:
                 valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
                 break
 
-        # 4. Apuração Soberana da Guia DAS / Simples Nacional
-        val_sn = 0.0
-        palavras_chave_sn = [
-            "SIMPLES NACIONAL", "SUPER SIMPLES", "GUIA DAS", "DAS - ", "DAS UNIFICADO",
-            "IMPOSTO DO SIMPLES", "TRIBUTOS DO SIMPLES", "DEDUCAO DO SIMPLES", "DEDUÇÃO DO SIMPLES"
-        ]
-        palavras_exclusao_sn = ["A RECOLHER", "A PAGAR", "PARCELAMENTO", "PROVISAO", "PROVISÃO"]
-
-        for linha in texto.split("\n"):
-            linha_up = linha.upper()
-            if not any(k in linha_up for k in palavras_chave_sn):
-                continue
-            if any(exc in linha_up for exc in palavras_exclusao_sn):
-                continue
-
-            # Prioriza saldo devedor 'D' (padrão contábil do balancete para despesas e deduções da receita)
-            m_d = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})\s*D\b", linha_up)
-            if m_d:
-                val_candidato = parse_float_br(m_d[-1])
-                if val_candidato > val_sn:
-                    val_sn = val_candidato
-            else:
-                # Se não tem 'D' explícito, busca os números decimais e seleciona o maior ou último
-                nums = re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up)
-                if nums:
-                    nums_validos = [parse_float_br(n) for n in nums if parse_float_br(n) > 0]
-                    if nums_validos:
-                        val_candidato = nums_validos[-1]
-                        if val_candidato > val_sn:
-                            val_sn = val_candidato
-
+        # 4. Apuração de Tributos de Consumo do Balancete (DAS / ICMS / ISS / Alíquota Efetiva Total)
         fat_val = valores.get("faturamento_anual_total", 0.0)
-        if val_sn > 0:
-            valores["das_total_apurado"] = val_sn
-            valores["simples_nacional_recolhido"] = val_sn
-            if fat_val > 0:
-                aliq = round((val_sn / fat_val) * 100, 2)
-                if 0 < aliq < 40:
-                    valores["aliquota_das_atual"] = aliq
-                    valores["aliquota_iss_atual"] = aliq
-        elif fat_val > 0:
-            # Fallback defensivo: regex amplo
-            m_sn = re.search(r"SIMPLES\s+NACIONAL\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
-            if m_sn:
-                v = parse_float_br(m_sn.group(1))
-                if v > 0:
-                    aliq = round((v / fat_val) * 100, 2)
-                    if 0 < aliq < 40:
-                        valores["aliquota_das_atual"] = aliq
-                        valores["aliquota_iss_atual"] = aliq
-                        valores["das_total_apurado"] = v
+        dados_tributos = BalanceteTaxExtractor.extrair_tributos_consumo(texto, fat_val)
+        valores.update(dados_tributos)
 
         return valores
 
@@ -1208,6 +1163,20 @@ class ReportIngestionService:
             if balancete_rel["dados_extraidos"].get("das_total_apurado"):
                 dados_consolidados["das_total_apurado"] = balancete_rel["dados_extraidos"]["das_total_apurado"]
                 campos_detectados.add("das_total_apurado")
+        elif balancete_rel and balancete_rel.get("dados_extraidos", {}).get("aliquota_efetiva_consumo_atual"):
+            aliq_bal = balancete_rel["dados_extraidos"]["aliquota_efetiva_consumo_atual"]
+            dados_consolidados["aliquota_efetiva_consumo_atual"] = aliq_bal
+            dados_consolidados["aliquota_iss_atual"] = aliq_bal
+            campos_detectados.add("aliquota_iss_atual")
+            campos_detectados.add("aliquota_efetiva_consumo_atual")
+            if balancete_rel["dados_extraidos"].get("aliquota_icms_media_atual"):
+                dados_consolidados["aliquota_icms_media_atual"] = balancete_rel["dados_extraidos"]["aliquota_icms_media_atual"]
+                campos_detectados.add("aliquota_icms_media_atual")
+            if balancete_rel["dados_extraidos"].get("icms_total_apurado"):
+                dados_consolidados["icms_total_apurado"] = balancete_rel["dados_extraidos"]["icms_total_apurado"]
+            if balancete_rel["dados_extraidos"].get("iss_total_apurado"):
+                dados_consolidados["iss_total_apurado"] = balancete_rel["dados_extraidos"]["iss_total_apurado"]
+            dados_consolidados["origem_aliquota"] = "BALANCETE_ICMS_ISS"
         elif pgdas_rel and pgdas_rel.get("dados_extraidos", {}).get("aliquota_das_atual"):
             aliq_pg = pgdas_rel["dados_extraidos"]["aliquota_das_atual"]
             dados_consolidados["aliquota_das_atual"] = aliq_pg

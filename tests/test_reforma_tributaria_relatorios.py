@@ -926,6 +926,73 @@ def test_consolidacao_empresa_mista_produtos_e_servicos():
     assert dc["origem_b2b"] == "MISTO_SAIDAS_SERVICOS_AUDITADO"
 
 
+def test_extracao_balancete_industria_icms():
+    """Valida a apuração automática da alíquota efetiva de ICMS em balancete de indústria."""
+    texto_balancete_industria = """
+    DOMINIO SISTEMAS - BALANCETE ANALÍTICO
+    EMPRESA: METALURGICA DO VALE LTDA (LUCRO PRESUMIDO)
+    PERÍODO: 01/01/2024 A 31/12/2024
+    
+    3 RECEITAS OPERACIONAIS ....................................... 5.000.000,00 C
+    3.1 RECEITA BRUTA DE VENDAS ................................... 5.000.000,00 C
+    
+    3.2 DEDUÇÕES DA RECEITA BRUTA .................................   425.000,00 D
+    3.2.01.01.0001 (-) ICMS SOBRE VENDAS 0,00 425.000,00 0,00 ......   425.000,00 D
+    
+    4 CUSTOS E DESPESAS OPERACIONAIS .............................. 3.100.000,00 D
+    4.1.01 CUSTO DOS SERVIÇOS PRESTADOS ........................... 1.800.000,00 D
+    4.1.02 DESPESAS COM PESSOAL ...................................   650.000,00 D
+    """
+    dados = ReportIngestionService._extrair_dados_balancete(texto_balancete_industria)
+    assert dados["faturamento_anual_total"] == 5000000.00
+    assert dados["icms_total_apurado"] == 425000.00
+    assert dados["aliquota_icms_media_atual"] == 8.50
+    assert dados["aliquota_efetiva_consumo_atual"] == 8.50
+    assert dados["aliquota_iss_atual"] == 8.50
+    assert dados["origem_aliquota"] == "BALANCETE_ICMS_ISS"
+
+    # Testa consolidação
+    rel = {
+        "sucesso": True,
+        "tipo_relatorio": "DOMINIO_BALANCETE",
+        "nome_arquivo": "balancete_metalurgica.pdf",
+        "dados_extraidos": dados
+    }
+    prop = ReportIngestionService.consolidar_relatorios([rel])
+    dc = prop["dados_consolidados"]
+    assert dc["aliquota_efetiva_consumo_atual"] == 8.50
+    assert dc["aliquota_iss_atual"] == 8.50
+    assert dc["aliquota_icms_media_atual"] == 8.50
+    assert dc["origem_aliquota"] == "BALANCETE_ICMS_ISS"
+
+
+def test_extracao_balancete_misto_icms_e_iss():
+    """Valida a apuração automática da alíquota efetiva total somando ICMS e ISSQN em empresa mista."""
+    texto_balancete_misto = """
+    DOMINIO SISTEMAS - BALANCETE DE VERIFICAÇÃO ANALÍTICO
+    EMPRESA: FABRICACAO E MONTAGEM TECNICA LTDA
+    PERÍODO: 01/01/2024 A 31/12/2024
+    
+    3 RECEITAS OPERACIONAIS ....................................... 2.000.000,00 C
+    3.1 RECEITAS BRUTAS ........................................... 2.000.000,00 C
+    
+    3.2 DEDUÇÕES DA RECEITA BRUTA .................................   160.000,00 D
+    3.2.01.01.0001 (-) ICMS S/ FATURAMENTO 0,00 120.000,00 0,00 ...   120.000,00 D
+    3.2.01.01.0002 (-) ISS SOBRE SERVIÇOS 0,00 40.000,00 0,00 .....    40.000,00 D
+    """
+    dados = ReportIngestionService._extrair_dados_balancete(texto_balancete_misto)
+    assert dados["faturamento_anual_total"] == 2000000.00
+    assert dados["icms_total_apurado"] == 120000.00
+    assert dados["iss_total_apurado"] == 40000.00
+    assert dados["total_impostos_consumo"] == 160000.00
+    assert dados["aliquota_icms_media_atual"] == 6.00
+    assert dados["aliquota_iss_atual"] == 2.00
+    # Alíquota efetiva total = (120k + 40k) / 2M = 160k / 2M = 8.00%
+    assert dados["aliquota_efetiva_consumo_atual"] == 8.00
+    assert dados["origem_aliquota"] == "BALANCETE_ICMS_ISS"
+
+
+
 
 
 

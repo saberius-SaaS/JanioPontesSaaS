@@ -2792,7 +2792,9 @@ async function aoSelecionarArquivosMulti(inputElement) {
       if (propDados.compras_insumos_com_credito) {
         document.getElementById('f-compras-insumos').value = propDados.compras_insumos_com_credito;
       }
-      if (propDados.aliquota_das_atual) {
+      if (propDados.aliquota_efetiva_consumo_atual) {
+        document.getElementById('f-aliquota-atual').value = propDados.aliquota_efetiva_consumo_atual;
+      } else if (propDados.aliquota_das_atual) {
         document.getElementById('f-aliquota-atual').value = propDados.aliquota_das_atual;
       } else if (propDados.aliquota_iss_atual) {
         document.getElementById('f-aliquota-atual').value = propDados.aliquota_iss_atual;
@@ -2852,7 +2854,7 @@ async function reprocessarRelatoriosCliente() {
       setVal('f-receita-bruta', propDados.faturamento_anual_total);
       setVal('f-folha-salarios', propDados.despesas_folha_salarios);
       setVal('f-compras-insumos', propDados.compras_insumos_com_credito);
-      setVal('f-aliquota-atual', propDados.aliquota_das_atual || propDados.aliquota_iss_atual);
+      setVal('f-aliquota-atual', propDados.aliquota_efetiva_consumo_atual || propDados.aliquota_das_atual || propDados.aliquota_iss_atual);
       if (propDados.percentual_b2b !== undefined) {
         setVal('f-perc-vendas-b2b', propDados.percentual_b2b);
         setVal('f-perc-vendas-b2c', Math.max(0, 100 - propDados.percentual_b2b));
@@ -2945,13 +2947,16 @@ function abrirModalConferencia(proposta = null) {
   document.getElementById('conf-compras-mei').value = comprasMei;
   document.getElementById('disp-ext-mei').textContent = `${comprasMei}%`;
 
-  const aliqAtual = dados.aliquota_das_atual || dados.aliquota_iss_atual || (parseFloat(document.getElementById('f-aliquota-atual').value) || 8.5);
+  const aliqAtual = dados.aliquota_efetiva_consumo_atual || dados.aliquota_das_atual || dados.aliquota_iss_atual || (parseFloat(document.getElementById('f-aliquota-atual').value) || 8.5);
   document.getElementById('conf-aliq-atual').value = aliqAtual;
   document.getElementById('disp-ext-aliq').textContent = `${aliqAtual}%`;
 
   const tagAliq = document.getElementById('tag-origem-aliq');
   if (tagAliq) {
-    if (dados.das_total_apurado || dados.aliquota_das_atual) {
+    if (dados.origem_aliquota === 'BALANCETE_ICMS_ISS' || (dados.icms_total_apurado || dados.iss_total_apurado)) {
+      tagAliq.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono';
+      tagAliq.textContent = 'Balancete (ICMS/ISS)';
+    } else if (dados.das_total_apurado || dados.aliquota_das_atual) {
       tagAliq.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono';
       tagAliq.textContent = 'Balancete (DAS)';
     } else {
