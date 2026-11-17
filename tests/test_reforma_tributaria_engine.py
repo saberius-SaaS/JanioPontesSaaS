@@ -166,10 +166,10 @@ def test_diagnostico_completo_hospital_lucro_presumido():
     assert resumo["tributo_atual_anual"] == 432500.00
 
     # No novo modelo: Alíquota 10.60% sobre 5M = 530.000,00 bruto
-    # Compras 1M (80% normal a 26.5% = 212k, 20% simples a 5% = 10k) = 222.000 crédito
-    # Líquido = 530.000 - 222.000 = 308.000,00
-    assert resumo["tributo_futuro_anual"] == 308000.00
-    assert resumo["variacao_nominal_anual"] == -124500.00  # Economia de R$ 124.500/ano
+    # Compras 1M (80% normal a 26.5% = 212k, 20% simples a 4.5% = 9k) = 221.000 crédito
+    # Líquido = 530.000 - 221.000 = 309.000,00
+    assert resumo["tributo_futuro_anual"] == 309000.00
+    assert resumo["variacao_nominal_anual"] == -123500.00  # Economia de R$ 123.500/ano
     assert len(diag["memoria_calculo"]) == 7
     passo1 = diag["memoria_calculo"][0]
     assert passo1["passo"] == 1
@@ -529,4 +529,43 @@ def test_golden_matrix_arquetipos_fiscais():
     assert res_d["detalhamento_atual"]["iss"] == 0.0
     # PIS débito (165k) - crédito (99k) = 66k; COFINS débito (760k) - crédito (456k) = 304k -> PIS/COFINS = 370k
     assert res_d["detalhamento_atual"]["pis_cofins"] == 370000.0
+
+
+def test_auditoria_fornecedores_aliquota_simples_e_memoria_aberta():
+    """Valida a apuração de crédito do Simples a 4.5%, fórmula aberta no Passo 5 e expurgo de boilerplate no Passo 7."""
+    res = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO PRESUMIDO",
+        faturamento_servicos=0.0,
+        faturamento_produtos=10000000.0,
+        compras_insumos_com_credito=4000000.0,
+        despesas_folha_salarios=1500000.0,
+        percentual_compras_simples=25.0,  # 1M do Simples, 3M do Normal
+        aliquota_icms_atual=12.0
+    )
+
+    # 1. Auditoria de fornecedores com Simples Nacional a 4.5%
+    auditoria = res["indicadores_credito"]["auditoria_fornecedores"]
+    assert auditoria["aliquota_media_credito_simples"] == 4.50
+    assert auditoria["compras_simples"] == 1000000.0
+    assert auditoria["compras_normal"] == 3000000.0
+    # Crédito Normal (3M x 26.5% = 795k) + Crédito Simples (1M x 4.5% = 45k) = 840.000,00
+    assert auditoria["credito_real_apurado"] == 840000.0
+
+    # 2. Ponto de Equilíbrio considerando o Regime Normal
+    be = res["indicadores_credito"]["ponto_equilibrio"]
+    assert be["aliquota_regime_normal_break_even"] == 26.50
+    assert "Regime Normal (26.50% de crédito)" in be["explicacao_didatica"]
+
+    # 3. Memorial de Cálculo (Passo 5 com fórmula aberta e Passo 7 limpo)
+    passos = {p["passo"]: p for p in res["memoria_calculo"]}
+    passo5 = passos[5]
+    assert "Regime Normal a 26.50%" in passo5["formula"]
+    assert "Simples a 4.50%" in passo5["formula"]
+    assert "R$ 840.000,00" in passo5["subtotal"]
+
+    passo7 = passos[7]
+    assert "Simples Nacional" not in passo7["memoria_calculo"]
+    assert "DAS" not in passo7["memoria_calculo"]
+    assert "LUCRO PRESUMIDO" in passo7["memoria_calculo"]
+
 

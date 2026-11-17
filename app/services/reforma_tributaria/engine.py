@@ -117,7 +117,8 @@ class ReformaTributariaEngine:
             aliquota_efetiva_futura=aliquota_efetiva_futura,
             creditos_atuais_apurados=creditos_apropriados,
             aliquota_media_credito_compras=auditoria_fornecedores.get("aliquota_media_credito_ponderada", aliquota_padrao_reforma),
-            compras_reais_apuradas=compras_insumos_com_credito
+            compras_reais_apuradas=compras_insumos_com_credito,
+            aliquota_padrao_reforma=aliquota_padrao_reforma
         )
 
         # 6. DECISÃO SIMPLES NACIONAL (SE APLICÁVEL)
@@ -152,7 +153,8 @@ class ReformaTributariaEngine:
             creditos_apropriados=creditos_apropriados,
             imposto_liquido=imposto_liquido_futuro,
             tributo_atual=tributos_consumo_vigente if is_simples else total_atual,
-            amparo_legal_setor=amparo_legal_setor
+            amparo_legal_setor=amparo_legal_setor,
+            auditoria_fornecedores=auditoria_fornecedores
         )
 
         return {

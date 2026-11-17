@@ -351,7 +351,7 @@ class ReformaPdfGenerator:
             ],
             [
                 Paragraph("Aquisições de Fornecedores Simples Nacional", estilo_tabela_td),
-                Paragraph("<font color='#D97706'>Crédito Restrito (DAS ~4,5%)</font>", estilo_tabela_td),
+                Paragraph(f"<font color='#D97706'>Crédito Restrito (DAS {auditoria_forn.get('aliquota_media_credito_simples', 4.50):.1f}%)</font>", estilo_tabela_td),
                 Paragraph(format_br(termometro.get("insumos_simples_valor", 0.0)), estilo_tabela_td_dir),
                 Paragraph(f"{(termometro.get('insumos_simples_valor', 0.0) / custo_total_op * 100):.2f}%", estilo_tabela_td_dir)
             ],
@@ -616,7 +616,9 @@ class ReformaPdfGenerator:
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')
         ]))
         elements.append(t_trans)
-        elements.append(Spacer(1, 4 * mm))
+        nota_trans = "<font size=6.2 color='#64748B'>* <b>Nota Técnica (ADCT arts. 129 e 130):</b> De 2029 a 2032 o ICMS/ISS reduzem-se em 10% a.a. com introdução proporcional do IBS (10% a 40%). Em 2033 extinguem-se os 60% restantes dos tributos antigos com vigência de 100% do IBS pleno.</font>"
+        elements.append(Paragraph(nota_trans, estilo_texto))
+        elements.append(Spacer(1, 3 * mm))
 
         # 7. MEMORIAL DE CÁLCULO AUDITÁVEL (7 PASSOS)
         elements.append(KeepTogether([
@@ -628,14 +630,8 @@ class ReformaPdfGenerator:
         memoria = resultado_apuracao.get("memoria_calculo", [])
         for p in memoria:
             bloco_passo = [
-                [
-                    Paragraph(f"<b>Passo {p.get('passo')}: {p.get('titulo')}</b>", estilo_texto),
-                    Paragraph(f"<font color='#6366F1'>{p.get('fundamento_legal')}</font>", ParagraphStyle('PFund', parent=estilo_tabela_td_dir))
-                ],
-                [
-                    Paragraph(f"<b>Fórmula:</b> {p.get('formula')}<br/><b>Memória:</b> {p.get('memoria_calculo')}", estilo_tabela_td),
-                    Paragraph(f"<b>Subtotal:</b> {p.get('subtotal')}", estilo_tabela_td_dir)
-                ]
+                [Paragraph(f"<b>Passo {p.get('passo')}: {p.get('titulo')}</b>", estilo_texto), Paragraph(f"<font color='#6366F1'>{p.get('fundamento_legal')}</font>", ParagraphStyle('PFund', parent=estilo_tabela_td_dir))],
+                [Paragraph(f"<b>Fórmula:</b> {p.get('formula')}<br/><b>Memória:</b> {p.get('memoria_calculo')}", estilo_tabela_td), Paragraph(f"<b>Subtotal:</b> {p.get('subtotal')}", estilo_tabela_td_dir)]
             ]
             t_passo = Table(bloco_passo, colWidths=[130 * mm, 52 * mm])
             t_passo.setStyle(TableStyle([
@@ -663,7 +659,7 @@ class ReformaPdfGenerator:
                 ('TOPPADDING', (0, 0), (-1, -1), 8)
             ]))
         else:
-            homologa_texto = "Parecer em elaboração técnica (Rascunho de Planejamento)."
+            homologa_texto = "Parecer Técnico emitido para planejamento tributário e avaliação estratégica."
             dados_assinatura = [
                 [
                     Paragraph(f"<b>JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</b><br/><font size=7 color='#64748B'>NCE - Núcleo de Consultoria Estratégica</font><br/>{homologa_texto}", estilo_texto),

@@ -112,7 +112,7 @@ class CreditAnalyzer:
         percentual_compras_simples: float,
         percentual_compras_mei_sem_credito: float = 0.0,
         aliquota_padrao: float = 26.50,
-        aliquota_media_credito_simples: float = 5.00
+        aliquota_media_credito_simples: float = 4.50
     ) -> Dict[str, Any]:
         """
         Calcula o crédito aproveitado considerando fornecedores do Regime Normal, Simples Nacional e MEI/Sem Crédito.
@@ -125,6 +125,7 @@ class CreditAnalyzer:
                 "percentual_compras_normal": 0.0,
                 "credito_potencial_total": 0.0,
                 "credito_real_apurado": 0.0,
+                "aliquota_media_credito_simples": aliquota_media_credito_simples,
                 "aliquota_media_credito_ponderada": aliquota_padrao,
                 "perda_anual_creditos": 0.0,
                 "diagnostico": "Sem compras cadastradas para auditoria de fornecedores."
@@ -152,7 +153,7 @@ class CreditAnalyzer:
 
         diagnostico = (
             f"Mix de aquisições: {pct_normal:.1f}% Regime Normal (crédito pleno), "
-            f"{pct_simples:.1f}% Simples Nacional (crédito restrito de {aliquota_media_credito_simples}%) e "
+            f"{pct_simples:.1f}% Simples Nacional (crédito restrito de {aliquota_media_credito_simples:.2f}%) e "
             f"{pct_mei:.1f}% MEI/sem crédito (0%). "
             f"Perda anual estimada em relação ao crédito pleno integral: R$ {perda_anual:,.2f}/ano."
         )
@@ -162,6 +163,7 @@ class CreditAnalyzer:
             "percentual_compras_simples": pct_simples,
             "percentual_compras_mei": pct_mei,
             "percentual_compras_normal": pct_normal,
+            "aliquota_media_credito_simples": aliquota_media_credito_simples,
             "compras_simples": round(compras_simples, 2),
             "compras_mei": round(compras_mei, 2),
             "compras_normal": round(compras_normal, 2),
@@ -180,7 +182,8 @@ class CreditAnalyzer:
         aliquota_efetiva_futura: float,
         creditos_atuais_apurados: float,
         aliquota_media_credito_compras: float = 26.50,
-        compras_reais_apuradas: float = 0.0
+        compras_reais_apuradas: float = 0.0,
+        aliquota_padrao_reforma: float = 26.50
     ) -> Dict[str, Any]:
         """
         Calcula o volume de créditos e compras necessários para manter a margem líquida (break-even de créditos).
@@ -193,10 +196,12 @@ class CreditAnalyzer:
         # 1. Volume de créditos necessário para empatar com o imposto atual
         creditos_necessarios_break_even = max(0.0, imposto_bruto_futuro - imposto_atual_anual)
 
-        # 2. Volume de compras anuais necessárias para neutralizar o impacto
-        aliq_cred = aliquota_media_credito_compras if aliquota_media_credito_compras > 0 else 26.50
-        compras_necessarias_break_even = (creditos_necessarios_break_even / (aliq_cred / 100.0)) if aliq_cred > 0 else 0.0
+        # 2. Volume de compras no Regime Normal (alíquota cheia, meta estratégica de compras)
+        aliq_regime_normal = aliquota_padrao_reforma if aliquota_padrao_reforma > 0 else 26.50
+        compras_necessarias_break_even = (creditos_necessarios_break_even / (aliq_regime_normal / 100.0)) if aliq_regime_normal > 0 else 0.0
         pct_compras_sobre_receita = (compras_necessarias_break_even / faturamento_anual * 100.0) if faturamento_anual > 0 else 0.0
+
+        aliq_cred = aliquota_media_credito_compras if aliquota_media_credito_compras > 0 else 26.50
 
         # 3. Compras reais apuradas e percentual sobre receita
         if compras_reais_apuradas > 0:
@@ -227,15 +232,15 @@ class CreditAnalyzer:
         if is_superavit:
             explicacao_didatica = (
                 f"Piso de Equilíbrio: compras anuais mínimas de R$ {compras_necessarias_break_even:,.2f} ({pct_compras_sobre_receita:.2f}% da receita) "
-                f"para não haver aumento de carga tributária. Situação Real: compras de R$ {compras_reais:,.2f}/ano ({pct_compras_reais_sobre_receita:.2f}% da receita), "
+                f"no Regime Normal para não haver aumento de carga tributária. Situação Real: compras de R$ {compras_reais:,.2f}/ano ({pct_compras_reais_sobre_receita:.2f}% da receita), "
                 f"gerando cobertura de {razao_cobertura_pct:.1f}% (+{margem_seguranca_pct:.1f}% de margem de segurança). "
                 f"Esse excedente de créditos sustenta a redução líquida de impostos apurada."
             )
         else:
             explicacao_didatica = (
                 f"Piso de Equilíbrio: compras anuais de R$ {compras_necessarias_break_even:,.2f} ({pct_compras_sobre_receita:.2f}% da receita) "
-                f"para neutralizar a nova carga. Situação Real: as compras cobrem {razao_cobertura_pct:.1f}% do piso mínimo, "
-                f"gerando déficit de créditos. Para manter a margem, recomenda-se renegociar fornecedores ou aplicar reajuste de {reajuste_preco_pct:.2f}% no preço."
+                f"no Regime Normal ({aliq_regime_normal:.2f}% de crédito) para neutralizar a nova carga. Situação Real: as compras atuais cobrem {razao_cobertura_pct:.1f}% do crédito necessário. "
+                f"Para preservar a margem líquida, recomenda-se priorizar compras no Regime Normal ou aplicar reajuste de preços de {reajuste_preco_pct:.2f}%."
             )
 
         return {
@@ -252,6 +257,7 @@ class CreditAnalyzer:
             "margem_seguranca_pct": margem_seguranca_pct,
             "status_equilibrio": status_equilibrio,
             "aliquota_media_credito_compras": round(aliq_cred, 2),
+            "aliquota_regime_normal_break_even": round(aliq_regime_normal, 2),
             "reajuste_preco_necessario_pct": reajuste_preco_pct,
             "explicacao_didatica": explicacao_didatica
         }

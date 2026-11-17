@@ -33,13 +33,51 @@ class AuditTrail:
         creditos_apropriados: float,
         imposto_liquido: float,
         tributo_atual: float,
-        amparo_legal_setor: str
+        amparo_legal_setor: str,
+        auditoria_fornecedores: Dict[str, Any] = None
     ) -> List[Dict[str, Any]]:
         """
         Monta a trilha completa de passos do cálculo.
         """
         delta = imposto_liquido - tributo_atual
         variacao_pct = (delta / tributo_atual * 100.0) if tributo_atual > 0 else 0.0
+
+        # Passo 5: Detalhamento da fórmula aberta de créditos
+        if auditoria_fornecedores and auditoria_fornecedores.get("compras_simples", 0.0) > 0:
+            c_norm = auditoria_fornecedores.get("compras_normal", 0.0)
+            c_simp = auditoria_fornecedores.get("compras_simples", 0.0)
+            aliq_s = auditoria_fornecedores.get("aliquota_media_credito_simples", 4.50)
+            cred_n = c_norm * (aliquota_padrao / 100.0)
+            cred_s = c_simp * (aliq_s / 100.0)
+            formula_5 = f"{_format_brl(cred_n)} (Regime Normal a {aliquota_padrao:.2f}%) + {_format_brl(cred_s)} (Simples a {aliq_s:.2f}%) = {_format_brl(creditos_apropriados)}"
+            memoria_5 = (
+                f"Apropriação de créditos sobre aquisições: alíquota integral ({aliquota_padrao:.2f}%) para fornecedores do Regime Normal "
+                f"e crédito restrito ({aliq_s:.2f}%) para fornecedores optantes pelo Simples Nacional "
+                f"(art. 156-A, § 1º, VIII da CF/88; vedado crédito sobre folha de pagamento)."
+            )
+        elif creditos_apropriados > 0:
+            formula_5 = f"Créditos Admitidos = {_format_brl(creditos_apropriados)} ({aliquota_padrao:.2f}% s/ aquisições do Regime Normal)"
+            memoria_5 = (
+                f"Apropriação integral de créditos sobre aquisições à alíquota de referência ({aliquota_padrao:.2f}%), "
+                "conforme art. 156-A, § 1º, VIII da CF/88 (vedado crédito sobre folha de pessoal)."
+            )
+        else:
+            formula_5 = f"Créditos Admitidos = {_format_brl(0.0)}"
+            memoria_5 = "Sem créditos admitidos sobre compras/insumos declarados."
+
+        # Passo 7: Texto contextualizado ao regime tributário
+        is_simples = "SIMPLES" in regime_atual.upper()
+        if is_simples:
+            memoria_7 = (
+                "Variação líquida sobre tributos do consumo substituídos (PIS, COFINS, ISS/ICMS). "
+                "No Simples Nacional, aplica-se caso opte pelo Simples Misto; se mantiver o Simples Tradicional, "
+                "o recolhimento continua no DAS sem variação compulsória."
+            )
+        else:
+            memoria_7 = (
+                f"Variação líquida sobre os tributos do consumo substituídos pela Reforma (PIS, COFINS e ICMS/ISS no {regime_atual}). "
+                "IRPJ e CSLL continuam regidos pelas normas vigentes da tributação sobre o lucro."
+            )
 
         linhas = [
             {
@@ -94,13 +132,13 @@ class AuditTrail:
                 "passo": 5,
                 "titulo": "Créditos Legais sobre Insumos e Aquisições",
                 "item": "Créditos Legais sobre Insumos e Aquisições",
-                "formula": f"Créditos Admitidos = {_format_brl(creditos_apropriados)}",
+                "formula": formula_5,
                 "valor": round(creditos_apropriados, 2),
                 "subtotal": _format_brl(creditos_apropriados),
                 "fundamento_legal": "Art. 156-A, § 1º, VIII da CF/88 (Não-cumulatividade plena sobre base financeira)",
                 "amparo_legal": "Art. 156-A, § 1º, VIII da CF/88 (Não-cumulatividade plena sobre base financeira)",
-                "memoria_calculo": "Apropriação integral de créditos sobre aquisições à alíquota padrão dos fornecedores (26,50%), conforme art. 156-A, § 1º, VIII da CF/88, combinada com redutor setorial na saída (vedado crédito sobre folha de pessoal).",
-                "observacao": "Apropriação integral de créditos sobre aquisições à alíquota padrão dos fornecedores (26,50%), conforme art. 156-A, § 1º, VIII da CF/88, combinada com redutor setorial na saída (vedado crédito sobre folha de pessoal)."
+                "memoria_calculo": memoria_5,
+                "observacao": memoria_5
             },
             {
                 "passo": 6,
@@ -123,8 +161,8 @@ class AuditTrail:
                 "subtotal": f"{_format_brl(delta)} ({variacao_pct:+.2f}%)".replace(".", ","),
                 "fundamento_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal (EC 132/23)",
                 "amparo_legal": "Demonstrativo Comparativo de Transição Econômico-Fiscal (EC 132/23)",
-                "memoria_calculo": "Variação líquida sobre tributos do consumo substituídos (PIS, COFINS, ISS/ICMS). No Simples Nacional, aplica-se caso opte pelo Simples Misto; se mantiver o Simples Tradicional, o recolhimento continua no DAS sem variação compulsória.",
-                "observacao": "Variação líquida sobre tributos do consumo substituídos (PIS, COFINS, ISS/ICMS). No Simples Nacional, aplica-se caso opte pelo Simples Misto; se mantiver o Simples Tradicional, o recolhimento continua no DAS sem variação compulsória."
+                "memoria_calculo": memoria_7,
+                "observacao": memoria_7
             }
         ]
 
