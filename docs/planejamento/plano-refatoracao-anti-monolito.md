@@ -19,17 +19,22 @@ Após a auditoria estática inicial (`python .agents/scripts/audit_module_sizes.
 
 ## 🛡️ 2. Metodologia de Execução com Zero Risco (Protocolo P0)
 
-Toda refatoração individual seguirá rigorosamente este ciclo auditável:
+Toda refatoração individual seguirá este ciclo auditável:
 
 ```
-[1. Auditoria AST] ──> [2. Testes Pré-Cisão] ──> [3. Extração em Pacote] ──> [4. Facade Re-export] ──> [5. Testes Pós-Cisão] ──> [6. Abate na Baseline]
+[1. Auditoria AST / Imports] ──> [2. Extração Modular] ──> [3. Facade Re-export] ──> [4. Testes Pós-Cisão (Obrigatório P0)] ──> [5. Abate na Baseline]
 ```
+
+> [!NOTE]
+> **Sobre Testes Pré-Cisão (Opcionais):**  
+> NÃO é indispensável executar testes antes de iniciar a refatoração de cada arquivo se a suíte geral já estiver verde no branch. O teste **PÓS-CISÃO** é o único rigorosamente obrigatório (P0), pois é ele quem comprova que nada quebrou após a extração e o Facade.
 
 1. **Passo Unitário e Isolado**: Um único módulo refatorado por ciclo. Nunca mexer em múltiplos arquivos críticos em paralelo.
 2. **Padrão Facade (Retrocompatibilidade Absoluta)**: O arquivo original permanece no mesmo caminho, reexportando rigorosamente todas as classes, funções e constantes para que nenhum dos arquivos chamadores precise ser alterado.
 3. **Mocks Obrigatórios (Zero Network)**: Nenhuma chamada externa (Chatwoot, WhatsApp Meta, Google Cloud, Domínio) pode ser executada em testes.
-4. **Performance de Testes**: Todo teste novo ou existente deve rodar em $< 500\text{ms}$.
+4. **Validação Pós-Cisão Rigorosa**: O módulo refatorado deve ter seus testes aprovados com $< 500\text{ms}$ por teste antes de qualquer commit ou deploy.
 5. **Atualização da Baseline**: Ao atingir $\le 500$ linhas, o script `audit_module_sizes.py` abate o arquivo da lista de legados.
+
 
 ---
 
@@ -160,16 +165,31 @@ graph TD
 
 ---
 
-### 🟢 FASE 4: Gestão Complementar & Utilidades
+### 🟢 FASE 4: Gestão Complementar & Utilidades (100% CONCLUÍDA ✅)
 
-#### 4.1 `app/routers/gestao_mei.py` (560 linhas)
-- Separar endpoints de importação de extrato OFX/PDF da camada de regras de classificação.
+#### 4.1 `app/routers/gestao_mei.py` (560 linhas) ──> ✅ CONCLUÍDO (253 linhas)
+- **Ação Executada**:
+  - Extraído o sub-módulo de movimentações, conciliação de caixa, importação OFX, sincronização CNPJ e PDF CGSN para [app/routers/gestao_mei_movimentacoes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/gestao_mei_movimentacoes.py) (305 linhas, 🟢 Ideal).
+  - [app/routers/gestao_mei.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/gestao_mei.py) reduzido para 253 linhas (🟢 Ideal), mantendo as páginas HTML (painel e ficha do MEI) e atuando como Facade com retrocompatibilidade total.
+  - Testes automatizados executados e 100% aprovados (`test_mei_core.py` - 17 testes em 0.84s).
+  - Abatido com sucesso da baseline de legados (restam 13 arquivos críticos).
 
-#### 4.2 `app/routers/comunicacoes.py` (521 linhas)
-- Extrair montagem de e-mails e histórico para serviço especializado.
 
-#### 4.3 `app/routers/ferramentas.py` (512 linhas)
-- Dividir utilitários por propósito (validação fiscal, cálculos avulsos, conversões).
+#### 4.2 `app/routers/comunicacoes.py` (521 linhas) ──> ✅ CONCLUÍDO (260 linhas)
+- **Ação Executada**:
+  - Extraído o sub-módulo de ações, réplicas em threads, confirmação de ciência e rotas de API para [app/routers/comunicacoes_actions.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/comunicacoes_actions.py) (265 linhas, 🟢 Ideal).
+  - [app/routers/comunicacoes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/comunicacoes.py) reduzido para 260 linhas (🟢 Ideal), atuando como Facade para as páginas HTML de lista e detalhes, com retrocompatibilidade total.
+  - Testes automatizados executados e 100% aprovados (`test_comunicacao_interna.py` e `test_badges.py`).
+  - Abatido com sucesso da baseline de legados (restam 14 arquivos críticos).
+
+
+#### 4.3 `app/routers/ferramentas.py` (512 linhas) ──> ✅ CONCLUÍDO (252 linhas)
+- **Ação Executada**:
+  - Extraído o sub-módulo de diagnóstico de perfis e regras para [app/routers/diagnostico.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/diagnostico.py) (260 linhas, 🟢 Ideal).
+  - [app/routers/ferramentas.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/ferramentas.py) reduzido para 252 linhas (🟢 Ideal), atuando como Facade e incluindo o roteador de diagnóstico com retrocompatibilidade total.
+  - Testes automatizados executados e 100% aprovados (`test_comunicado_ferramentas.py` e `test_diagnostico.py`).
+  - Abatido com sucesso da baseline de legados (restam 15 arquivos críticos).
+
 
 ---
 
