@@ -56,9 +56,9 @@ def processar_workflow(db: Session, tarefa: models.Tarefa):
         logger.info(f"[WORKFLOW] Nova tarefa gerada automaticamente: {nova_tarefa.obrigacao} ({nova_tarefa.cliente})")
 
 
-def verificar_entrega_atrasada(tarefa: models.Tarefa) -> bool:
+def verificar_entrega_atrasada(tarefa: models.Tarefa, data_referencia: Optional[datetime.date] = None) -> bool:
     """Detecta se a entrega foi realizada com atraso, considerando regras de isenção temporária."""
-    hoje = datetime.date.today()
+    hoje = data_referencia or datetime.date.today()
     entrega_atrasada = bool(tarefa.vencimento and hoje > tarefa.vencimento)
     
     # Isenção temporária do departamento CONTABIL até 31/08/2026

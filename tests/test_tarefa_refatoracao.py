@@ -81,29 +81,21 @@ def test_verificar_entrega_atrasada():
     ontem_pre = hoje_pre - datetime.timedelta(days=1)
     amanha_pre = hoje_pre + datetime.timedelta(days=1)
     
-    with patch("app.services.tarefa.queries.datetime.date") as mock_date:
-        mock_date.today.return_value = hoje_pre
-        mock_date.side_effect = lambda *args, **kwargs: datetime.date(*args, **kwargs)
-        
-        tarefa_em_dia = MagicMock(vencimento=amanha_pre, departamento="FISCAL")
-        assert verificar_entrega_atrasada(tarefa_em_dia) is False
-        
-        tarefa_atrasada_fiscal = MagicMock(vencimento=ontem_pre, departamento="FISCAL")
-        assert verificar_entrega_atrasada(tarefa_atrasada_fiscal) is True
-        
-        # Depto contabil antes de 31/08/2026 tem isencao temporaria
-        tarefa_contabil_isenta = MagicMock(vencimento=ontem_pre, departamento="CONTÁBIL")
-        assert verificar_entrega_atrasada(tarefa_contabil_isenta) is False
+    tarefa_em_dia = MagicMock(vencimento=amanha_pre, departamento="FISCAL")
+    assert verificar_entrega_atrasada(tarefa_em_dia, data_referencia=hoje_pre) is False
+    
+    tarefa_atrasada_fiscal = MagicMock(vencimento=ontem_pre, departamento="FISCAL")
+    assert verificar_entrega_atrasada(tarefa_atrasada_fiscal, data_referencia=hoje_pre) is True
+    
+    # Depto contabil antes de 31/08/2026 tem isencao temporaria
+    tarefa_contabil_isenta = MagicMock(vencimento=ontem_pre, departamento="CONTÁBIL")
+    assert verificar_entrega_atrasada(tarefa_contabil_isenta, data_referencia=hoje_pre) is False
 
     # Apos 31/08/2026 (ex: setembro/2026), contabil passa a computar atraso normalmente
     hoje_pos = datetime.date(2026, 9, 1)
     ontem_pos = hoje_pos - datetime.timedelta(days=1)
-    with patch("app.services.tarefa.queries.datetime.date") as mock_date:
-        mock_date.today.return_value = hoje_pos
-        mock_date.side_effect = lambda *args, **kwargs: datetime.date(*args, **kwargs)
-        
-        tarefa_contabil_pos = MagicMock(vencimento=ontem_pos, departamento="CONTÁBIL")
-        assert verificar_entrega_atrasada(tarefa_contabil_pos) is True
+    tarefa_contabil_pos = MagicMock(vencimento=ontem_pos, departamento="CONTÁBIL")
+    assert verificar_entrega_atrasada(tarefa_contabil_pos, data_referencia=hoje_pos) is True
 
 
 def test_executar_baixa_admin():
