@@ -11,7 +11,7 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 
 1. **Contexto cirúrgico**: Não leia arquivos inteiros. Se precisar, peça o trecho/assinatura ou use slices restritos.
 2. **Zero Changelog/Diário no MEMORY.md**: Histórico de conclusões e tarefas pertence exclusivamente ao Git (`git log`). O `MEMORY.md` DEVE conter apenas convenções e diretrizes ativas permanentes. Nunca registre diários ou resumos extensos de conclusão.
-3. **Zero Testes Preliminares (Pre-flight)**: Proibido rodar testes antes de codificar. Testes só devem ser executados após a alteração de código, e exclusivamente o arquivo de teste pontual daquela funcionalidade (`pytest tests/test_pontual.py`). A bateria global é rodada unicamente pelo `deploy.ps1`.
+3. **Zero Testes Preliminares (Pre-flight) & Protocolo Checkpoint**: Proibido rodar testes antes de codificar. Ao concluir o código, a IA **NÃO roda testes automaticamente no mesmo turno**. Ela encerra com o marcador `⏸️ [CHECKPOINT: CÓDIGO CONCLUÍDO]` e fornece o comando exato do teste pontual para que o usuário execute no terminal local com **custo zero de tokens** (ou alterne para modelo econômico se preferir que a IA rode). A bateria global é rodada unicamente pelo `deploy.ps1`.
 4. **Lean Code & Lean Responses**: Envie apenas linhas alteradas (Git Diff) ou trechos isolados. Nunca reescreva funções intactas. Respostas curtas, sem explicações longas não solicitadas.
 5. **Gatilhos**: Padrão = Apenas código/resultado, sem texto prolixo. Explicação detalhada = apenas se o usuário solicitar explicitamente (`-e` ou `/explain`).
 6. **Overspending**: Se resposta >30 linhas, PARE, resuma em 1 linha e pergunte: "Confirma geração longa?".

@@ -48,6 +48,15 @@
      ```
    - Isso garante que o `deploy.ps1` local nunca seja interrompido por falha de coleta de módulos ausentes. Qualquer download/instalação intensiva de dependências deve ser feita exclusivamente na área reserva local `c:\Projetos\JanioPontesSaaS`.
 
+5. **PROIBIÇÃO DE EXECUÇÃO DE TESTES PELA IA & PROTOCOLO TESTES-LEAN (ZERO TOKEN WASTE - P0)**:
+   - A IA está TERMINANTEMENTE PROIBIDA de disparar comandos de teste (`pytest`, `python -m unittest`, etc.) via ferramentas de terminal (`run_command`), seja antes, durante ou após a escrita de código.
+   - Zero testes preliminares (pre-flight) e zero testes pós-código executados pela IA.
+   - **Protocolo de Conclusão Obrigatório**: Ao terminar de codificar e validar estaticamente a sintaxe (`py_compile`), a IA DEVE IMEDIATAMENTE pausar o turno emitindo o marcador:
+     `⏸️ [CHECKPOINT: CÓDIGO CONCLUÍDO]`
+   - No checkpoint, a IA fornece o comando exato e cirúrgico do teste pontual (ex: `pytest tests/test_modulo.py --durations=10`) para que o **USUÁRIO execute em seu próprio terminal local com custo ZERO de tokens**.
+   - A IA NUNCA deve tentar rodar o teste por conta própria. A bateria geral só roda no deploy pelo usuário via `deploy.ps1`.
+
+
 ## 🎨 Interface e Padrões de UI (Zero Diálogos Nativos - P0)
 
 1. **PROIBIÇÃO TOTAL DE ALERT(), CONFIRM() E PROMPT() NATIVOS DO NAVEGADOR**:

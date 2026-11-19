@@ -11,9 +11,9 @@ Após a auditoria estática inicial (`python .agents/scripts/audit_module_sizes.
 
 | Faixa de Tamanho | Arquivos | Percentual | Ação no Plano |
 | :--- | :---: | :---: | :--- |
-| 🟢 **Ideal ($\le$ 300 lin)** | 101 | 77.7% | Manter sob vigilância do guardião |
-| 🟡 **Atenção (301 a 500 lin)** | 13 | 10.0% | Monitorar para evitar inchaço |
-| 🔴 **Crítico (> 500 lin)** | **16** | **12.3%** | **Cisão modular obrigatória (Alvo deste Plano)** |
+| 🟢 **Ideal ($\le$ 300 lin)** | 108 | 78.3% | Manter sob vigilância do guardião |
+| 🟡 **Atenção (301 a 500 lin)** | 18 | 13.0% | Monitorar para evitar inchaço |
+| 🔴 **Crítico (> 500 lin)** | **12** | **8.7%** | **Cisão modular obrigatória (Alvo deste Plano)** |
 
 ---
 
@@ -61,13 +61,13 @@ graph TD
         C1[portal.py router - 1.600 lin]
         C2[tarefa.py router - 1.177 lin]
         C3[main.py - 863 lin]
-        C4[cliente.py router - 682 lin]
+        C4["cliente.py router - 326 lin ✅"]
     end
 
-    subgraph Fase 4: Gestão Complementar & Utilidades
-        D1[gestao_mei.py router - 560 lin]
-        D2[comunicacoes.py router - 521 lin]
-        D3[ferramentas.py router - 512 lin]
+    subgraph Fase 4: Gestão Complementar & Utilidades (100% ✅)
+        D1["gestao_mei.py router - 253 lin ✅"]
+        D2["comunicacoes.py router - 260 lin ✅"]
+        D3["ferramentas.py router - 252 lin ✅"]
     end
 
     Fase 1 --> Fase 2 --> Fase 3 --> Fase 4
@@ -159,9 +159,12 @@ graph TD
 - **Estrutura Proposta**:
   - Extrair handlers de exceção, middlewares de segurança e rotas internas (badges/healthchecks) para módulos dedicados em `app/core/`.
 
-#### 3.4 `app/routers/cliente.py` (682 linhas)
-- **Estrutura Proposta**:
-  - Migrar filtros complexos de banco e regras de sincronização para `app/services/cliente_service.py`.
+#### 3.4 `app/routers/cliente.py` (682 linhas) ──> ✅ CONCLUÍDO (326 linhas)
+- **Ação Executada**:
+  - Toda a lógica de negócio pesada, regras de sanitização/validação (CNPJ, e-mails, responsáveis), geração e envio de chaves de acesso do portal e montagem do panorama/timeline de eventos extraída para [app/services/cliente_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/cliente_service.py) (461 linhas).
+  - [app/routers/cliente.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/cliente.py) enxugado para 326 linhas, mantendo estritamente os contratos HTTP, endpoints FastAPI/HTMX e atuando como Facade reexportando os helpers originais para 100% de retrocompatibilidade.
+  - Testes unitários isolados com mocks e execução rápida implementados em [tests/test_cliente.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_cliente.py).
+  - Abatido com sucesso da baseline de legados (restam 12 arquivos críticos).
 
 ---
 
