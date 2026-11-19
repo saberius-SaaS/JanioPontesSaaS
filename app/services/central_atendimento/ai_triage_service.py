@@ -170,155 +170,13 @@ MATRIZ_DEPARTAMENTOS = {
 }
 
 
-@dataclass
-class EmpresaContext:
-    id: str
-    razao_social: str
-    nome_fantasia: Optional[str] = None
-    cnpj: Optional[str] = None
-    status: Optional[str] = "ATIVO"
-    analista_fiscal: Optional[str] = None
-    analista_pessoal: Optional[str] = None
-    analista_contabil: Optional[str] = None
-    analista_societario: Optional[str] = None
-
-    @property
-    def nome_exibicao(self) -> str:
-        return self.nome_fantasia or self.razao_social
-
-
-@dataclass
-class CRMContext:
-    identificado: bool = False
-    nome_contato: Optional[str] = None
-    cargo_funcao: Optional[str] = None
-    telefone: Optional[str] = None
-    empresas: List[EmpresaContext] = field(default_factory=list)
-    empresa_selecionada: Optional[EmpresaContext] = None
-
-    @property
-    def multiplas_empresas(self) -> bool:
-        return len(self.empresas) > 1
-
-    @property
-    def empresa_principal(self) -> Optional[EmpresaContext]:
-        if self.empresa_selecionada:
-            return self.empresa_selecionada
-        if len(self.empresas) == 1:
-            return self.empresas[0]
-        return None
-
-
-@dataclass
-class AiTriageResult:
-    area_destino: Optional[str] = None
-    resposta_cliente: str = ""
-    resumo_demanda: str = ""
-    precisa_fallback_menu: bool = False
-    fora_expediente: bool = False
-    desambiguar_empresas: bool = False
-    briefing_nota_privada: Optional[str] = None
-    is_admin: bool = False
-    is_reset: bool = False
-
-
-def buscar_contexto_crm(db: Session, telefone: str) -> CRMContext:
-    """
-    Passo 1: Busca e Enriquecimento Cadastral (CRM Nativo).
-    Consulta contatos e clientes pelo telefone com tolerância a formatações e 9º dígito.
-    Aplica bypass_rls para leitura segura em contexto de webhooks assíncronos.
-    """
-    if not telefone:
-        return CRMContext()
-
-    digits_input = re.sub(r'[^0-9]', '', str(telefone))
-    if not digits_input:
-        return CRMContext()
-
-    try:
-        from sqlalchemy import text
-        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-    except Exception as e_rls:
-        logger.debug(f"[AiTriageService] Bypass RLS ignorado ou não suportado no dialeto: {e_rls}")
-
-    # 1. Busca na tabela contatos
-    contatos_cand = db.query(Contato).all()
-    contatos_encontrados = []
-    for c in contatos_cand:
-        if c.telefone and _phones_match(c.telefone, telefone):
-            contatos_encontrados.append(c)
-
-    empresas_dict: Dict[str, EmpresaContext] = {}
-    nome_contato = None
-    cargo_funcao = None
-
-    for c in contatos_encontrados:
-        if not nome_contato and c.nome:
-            nome_contato = c.nome
-        if not cargo_funcao and c.cargo_funcao:
-            cargo_funcao = c.cargo_funcao
-
-        if c.cliente_id:
-            cliente = db.query(Cliente).filter(Cliente.id == c.cliente_id).first()
-            if cliente and str(cliente.id) not in empresas_dict:
-                empresas_dict[str(cliente.id)] = EmpresaContext(
-                    id=str(cliente.id),
-                    razao_social=cliente.cliente,
-                    nome_fantasia=cliente.nome_fantasia,
-                    cnpj=cliente.cnpj,
-                    status=cliente.status or "ATIVO",
-                    analista_fiscal=cliente.fiscal,
-                    analista_pessoal=cliente.pessoal,
-                    analista_contabil=cliente.contabil,
-                    analista_societario=cliente.societario
-                )
-
-    # 2. Se não achou em contatos ou quer verificar telefones vinculados diretamente ao Cliente
-    clientes_cand = db.query(Cliente).all()
-    for cl in clientes_cand:
-        if cl.telefone:
-            tels = re.split(r'[,;/]', str(cl.telefone))
-            for t in tels:
-                if t.strip() and _phones_match(t.strip(), telefone):
-                    if str(cl.id) not in empresas_dict:
-                        empresas_dict[str(cl.id)] = EmpresaContext(
-                            id=str(cl.id),
-                            razao_social=cl.cliente,
-                            nome_fantasia=cl.nome_fantasia,
-                            cnpj=cl.cnpj,
-                            status=cl.status or "ATIVO",
-                            analista_fiscal=cl.fiscal,
-                            analista_pessoal=cl.pessoal,
-                            analista_contabil=cl.contabil,
-                            analista_societario=cl.societario
-                        )
-                    if not nome_contato and cl.responsavel:
-                        nome_contato = cl.responsavel
-
-    lista_empresas = list(empresas_dict.values())
-    identificado = bool(nome_contato or lista_empresas)
-
-    # Para Administrador com múltiplas empresas, prioriza por padrão a Jânio Pontes Contabilidade
-    empresa_selecionada = None
-    if len(lista_empresas) == 1:
-        empresa_selecionada = lista_empresas[0]
-    elif len(lista_empresas) > 1 and is_admin_phone(telefone):
-        for emp in lista_empresas:
-            if "JANIO PONTES" in emp.razao_social.upper():
-                empresa_selecionada = emp
-                break
-        if not empresa_selecionada:
-            empresa_selecionada = lista_empresas[0]
-
-    context = CRMContext(
-        identificado=identificado,
-        nome_contato=nome_contato,
-        cargo_funcao=cargo_funcao,
-        telefone=telefone,
-        empresas=lista_empresas,
-        empresa_selecionada=empresa_selecionada
-    )
-    return context
+# Modelos de Contexto e Busca CRM delegados para ai_triage_crm_service (SRP / Facade)
+from .ai_triage_crm_service import (
+    EmpresaContext,
+    CRMContext,
+    AiTriageResult,
+    buscar_contexto_crm
+)
 
 
 def verificar_expediente(dt: Optional[datetime] = None) -> Tuple[bool, str]:
@@ -476,7 +334,8 @@ def gerar_briefing_privado(
     area_destino: str,
     resumo_demanda: str,
     dt_triagem: Optional[datetime] = None,
-    anexo_tipo: Optional[str] = None
+    anexo_tipo: Optional[str] = None,
+    anexos: Optional[List[dict]] = None
 ) -> str:
     """
     Passo 4: Gera a Nota Privada executiva (Briefing VIP) para a equipe do departamento.
@@ -510,7 +369,13 @@ def gerar_briefing_privado(
     area_nome = area_info.get("nome", area_destino.capitalize())
 
     linha_analista = f"\n• Responsável da Conta: {analista_resp}" if analista_resp else ""
-    linha_anexo = f"\n• Anexo Recebido: {anexo_tipo.capitalize()}" if anexo_tipo else ""
+    if anexos:
+        nomes = ", ".join([a.get("filename") or "documento" for a in anexos])
+        linha_anexo = f"\n• Anexo(s) Recebido(s): {nomes} (Preservado e anexado)"
+    elif anexo_tipo:
+        linha_anexo = f"\n• Anexo Recebido: {anexo_tipo.capitalize()}"
+    else:
+        linha_anexo = ""
 
     briefing = (
         f"📌 RESUMO DA TRIAGEM (IA):\n"
@@ -612,7 +477,7 @@ class AiTriageService:
 
         # Gatilhos Departamento Pessoal (inclui profissionais: Sílvia, Márcia)
         if any(k in t for k in [
-            "silvia", "sílvia", "marcia", "márcia",
+            "silvia", "sílvia", "marcia", "márcia", "pessoal", "depto pessoal", "departamento pessoal",
             "folha", "salario", "salário", "ferias", "férias", "rescisao", "rescisão",
             "admissao", "admissão", "holerite", "contra cheque", "contracheque", "fgts",
             "esocial", "e-social", "ponto", "demissao", "demissão", "funcionario",
@@ -622,7 +487,7 @@ class AiTriageService:
 
         # Gatilhos Departamento Fiscal (inclui profissionais: Jucélia, Fernanda Silva, Gabrielly)
         if any(k in t for k in [
-            "jucelia", "jucélia", "fernanda", "fernanda silva", "gabrielly", "gabi",
+            "jucelia", "jucélia", "fernanda", "fernanda silva", "gabrielly", "gabi", "fiscal", "depto fiscal", "departamento fiscal",
             "imposto", "impostos", "das", "simples nacional", "nota fiscal", "nf",
             "nfe", "nf-e", "icms", "iss", "livro fiscal", "sped fiscal", "retencao",
             "retenção", "tributo", "tributario", "tributário", "darf", "difal"
@@ -631,7 +496,7 @@ class AiTriageService:
 
         # Gatilhos Departamento Contábil (inclui profissionais: Cláudia, Vitória)
         if any(k in t for k in [
-            "claudia", "cláudia", "vitoria", "vitória",
+            "claudia", "cláudia", "vitoria", "vitória", "contabil", "contábil", "depto contabil", "departamento contabil",
             "balancete", "balanco", "balanço", "dre", "conciliacao", "conciliação",
             "fechamento contabil", "fechamento contábil", "irpj", "distribuicao de lucros",
             "distribuição de lucros", "contabilidade", "extrato bancario", "extrato bancário"
@@ -640,7 +505,7 @@ class AiTriageService:
 
         # Gatilhos Departamento Societário (inclui profissionais: Alriane)
         if any(k in t for k in [
-            "alriane", "cadastro",
+            "alriane", "cadastro", "societario", "societário", "depto societario", "departamento societario",
             "abertura", "abrir empresa", "alteracao contratual", "alteração contratual",
             "encerramento", "baixa de empresa", "alvara", "alvará", "cnd",
             "certidao negativa", "certidão negativa", "junta comercial", "dbe", "contrato social"
@@ -679,7 +544,8 @@ class AiTriageService:
         empresa_id_escolhida: Optional[str] = None,
         dt_evento: Optional[datetime] = None,
         ja_saudou: bool = False,
-        nome_remetente: Optional[str] = None
+        nome_remetente: Optional[str] = None,
+        anexos: Optional[List[dict]] = None
     ) -> AiTriageResult:
         """
         Executa a triagem completa:
@@ -911,7 +777,18 @@ class AiTriageService:
                 )
                 precisa_menu = False
             else:
-                if ja_saudou:
+                if not clean_msg and anexo_tipo in ("documento", "imagem"):
+                    if ja_saudou:
+                        resp_fallback = (
+                            "Recebi o seu documento! Para qual departamento você gostaria de encaminhá-lo ou do que você precisa a respeito dele?"
+                        )
+                    else:
+                        nome_saudacao = f", {primeiro_nome}" if primeiro_nome != "Cliente" else ""
+                        resp_fallback = (
+                            f"{saudacao_periodo}{nome_saudacao}! Seja muito bem-vindo.\n"
+                            f"Recebi o seu documento! Para qual departamento você gostaria de encaminhá-lo ou do que você precisa a respeito dele?"
+                        )
+                elif ja_saudou:
                     resp_fallback = (
                         "No que posso te ajudar agora? Conte-me em poucas palavras o que você precisa neste momento!"
                     )
@@ -928,9 +805,10 @@ class AiTriageService:
                     nome_contato=contexto.nome_contato
                 )
                 precisa_menu = False
+            demanda_desc = clean_msg or ("Documento anexado pelo cliente aguardando definição de setor" if anexo_tipo in ("documento", "imagem") else "")
             return AiTriageResult(
                 resposta_cliente=resp_fallback,
-                resumo_demanda=clean_msg,
+                resumo_demanda=demanda_desc,
                 precisa_fallback_menu=precisa_menu,
                 fora_expediente=fora_expediente,
                 is_admin=is_admin
@@ -1013,7 +891,8 @@ class AiTriageService:
             area_destino=area_identificada,
             resumo_demanda=resumo_demanda,
             dt_triagem=dt_ref,
-            anexo_tipo=anexo_tipo
+            anexo_tipo=anexo_tipo,
+            anexos=anexos
         )
 
         return AiTriageResult(
@@ -1035,7 +914,8 @@ class AiTriageService:
         contact_email: Optional[str],
         briefing_nota_privada: str,
         resumo_demanda: str,
-        conversation_id_origem: int
+        conversation_id_origem: int,
+        anexos: Optional[List[Dict[str, Any]]] = None
     ) -> bool:
         """
         Passo 4: Executa o roteamento interno VIP:
@@ -1095,6 +975,18 @@ class AiTriageService:
                 )
             except Exception as e:
                 logger.error(f"[AiTriageService] Erro ao injetar nota privada no depto #{meta_account_id}: {e}")
+
+        # 3.1 Preservar e injetar anexos do cliente na conversa do departamento
+        if anexos:
+            try:
+                from .ai_triage_attachment_service import ai_triage_attachment_service
+                await ai_triage_attachment_service.repassar_anexos_para_conversa(
+                    conversation_id=new_conv_id,
+                    account_id=meta_account_id,
+                    anexos=anexos
+                )
+            except Exception as e_att:
+                logger.error(f"[AiTriageService] Erro ao repassar anexos para conv #{new_conv_id}: {e_att}")
 
         # 4. Garantir status open
         await lifecycle_service.garantir_conversa_aberta(
@@ -1182,44 +1074,37 @@ class AiTriageService:
         contact_name = sender.get("name") or "Cliente WhatsApp"
         contact_email = sender.get("email")
 
-        # Detecção de Anexos e Mensagens de Áudio
-        attachments = payload.get("attachments") or conversation.get("attachments") or []
+        # Detecção de Anexos e Mensagens de Áudio via AiTriageAttachmentService
+        from .ai_triage_attachment_service import ai_triage_attachment_service
+        meta_anexos = ai_triage_attachment_service.extrair_metadados_anexos(payload)
         anexo_tipo = None
         audio_bytes = None
+        anexos_documentos = []
 
-        if isinstance(attachments, list):
-            for att in attachments:
-                if not isinstance(att, dict):
-                    continue
-                ft = (att.get("file_type") or "").lower()
-                data_url = att.get("data_url") or att.get("file_url") or ""
-                if ft in ("audio", "voice") or data_url.endswith((".oga", ".ogg", ".mp3", ".wav", ".m4a")):
-                    anexo_tipo = "audio"
-                    if data_url:
-                        try:
-                            if data_url.startswith("/"):
-                                data_url = f"{settings.CHATWOOT_BASE_URL.rstrip('/')}{data_url}"
-                            async with httpx.AsyncClient(timeout=4.0) as client:
-                                resp_audio = await client.get(data_url)
-                                if resp_audio.status_code == 200:
-                                    audio_bytes = resp_audio.content
-                        except Exception as e_dl:
-                            logger.warning(f"[AiTriageService] Não foi possível baixar áudio para transcrição: {e_dl}")
-                    break
-                elif ft in ("file", "image") or data_url.endswith((".pdf", ".png", ".jpg", ".jpeg", ".docx")):
-                    if not anexo_tipo:
-                        anexo_tipo = "documento" if ft == "file" or data_url.endswith(".pdf") else "imagem"
+        for att in meta_anexos:
+            if att["is_audio"] and not audio_bytes:
+                anexo_tipo = "audio"
+                audio_bytes = await ai_triage_attachment_service.baixar_conteudo_anexo(att)
+            elif att["is_documento_ou_imagem"]:
+                if not anexo_tipo:
+                    anexo_tipo = "documento" if att["file_type"] == "file" or att["filename"].endswith(".pdf") else "imagem"
+                b = await ai_triage_attachment_service.baixar_conteudo_anexo(att)
+                att_copy = dict(att)
+                att_copy["bytes_content"] = b
+                anexos_documentos.append(att_copy)
 
         # Recuperar estado de sessão em memória se houver (para desambiguação multi-empresa e turnos de diálogo)
         import time
         agora_ts = time.time()
         digits = re.sub(r'[^0-9]', '', str(phone_number))
         sessao = self._session_states.get(digits) or {}
+        anexos_acumulados = (sessao.get("anexos") or []) + anexos_documentos
 
         # 1. Expiração por inatividade (20 minutos)
         if sessao and (agora_ts - sessao.get("updated_at", 0) > 1200):
             sessao = {}
             self._session_states.pop(digits, None)
+            anexos_acumulados = anexos_documentos
 
         # 2. Se a mensagem for uma saudação pura de abertura ("Olá", "Oi", "Bom dia", etc.), força Turno 1
         eh_gatilho_abertura = eh_mensagem_abertura(content)
@@ -1265,7 +1150,8 @@ class AiTriageService:
             anexo_tipo=anexo_tipo,
             empresa_id_escolhida=empresa_escolhida_id,
             ja_saudou=ja_saudou,
-            nome_remetente=contact_name
+            nome_remetente=contact_name,
+            anexos=anexos_acumulados
         )
 
         if result.is_reset:
@@ -1273,7 +1159,8 @@ class AiTriageService:
                 "conversation_id": conversation_id,
                 "ja_saudou": False,
                 "reset_at": agora_ts,
-                "updated_at": agora_ts
+                "updated_at": agora_ts,
+                "anexos": []
             }
             if conversation_id:
                 await chatwoot_service.send_message_with_attachments(
@@ -1292,7 +1179,8 @@ class AiTriageService:
                 "ja_saudou": True,
                 "stage": "awaiting_company",
                 "empresas": ctx.empresas,
-                "updated_at": agora_ts
+                "updated_at": agora_ts,
+                "anexos": anexos_acumulados
             }
             if conversation_id:
                 await chatwoot_service.send_message_with_attachments(
@@ -1309,7 +1197,8 @@ class AiTriageService:
             self._session_states[digits] = {
                 "conversation_id": conversation_id,
                 "ja_saudou": True,
-                "updated_at": agora_ts
+                "updated_at": agora_ts,
+                "anexos": anexos_acumulados
             }
             if conversation_id:
                 await chatwoot_service.send_message_with_attachments(
@@ -1332,7 +1221,7 @@ class AiTriageService:
                     account_id=settings.CHATWOOT_ACCOUNT_ID
                 )
 
-            # 2. Roteamento interno VIP
+            # 2. Roteamento interno VIP com repasse de anexos
             await self.rotear_departamento(
                 area_destino=result.area_destino,
                 phone_number=phone_number,
@@ -1340,18 +1229,20 @@ class AiTriageService:
                 contact_email=contact_email,
                 briefing_nota_privada=result.briefing_nota_privada or "",
                 resumo_demanda=result.resumo_demanda,
-                conversation_id_origem=conversation_id
+                conversation_id_origem=conversation_id,
+                anexos=anexos_acumulados
             )
             self._session_states.pop(digits, None)
             return True
 
-        # 5. Diálogo Concierge Interativo (saudação / conversa inicial sem departamento definido, ex: "Olá", "Bom dia", "Quero falar no escritório")
+        # 5. Diálogo Concierge Interativo (saudação / acolhimento de anexo sem departamento definido)
         if conversation_id and result.resposta_cliente:
             logger.info(f"[AiTriageService] Enviando resposta cordial Concierge para {phone_number} na Conta 1: '{result.resposta_cliente[:80]}...'")
             self._session_states[digits] = {
                 "conversation_id": conversation_id,
                 "ja_saudou": True,
-                "updated_at": agora_ts
+                "updated_at": agora_ts,
+                "anexos": anexos_acumulados
             }
             await chatwoot_service.send_message_with_attachments(
                 conversation_id=conversation_id,

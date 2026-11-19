@@ -94,9 +94,16 @@ A IA utilizará estas diretrizes semânticas para identificar a equipe correta d
 * Antes de acionar a IA na Conta 1, o sistema verifica se o telefone já possui uma conversa **ABERTA** com a equipe de algum departamento (Conta 2 a 6).
 * Havendo conversa ativa, a mensagem é entregue diretamente ao diálogo existente (via Relay), impedindo que a IA aborde o cliente novamente no meio de um atendimento em andamento.
 
-### 4.5 Acolhimento de Anexos (PDFs, Imagens, Documentos)
-* Se o cliente enviar documentos logo no início:
-  > *"Recebi o documento que você enviou! Já estou anexando ao seu chamado e direcionando para a nossa equipe do setor..."*
+### 4.5 Acolhimento e Repasse Nativo de Anexos (PDFs, Imagens, Documentos)
+* **Envio Sem Mensagem de Texto (Turno 1):**
+  * Quando o cliente envia apenas o arquivo (sem legenda/texto), a IA acolhe cordialmente acusando a recepção do documento:
+    > *"Recebi o seu documento! Para qual departamento você gostaria de encaminhá-lo ou do que você precisa a respeito dele?"*
+* **Preservação de Estado na Sessão:**
+  * O backend faz o download dos bytes do anexo (`AiTriageAttachmentService`) e mantém acumulado na sessão ativa (`_session_states`).
+* **Repasse VIP para o Departamento de Destino:**
+  * No momento em que o atendimento é roteado (ex: Conta 5 - Fiscal), o sistema injeta os arquivos reais na nova conversa como **Nota Privada** (`is_private=True`).
+  * Os operadores do departamento têm acesso visual imediato ao documento, podendo abrir ou baixar com 1 clique diretamente na timeline do atendimento.
+  * O Briefing VIP executivo registra os arquivos preservados e vinculados à conversa.
 
 ### 4.6 Fluidez Conversacional & Saudação Única (Zero Repetição de Saudação/Nome)
 * **Primeira Mensagem da Interação:**
