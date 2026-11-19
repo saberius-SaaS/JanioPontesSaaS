@@ -167,20 +167,28 @@ async def reenviar_historico(
         if cliente and cliente.telefone:
             try:
                 from app.core.chatwoot_service import chatwoot_service
+                from app.services.document_delivery_service import document_delivery_service
                 
                 body_params = [
                     cliente.cliente,
                     protocolo.obrigacao
                 ]
-                button_param = protocolo.protocolo
+                links_documentos = document_delivery_service.extract_links_from_field(protocolo.link_arquivo)
+                deliv = await document_delivery_service.prepare_whatsapp_delivery(
+                    links_documentos=links_documentos,
+                    protocolo_codigo=protocolo.protocolo,
+                    cliente_nome=cliente.cliente
+                )
                 
                 ok_wpp = await chatwoot_service.send_template_notification(
                     name=cliente.cliente,
                     email=protocolo.email or "wpp_contato@cliente.local",
-                    template_name="entrega_documento",
+                    template_name=deliv["template_name"],
                     phone_number=cliente.telefone,
                     template_params=body_params,
-                    button_params=[button_param],
+                    button_params=[protocolo.protocolo],
+                    document_url=deliv.get("document_url"),
+                    document_filename=deliv.get("document_filename"),
                     agent_email=current_user.email
                 )
             except Exception as e:

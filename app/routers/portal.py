@@ -377,7 +377,7 @@ async def portal_dashboard(
 
         # Criar um dicionário com os dados formatados
         import urllib.parse
-        safe_links = [f"/portal/download?url={urllib.parse.quote(l)}" for l in links]
+        safe_links = [f"/portal/download?url={urllib.parse.quote(l)}&prot={p.id}" for l in links]
         
         p_dict = {
             "id": p.id,
@@ -428,6 +428,9 @@ async def portal_documento(
 
     if not protocolo:
         raise HTTPException(status_code=404, detail="Documento não encontrado")
+    if not protocolo.conf_recto:
+        protocolo.conf_recto = agora_br()
+        db.commit()
 
     # Extrair os links anexos (se hover mais de um, separados por ' | ')
     import re
@@ -435,7 +438,7 @@ async def portal_documento(
     link_bruto = protocolo.link_arquivo or ""
     base_link = re.sub(r'\[.*?\]', '', link_bruto).strip()
     links_orig = [l.strip() for l in base_link.split(' | ') if l.strip().startswith('http')]
-    links = [f"/portal/download?url={urllib.parse.quote(l)}" for l in links_orig]
+    links = [f"/portal/download?url={urllib.parse.quote(l)}&prot={protocolo.id}" for l in links_orig]
 
     return templates.TemplateResponse(request, "portal/documento.html", {
         "request": request,
@@ -451,26 +454,23 @@ async def portal_logout():
     return response
 
 @router.get("/portal/download")
-async def portal_download(
-    url: str,
-    request: Request,
-    db: Session = Depends(get_db)
-):
+async def portal_download(url: str, request: Request, prot: str = None, db: Session = Depends(get_db)):
     from app.api.deps import get_cliente_from_cookie, get_user_from_cookie
     cliente_data = get_cliente_from_cookie(request)
-    
-    # Se não for cliente logado, verifica se é admin/master
     if not cliente_data:
         user = get_user_from_cookie(request, db)
         if not user or (user.nivel != "ADMIN" and user.nivel != "MASTER"):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Acesso negado para download."
-            )
-            
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado para download.")
+    elif prot:
+        try:
+            p_obj = db.query(models.Protocolo).filter(models.Protocolo.id == prot, models.Protocolo.conf_recto == None).first()
+            if p_obj:
+                p_obj.conf_recto = agora_br()
+                db.commit()
+        except Exception:
+            pass
     from app.core.storage_service import storage_service
-    fresh_url = storage_service.refresh_signed_url(url)
-    return RedirectResponse(url=fresh_url, status_code=status.HTTP_302_FOUND)
+    return RedirectResponse(url=storage_service.refresh_signed_url(url), status_code=status.HTTP_302_FOUND)
 
 @router.get("/portal/solicitacoes", response_class=HTMLResponse)
 async def portal_solicitacoes_list(

@@ -922,10 +922,11 @@ class ChatwootService:
     async def send_template_via_meta(self, phone_number: str, template_name: str, 
                                       language: str, body_params: list, 
                                       button_params: list = None,
+                                      document_url: Optional[str] = None,
+                                      document_filename: Optional[str] = None,
                                       inbox_id: Optional[int] = None,
                                       account_id: Optional[int] = None) -> bool:
-        """Envia template diretamente pela API do WhatsApp Cloud (Meta Graph API),
-        contornando a limitação do Chatwoot para templates com botões dinâmicos ou envio direto."""
+        """Envia template diretamente pela API do WhatsApp Cloud (Meta Graph API) com suporte a botões e documentos."""
         creds = await self._get_whatsapp_credentials(inbox_id=inbox_id, account_id=account_id)
         if not creds:
             logger.warning("[META API] Credenciais não encontradas. Fallback para Chatwoot.")
@@ -938,6 +939,14 @@ class ChatwootService:
 
         # Montar componentes no formato oficial da Meta
         components = []
+        if document_url:
+            doc_obj = {"link": document_url}
+            if document_filename:
+                doc_obj["filename"] = document_filename
+            components.append({
+                "type": "header",
+                "parameters": [{"type": "document", "document": doc_obj}]
+            })
         if body_params:
             components.append({
                 "type": "body",
@@ -985,20 +994,13 @@ class ChatwootService:
                 return False
 
     async def send_template_notification(
-        self, 
-        name: str, 
-        email: str, 
-        template_name: str, 
-        phone_number: Optional[str] = None, 
-        template_params: list = None, 
-        button_params: list = None, 
-        agent_id: Optional[int] = None,
-        agent_email: Optional[str] = None,
-        agent_name: Optional[str] = None,
-        account_id: Optional[int] = None,
-        inbox_id: Optional[int] = None,
-        contact_id: Optional[int] = None,
-        conversation_id: Optional[int] = None
+        self, name: str, email: str, template_name: str,
+        phone_number: Optional[str] = None, template_params: list = None,
+        button_params: list = None, document_url: Optional[str] = None,
+        document_filename: Optional[str] = None, agent_id: Optional[int] = None,
+        agent_email: Optional[str] = None, agent_name: Optional[str] = None,
+        account_id: Optional[int] = None, inbox_id: Optional[int] = None,
+        contact_id: Optional[int] = None, conversation_id: Optional[int] = None
     ) -> bool:
         """
         Busca/cria contato e conversa, depois envia um template aprovado do WhatsApp.
@@ -1019,42 +1021,38 @@ class ChatwootService:
 
         if phone_number:
             sucesso_meta = await self.send_template_via_meta(
-                phone_number=phone_number,
-                template_name=template_name,
-                language="pt_BR",
-                body_params=template_params or [],
-                button_params=button_params,
-                inbox_id=target_inbox,
-                account_id=target_account
+                phone_number=phone_number, template_name=template_name,
+                language="pt_BR", body_params=template_params or [],
+                button_params=button_params, document_url=document_url,
+                document_filename=document_filename,
+                inbox_id=target_inbox, account_id=target_account
             )
+            if not sucesso_meta and template_name == "entrega_documento_com_anexo":
+                logger.warning("[META API] Template com anexo não aceito. Fallback seguro para entrega_documento...")
+                template_name = "entrega_documento"
+                sucesso_meta = await self.send_template_via_meta(
+                    phone_number=phone_number, template_name=template_name,
+                    language="pt_BR", body_params=template_params or [],
+                    button_params=button_params, inbox_id=target_inbox, account_id=target_account
+                )
             if sucesso_meta:
                 # Registra a mensagem no Chatwoot para visibilidade dos atendentes
                 if not c_id:
                     c_id = await self.get_or_create_contact(name, email, phone_number, account_id=target_account, inbox_id=target_inbox)
                 if c_id and not conv_id:
                     conv_id = await self.get_or_create_conversation(c_id, account_id=target_account, inbox_id=target_inbox)
-                
                 if conv_id:
-                    # Atribuir ao agente no Chatwoot
                     await self.assign_to_default_agent(conv_id, agent_email=agent_email, account_id=target_account)
                     await self.add_conversation_labels(conv_id, ["sistema", "proativo"], account_id=target_account)
-
                     preview = f"📱 [WhatsApp Enviado]\nTemplate: {template_name}"
                     if template_params:
                         preview += f"\nParâmetros: {', '.join(str(p) for p in template_params)}"
-                    
                     post_msg = {
-                        "content": preview,
-                        "message_type": "outgoing",
-                        "private": True,
-                        "content_attributes": {
-                            "sender_name": sender_display_name,
-                            "is_template_log": True
-                        }
+                        "content": preview, "message_type": "outgoing", "private": True,
+                        "content_attributes": {"sender_name": sender_display_name, "is_template_log": True}
                     }
                     if agent_id:
                         post_msg["user_id"] = agent_id
-
                     await self._request("POST", f"conversations/{conv_id}/messages", post_msg, account_id=target_account)
                 return True
 

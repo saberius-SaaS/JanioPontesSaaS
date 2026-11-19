@@ -33,6 +33,21 @@
    - O ambiente de execução do deploy (`deploy.ps1` no `venv`) roda o `pytest` nativo sem garantia do plugin `pytest-asyncio`, gerando erro fatal: *"async def functions are not natively supported"*.
    - **Padrão Obrigatório:** Toda e qualquer função de teste DEVE ser declarada de forma síncrona (`def test_...()`). Para executar corrotinas ou serviços assíncronos, utilize obrigatoriamente `asyncio.run(servico.metodo_assincrono())` dentro do corpo do teste.
 
+4. **IMPORTAÇÃO RESILIENTE DE DEPENDÊNCIAS NO AMBIENTE LOCAL GOOGLE DRIVE (ZERO BREAK NO DEPLOY.PS1 - P0)**:
+   - O workspace local roda sobre o Google Drive (`G:\Meu Drive\JanioPontesSaas`), que sofre com bloqueios de I/O e streaming, impedindo ou corrompendo instalações de novos pacotes no `venv` local.
+   - Pacotes utilitários de arquivos/PDF (ex: `pypdf`, `openpyxl`, etc.) presentes no `requirements.txt` de produção (Cloud Run) DEVEM obrigatoriamente ser importados na aplicação de forma resiliente com fallback gracioso:
+     ```python
+     try:
+         import pypdf
+     except ImportError:
+         pypdf = None
+     ```
+   - Nos testes automatizados (`tests/`), é TERMINANTEMENTE PROIBIDO importar diretamente no escopo global pacotes que possam não estar presentes no `venv` local. DEVE-SE usar obrigatoriamente:
+     ```python
+     pypdf = pytest.importorskip("pypdf", reason="pypdf não instalado no ambiente local (Drive)")
+     ```
+   - Isso garante que o `deploy.ps1` local nunca seja interrompido por falha de coleta de módulos ausentes. Qualquer download/instalação intensiva de dependências deve ser feita exclusivamente na área reserva local `c:\Projetos\JanioPontesSaaS`.
+
 ## 🎨 Interface e Padrões de UI (Zero Diálogos Nativos - P0)
 
 1. **PROIBIÇÃO TOTAL DE ALERT(), CONFIRM() E PROMPT() NATIVOS DO NAVEGADOR**:

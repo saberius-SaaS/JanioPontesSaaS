@@ -169,6 +169,8 @@ def test_send_template_notification_signature_compatibility():
             language="pt_BR",
             body_params=["Param1"],
             button_params=None,
+            document_url=None,
+            document_filename=None,
             inbox_id=16,
             account_id=5
         )

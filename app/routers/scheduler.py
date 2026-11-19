@@ -249,7 +249,7 @@ async def send_whatsapp_reminders(
             models.Protocolo.acao.ilike('%ENVIAR%'),
             or_(
                 models.Protocolo.link_arquivo == None,
-                not_(models.Protocolo.link_arquivo.startswith('SEM_ENVIO:'))
+                not_(models.Protocolo.link_arquivo.ilike('%SEM_ENVIO%'))
             ),
             or_(
                 models.Protocolo.wpp_notif == None,
@@ -257,7 +257,7 @@ async def send_whatsapp_reminders(
             )
         ).all()
         
-        # 1. Agrupar protocolos pelo número de WhatsApp (garante 1 msg por número)
+        # 1. Agrupar protocolos por empresa e telefone (evita misturar empresas do mesmo dono)
         protocolos_por_wpp = defaultdict(list)
         nome_por_wpp = {}
         email_por_wpp = {}
@@ -293,10 +293,10 @@ async def send_whatsapp_reminders(
             if not wpp_clean:
                 continue
                 
-            chave = (p.tenant_id, wpp_clean)
+            chave = (p.tenant_id, cliente_db.id, wpp_clean)
             protocolos_por_wpp[chave].append(p)
             
-            # Salva os dados do primeiro cliente encontrado para este número
+            # Salva os dados do cliente correspondente para este número
             if chave not in nome_por_wpp:
                 nome_por_wpp[chave] = cliente_db.cliente
                 email_por_wpp[chave] = f"wpp_{wpp_clean}@cliente.local"
@@ -304,9 +304,9 @@ async def send_whatsapp_reminders(
                 
         contador_mensagens = 0
         
-        # 2. Enviar 1 mensagem por número de WhatsApp com o total de protocolos
+        # 2. Enviar 1 mensagem por empresa/número de WhatsApp com o total de protocolos
         for chave, lista_p in protocolos_por_wpp.items():
-            tenant_id, wpp_clean = chave
+            tenant_id, cliente_id, wpp_clean = chave
             nome_cliente = nome_por_wpp[chave]
             email = email_por_wpp[chave]
             wpp = wpp_original_por_wpp[chave]

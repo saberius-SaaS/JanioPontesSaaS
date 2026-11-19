@@ -193,5 +193,29 @@ class StorageService:
             logger.error(f"[GCS ERRO] Upload falhou: {file.filename} | Erro: {str(e)}")
             return f"ERRO: Upload falhou - {str(e)}"
 
+    async def upload_bytes(self, content: bytes, filename: str, content_type: str = "application/pdf", cliente_nome: str = "Geral") -> str:
+        """Faz upload de bytes diretamente para o Google Cloud Storage e retorna Signed URL."""
+        if STORAGE_MODE == "mock":
+            fake_id = str(uuid.uuid4())[:8]
+            fake_url = f"https://storage.googleapis.com/mock-bucket/mock_{fake_id}_{filename}"
+            logger.info(f"[MOCK GCS] Upload bytes simulado: {filename} → {fake_url}")
+            return fake_url
+
+        try:
+            client = self._get_client()
+            bucket = client.bucket(GCS_BUCKET_NAME)
+            import re
+            safe_cliente = "".join(c if c.isalnum() else "_" for c in cliente_nome)
+            safe_filename = re.sub(r'[^a-zA-Z0-9_.-]', '_', filename)
+            file_path = f"{safe_cliente}/{uuid.uuid4().hex[:8]}_{safe_filename}"
+            blob = bucket.blob(file_path)
+            blob.upload_from_string(content, content_type=content_type)
+            web_link = self._generate_signed_url(blob)
+            logger.info(f"[GCS] Upload bytes real: {filename} → Signed URL gerada")
+            return web_link
+        except Exception as e:
+            logger.error(f"[GCS ERRO] Upload bytes falhou: {filename} | Erro: {str(e)}")
+            return f"ERRO: Upload falhou - {str(e)}"
+
 storage_service = StorageService()
 
