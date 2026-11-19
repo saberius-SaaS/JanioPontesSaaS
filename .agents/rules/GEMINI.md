@@ -120,14 +120,15 @@ When user's prompt is NOT in English:
 - **Performance**: Measure first. Adhere to current Core Web Vitals standards.
 - **Infra/Safety**: 5-Phase Deployment. Verify secrets security.
 
-### 🛑 Testes-Lean & Zero Execuções Pela IA (P0 Mandatory)
+### 🛑 Terminal-Lean: Zero Execuções de Comandos Pela IA (P0 Mandatory)
 
-**A IA NUNCA DEVE EXECUTAR TESTES (PYTEST) EM RUN_COMMAND.**
-- **Zero Testes Preliminares (Pre-Flight)**: Nunca rodar testes antes de codificar.
-- **Zero Testes Pós-Código Pela IA**: Nunca rodar suíte ou teste pontual via ferramentas de comando.
-- **Protocolo de Pausa Obrigatória**: Concluído o código e validação estática de sintaxe (`py_compile`), a IA **DEVE PAUSAR O TURNO** emitindo:
-  `⏸️ [CHECKPOINT: CÓDIGO CONCLUÍDO]`
-- **Comando Para Terminal Local do Usuário**: A IA entrega unicamente o comando do teste pontual para execução no terminal local do usuário (**custo ZERO de tokens**). Só retoma após o usuário colar o resultado ou instruir o próximo passo.
+**A IA NUNCA DEVE EXECUTAR COMANDOS DE TERMINAL (TESTES, GIT, SCRIPTS) VIA RUN_COMMAND.**
+- **Indicação Expressa**: Toda e qualquer ação via terminal DEVE ser indicada expressamente pela IA com o comando exato.
+- **Protocolo de Pausa Obrigatória**: A IA **DEVE PAUSAR O TURNO** emitindo:
+  `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`
+- **Custo ZERO de Tokens**: O comando é executado no terminal local do usuário.
+- **Retomada Exclusiva**: A IA só retoma o fluxo após a confirmação expressa de "OK" (ou resultado colado) pelo usuário.
+
 
 
 ### 📁 File Dependency Awareness

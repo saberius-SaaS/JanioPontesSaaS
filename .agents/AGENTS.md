@@ -48,13 +48,13 @@
      ```
    - Isso garante que o `deploy.ps1` local nunca seja interrompido por falha de coleta de módulos ausentes. Qualquer download/instalação intensiva de dependências deve ser feita exclusivamente na área reserva local `c:\Projetos\JanioPontesSaaS`.
 
-5. **PROIBIÇÃO DE EXECUÇÃO DE TESTES PELA IA & PROTOCOLO TESTES-LEAN (ZERO TOKEN WASTE - P0)**:
-   - A IA está TERMINANTEMENTE PROIBIDA de disparar comandos de teste (`pytest`, `python -m unittest`, etc.) via ferramentas de terminal (`run_command`), seja antes, durante ou após a escrita de código.
-   - Zero testes preliminares (pre-flight) e zero testes pós-código executados pela IA.
-   - **Protocolo de Conclusão Obrigatório**: Ao terminar de codificar e validar estaticamente a sintaxe (`py_compile`), a IA DEVE IMEDIATAMENTE pausar o turno emitindo o marcador:
-     `⏸️ [CHECKPOINT: CÓDIGO CONCLUÍDO]`
-   - No checkpoint, a IA fornece o comando exato e cirúrgico do teste pontual (ex: `pytest tests/test_modulo.py --durations=10`) para que o **USUÁRIO execute em seu próprio terminal local com custo ZERO de tokens**.
-   - A IA NUNCA deve tentar rodar o teste por conta própria. A bateria geral só roda no deploy pelo usuário via `deploy.ps1`.
+5. **PROIBIÇÃO DE COMANDOS DE TERMINAL PELA IA & PROTOCOLO TERMINAL-LEAN (ZERO TOKEN WASTE - P0)**:
+   - Toda e qualquer ação passível de execução via terminal (testes `pytest`, comandos `git status`/`add`/`commit`/`push`, auditorias de código `audit_module_sizes.py`, migrações de banco e scripts utilitários) DEVE ser expressamente indicada pela IA com o comando exato.
+   - A IA está TERMINANTEMENTE PROIBIDA de executar esses comandos de forma autônoma via ferramentas (`run_command`) gastando tokens do usuário.
+   - **Protocolo de Conclusão Obrigatório**: Ao preparar o código, validação estática de sintaxe ou instrução, a IA DEVE PAUSAR IMEDIATAMENTE o turno com o marcador:
+     `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`
+   - A IA DEVE obrigatoriamente aguardar a realização pelo usuário e sua respectiva confirmação expressa ("OK" ou colagem da saída) antes de dar qualquer passo seguinte.
+
 
 
 ## 🎨 Interface e Padrões de UI (Zero Diálogos Nativos - P0)
