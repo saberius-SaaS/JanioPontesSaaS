@@ -60,7 +60,7 @@ graph TD
     subgraph Fase 3: Core Operacional & Portal
         C1[portal.py router - 1.600 lin]
         C2["tarefa.py router - 204 lin ✅"]
-        C3[main.py - 863 lin]
+        C3["main.py - 125 lin ✅"]
         C4["cliente.py router - 326 lin ✅"]
     end
 
@@ -160,9 +160,13 @@ graph TD
   - Testes automatizados rápidos e isolados criados em [tests/test_tarefa_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_tarefa_refatoracao.py) (8 testes, zero network calls).
   - Abatido com sucesso da baseline de legados (restando 11 arquivos críticos).
 
-#### 3.3 `app/main.py` (863 linhas)
-- **Estrutura Proposta**:
-  - Extrair handlers de exceção, middlewares de segurança e rotas internas (badges/healthchecks) para módulos dedicados em `app/core/`.
+#### 3.3 `app/main.py` (863 linhas) ──> ✅ CONCLUÍDO (125 linhas)
+- **Ação Executada**:
+  - Extraído o mecanismo de migrações automáticas de schema em runtime (`ensure_schema_updates` e `_run_schema_migrations`) com lock resiliente para [app/core/schema_migrations.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/schema_migrations.py) (~340 linhas, 🟢/🟡 dentro do teto).
+  - Extraídos os middlewares globais (modo de manutenção, sanitização e headers de segurança HTTP) para [app/core/middlewares.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/core/middlewares.py) (~75 linhas, 🟢 Ideal).
+  - Extraídas as páginas web e endpoints centrais (`GET /health`, dashboard raiz `GET /`, `GET /api/badges`, telas de atendimento e SSO) para [app/routers/home.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/home.py) (~325 linhas, 🟢/🟡 dentro do teto).
+  - [app/main.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/main.py) reduzido de 863 para 125 linhas (🟢 Ideal), mantendo a inicialização do FastAPI, CORS, static files, inclusão limpa dos roteadores e atuando como Facade reexportando os endpoints originais para 100% de retrocompatibilidade.
+  - Abatido com sucesso da baseline de legados (restando 10 arquivos críticos).
 
 #### 3.4 `app/routers/cliente.py` (682 linhas) ──> ✅ CONCLUÍDO (326 linhas)
 - **Ação Executada**:
