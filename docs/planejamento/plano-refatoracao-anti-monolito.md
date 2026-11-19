@@ -59,7 +59,7 @@ graph TD
 
     subgraph Fase 3: Core Operacional & Portal
         C1[portal.py router - 1.600 lin]
-        C2[tarefa.py router - 1.177 lin]
+        C2["tarefa.py router - 204 lin ✅"]
         C3[main.py - 863 lin]
         C4["cliente.py router - 326 lin ✅"]
     end
@@ -151,9 +151,14 @@ graph TD
   - `documentos_routes.py` (~250 lin): Gestão de guias e relatórios do cliente.
   - `__init__.py`: Inclui todos os sub-roteadores no router pai `portal_router`.
 
-#### 3.2 `app/routers/tarefa.py` (1.177 linhas)
-- **Estrutura Proposta**:
-  - Extrair lógicas de justificativas para `app/services/justificativa_service.py` e ações de conclusão para `app/services/tarefa_service.py`.
+#### 3.2 `app/routers/tarefa.py` (1.177 linhas) ──> ✅ CONCLUÍDO (204 linhas)
+- **Ação Executada**:
+  - Extraído o sub-módulo de protocolos, roteamento e notificações para [app/services/tarefa_notificacao_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/tarefa_notificacao_service.py) (243 linhas, 🟢 Ideal).
+  - Extraído o sub-módulo de auditoria de revisões, validações e aprovações para [app/services/justificativa_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/justificativa_service.py) (193 linhas, 🟢 Ideal).
+  - Extraído o serviço de ciclo de vida de tarefas, filtros por equipe, criação/edição avulsa, baixa administrativa e finalização para [app/services/tarefa_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/tarefa_service.py) (392 linhas, 🟢/🟡 dentro do teto).
+  - [app/routers/tarefa.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/tarefa.py) reduzido de 1.177 para 204 linhas (🟢 Ideal), atuando como Facade reexportando todas as funções públicas originais para 100% de retrocompatibilidade.
+  - Testes automatizados rápidos e isolados criados em [tests/test_tarefa_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_tarefa_refatoracao.py) (8 testes, zero network calls).
+  - Abatido com sucesso da baseline de legados (restando 11 arquivos críticos).
 
 #### 3.3 `app/main.py` (863 linhas)
 - **Estrutura Proposta**:
