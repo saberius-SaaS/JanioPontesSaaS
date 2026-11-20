@@ -53,7 +53,7 @@ graph TD
 
     subgraph Fase 2: Reforma Tributária & Relatórios Pesados
         B1[report_ingestion_service.py - 1.266 lin]
-        B2[reforma_tributaria.py router - 1.140 lin]
+        B2["reforma_tributaria.py router - 55 lin ✅"]
         B3["pdf_generator.py - 8 lin ✅"]
     end
 
@@ -130,9 +130,18 @@ graph TD
   - `validator.py` (~200 lin): Validação contábil e consistência de somas.
   - `facade.py` / `__init__.py`: Interface unificada `ReportIngestionService`.
 
-#### 2.2 `app/routers/reforma_tributaria.py` (1.140 linhas)
-- **Estrutura Proposta**:
-  - Cisão em sub-roteadores: `reforma_analise_routes.py`, `reforma_simulador_routes.py` e `reforma_relatorios_routes.py`.
+#### 2.2 `app/routers/reforma_tributaria.py` (1.135 linhas) ──> ✅ CONCLUÍDO (55 linhas)
+- **Ação Executada**:
+  - Extraído e modularizado no pacote especializado [app/routers/reforma_tributaria/](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria/):
+    - [_shared.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria/_shared.py) (21 linhas, 🟢 Ideal): Templates Jinja2 com filtro `brasilia` e helper `_obter_ou_criar_parametros`.
+    - [analise_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria/analise_routes.py) (230 linhas, 🟢 Ideal): Tela principal (`GET /reforma-tributaria`), dossiê do cliente com histórico (`GET /cliente/{cliente_id}`) e consulta pública de CNPJ (`GET /cnpj/{cnpj}/consultar`).
+    - [relatorios_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria/relatorios_routes.py) (345 linhas, 🟢/🟡 dentro do teto): Checklist adaptativo (`GET /cliente/{cliente_id}/checklist-relatorios`), upload de relatórios (`POST /upload-relatorios`), reprocessamento de relatórios anexados (`POST /reprocessar-relatorios`), confirmação de extração (`POST /confirmar-extracao`) e remoção (`DELETE /relatorios/{id}`).
+    - [simulador_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria/simulador_routes.py) (180 linhas, 🟢 Ideal): Motor de simulação determinística em tempo real (`POST /simular`) e persistência contínua do dossiê (`POST /salvar-dossie`).
+    - [parecer_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria/parecer_routes.py) (290 linhas, 🟢 Ideal): Snapshot versionado (`POST /salvar-snapshot`), alternância de visibilidade do portal (`POST /toggle-portal`), homologação técnica (`POST /homologar`), exclusão segura (`DELETE /simulacao/{id}`), sincronização normativa (`POST /sincronizar-normas`) e streaming do parecer PDF (`GET /simulacao/{id}/pdf`).
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria/__init__.py) (57 linhas, 🟢 Ideal): Ponto de montagem central do roteador com prefixo `/reforma-tributaria` e reexportação completa de todos os handlers.
+  - [app/routers/reforma_tributaria.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/reforma_tributaria.py) reduzido de 1.135 para 55 linhas (🟢 Ideal), atuando como Facade reexportando 100% dos símbolos, rotas e constantes originais para garantir retrocompatibilidade absoluta.
+  - Testes automatizados rápidos e isolados implementados em [tests/test_reforma_tributaria_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_reforma_tributaria_refatoracao.py) (2 testes, zero network calls) além de preservar integralmente as suítes em [tests/test_reforma_tributaria_router.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_reforma_tributaria_router.py) e [tests/test_reforma_tributaria_relatorios.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_reforma_tributaria_relatorios.py).
+  - Abatido com sucesso da baseline de legados (restando 7 arquivos críticos no sistema).
 
 #### 2.3 `app/services/reforma_tributaria/pdf_generator.py` (680 linhas) ──> ✅ CONCLUÍDO (8 linhas)
 - **Ação Executada**:
