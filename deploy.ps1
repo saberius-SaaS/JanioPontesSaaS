@@ -24,9 +24,19 @@ else {
 }
 
 # ─────────────────────────────────────────
-# [2/5] Testes automatizados
+# [2/5] Testes automatizados e Governanca
 # ─────────────────────────────────────────
-Write-Host "`n[2/5] Rodando bateria de testes..." -ForegroundColor Yellow
+Write-Host "`n[2/5] Rodando auditoria de governanca e testes..." -ForegroundColor Yellow
+
+# 1. Auditoria de tamanho de modulos (Anti-Monolito com baseline)
+python .agents/scripts/audit_module_sizes.py --check
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "`nVIOLACAO ARQUITETURAL DETECTADA! Deploy cancelado para proteger producao." -ForegroundColor Red
+    Write-Host "Verifique os arquivos acima que excederam o teto de 500 linhas ou sofreram inchaco." -ForegroundColor Red
+    exit 1
+}
+
+# 2. Bateria de testes automatizados
 Remove-Item test.db -ErrorAction SilentlyContinue
 pytest tests/ -q --tb=short
 if ($LASTEXITCODE -ne 0) {
@@ -34,7 +44,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Corrija os erros acima antes de tentar novamente." -ForegroundColor Red
     exit 1
 }
-Write-Host "Todos os 50 testes passaram com sucesso!" -ForegroundColor Green
+Write-Host "Bateria de testes e governanca arquitetural aprovadas com sucesso!" -ForegroundColor Green
 
 # ─────────────────────────────────────────
 # [3/5] Git commit e push

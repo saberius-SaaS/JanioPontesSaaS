@@ -7,7 +7,6 @@
     "app/routers/central_atendimento/conversations.py": 720,
     "app/routers/central_atendimento/metrics.py": 588,
     "app/services/central_atendimento/ai_triage_service.py": 1260,
-    "app/services/central_atendimento/diagnostic_service.py": 548,
-    "app/services/reforma_tributaria/report_ingestion_service.py": 1258
+    "app/services/central_atendimento/diagnostic_service.py": 548
   }
 }

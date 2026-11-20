@@ -1,0 +1,81 @@
+"""
+Extrator especializado de contas contábeis, receitas e custos a partir de Balancetes Analíticos.
+"""
+import re
+from typing import Dict, List, Optional
+
+from app.services.reforma_tributaria.balancete_tax_extractor import BalanceteTaxExtractor
+from ._common import parse_float_br
+
+
+def extrair_dados_balancete(texto: str, regime: Optional[str] = None) -> Dict[str, float]:
+    """Extrai contas de receitas, custos e despesas operacionais do Balancete Analítico."""
+    valores: Dict[str, float] = {}
+
+    # 1. Receita Bruta / Serviços (Saldo credor C - ignora deduções/abatimentos/devoluções)
+    candidatos_c: List[float] = []
+    candidatos_gerais: List[float] = []
+    palavras_exclusao = ["DEDUC", "DEDUÇ", "ABATIMENT", "DEVOLUC", "DEVOLUÇ", "IMPOSTOS INCIDENTES", "(-)"]
+    palavras_receita = [
+        "RECEITA BRUTA", "RECEITAS BRUTAS", "RECEITAS OPERACIONAIS BRUTAS",
+        "RECEITA OPERACIONAL BRUTA", "RECEITA DE SERVICOS", "RECEITA DE SERVIÇOS",
+        "PRESTACAO DE SERVICOS", "PRESTAÇÃO DE SERVIÇOS", "SERVICOS PRESTADOS",
+        "SERVIÇOS PRESTADOS", "RECEITA OPERACIONAL", "RECEITAS OPERACIONAIS", "VENDA DE PRODUTOS"
+    ]
+
+    for linha in texto.split("\n"):
+        linha_up = linha.upper()
+        if any(exc in linha_up for exc in palavras_exclusao):
+            continue
+        if any(rec in linha_up for rec in palavras_receita):
+            m_c = re.findall(r"([\d.,]+)\s*C", linha_up)
+            for v_str in m_c:
+                v = parse_float_br(v_str)
+                if v > 0:
+                    candidatos_c.append(v)
+            if not m_c and not re.search(r"[\d.,]+\s*D", linha_up):
+                for v_str in re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up):
+                    v = parse_float_br(v_str)
+                    if v > 0:
+                        candidatos_gerais.append(v)
+
+    fat = max(candidatos_c) if candidatos_c else (max(candidatos_gerais) if candidatos_gerais else 0.0)
+    if fat == 0.0:
+        m_rec = re.search(r"(?<!DEDUÇÕES DA )(?<!DEDUCOES DA )RECEITA\s+BRUTA\s*\d*\s*[\d.]*\s*([\d.,]+)C", texto, re.IGNORECASE)
+        if m_rec:
+            fat = parse_float_br(m_rec.group(1))
+
+    if fat > 0:
+        valores["faturamento_anual_total"] = fat
+        if re.search(r"VENDA\s+DE\s+PRODUTOS|MERCADORIA|FABRICAC|FABRICAÇ", texto, re.IGNORECASE):
+            valores["faturamento_produtos"] = fat
+            valores["faturamento_servicos"] = 0.0
+        else:
+            valores["faturamento_servicos"] = fat
+
+    # 2. Custos dos Serviços Prestados
+    m_custo = re.search(r"CUSTOS\s+DOS\s+SERVI[ÇC]OS\s+PRESTADOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]", texto, re.IGNORECASE)
+    if not m_custo:
+        m_custo = re.search(r"(?:Total\s+de\s+Custos\s+e\s+Despesas|Despesas\s+Operacionais)\s*[:|;,\t=]?\s*([R$\s\d.,]+)", texto, re.IGNORECASE)
+    if m_custo:
+        valores["compras_insumos_com_credito"] = parse_float_br(m_custo.group(1))
+
+    # 3. Despesas com Pessoal
+    for p in [
+        r"DESPESAS\s+(?:COM|DE)\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+        r"PESSOAL\s+E\s+ENCARGOS\s+SOCIAIS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+        r"ORDENADOS\s+E\s+SAL[AÁ]RIOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+        r"REMUNERA[ÇC][AÃ]O\s+A\s+EMPREGADOS\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+        r"CUSTOS?\s+COM\s+PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]",
+        r"PESSOAL\s*\d*\s*[\d.]*\s*([\d.,]+)[CD]"
+    ]:
+        m_pes = re.search(p, texto, re.IGNORECASE)
+        if m_pes:
+            valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
+            break
+
+    # 4. Apuração de Tributos de Consumo Segregada por Regime (DAS / ICMS / ISS / Alíquota Efetiva)
+    dados_tributos = BalanceteTaxExtractor.extrair_tributos_consumo(texto, fat, regime=regime)
+    valores.update(dados_tributos)
+
+    return valores

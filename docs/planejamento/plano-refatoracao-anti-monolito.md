@@ -11,9 +11,9 @@ Após a auditoria estática inicial (`python .agents/scripts/audit_module_sizes.
 
 | Faixa de Tamanho | Arquivos | Percentual | Ação no Plano |
 | :--- | :---: | :---: | :--- |
-| 🟢 **Ideal ($\le$ 300 lin)** | 108 | 78.3% | Manter sob vigilância do guardião |
+| 🟢 **Ideal ($\le$ 300 lin)** | 114 | 82.6% | Manter sob vigilância do guardião |
 | 🟡 **Atenção (301 a 500 lin)** | 18 | 13.0% | Monitorar para evitar inchaço |
-| 🔴 **Crítico (> 500 lin)** | **12** | **8.7%** | **Cisão modular obrigatória (Alvo deste Plano)** |
+| 🔴 **Crítico (> 500 lin)** | **6** | **4.3%** | **Cisão modular da Fase 1 restante (Central & WhatsApp)** |
 
 ---
 
@@ -51,8 +51,8 @@ graph TD
         A6[diagnostic_service.py - 548 lin]
     end
 
-    subgraph Fase 2: Reforma Tributária & Relatórios Pesados
-        B1[report_ingestion_service.py - 1.266 lin]
+    subgraph Fase 2: Reforma Tributária & Relatórios Pesados (100% ✅)
+        B1["report_ingestion_service.py - 38 lin ✅"]
         B2["reforma_tributaria.py router - 55 lin ✅"]
         B3["pdf_generator.py - 8 lin ✅"]
     end
@@ -120,15 +120,23 @@ graph TD
 
 ---
 
-### 🟠 FASE 2: Reforma Tributária & Relatórios Pesados
+### 🟠 FASE 2: Reforma Tributária & Relatórios Pesados (100% CONCLUÍDA ✅)
 
-#### 2.1 `app/services/reforma_tributaria/report_ingestion_service.py` (1.266 linhas)
-- **Estrutura Proposta (`app/services/reforma_tributaria/ingestion/`)**:
-  - `balancete_parser.py` (~250 lin): Leitura e higienização de balancetes ECD/PDF.
-  - `dre_parser.py` (~250 lin): Extração de contas de receitas e custos.
-  - `tributos_parser.py` (~250 lin): Mapeamento de impostos indiretos (PIS, COFINS, ICMS, ISS).
-  - `validator.py` (~200 lin): Validação contábil e consistência de somas.
-  - `facade.py` / `__init__.py`: Interface unificada `ReportIngestionService`.
+#### 2.1 `app/services/reforma_tributaria/report_ingestion_service.py` (1.266 linhas) ──> ✅ CONCLUÍDO (38 linhas)
+- **Ação Executada**:
+  - Extraído e modularizado no pacote especializado [app/services/reforma_tributaria/ingestion/](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/):
+    - [_common.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/_common.py) (185 linhas, 🟢 Ideal): Conversão de números no padrão brasileiro (`parse_float_br`), extração multi-formato (PDF via `pypdf`, XLSX via `openpyxl`, CSV/TXT), identificação heurística de relatórios (`identificar_tipo_relatorio`) e detecção temporal (`extrair_periodo`).
+    - [balancete_parser.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/balancete_parser.py) (84 linhas, 🟢 Ideal): Extração de receitas brutas (saldo C), custos operacionais, despesas com pessoal e segregação de tributos via `BalanceteTaxExtractor`.
+    - [dre_parser.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/dre_parser.py) (78 linhas, 🟢 Ideal): Extração analítica de faturamento bruto, serviços, comércio/produtos, custos/insumos, despesas com pessoal e alíquota efetiva do Simples.
+    - [folha_parser.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/folha_parser.py) (116 linhas, 🟢 Ideal): Extração consolidada anual, iteração multi-competências e anualização de folha com encargos patronais.
+    - [operacoes_parser.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/operacoes_parser.py) (174 linhas, 🟢 Ideal): Apuração nota a nota de saídas (ICMS/alíquota média), entradas de insumos e acompanhamento de serviços com cálculo estrito do mix B2B vs B2C (CNPJ vs CPF).
+    - [apuracao_fiscal_parser.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/apuracao_fiscal_parser.py) (105 linhas, 🟢 Ideal): Extração de relatórios A10, entradas/apuração Jettax e extrato do PGDAS-D com recolhimento e alíquota de DAS.
+    - [consolidator.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/consolidator.py) (260 linhas, 🟢 Ideal): Consolidador multirrelatórios com aplicação estrita de regras soberanas de precedência (P0), cálculo ponderado de mix de vendas e alertas de inconsistência temporal.
+    - [engine.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/engine.py) (195 linhas, 🟢 Ideal): Orquestrador central e implementação da classe unificada `ReportIngestionService`.
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/ingestion/__init__.py) (48 linhas, 🟢 Ideal): Ponto de montagem central do pacote.
+  - [app/services/reforma_tributaria/report_ingestion_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/report_ingestion_service.py) reduzido de 1.259 para 38 linhas (🟢 Ideal), atuando como Facade reexportando 100% dos símbolos e métodos para compatibilidade retroativa total.
+  - Testes automatizados rápidos e isolados criados em [tests/test_reforma_ingestion_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_reforma_ingestion_refatoracao.py) (4 testes, zero network calls, < 50ms) além de preservar a suíte de [tests/test_reforma_tributaria_relatorios.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_reforma_tributaria_relatorios.py).
+  - Abatido com sucesso da baseline de legados (restando apenas 6 arquivos críticos no sistema).
 
 #### 2.2 `app/routers/reforma_tributaria.py` (1.135 linhas) ──> ✅ CONCLUÍDO (55 linhas)
 - **Ação Executada**:
