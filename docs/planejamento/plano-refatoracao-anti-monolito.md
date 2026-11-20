@@ -11,9 +11,9 @@ Após a auditoria estática inicial (`python .agents/scripts/audit_module_sizes.
 
 | Faixa de Tamanho | Arquivos | Percentual | Ação no Plano |
 | :--- | :---: | :---: | :--- |
-| 🟢 **Ideal ($\le$ 300 lin)** | 114 | 82.6% | Manter sob vigilância do guardião |
-| 🟡 **Atenção (301 a 500 lin)** | 18 | 13.0% | Monitorar para evitar inchaço |
-| 🔴 **Crítico (> 500 lin)** | **6** | **4.3%** | **Cisão modular da Fase 1 restante (Central & WhatsApp)** |
+| 🟢 **Ideal ($\le$ 300 lin)** | 120 | 85.1% | Manter sob vigilância do guardião |
+| 🟡 **Atenção (301 a 500 lin)** | 17 | 12.1% | Monitorar para evitar inchaço |
+| 🔴 **Crítico (> 500 lin)** | **4** | **2.8%** | **Cisão modular da Fase 1 restante (Central & WhatsApp)** |
 
 ---
 
@@ -47,8 +47,8 @@ graph TD
         A2[ai_triage_service.py - 1.369 lin]
         A3[conversations.py - 720 lin]
         A4[contacts.py - 602 lin]
-        A5[metrics.py - 588 lin]
-        A6[diagnostic_service.py - 548 lin]
+        A5["metrics.py - 88 lin ✅"]
+        A6["diagnostic_service.py - 18 lin ✅"]
     end
 
     subgraph Fase 2: Reforma Tributária & Relatórios Pesados (100% ✅)
@@ -110,13 +110,29 @@ graph TD
   - Extrair lógicas de mesclagem de contatos e sincronia com Chatwoot para `contact_service.py`.
   - Router restrito a endpoints REST (< 250 linhas).
 
-#### 1.5 `app/routers/central_atendimento/metrics.py` (588 linhas)
-- **Estrutura Proposta**:
-  - Mover agregações analíticas (SLA, tempo de resposta, volume horário) para `app/services/central_atendimento/metrics_aggregator.py`.
+#### 1.5 `app/routers/central_atendimento/metrics.py` (588 linhas) ──> ✅ CONCLUÍDO (88 linhas)
+- **Ação Executada**:
+  - Extraído e modularizado no pacote especializado [app/services/central_atendimento/metrics/](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/metrics/):
+    - [_common.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/metrics/_common.py) (165 linhas, 🟢 Ideal): Fuso horário de Brasília (UTC-3), helpers puros `_obter_timestamps_periodo`, `_formatar_tempo_segundos`, `_extrair_dados_summary`, `_calcular_frt_conversa` e análise em tempo real de SLA (`_analisar_sla_conversa` com triagem de templates outbound).
+    - [resumo.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/metrics/resumo.py) (185 linhas, 🟢 Ideal): Agregação analítica operacional `calcular_resumo_operacional` (KPIs consolidados, departamentos e SLAs).
+    - [atendentes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/metrics/atendentes.py) (160 linhas, 🟢 Ideal): Agregação analítica de atendentes `calcular_metricas_atendentes` (produtividade, resoluções e tempo médio de resposta).
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/metrics/__init__.py) (25 linhas, 🟢 Ideal): Ponto de montagem central do pacote.
+  - [app/services/central_atendimento/metrics_aggregator.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/metrics_aggregator.py) estruturado como Facade enxuto (25 linhas, 🟢 Ideal) reexportando o pacote com 100% de compatibilidade retroativa.
+  - [app/routers/central_atendimento/metrics.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/metrics.py) reduzido de 589 para 88 linhas (🟢 Ideal), atuando como Facade de rotas REST delegando para o pacote modular.
+  - Testes automatizados rápidos e isolados implementados em [tests/test_central_metrics_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_central_metrics_refatoracao.py) (8 testes, zero network calls, < 50ms) além de preservar integralmente os testes em [tests/test_central_metrics.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_central_metrics.py).
+  - Abatido com sucesso da baseline de legados (restando apenas 4 arquivos críticos no sistema).
 
-#### 1.6 `app/services/central_atendimento/diagnostic_service.py` (548 linhas)
-- **Estrutura Proposta**:
-  - Separar verificações de infraestrutura (banco, redis, storage) dos testes de integração externos (Meta/Chatwoot).
+#### 1.6 `app/services/central_atendimento/diagnostic_service.py` (548 linhas) ──> ✅ CONCLUÍDO (18 linhas)
+- **Ação Executada**:
+  - Extraído e modularizado no pacote especializado [app/services/central_atendimento/diagnostic/](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/diagnostic/):
+    - [_common.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/diagnostic/_common.py) (85 linhas, 🟢 Ideal): Conversão de timestamp BRT, resolução de contas/inbox setoriais, formatação padronizada de mensagens e extração resiliente de dados de clientes.
+    - [inspector.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/diagnostic/inspector.py) (220 linhas, 🟢 Ideal): Auditoria em tempo real (`diagnosticar_conversa`), corte temporal de mensagens, filtros de triagem e detecção rápida de desincronização (`verificar_status_sincronizacao`).
+    - [recovery.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/diagnostic/recovery.py) (190 linhas, 🟢 Ideal): Ação corretiva com injeção de mensagens contextuais, carimbo temporal, garantia de conversa aberta, trava de bot na Conta 1 e notas privadas de auditoria.
+    - [engine.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/diagnostic/engine.py) (18 linhas, 🟢 Ideal): Unificação das mixins na classe `ConversationDiagnosticService` e exportação do singleton `diagnostic_service`.
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/diagnostic/__init__.py) (16 linhas, 🟢 Ideal): Ponto de montagem central do pacote.
+  - [app/services/central_atendimento/diagnostic_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/diagnostic_service.py) reduzido de 549 para 18 linhas (🟢 Ideal), atuando como Facade reexportando 100% dos símbolos com compatibilidade retroativa total.
+  - Testes automatizados rápidos e isolados implementados em [tests/test_diagnostic_service_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_diagnostic_service_refatoracao.py) (8 testes, zero network calls, < 50ms).
+  - Abatido com sucesso da baseline de legados (restando apenas 5 arquivos críticos no sistema).
 
 ---
 
