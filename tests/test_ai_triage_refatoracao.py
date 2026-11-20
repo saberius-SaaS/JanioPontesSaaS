@@ -135,7 +135,8 @@ def test_prompts_concierge_construcao():
 def test_processor_triagem_core_reset_e_menu():
     """Valida comandos administrativos e fallbacks de menu no processador."""
     db_mock = MagicMock()
-    with patch("app.services.central_atendimento.triage.processor.is_admin_phone", return_value=True):
+    with patch("app.services.central_atendimento.triage.processor.is_admin_phone", side_effect=lambda tel: tel == "+5534999990000"), \
+         patch.object(ai_triage_service, "_get_gemini_model", return_value=None):
         # Reset de administrador
         res_reset = ai_triage_service.processar_triagem(
             db=db_mock,
