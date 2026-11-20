@@ -2,7 +2,6 @@
   "description": "Baseline de arquivos legados que excedem o teto de seguranca de 500 linhas. Nao e permitido que esses arquivos crescam. Conforme forem refatorados para <= 500 linhas, sao removidos desta lista.",
   "max_allowed_lines_per_new_file": 500,
   "legacy_files": {
-    "app/core/chatwoot_service.py": 1462,
-    "app/services/central_atendimento/ai_triage_service.py": 1260
+    "app/core/chatwoot_service.py": 1462
   }
 }

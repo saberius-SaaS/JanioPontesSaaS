@@ -11,9 +11,11 @@ Após a auditoria estática inicial (`python .agents/scripts/audit_module_sizes.
 
 | Faixa de Tamanho | Arquivos | Percentual | Ação no Plano |
 | :--- | :---: | :---: | :--- |
-| 🟢 **Ideal ($\le$ 300 lin)** | 120 | 85.1% | Manter sob vigilância do guardião |
-| 🟡 **Atenção (301 a 500 lin)** | 17 | 12.1% | Monitorar para evitar inchaço |
-| 🔴 **Crítico (> 500 lin)** | **2** | **1.4%** | **Cisão modular da Fase 1 restante (Central & WhatsApp)** |
+| Faixa de Tamanho | Arquivos | Percentual | Ação no Plano |
+| :--- | :---: | :---: | :--- |
+| 🟢 **Ideal ($\le$ 300 lin)** | 126 | 89.4% | Manter sob vigilância do guardião |
+| 🟡 **Atenção (301 a 500 lin)** | 14 | 9.9% | Monitorar para evitar inchaço |
+| 🔴 **Crítico (> 500 lin)** | **1** | **0.7%** | **Último módulo restante: chatwoot_service.py** |
 
 ---
 
@@ -44,9 +46,9 @@ Toda refatoração individual seguirá este ciclo auditável:
 graph TD
     subgraph Fase 1: Central de Atendimento & Canais (P0)
         A1[chatwoot_service.py - 1.464 lin]
-        A2[ai_triage_service.py - 1.369 lin]
-        A3[conversations.py - 720 lin]
-        A4[contacts.py - 602 lin]
+        A2["ai_triage_service.py - 62 lin ✅"]
+        A3["conversations.py - 263 lin ✅"]
+        A4["contacts.py - 286 lin ✅"]
         A5["metrics.py - 88 lin ✅"]
         A6["diagnostic_service.py - 18 lin ✅"]
     end
@@ -91,14 +93,19 @@ graph TD
   - `__init__.py`: Exporta a classe unificada `ChatwootService`.
 - **Arquivo Facade**: `app/core/chatwoot_service.py` reduzido para ~30 linhas reexportando `ChatwootService`.
 
-#### 1.2 `app/services/central_atendimento/ai_triage_service.py` (1.369 linhas)
-- **Impacto / Referências**: 16 arquivos importam.
-- **Estrutura Proposta (`app/services/central_atendimento/triage/`)**:
-  - `prompts.py` (~200 lin): Engenharia de contexto, personas e instruções do sistema.
-  - `crm_tools.py` (~250 lin): Tool calls, busca de clientes, validação de CNPJ/CPF e protocolos.
-  - `router.py` (~200 lin): Roteamento por departamento e cálculo de confiança.
-  - `engine.py` (~300 lin): Orquestração da chamada LLM e sanitização de respostas.
-  - `__init__.py`: Facade mantendo a classe `AITriageService`.
+#### 1.2 `app/services/central_atendimento/ai_triage_service.py` (1.369 linhas) ──> ✅ CONCLUÍDO (62 linhas)
+- **Ação Executada**:
+  - Extraído e modularizado no pacote especializado [app/services/central_atendimento/triage/](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/):
+    - [rules.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/rules.py) (272 linhas, 🟢 Ideal): Gatilhos de abertura, gatilhos de menu, Matriz Oficial Departamental, expediente BRT, saudações de período, regra de ouro conversacional do turno `ja_saudou`, checagem admin e briefing VIP.
+    - [prompts.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/prompts.py) (98 linhas, 🟢 Ideal): Templates de persona Concierge do Gemini, instruções de saudação contextual e diretrizes de concisão para WhatsApp.
+    - [classifier.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/classifier.py) (115 linhas, 🟢 Ideal): Parser resiliente de respostas JSON com fallback de regex e classificador semântico determinístico com integração ao Dicionário Dinâmico.
+    - [router.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/router.py) (129 linhas, 🟢 Ideal): Roteamento VIP com criação de contatos/conversas nas contas departamentais, nota privada, repasse de anexos, garantia de status aberto e injeção Meta Webhook.
+    - [processor.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/processor.py) (273 linhas, 🟢 Ideal): Core da triagem, busca CRM, checagem de reset admin, menu de contingência, desambiguação de múltiplas empresas e orquestração multimodal.
+    - [interceptor.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/interceptor.py) (222 linhas, 🟢 Ideal): Interceptador de webhooks da Conta 1, verificação Canary, download de anexos, controle de expiração de sessão (20 min) e histórico de mensagens.
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/triage/__init__.py) (168 linhas, 🟢 Ideal): Montagem unificada da classe `AiTriageService` e instância `ai_triage_service`.
+  - [app/services/central_atendimento/ai_triage_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/ai_triage_service.py) reduzido de 1.261 para 62 linhas (🟢 Ideal), atuando como Facade de retrocompatibilidade total reexportando todos os contratos e símbolos originais.
+  - Testes automatizados rápidos e isolados implementados em [tests/test_ai_triage_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_ai_triage_refatoracao.py) (6 testes, zero network calls, < 50ms) mantendo integralmente todas as suítes existentes da central e triagem.
+  - Abatido com sucesso da baseline de legados (restando apenas 1 arquivo crítico no sistema: `chatwoot_service.py`).
 
 #### 1.3 `app/routers/central_atendimento/conversations.py` (720 linhas) ──> ✅ CONCLUÍDO (263 linhas)
 - **Ação Executada**:

@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 
+from . import quick_replies, contacts, conversations, messages, metrics, dictionary
+
 from .quick_replies import router as quick_replies_router
 from .contacts import router as contacts_router
 from .conversations import router as conversations_router
