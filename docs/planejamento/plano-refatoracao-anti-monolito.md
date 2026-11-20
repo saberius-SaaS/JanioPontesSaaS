@@ -13,7 +13,7 @@ Após a auditoria estática inicial (`python .agents/scripts/audit_module_sizes.
 | :--- | :---: | :---: | :--- |
 | 🟢 **Ideal ($\le$ 300 lin)** | 120 | 85.1% | Manter sob vigilância do guardião |
 | 🟡 **Atenção (301 a 500 lin)** | 17 | 12.1% | Monitorar para evitar inchaço |
-| 🔴 **Crítico (> 500 lin)** | **4** | **2.8%** | **Cisão modular da Fase 1 restante (Central & WhatsApp)** |
+| 🔴 **Crítico (> 500 lin)** | **2** | **1.4%** | **Cisão modular da Fase 1 restante (Central & WhatsApp)** |
 
 ---
 
@@ -100,15 +100,24 @@ graph TD
   - `engine.py` (~300 lin): Orquestração da chamada LLM e sanitização de respostas.
   - `__init__.py`: Facade mantendo a classe `AITriageService`.
 
-#### 1.3 `app/routers/central_atendimento/conversations.py` (720 linhas)
-- **Estrutura Proposta**:
-  - Delegar queries pesadas e orquestração para `conversation_service.py`.
-  - Router focado apenas em contratos HTTP (Pydantic / Depends / Responses), ficando abaixo de 300 linhas.
+#### 1.3 `app/routers/central_atendimento/conversations.py` (720 linhas) ──> ✅ CONCLUÍDO (263 linhas)
+- **Ação Executada**:
+  - Extraído e modularizado no pacote especializado [app/services/central_atendimento/conversations/](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/conversations/):
+    - [_common.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/conversations/_common.py) (138 linhas, 🟢 Ideal): Caches em memória com TTL, resolução otimizada de telefones/nomes do SaaS nos últimos 8 dígitos (`_obter_mapa_telefones_saas`, `_resolver_info_por_telefone`) e mensagem padrão de encerramento.
+    - [fetcher.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/conversations/fetcher.py) (262 linhas, 🟢 Ideal): Listagem concorrente com semáforo (`listar_conversas_operacionais`), fallback para último estado válido, checagem da Janela Meta 24h, detecção de espera de cliente/template e deduplicação estrita de conversas por telefone (intra-conta e inter-setorial global).
+    - [actions.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/conversations/actions.py) (152 linhas, 🟢 Ideal): Atribuição/reatribuição de atendentes, alteração de status com envio de mensagem de encerramento e sincronização de ciclo de vida com Conta 1, e transferência de setor por etiqueta.
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/conversations/__init__.py) (84 linhas, 🟢 Ideal): Montagem central e exportação da classe unificada `ConversationService`.
+  - [app/services/central_atendimento/conversation_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/conversation_service.py) convertido em Facade enxuto (43 linhas, 🟢 Ideal) reexportando o pacote modular com 100% de compatibilidade retroativa.
+  - [app/routers/central_atendimento/conversations.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/conversations.py) reduzido de 721 para 263 linhas (🟢 Ideal), atuando como Facade de rotas REST delegando para `conversation_service`, preservando contratos HTTP e reexportações originais.
+  - Testes automatizados rápidos e isolados implementados em [tests/test_central_conversations_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_central_conversations_refatoracao.py) (6 testes, zero network calls, < 50ms) além de preservar todas as suítes existentes da central.
+  - Abatido com sucesso da baseline de legados (restando apenas 2 arquivos críticos no sistema).
 
-#### 1.4 `app/routers/central_atendimento/contacts.py` (602 linhas)
-- **Estrutura Proposta**:
-  - Extrair lógicas de mesclagem de contatos e sincronia com Chatwoot para `contact_service.py`.
-  - Router restrito a endpoints REST (< 250 linhas).
+#### 1.4 `app/routers/central_atendimento/contacts.py` (602 linhas) ──> ✅ CONCLUÍDO (286 linhas)
+- **Ação Executada**:
+  - Extraída a lógica de negócio pesada, Raio-X do cliente/contato com busca por telefone/últimos 8 dígitos, importação/sincronização bidirecional em lote do Chatwoot, padronização de nomes de contatos para o Chatwoot (`Nome (Empresa)`) e checagem de Janela Meta 24h para [app/services/central_atendimento/contact_service.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/central_atendimento/contact_service.py) (~400 linhas, 🟡 dentro do teto).
+  - [app/routers/central_atendimento/contacts.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/central_atendimento/contacts.py) reduzido de 602 para 286 linhas (🟢 Ideal), atuando como Facade de rotas REST delegando para `contact_service`, preservando 100% dos endpoints, contratos HTTP e reexportações originais para compatibilidade retroativa total.
+  - Testes automatizados rápidos e isolados implementados em [tests/test_central_contacts_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_central_contacts_refatoracao.py) (7 testes, zero network calls, < 50ms) além de preservar integralmente a suíte de [tests/test_contatos_central.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_contatos_central.py).
+  - Abatido com sucesso da baseline de legados (restando apenas 3 arquivos críticos no sistema).
 
 #### 1.5 `app/routers/central_atendimento/metrics.py` (588 linhas) ──> ✅ CONCLUÍDO (88 linhas)
 - **Ação Executada**:

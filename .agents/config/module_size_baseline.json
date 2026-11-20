@@ -3,8 +3,6 @@
   "max_allowed_lines_per_new_file": 500,
   "legacy_files": {
     "app/core/chatwoot_service.py": 1462,
-    "app/routers/central_atendimento/contacts.py": 602,
-    "app/routers/central_atendimento/conversations.py": 720,
     "app/services/central_atendimento/ai_triage_service.py": 1260
   }
 }
