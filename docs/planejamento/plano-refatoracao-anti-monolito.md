@@ -57,8 +57,8 @@ graph TD
         B3[pdf_generator.py - 683 lin]
     end
 
-    subgraph Fase 3: Core Operacional & Portal
-        C1[portal.py router - 1.600 lin]
+    subgraph Fase 3: Core Operacional & Portal (100% ✅)
+        C1["portal.py router - 67 lin ✅"]
         C2["tarefa.py router - 204 lin ✅"]
         C3["main.py - 125 lin ✅"]
         C4["cliente.py router - 326 lin ✅"]
@@ -140,16 +140,23 @@ graph TD
 
 ---
 
-### 🟡 FASE 3: Core Operacional & Portal
+### 🟡 FASE 3: Core Operacional & Portal (100% CONCLUÍDA ✅)
 
-#### 3.1 `app/routers/portal.py` (1.600 linhas)
-- **Impacto**: O maior router do sistema.
-- **Estrutura Proposta (`app/routers/portal/`)**:
-  - `auth_routes.py` (~200 lin): Login direto, validação de tokens e sessões do cliente.
-  - `protocolos_routes.py` (~250 lin): Visualização e download de protocolos contábeis.
-  - `solicitacoes_routes.py` (~250 lin): Abertura e acompanhamento de demandas.
-  - `documentos_routes.py` (~250 lin): Gestão de guias e relatórios do cliente.
-  - `__init__.py`: Inclui todos os sub-roteadores no router pai `portal_router`.
+#### 3.1 `app/routers/portal.py` (1.601 linhas) ──> ✅ CONCLUÍDO (67 linhas)
+- **Ação Executada**:
+  - Extraído e convertido no pacote modular [app/routers/portal/](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/) com sub-roteadores especializados:
+    - [_shared.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/_shared.py) (62 linhas, 🟢 Ideal): Templates Jinja2, locale/meses em português e validador de documentos CPF/CNPJ.
+    - [auth_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/auth_routes.py) (199 linhas, 🟢 Ideal): Link mágico `/acesso/{protocolo_id}`, telas de login, logout e autenticação com rate limiting anti brute-force e cookies lax/secure.
+    - [documentos_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/documentos_routes.py) (273 linhas, 🟢 Ideal): Dashboard da timeline, confirmação de documento, download seguro de anexos e repositório legal com checagem societária.
+    - [solicitacoes_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/solicitacoes_routes.py) (137 linhas, 🟢 Ideal): Listagem, visualização e resposta de solicitações com upload de anexos.
+    - [financeiro_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/financeiro_routes.py) (175 linhas, 🟢 Ideal): Indicadores de CFO, balancetes e gráficos contábeis.
+    - [preview_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/preview_routes.py) (441 linhas, 🟡 dentro do teto): Visualização do portal em modo de leitura para Administradores (`require_admin`).
+    - [mei_routes.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/mei_routes.py) (202 linhas, 🟢 Ideal): Módulo do MEI no portal, upload de extratos OFX/PDF e cálculo de demonstrativo IRPF.
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal/__init__.py) (60 linhas, 🟢 Ideal): Ponto de montagem central do pacote.
+  - [app/routers/portal.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/routers/portal.py) enxugado de 1.601 para 67 linhas (🟢 Ideal), atuando como Facade reexportando todas as funções, rotas e constantes originais para 100% de retrocompatibilidade.
+  - Testes automatizados rápidos e isolados criados em [tests/test_portal_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_portal_refatoracao.py) (3 testes, zero network calls) além de preservar a suíte de [tests/test_portal_login.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_portal_login.py).
+  - Abatido com sucesso da baseline de legados (restando 9 arquivos críticos no sistema).
+
 
 #### 3.2 `app/routers/tarefa.py` (1.177 linhas) ──> ✅ CONCLUÍDO (204 linhas)
 - **Ação Executada**:

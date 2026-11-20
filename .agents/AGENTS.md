@@ -48,12 +48,16 @@
      ```
    - Isso garante que o `deploy.ps1` local nunca seja interrompido por falha de coleta de módulos ausentes. Qualquer download/instalação intensiva de dependências deve ser feita exclusivamente na área reserva local `c:\Projetos\JanioPontesSaaS`.
 
-5. **PROIBIÇÃO DE COMANDOS DE TERMINAL PELA IA & PROTOCOLO TERMINAL-LEAN (ZERO TOKEN WASTE - P0)**:
-   - Toda e qualquer ação passível de execução via terminal (testes `pytest`, comandos `git status`/`add`/`commit`/`push`, auditorias de código `audit_module_sizes.py`, migrações de banco e scripts utilitários) DEVE ser expressamente indicada pela IA com o comando exato.
-   - A IA está TERMINANTEMENTE PROIBIDA de executar esses comandos de forma autônoma via ferramentas (`run_command`) gastando tokens do usuário.
-   - **Protocolo de Conclusão Obrigatório**: Ao preparar o código, validação estática de sintaxe ou instrução, a IA DEVE PAUSAR IMEDIATAMENTE o turno com o marcador:
+5. **PROIBIÇÃO DE COMANDOS DE TERMINAL PELA IA & FLUXO DE DEPLOY DIRETO (ZERO TOKEN WASTE - P0)**:
+   - A IA está TERMINANTEMENTE PROIBIDA de executar comandos de terminal de forma autônoma via ferramentas (`run_command`) gastando tokens do usuário.
+   - **Protocolo de Conclusão Obrigatório**: Ao preparar o código, validação estática de sintaxe ou refatoração, a IA DEVE PAUSAR IMEDIATAMENTE o turno com o marcador:
      `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`
-   - A IA DEVE obrigatoriamente aguardar a realização pelo usuário e sua respectiva confirmação expressa ("OK" ou colagem da saída) antes de dar qualquer passo seguinte.
+   - **Fluxo Operacional Oficial do Usuário (`.\deploy.ps1`)**:
+     - O usuário simplesmente executa `.\deploy.ps1` no terminal local.
+     - O próprio script já realiza a validação de segurança: executa os testes (`pytest tests/`), e se algum teste falhar, aborta imediatamente (`exit 1`) protegendo a produção.
+     - Se os testes passarem, o script executa automaticamente `git add .`, `git commit`, `git push` e publica no Cloud Run.
+     - Não é necessário que o usuário execute testes isolados ou comandos manuais de Git antes do deploy (salvo se desejar depuração específica).
+   - A IA DEVE aguardar a confirmação de sucesso do deploy (ou o log de erro caso algum teste falhe) para prosseguir.
 
 
 

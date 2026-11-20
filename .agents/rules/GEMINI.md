@@ -120,14 +120,17 @@ When user's prompt is NOT in English:
 - **Performance**: Measure first. Adhere to current Core Web Vitals standards.
 - **Infra/Safety**: 5-Phase Deployment. Verify secrets security.
 
-### 🛑 Terminal-Lean: Zero Execuções de Comandos Pela IA (P0 Mandatory)
+### 🛑 Terminal-Lean: Zero Execuções de Comandos Pela IA & Fluxo de Deploy Direto (P0 Mandatory)
 
 **A IA NUNCA DEVE EXECUTAR COMANDOS DE TERMINAL (TESTES, GIT, SCRIPTS) VIA RUN_COMMAND.**
-- **Indicação Expressa**: Toda e qualquer ação via terminal DEVE ser indicada expressamente pela IA com o comando exato.
-- **Protocolo de Pausa Obrigatória**: A IA **DEVE PAUSAR O TURNO** emitindo:
+- **Protocolo de Pausa Obrigatória**: Ao finalizar a escrita ou refatoração, a IA **DEVE PAUSAR O TURNO** emitindo:
   `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`
-- **Custo ZERO de Tokens**: O comando é executado no terminal local do usuário.
-- **Retomada Exclusiva**: A IA só retoma o fluxo após a confirmação expressa de "OK" (ou resultado colado) pelo usuário.
+- **Fluxo Oficial do Usuário (`.\deploy.ps1`)**:
+  - O usuário roda diretamente `.\deploy.ps1` no terminal local.
+  - O script executa a bateria de testes automatizados (`pytest tests/`). Se falhar, aborta com segurança.
+  - Se os testes passarem, o script realiza o `git add .`, `git commit`, `git push` e o deploy no Cloud Run automaticamente.
+  - Não é necessário rodar testes individuais ou comandos manuais de Git antes do deploy.
+- **Retomada Exclusiva**: A IA só retoma o fluxo após a confirmação do deploy bem-sucedido (ou colagem de log de erro caso algum teste falhe).
 
 
 
