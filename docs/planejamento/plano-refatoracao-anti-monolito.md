@@ -54,7 +54,7 @@ graph TD
     subgraph Fase 2: Reforma Tributária & Relatórios Pesados
         B1[report_ingestion_service.py - 1.266 lin]
         B2[reforma_tributaria.py router - 1.140 lin]
-        B3[pdf_generator.py - 683 lin]
+        B3["pdf_generator.py - 8 lin ✅"]
     end
 
     subgraph Fase 3: Core Operacional & Portal (100% ✅)
@@ -134,9 +134,18 @@ graph TD
 - **Estrutura Proposta**:
   - Cisão em sub-roteadores: `reforma_analise_routes.py`, `reforma_simulador_routes.py` e `reforma_relatorios_routes.py`.
 
-#### 2.3 `app/services/reforma_tributaria/pdf_generator.py` (683 linhas)
-- **Estrutura Proposta**:
-  - Separação entre montagem de dados, componentes visuais (tabelas/gráficos ReportLab) e renderização final.
+#### 2.3 `app/services/reforma_tributaria/pdf_generator.py` (680 linhas) ──> ✅ CONCLUÍDO (8 linhas)
+- **Ação Executada**:
+  - Convertido no pacote modular especializado [app/services/reforma_tributaria/pdf/](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf/):
+    - [styles.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf/styles.py) (84 linhas, 🟢 Ideal): Paleta de cores institucionais, helper monetário `format_br` e estilos ReportLab.
+    - [sections_header.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf/sections_header.py) (120 linhas, 🟢 Ideal): Cabeçalho institucional, dados cadastrais com regras de CNAE/setor e termo de responsabilidade/homologação técnica.
+    - [sections_analise.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf/sections_analise.py) (272 linhas, 🟢 Ideal): Quadro comparativo de impacto tributário (Simples vs Normal), sensibilidade de créditos operacionais e seção comercial B2B.
+    - [sections_transicao.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf/sections_transicao.py) (128 linhas, 🟢 Ideal): Curva progressiva de transição 2026-2033 (ADCT EC 132/23) e memorial de cálculo determinístico em 7 passos.
+    - [generator.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf/generator.py) (135 linhas, 🟢 Ideal): Orquestrador central que compila o documento ReportLab e retorna o buffer de bytes.
+    - [__init__.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf/__init__.py) (8 linhas, 🟢 Ideal): Ponto de montagem e exportação do pacote.
+  - [app/services/reforma_tributaria/pdf_generator.py](file:///g:/Meu%20Drive/JanioPontesSaas/app/services/reforma_tributaria/pdf_generator.py) enxugado para 8 linhas (🟢 Ideal), atuando como Facade reexportando `ReformaPdfGenerator`, `get_pdf_styles` e `format_br` para 100% de retrocompatibilidade.
+  - Testes unitários isolados com mocks e execução rápida implementados em [tests/test_reforma_pdf_refatoracao.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_reforma_pdf_refatoracao.py) além de preservar os testes em [tests/test_reforma_tributaria_engine.py](file:///g:/Meu%20Drive/JanioPontesSaas/tests/test_reforma_tributaria_engine.py).
+  - Abatido com sucesso da baseline de legados (restando 8 arquivos críticos no sistema).
 
 ---
 
