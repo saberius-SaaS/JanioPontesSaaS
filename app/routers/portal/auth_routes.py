@@ -33,15 +33,34 @@ async def acesso_magico(
     except Exception:
         pass
 
+    raw_id = (protocolo_id or "").strip()
+    # Limpa possíveis prefixos literais como {{1}} ou %7B%7B1%7D%7D vindos da Meta WhatsApp
+    prot_clean = re.sub(r'^(?:\{\{1\}\}|%7B%7B1%7D%7D)', '', raw_id, flags=re.IGNORECASE).strip()
+
+    # Se contiver a marcação padrão de protocolo PRT-, extrai diretamente o código
+    match_prt = re.search(r'(PRT-[A-Za-z0-9-]+)', prot_clean, flags=re.IGNORECASE)
+    prot_chave = match_prt.group(1).upper() if match_prt else prot_clean
+
+    protocolo = None
     try:
-        prot_uuid = uuid.UUID(protocolo_id)
-    except Exception:
-        # Tenta buscar pelo código PRT- se não for UUID
-        protocolo = db.query(models.Protocolo).filter(models.Protocolo.protocolo == protocolo_id).first()
-    else:
+        prot_uuid = uuid.UUID(prot_clean)
         protocolo = db.query(models.Protocolo).filter(models.Protocolo.id == prot_uuid).first()
+    except Exception:
+        pass
+
+    if not protocolo and prot_chave:
+        from sqlalchemy import func
+        protocolo = db.query(models.Protocolo).filter(
+            func.upper(models.Protocolo.protocolo) == prot_chave
+        ).first()
+
+    if not protocolo and prot_clean:
+        protocolo = db.query(models.Protocolo).filter(
+            models.Protocolo.protocolo == prot_clean
+        ).first()
 
     if not protocolo:
+        logger.warning(f"[ACESSO MAGICO] Protocolo não localizado: raw='{protocolo_id}', clean='{prot_clean}', chave='{prot_chave}' | URL={request.url}")
         return HTMLResponse("<h1>Link inválido ou expirado.</h1>", status_code=404)
 
     cliente_nome = protocolo.cliente

@@ -102,3 +102,38 @@ def test_portal_validar_documento():
     assert validar_documento("12345678000195") == "12345678000195"
     with pytest.raises(ValueError):
         validar_documento("00000000000")
+
+
+def test_acesso_magico_sanitizacao_meta_variable():
+    """Valida se acesso_magico trata prefixos literais da Meta como {{1}}PRT-..."""
+    import asyncio
+    from unittest.mock import MagicMock
+    from app.routers.portal.auth_routes import acesso_magico
+
+    mock_db = MagicMock()
+    mock_request = MagicMock()
+    mock_request.url = "https://app.janiopontes.com.br/acesso/%7B%7B1%7D%7DPRT-20261120-3BD4D3"
+    mock_request.cookies = {}
+
+    mock_proto = MagicMock()
+    mock_proto.id = "c3b88b0a-1111-2222-3333-444455556666"
+    mock_proto.protocolo = "PRT-20261120-3BD4D3"
+    mock_proto.cliente = "Cliente Teste"
+    mock_proto.tenant_id = "00000000-0000-0000-0000-000000000001"
+    mock_proto.email = "teste@cliente.com"
+    mock_proto.conf_recto = None
+
+    mock_query = MagicMock()
+    mock_db.query.return_value = mock_query
+    mock_query.filter.return_value = mock_query
+    mock_query.first.return_value = mock_proto
+
+    resp = asyncio.run(acesso_magico(
+        request=mock_request,
+        protocolo_id="{{1}}PRT-20261120-3BD4D3",
+        db=mock_db
+    ))
+
+    assert resp.status_code == 302
+    assert "/portal/documento/" in resp.headers.get("location", "")
+
