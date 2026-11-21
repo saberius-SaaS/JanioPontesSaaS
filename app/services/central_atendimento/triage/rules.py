@@ -361,3 +361,95 @@ def gerar_texto_menu_fallback() -> str:
         "4️⃣ Depto Societário (Abertura, alteração de contrato, CND, alvarás)\n"
         "5️⃣ Diretoria / Outros Assuntos"
     )
+
+
+# Palavras-chave e expressões de agradecimento e despedida cordial
+GATILHOS_AGRADECIMENTO_DESPEDIDA = {
+    "ok", "ok!", "ok obrigado", "ok obrigada", "ok valeu", "ok, obrigado", "ok, obrigada", "ok, valeu",
+    "obrigado", "obrigada", "muito obrigado", "muito obrigada", "valeu", "valeu!", "valeu obrigado",
+    "combinado", "combinado!", "combinado obrigado", "combinado, obrigado", "perfeito", "perfeito!",
+    "perfeito obrigado", "perfeito, obrigado", "certo", "certo!", "certo obrigado", "certo, obrigado",
+    "agradeco", "agradeço", "obrigado pela atencao", "obrigado pela atenção", "obrigado pelo atendimento",
+    "bom descanso", "bom fim de semana", "bom final de semana", "ta bom", "tá bom", "ta ok", "tá ok",
+    "show", "beleza", "beleza obrigado", "beleza, obrigado", "otimo obrigado", "ótimo obrigado"
+}
+
+
+def eh_mensagem_agradecimento_ou_despedida(texto: str) -> bool:
+    """
+    Identifica se a mensagem do cliente é uma confirmação, agradecimento ou despedida pura
+    (ex: 'Ok. Obrigado', 'Valeu!', 'Perfeito, agradeço', 'Combinado').
+    Garante que perguntas ('?') ou mensagens com novas demandas não sejam classificadas como despedida.
+    """
+    if not texto:
+        return False
+
+    t_raw = str(texto).strip()
+    if "?" in t_raw:
+        return False
+
+    t_clean = re.sub(r'[\r\n\t]+', ' ', t_raw.lower()).strip()
+    t_sem_pont = re.sub(r'[^\w\s]', ' ', t_clean)
+    t_norm = re.sub(r'\s+', ' ', t_sem_pont).strip()
+
+    if not t_norm:
+        return False
+
+    palavras = t_norm.split()
+    if len(palavras) > 7:
+        return False
+
+    # Palavras que indicam nova demanda ou dúvida, impedindo falso positivo
+    bloqueadores = {
+        "onde", "quando", "como", "qual", "quanto", "preciso", "gostaria",
+        "favor", "manda", "envia", "tem", "pode", "cancelar", "mas", "por que", "porque"
+    }
+    if any(p in bloqueadores for p in palavras):
+        return False
+
+    if t_clean in GATILHOS_AGRADECIMENTO_DESPEDIDA or t_norm in GATILHOS_AGRADECIMENTO_DESPEDIDA:
+        return True
+
+    padrao = (
+        r'^(?:ok|ta bom|tá bom|show|beleza|certo|perfeito|combinado)?\s*'
+        r'(?:muito\s*)?(?:obrigad[oa]|valeu|agrade[cç]o)(?:\s*(?:demais|muito|pela aten[cç][aã]o|bom descanso|bom fim de semana))?$'
+    )
+    if re.match(padrao, t_norm):
+        return True
+
+    return False
+
+
+def obter_resposta_despedida_cordial(dt: Optional[datetime] = None, nome_contato: Optional[str] = None) -> str:
+    """
+    Gera uma resposta calorosa e contextual para encerramentos cordiais do cliente,
+    evitando que ele fique 'no vácuo' após o atendimento ser encaminhado ou registrado.
+    """
+    agora = para_brasilia(dt) if dt else agora_br()
+    if agora is None:
+        agora = agora_br()
+
+    primeiro_nome = ""
+    if nome_contato:
+        cand_nome = nome_contato.strip().split()[0].capitalize()
+        if cand_nome.lower() not in ("cliente", "whatsapp", "não", "nao", "desconhecido", "contato"):
+            primeiro_nome = f", {cand_nome}"
+
+    weekday = agora.weekday()
+    hora = agora.hour
+
+    if weekday in (5, 6):  # Sábado ou Domingo
+        return f"Por nada{primeiro_nome}! Se precisar de mais alguma coisa, estamos à disposição. Tenha um excelente fim de semana! 😊"
+
+    if weekday == 4 and hora >= 17:  # Sexta-feira final do dia
+        return f"Por nada{primeiro_nome}! Se precisar de algo mais, estamos à disposição. Um ótimo fim de semana e bom descanso! 😊"
+
+    if hora >= 18 or hora < 8:  # Noite / madrugada
+        return f"Por nada{primeiro_nome}! Se precisar de mais alguma coisa, estamos por aqui. Tenha uma ótima noite e um bom descanso! 😊"
+
+    if 12 <= hora < 13:  # Almoço
+        return f"Por nada{primeiro_nome}! Nossa equipe dará sequência logo após o almoço. Tenha um ótimo dia! 😊"
+
+    # Horário comercial padrão
+    return f"Por nada{primeiro_nome}! Nossa equipe já está com a sua solicitação e dará sequência em breve. Tenha um excelente dia! 😊"
+

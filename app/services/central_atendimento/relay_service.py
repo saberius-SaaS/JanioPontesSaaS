@@ -13,6 +13,10 @@ from app.core.chatwoot_service import (
 )
 from .lifecycle import lifecycle_service
 from .helpers import _is_opcao_triagem, format_relayed_message_content
+from .triage import (
+    eh_mensagem_agradecimento_ou_despedida,
+    obter_resposta_despedida_cordial
+)
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +28,7 @@ class MessageRelayService:
     """
 
     _processed_relayed_messages: dict = {}
+    _last_despedida_sent: dict = {}
 
     async def sincronizar_contato_entre_contas(self, payload: dict):
         """
@@ -308,6 +313,33 @@ class MessageRelayService:
                     tasks.append(lifecycle_service.garantir_conversa_aberta(d_conv_id, account_id=dept_acc, phone_number=phone_number))
                 if phone_number:
                     tasks.append(lifecycle_service.travar_bot_conta_principal(phone_number))
+
+                # 3. Fechamento Cordial Automático (Zero Vácuo pós-triagem / fora de expediente)
+                if settings.AI_TRIAGE_ENABLED and eh_mensagem_agradecimento_ou_despedida(content):
+                    digits = re.sub(r'[^0-9]', '', str(phone_number))
+                    import time
+                    agora_ts = time.time()
+                    if agora_ts - self._last_despedida_sent.get(digits, 0) > 120:
+                        self._last_despedida_sent[digits] = agora_ts
+                        resposta_despedida = obter_resposta_despedida_cordial(nome_contato=customer_name)
+                        logger.info(f"[RELAY DESPEDIDA] Enviando encerramento cordial para {phone_number} na Conta 1: '{resposta_despedida}'")
+                        if conversation_id:
+                            tasks.append(chatwoot_service.send_message_with_attachments(
+                                conversation_id=conversation_id,
+                                content=resposta_despedida,
+                                is_private=False,
+                                account_id=settings.CHATWOOT_ACCOUNT_ID
+                            ))
+                        tasks.append(chatwoot_service._request(
+                            method="POST",
+                            endpoint=f"conversations/{d_conv_id}/messages",
+                            data={
+                                "content": f"🤖 Resposta cordial enviada automaticamente ao cliente: \"{resposta_despedida}\"",
+                                "message_type": "outgoing",
+                                "private": True
+                            },
+                            account_id=dept_acc
+                        ))
 
                 if tasks:
                     await asyncio.gather(*tasks, return_exceptions=True)

@@ -26,7 +26,10 @@ from .rules import (
     aplicar_diretriz_saudacao_turno,
     is_admin_phone,
     gerar_briefing_privado,
-    gerar_texto_menu_fallback
+    gerar_texto_menu_fallback,
+    GATILHOS_AGRADECIMENTO_DESPEDIDA,
+    eh_mensagem_agradecimento_ou_despedida,
+    obter_resposta_despedida_cordial
 )
 from .prompts import construir_prompt_concierge
 from .classifier import parse_json_resposta, classificar_semantica_fallback

@@ -17,6 +17,8 @@ from app.services.central_atendimento.ai_triage_service import (
     obter_saudacao_periodo,
     is_admin_phone,
     gerar_briefing_privado,
+    eh_mensagem_agradecimento_ou_despedida,
+    obter_resposta_despedida_cordial,
     ai_triage_service
 )
 
@@ -768,6 +770,44 @@ def test_reset_seguido_de_ola_bom_dia_garante_saudacao_turno1(db):
 
         # A sessão agora deve estar marcada como ja_saudou=True
         assert ai_triage_service._session_states[digits]["ja_saudou"] is True
+
+
+def test_eh_mensagem_agradecimento_ou_despedida():
+    """Valida a detecção de confirmações, agradecimentos e despedidas puras (sem vácuo)."""
+    assert eh_mensagem_agradecimento_ou_despedida("Ok. Obrigado") is True
+    assert eh_mensagem_agradecimento_ou_despedida("ok obrigado") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Valeu!") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Muito obrigado, bom descanso") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Perfeito, agradeço!") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Combinado!") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Bom fim de semana") is True
+
+    # Mensagens com dúvidas, perguntas ou novas demandas NÃO devem ser tratadas como despedida pura
+    assert eh_mensagem_agradecimento_ou_despedida("Ok, mas quando fica pronto?") is False
+    assert eh_mensagem_agradecimento_ou_despedida("Obrigado. Onde posso pagar?") is False
+    assert eh_mensagem_agradecimento_ou_despedida("Valeu, preciso também da rescisão") is False
+    assert eh_mensagem_agradecimento_ou_despedida("Qual é o valor?") is False
+
+
+def test_obter_resposta_despedida_cordial_contextual():
+    """Valida a geração de respostas cordiais baseadas no dia da semana e horário."""
+    # Teste no fim de semana (Sábado - weekday 5)
+    dt_sabado = datetime(2026, 11, 21, 11, 0, tzinfo=BRT)
+    resp_sabado = obter_resposta_despedida_cordial(dt=dt_sabado, nome_contato="Marcos da Silva")
+    assert "Marcos" in resp_sabado
+    assert "fim de semana" in resp_sabado
+
+    # Teste em dia de semana horário comercial (Terça-feira 10h)
+    dt_comercial = datetime(2026, 11, 24, 10, 0, tzinfo=BRT)
+    resp_comercial = obter_resposta_despedida_cordial(dt=dt_comercial, nome_contato="Paula")
+    assert "Paula" in resp_comercial
+    assert "excelente dia" in resp_comercial
+
+    # Teste em dia de semana à noite (Quarta-feira 20h)
+    dt_noite = datetime(2026, 11, 25, 20, 0, tzinfo=BRT)
+    resp_noite = obter_resposta_despedida_cordial(dt=dt_noite)
+    assert "ótima noite" in resp_noite or "bom descanso" in resp_noite
+
 
 
 
