@@ -781,6 +781,15 @@ def test_eh_mensagem_agradecimento_ou_despedida():
     assert eh_mensagem_agradecimento_ou_despedida("Perfeito, agradeço!") is True
     assert eh_mensagem_agradecimento_ou_despedida("Combinado!") is True
     assert eh_mensagem_agradecimento_ou_despedida("Bom fim de semana") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Beleza!") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Show") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Show de bola obrigado") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Jóia!") is True
+    assert eh_mensagem_agradecimento_ou_despedida("joia obrigado") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Top demais!") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Maravilha, obrigado") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Tudo certo, valeu!") is True
+    assert eh_mensagem_agradecimento_ou_despedida("Tranquilo") is True
 
     # Mensagens com dúvidas, perguntas ou novas demandas NÃO devem ser tratadas como despedida pura
     assert eh_mensagem_agradecimento_ou_despedida("Ok, mas quando fica pronto?") is False
