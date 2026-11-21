@@ -1,7 +1,7 @@
 # Planejamento Técnico: Central de Atendimento com IA Nativa no SaaS & Roteamento Multi-Conta
 
-> **Status:** Documento de Planejamento / Proposta Arquitetural (100% Nativo no SaaS)  
-> **Data:** 05/11/2026 (Atualizado: Operação P0, CRM Ativo, Áudio e Regras de Negócio)  
+> **Status:** Concluído & Em Produção Ativa (100% Nativo no SaaS & Validado em Tempo Real)  
+> **Data:** 21/11/2026 (Cutover Concluído: IA Nativa em Produção, Typebot Desvinculado, Anti-Vácuo e Suporte Completo)  
 > **Escopo:** Central de Atendimento WhatsApp Oficial (`+553433186219`)  
 > **Compatibilidade:** Chatwoot v3+, FastAPI Backend Nativo, Meta Cloud API  
 
@@ -118,6 +118,17 @@ A IA utilizará estas diretrizes semânticas para identificar a equipe correta d
 * **Controle de Estado de Conversa:**
   * O backend identifica se a conversa já possui mensagens prévias enviadas pela IA no atendimento corrente (`ja_saudou=True`). Caso já tenha ocorrido a saudação inicial, o prompt instrui o modelo a responder diretamente sem saudar novamente.
 
+### 4.7 Acolhimento de Agradecimento e Despedida Cordial (Anti-Vácuo)
+* **Objetivo:** Impedir que o cliente sinta que ficou "no vácuo" ao enviar confirmações ou agradecimentos informais pós-roteamento ou fora de expediente (*"Ok. Obrigado"*, *"Show de bola"*, *"Jóia"*, *"Valeu!"*, *"Top"*, *"Combinado"*, *"Tranquilo"*).
+* **Comportamento Nativo:**
+  * Quando a mensagem de relay recebida é puramente uma cortesia ou despedida, o backend dispara uma resposta calorosa e humana no WhatsApp em milissegundos:
+    * *Fins de semana:* *"Por nada, Marcos! Se precisar de mais alguma coisa, estamos à disposição. Tenha um excelente fim de semana! 😊"*
+    * *Horário comercial:* *"Por nada, Marcos! Nossa equipe já está com a sua solicitação e dará sequência em breve. Tenha um excelente dia! 😊"*
+    * *Noite / Madrugada:* *"Por nada, Marcos! Se precisar de mais alguma coisa, estamos por aqui. Tenha uma ótima noite e um bom descanso! 😊"*
+  * A cortesia do cliente e a resposta automática são registradas também na conversa do departamento com Nota Privada para total visibilidade dos operadores.
+  * **Proteção de Intenção:** Mensagens contendo perguntas (`?`), novas demandas ou mais de 7 palavras não disparam a despedida e são entregues integralmente aos analistas.
+  * **Anti-Flood:** Intervalo mínimo de 120 segundos para evitar disparos repetidos.
+
 ---
 
 ## 5. Roteiro de Implementação Passo a Passo
@@ -215,7 +226,7 @@ Se qualquer anomalia for detectada nos primeiros minutos:
 
 ---
 
-## 8. Checklist de Ativação Futura
+## 8. Checklist de Efetivação (100% Concluído)
 
 - [x] **Mapeamento de Telefones:** Cadastrar os números em `ADMIN_PHONES` no backend (`+5534999721001` - Jânio Pontes).
 - [x] **Implementação do Serviço:** Desenvolver consulta ao CRM e `ai_triage_service.py` com testes mockados e fuso horário BRT.
@@ -225,4 +236,5 @@ Se qualquer anomalia for detectada nos primeiros minutos:
 - [x] **Testes de Piloto (Canary):** Validados com sucesso pelos administradores (`AI_TRIAGE_WHITELIST_ONLY=True` e `AI_TRIAGE_ENABLED=True`).
 - [x] **Desativação do Typebot na Conta 1:** Desvinculado o Agent Bot do Typebot da caixa de entrada principal no Chatwoot.
 - [x] **Habilitação Global no SaaS:** Ativado `AI_TRIAGE_ENABLED=True` e `AI_TRIAGE_WHITELIST_ONLY=False` para todos os clientes.
-- [ ] **Acompanhamento Pós-Deploy:** Monitorar os logs de triagem e o Dashboard da Central (`/atendimento`) em tempo real.
+- [x] **Regra Anti-Vácuo (Fechamento Cordial):** Implementada resposta acolhedora automática para confirmações coloquiais (*"Ok. Obrigado"*, *"Beleza"*, *"Jóia"*, *"Show"*, *"Top"*, *"Tranquilo"*).
+- [x] **Acompanhamento Pós-Deploy e Homologação:** Validado em produção real com atendimento encaminhado ao departamento, injeção de Briefing VIP e encerramento cordial sem vácuo.
