@@ -222,7 +222,7 @@ Se qualquer anomalia for detectada nos primeiros minutos:
 - [x] **Suporte Multimodal & Anexos:** Transcrição de áudio via Gemini e acolhimento estruturado de documentos/PDFs e fotos.
 - [x] **Integração no Webhook:** Conectar `ai_triage_service` ao `POST /chatwoot` com proteção anti-loop e whitelist de admins (Passos 3 e 4).
 - [x] **Configuração de Chave de API:** Configurada `GEMINI_API_KEY` e flags de ativação no ambiente (`.env`).
-- [ ] **Testes de Piloto (Canary):** Validar o fluxo no WhatsApp real exclusivamente com os números de administradores (`AI_TRIAGE_WHITELIST_ONLY=True` e `AI_TRIAGE_ENABLED=True`).
-- [ ] **Desativação do Typebot na Conta 1:** No Chatwoot, desvincular o Agent Bot do Typebot da caixa de entrada principal.
-- [ ] **Habilitação Global no SaaS:** Ativar `AI_TRIAGE_ENABLED=True` e `AI_TRIAGE_WHITELIST_ONLY=False`.
+- [x] **Testes de Piloto (Canary):** Validados com sucesso pelos administradores (`AI_TRIAGE_WHITELIST_ONLY=True` e `AI_TRIAGE_ENABLED=True`).
+- [x] **Desativação do Typebot na Conta 1:** Desvinculado o Agent Bot do Typebot da caixa de entrada principal no Chatwoot.
+- [x] **Habilitação Global no SaaS:** Ativado `AI_TRIAGE_ENABLED=True` e `AI_TRIAGE_WHITELIST_ONLY=False` para todos os clientes.
 - [ ] **Acompanhamento Pós-Deploy:** Monitorar os logs de triagem e o Dashboard da Central (`/atendimento`) em tempo real.
