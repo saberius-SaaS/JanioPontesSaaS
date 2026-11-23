@@ -233,6 +233,42 @@ async def sincronizar_conversa_atendimento(
     return resultado
 
 
+@router.post("/conversas/{account_id}/{conversation_id}/sanitizar")
+async def sanitizar_conversa_atendimento(
+    account_id: int,
+    conversation_id: int,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Executa a sanitização e normalização completa da conversa:
+    - Trava anti-bot na Conta Principal
+    - Reset da máquina de estados da IA e cache departamental
+    - Normalização de etiquetas e garantia de status 'open'
+    - Injeção de nota interna de auditoria
+    """
+    from app.services.central_atendimento.sanitizer import conversation_sanitizer, is_admin_user
+
+    user = _obter_usuario_atual(request, db)
+    _validar_permissao_conta(user, account_id, db)
+    if not is_admin_user(user):
+        db.close()
+        raise HTTPException(
+            status_code=403,
+            detail="Apenas administradores têm permissão para sanitizar conversas."
+        )
+    db.close()
+
+    admin_nome = getattr(user, "nome", None) or getattr(user, "name", "Administrador")
+    resultado = await conversation_sanitizer.sanitizar(
+        account_id=account_id,
+        conversation_id=conversation_id,
+        admin_nome=admin_nome
+    )
+    _CONVERSAS_CACHE.clear()
+    return resultado
+
+
 __all__ = [
     "router",
     "listar_conversas",
@@ -245,6 +281,7 @@ __all__ = [
     "recuperar_sincronizacao_conversa",
     "obter_status_sincronizacao_conversa",
     "sincronizar_conversa_atendimento",
+    "sanitizar_conversa_atendimento",
     "MENSAGEM_PADRAO_ENCERRAMENTO",
     "_CONVERSAS_CACHE",
     "_CACHE_TTL",

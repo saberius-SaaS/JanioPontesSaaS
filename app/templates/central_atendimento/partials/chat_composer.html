@@ -29,6 +29,13 @@
     <!-- ATALHOS RAPIDOS DO COMPOSER -->
     <div class="flex items-center space-x-2">
       
+      <!-- BOTÃO SANITIZAR CONVERSA (ADMIN-ONLY) -->
+      {% if (user and (user.tipo == 'ADMIN' or user.is_admin)) or (current_user and (current_user.tipo == 'ADMIN' or current_user.is_admin)) %}
+      <button id="btn-sanitizar-conversa" type="button" class="px-2 sm:px-2.5 py-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-300/80 rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs" title="Sanitizar conversa (Reset IA, Trava Anti-Bot Conta 1, Normalizar)">
+        <span>🧹 <span class="hidden xs:inline">Sanitizar</span></span>
+      </button>
+      {% endif %}
+
       <!-- SELECTOR DE RESPOSTAS RAPIDAS (POPOVER DROPDOWN) -->
       <div class="relative">
         <button id="btn-quick-replies-popover" type="button" class="px-2 sm:px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/80 rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs">

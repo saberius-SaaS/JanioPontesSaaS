@@ -253,6 +253,62 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Sanitização de Conversa (Admin-only)
+        const btnSanitizarConversa = document.getElementById('btn-sanitizar-conversa');
+        if (btnSanitizarConversa) {
+            btnSanitizarConversa.addEventListener('click', async () => {
+                if (!CA.state || !CA.state.activeConversation) {
+                    if (typeof showToast === 'function') {
+                        showToast('Aviso', 'Nenhuma conversa selecionada para sanitizar.', 'warning');
+                    }
+                    return;
+                }
+
+                const confirmed = typeof showConfirm === 'function'
+                    ? await showConfirm(
+                        'Deseja sanitizar esta conversa?\n\n• O bot Typebot será bloqueado na Conta Principal.\n• A máquina de estados da IA será resetada.\n• O cache departamental será limpo.\n• As etiquetas e o status serão normalizados.\n• Uma nota interna de auditoria será registrada.',
+                        'Sanitizar Conversa'
+                    )
+                    : true;
+
+                if (!confirmed) return;
+
+                const accId = CA.state.activeConversation.account_id;
+                const convId = CA.state.activeConversation.id;
+                const originalHtml = btnSanitizarConversa.innerHTML;
+                btnSanitizarConversa.disabled = true;
+                btnSanitizarConversa.innerHTML = '<span>⏳</span> <span class="hidden xs:inline">Sanitizando...</span>';
+
+                try {
+                    const res = await CA.api.sanitizarConversa(accId, convId);
+                    if (res && res.status === 'success') {
+                        if (typeof showToast === 'function') {
+                            showToast('Sanitização Concluída', res.message || 'Conversa sanitizada com sucesso.', 'success');
+                        }
+                        if (CA.chat) {
+                            CA.chat.loadMessages(accId, convId);
+                        }
+                        if (CA.conversations) {
+                            CA.conversations.loadConversations();
+                        }
+                    } else {
+                        const errMsg = res?.detail || res?.message || 'Erro ao sanitizar conversa.';
+                        if (typeof showToast === 'function') {
+                            showToast('Erro na Sanitização', errMsg, 'error');
+                        }
+                    }
+                } catch (err) {
+                    console.error('[SANITIZER ERRO]', err);
+                    if (typeof showToast === 'function') {
+                        showToast('Erro na Sanitização', 'Falha na comunicação com o servidor.', 'error');
+                    }
+                } finally {
+                    btnSanitizarConversa.disabled = false;
+                    btnSanitizarConversa.innerHTML = originalHtml;
+                }
+            });
+        }
+
         // Transferência de departamento
         document.querySelectorAll('.btn-transfer-target').forEach(btn => {
             btn.addEventListener('click', (e) => {

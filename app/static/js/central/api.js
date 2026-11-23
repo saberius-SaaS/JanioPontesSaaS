@@ -276,6 +276,21 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 };
             }
             return data;
+        },
+
+        async sanitizarConversa(accId, convId) {
+            const res = await fetch(`/api/central/conversas/${accId}/${convId}/sanitizar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                return {
+                    status: 'error',
+                    detail: data.detail || `Erro no servidor (${res.status})`
+                };
+            }
+            return data;
         }
     };
 

@@ -49,7 +49,14 @@ class CommandService:
         if isinstance(sender, dict) and not is_user and "email" in sender and "role" in sender:
             is_user = True
 
-        if not is_user or content not in ATALHOS_TRANSFERENCIA:
+        if not is_user:
+            return False
+
+        # Verificar se é comando de sanitização de conversa (!sanitizar)
+        if await self.verificar_e_executar_sanitizacao_chat(payload):
+            return True
+
+        if content not in ATALHOS_TRANSFERENCIA:
             return False
 
         tag, nome_area = ATALHOS_TRANSFERENCIA[content]
@@ -250,6 +257,42 @@ class CommandService:
                 logger.warning(f"[COMMAND] Aviso ao limpar outras contas (#{other_acc}) na transferência: {e}")
 
         logger.info(f"[COMMAND SUCESSO] Conversa #{new_conv_id} aberta na Conta {meta_account_id} ({target_area}).")
+        return True
+
+    async def verificar_e_executar_sanitizacao_chat(self, payload: dict) -> bool:
+        """
+        Verifica se a mensagem enviada por um atendente/admin corresponde ao comando '!sanitizar'.
+        Se for e o remetente for admin, executa a higienização completa da conversa.
+        """
+        content = (payload.get("content") or "").strip()
+        from app.services.central_atendimento.sanitizer import (
+            parse_sanitizar_command,
+            is_admin_email,
+            conversation_sanitizer
+        )
+        cmd_info = parse_sanitizar_command(content)
+        if not cmd_info:
+            return False
+
+        sender = payload.get("sender") or {}
+        sender_email = sender.get("email") if isinstance(sender, dict) else None
+        if not is_admin_email(sender_email):
+            logger.warning(f"[COMMAND SANITIZER] Tentativa de comando !sanitizar por usuário não-admin ({sender_email}).")
+            return False
+
+        conversation = payload.get("conversation") or {}
+        conversation_id = conversation.get("id")
+        account_id = payload.get("account", {}).get("id") or conversation.get("account_id")
+        if not conversation_id or not account_id:
+            return False
+
+        admin_nome = sender.get("name") or "Administrador"
+        logger.info(f"[COMMAND SANITIZER] Comando !sanitizar acionado por {admin_nome} ({sender_email}) na conversa #{conversation_id}.")
+        await conversation_sanitizer.sanitizar(
+            account_id=account_id,
+            conversation_id=conversation_id,
+            admin_nome=admin_nome
+        )
         return True
 
 
