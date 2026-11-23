@@ -126,6 +126,19 @@ def test_conversations_operacoes_com_mock():
         ok_read = asyncio.run(chatwoot_service.mark_conversation_as_read(99, account_id=1))
         assert ok_read is True
 
+        # Toggle typing status
+        m_req.return_value = {"success": True}
+        ok_typing = asyncio.run(chatwoot_service.toggle_typing_status(99, typing_status="on", account_id=1))
+        assert ok_typing is True
+
+        # Reabertura de conversa resolvida existente no inbox
+        m_req.side_effect = [
+            {"payload": [{"id": 105, "inbox_id": 1, "status": "resolved"}]},
+            {"payload": {"success": True, "current_status": "open"}}
+        ]
+        conv_id_reopen = asyncio.run(chatwoot_service.get_or_create_conversation(contact_id=42, account_id=1, inbox_id=1))
+        assert conv_id_reopen == 105
+
 
 def test_messages_e_webhooks_com_mock():
     """Valida envio de mensagens, templates Meta e injeção de webhook com zero network calls."""

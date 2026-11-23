@@ -50,14 +50,24 @@ class ChatwootConversationsMixin:
                         payload_convs = conversations["data"]["payload"]
 
             if payload_convs:
-                # Retorna a conversa que pertence ao inbox correto daquela conta
+                # Prioridade 1: Retorna a conversa que já estiver aberta/pendente no inbox correto daquela conta
                 for conv in payload_convs:
                     conv_inbox = conv.get("inbox_id")
                     conv_status = conv.get("status")
                     if conv_inbox is not None and str(conv_inbox) == str(target_inbox) and conv_status != "resolved":
                         return conv.get("id")
 
-        # Criar nova conversa no inbox correto da conta
+                # Prioridade 2: Se já existe conversa anterior no inbox (mesmo resolvida), reabre com status 'open'
+                # Isso evita que o Chatwoot rejeite criação de conversas duplicadas no mesmo canal WhatsApp
+                for conv in payload_convs:
+                    conv_inbox = conv.get("inbox_id")
+                    conv_id = conv.get("id")
+                    if conv_inbox is not None and str(conv_inbox) == str(target_inbox) and conv_id:
+                        logger.info(f"[CHATWOOT SERVICE] Reabrindo conversa #{conv_id} na Conta #{target_account} (Inbox #{target_inbox})")
+                        await self.toggle_conversation_status(conv_id, status="open", account_id=target_account)
+                        return conv_id
+
+        # Criar nova conversa no inbox correto da conta (apenas quando não há histórico prévio)
         conv_data = {
             "inbox_id": target_inbox,
             "contact_id": contact_id,
@@ -452,3 +462,25 @@ class ChatwootConversationsMixin:
         except Exception as e:
             logger.warning(f"Erro ao marcar conversa #{conversation_id} como lida: {e}")
             return False
+
+    async def toggle_typing_status(
+        self,
+        conversation_id: int,
+        typing_status: str = "on",
+        account_id: Optional[int] = None
+    ) -> bool:
+        """
+        Alterna o status de digitação ('on' ou 'off') na conversa para feedback em tempo real.
+        """
+        try:
+            res = await self._request(
+                "POST",
+                f"conversations/{conversation_id}/toggle_typing_status",
+                data={"typing_status": typing_status},
+                account_id=account_id
+            )
+            return bool(res)
+        except Exception as e:
+            logger.debug(f"[Chatwoot] Erro ao alternar typing_status na conversa #{conversation_id}: {e}")
+            return False
+

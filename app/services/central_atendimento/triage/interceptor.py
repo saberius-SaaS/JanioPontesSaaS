@@ -4,6 +4,7 @@ Central de Atendimento - Janio Pontes Contabilidade
 """
 import re
 import time
+import asyncio
 import logging
 from typing import Optional, Any
 from sqlalchemy.orm import Session
@@ -65,6 +66,19 @@ async def interceptar_e_processar_core(
     if settings.AI_TRIAGE_WHITELIST_ONLY and not is_admin:
         logger.info(f"[AiTriageInterceptor] Telefone {phone_number} não está na whitelist de administradores. Ignorando interceptação (Typebot ativo).")
         return False
+
+    # Feedback imediato no WhatsApp: ativa indicador "digitando..." para eliminar sensação de latência
+    if conversation_id:
+        try:
+            asyncio.create_task(
+                chatwoot_service.toggle_typing_status(
+                    conversation_id=conversation_id,
+                    typing_status="on",
+                    account_id=settings.CHATWOOT_ACCOUNT_ID
+                )
+            )
+        except Exception:
+            pass
 
     content = (payload.get("content") or "").strip()
     contact_name = sender.get("name") or "Cliente WhatsApp"

@@ -87,6 +87,23 @@ def test_triagem_com_depto_recente_nova_demanda_outro_setor(db):
     assert "Histórico Recente (<24h): Atendimento anterior no setor Fiscal" in resultado_novo.briefing_nota_privada
 
 
+def test_triagem_com_depto_recente_escolha_direta_contabil(db):
+    """
+    Testa se o cliente escolhendo diretamente 'Contábil' após encerramento do Fiscal
+    é classificado para o Contábil com área_destino='CONTABIL'.
+    """
+    resultado = ai_triage_service.processar_triagem(
+        db=db,
+        telefone="+5534991118888",
+        mensagem="Contábil",
+        depto_recente="FISCAL"
+    )
+
+    assert resultado.area_destino == "CONTABIL"
+    assert "Departamento Contábil" in resultado.resposta_cliente
+    assert "Histórico Recente (<24h): Atendimento anterior no setor Fiscal" in resultado.briefing_nota_privada
+
+
 def test_relay_service_atendimento_encerrado_delega_para_ia(db):
     """
     Valida que quando um cliente possui atendimento recente no departamento com status 'resolved',
