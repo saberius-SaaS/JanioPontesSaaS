@@ -32,6 +32,14 @@ def test_is_admin_user_validacoes():
     admin_obj.tipo = "ADMIN"
     assert is_admin_user(admin_obj) is True
 
+    admin_nivel_obj = MagicMock()
+    admin_nivel_obj.nivel = "ADMIN"
+    assert is_admin_user(admin_nivel_obj) is True
+
+    master_nivel_obj = MagicMock()
+    master_nivel_obj.nivel = "MASTER"
+    assert is_admin_user(master_nivel_obj) is True
+
     superadmin_obj = MagicMock()
     superadmin_obj.tipo = "SUPERADMIN"
     assert is_admin_user(superadmin_obj) is True
@@ -39,8 +47,12 @@ def test_is_admin_user_validacoes():
     dict_admin = {"tipo": "admin", "is_admin": False}
     assert is_admin_user(dict_admin) is True
 
+    dict_admin_nivel = {"nivel": "ADMIN"}
+    assert is_admin_user(dict_admin_nivel) is True
+
     user_comum = MagicMock()
     user_comum.tipo = "ATENDENTE"
+    user_comum.nivel = "USER"
     user_comum.is_admin = False
     assert is_admin_user(user_comum) is False
 
@@ -71,6 +83,14 @@ def test_parse_sanitizar_command():
     cmd3 = parse_sanitizar_command("/sanitizar")
     assert cmd3 is not None
     assert cmd3["command"] == "/sanitizar"
+
+    cmd4 = parse_sanitizar_command("!sanitize")
+    assert cmd4 is not None
+    assert cmd4["command"] == "!sanitize"
+
+    cmd5 = parse_sanitizar_command("#sanitizar")
+    assert cmd5 is not None
+    assert cmd5["command"] == "#sanitizar"
 
     assert parse_sanitizar_command("bom dia atendente") is None
     assert parse_sanitizar_command("#fiscal") is None

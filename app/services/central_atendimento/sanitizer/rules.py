@@ -14,9 +14,14 @@ def is_admin_user(user: Any) -> bool:
     if not user:
         return False
     
-    # Campo tipo ou role
+    # Campo nivel (oficial do modelo Usuario: 'ADMIN', 'MASTER')
+    user_nivel = getattr(user, "nivel", None) or (user.get("nivel") if isinstance(user, dict) else None)
+    if user_nivel and str(user_nivel).upper() in ("ADMIN", "MASTER", "SUPERADMIN"):
+        return True
+
+    # Compatibilidade com tipo ou role
     user_tipo = getattr(user, "tipo", None) or (user.get("tipo") if isinstance(user, dict) else None)
-    if user_tipo and str(user_tipo).upper() in ("ADMIN", "ADMINISTRADOR", "SUPERADMIN"):
+    if user_tipo and str(user_tipo).upper() in ("ADMIN", "MASTER", "ADMINISTRADOR", "SUPERADMIN"):
         return True
         
     is_admin = getattr(user, "is_admin", None) or (user.get("is_admin") if isinstance(user, dict) else None)
@@ -57,8 +62,13 @@ def parse_sanitizar_command(content: Optional[str]) -> Optional[Dict[str, Any]]:
     if not content:
         return None
         
+    GATILHOS_CMD_SANITIZAR = (
+        "!sanitizar", "/sanitizar", "#sanitizar",
+        "!sanitize", "/sanitize", "#sanitize"
+    )
+
     texto = content.strip().lower()
-    if not (texto.startswith("!sanitizar") or texto.startswith("/sanitizar")):
+    if not any(texto.startswith(g) for g in GATILHOS_CMD_SANITIZAR):
         return None
         
     partes = texto.split()
