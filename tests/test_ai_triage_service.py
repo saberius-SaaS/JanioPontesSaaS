@@ -825,6 +825,77 @@ def test_obter_resposta_despedida_cordial_contextual():
     assert "ótima noite" in resp_noite or "bom descanso" in resp_noite
 
 
+def test_desambiguacao_selecao_empresa():
+    """Valida que quando o cliente seleciona a opção '1' na desambiguação, o sistema confirma a empresa e não fica inerte."""
+    from unittest.mock import patch, AsyncMock, MagicMock
+    import asyncio
+    import time
+    from app.services.central_atendimento.ai_triage_service import ai_triage_service
+    from app.services.central_atendimento.ai_triage_crm_service import EmpresaContext
+    from app.core.chatwoot_service import chatwoot_service
+    from app.core.config import settings
+
+    ai_triage_service._session_states.clear()
+
+    emp1 = EmpresaContext(id="101", nome_fantasia="ACONCHEGO MATRIZ", razao_social="ACONCHEGO MATRIZ LTDA")
+    emp2 = EmpresaContext(id="102", nome_fantasia="ACONCHEGO FILIAL", razao_social="ACONCHEGO FILIAL LTDA")
+
+    phone = "+5534998766622"
+    digits = "5534998766622"
+    agora = time.time()
+    ai_triage_service._session_states[digits] = {
+        "conversation_id": 803,
+        "ja_saudou": True,
+        "stage": "awaiting_company",
+        "empresas": [emp1, emp2],
+        "updated_at": agora,
+        "anexos": []
+    }
+
+    payload = {
+        "id": 1234,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "1",
+        "account": {"id": 1},
+        "sender": {"id": 55, "type": "Contact", "name": "Alex", "phone_number": phone},
+        "conversation": {
+            "id": 803,
+            "account_id": 1,
+            "status": "open"
+        }
+    }
+
+    mock_db = MagicMock()
+
+    try:
+        with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+             patch.object(settings, "AI_TRIAGE_WHITELIST_ONLY", False), \
+             patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as mock_send, \
+             patch.object(chatwoot_service, "ensure_main_account_bot_lock", new_callable=AsyncMock), \
+             patch("app.services.central_atendimento.triage.interceptor.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_lock:
+
+            mock_send.return_value = {"id": 999}
+            mock_lock.return_value = 803
+
+            interceptou = asyncio.run(ai_triage_service.interceptar_e_processar(payload, db=mock_db))
+
+            assert interceptou is True
+            mock_send.assert_called_once()
+            msg_enviada = mock_send.call_args[1]["content"]
+            assert "ACONCHEGO MATRIZ" in msg_enviada
+            assert "Como posso te ajudar hoje" in msg_enviada
+
+            # Sessão deve ter registrado a empresa_id_escolhida
+            sessao_atual = ai_triage_service._session_states.get(digits)
+            assert sessao_atual is not None
+            assert sessao_atual.get("empresa_id_escolhida") == "101"
+            assert sessao_atual.get("stage") is None
+    finally:
+        ai_triage_service._session_states.clear()
+
+
+
 
 
 

@@ -115,10 +115,6 @@ class MessageRelayService:
 
         content_clean = (content or "").strip().lower()
 
-        if _is_opcao_triagem(content):
-            logger.info(f"[RELAY] Ignorando escolha de menu de triagem / botão do bot: '{content}'")
-            return True
-
         # 1. Se a mensagem já chegou em uma conta de departamento (Contas 2 a 6):
         if account_id != settings.CHATWOOT_ACCOUNT_ID:
             logger.info(f"[RELAY DEPARTAMENTO] Mensagem recebida diretamente na Conta {account_id}. Garantindo status 'open' na conversa #{conversation_id}.")
@@ -128,6 +124,20 @@ class MessageRelayService:
                 await lifecycle_service.travar_bot_conta_principal(phone_number)
             if msg_id:
                 self._processed_relayed_messages[msg_id] = has_attachments
+            return True
+
+        # 2. Se a mensagem chegou na Conta 1 (Principal):
+        # Ignorar opções do menu legado do Typebot SOMENTE se a IA Nativa NÃO estiver aguardando escolha numérica de desambiguação de empresa
+        digits = re.sub(r'[^0-9]', '', str(phone_number))
+        is_awaiting_company = False
+        if settings.AI_TRIAGE_ENABLED:
+            from .ai_triage_service import ai_triage_service
+            sessao = ai_triage_service._session_states.get(digits)
+            if sessao and sessao.get("stage") == "awaiting_company" and content and content.strip().isdigit():
+                is_awaiting_company = True
+
+        if not is_awaiting_company and _is_opcao_triagem(content):
+            logger.info(f"[RELAY TYPEBOT] Ignorando escolha de menu de triagem legado do Typebot: '{content}'")
             return True
 
 

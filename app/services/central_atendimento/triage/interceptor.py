@@ -143,16 +143,40 @@ async def interceptar_e_processar_core(
         except Exception as e_hist:
             logger.debug(f"[AiTriageInterceptor] Verificação de histórico de mensagens ignorada: {e_hist}")
 
-    empresa_escolhida_id = None
+    empresa_escolhida_id = sessao.get("empresa_id_escolhida") if sessao else None
     if sessao and sessao.get("stage") == "awaiting_company":
         empresas = sessao.get("empresas", [])
+        empresa_encontrada = None
         for idx, emp in enumerate(empresas):
             num_opcao = str(idx + 1)
             if content.strip() == num_opcao or emp.nome_exibicao.lower() in content.lower():
+                empresa_encontrada = emp
                 empresa_escolhida_id = emp.id
                 sessao.pop("stage", None)
                 sessao.pop("empresas", None)
+                sessao["empresa_id_escolhida"] = emp.id
+                sessao["empresa_nome"] = emp.nome_exibicao
                 break
+
+        if empresa_encontrada:
+            primeiro_nome = contact_name.split()[0] if contact_name and contact_name.lower() not in ("cliente whatsapp", "cliente", "desconhecido") else ""
+            saud_nome = f", {primeiro_nome}" if primeiro_nome else ""
+            resp_confirmacao = (
+                f"Perfeito{saud_nome}! Registrei que o seu atendimento é referente à empresa *{empresa_encontrada.nome_exibicao}*.\n\n"
+                f"Como posso te ajudar hoje? Conte-me em poucas palavras o que você precisa."
+            )
+            sessao["ja_saudou"] = True
+            sessao["updated_at"] = agora_ts
+            triage_service._session_states[digits] = sessao
+            if conversation_id:
+                await chatwoot_service.send_message_with_attachments(
+                    conversation_id=conversation_id,
+                    content=resp_confirmacao,
+                    is_private=False,
+                    account_id=settings.CHATWOOT_ACCOUNT_ID
+                )
+                await lifecycle_service.travar_bot_conta_principal(phone_number)
+            return True
 
     logger.info(f"[AiTriageInterceptor] Interceptando mensagem de {phone_number} (Admin={is_admin}, JaSaudou={ja_saudou}, DeptoRecente={depto_recente}, Anexo={anexo_tipo}): '{content}'")
 

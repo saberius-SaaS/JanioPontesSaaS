@@ -73,8 +73,9 @@ class ChatwootContactsMixin:
             contact_data["inbox_id"] = inbox_id
 
         create_result = await self._request("POST", "contacts", contact_data, account_id=target_account)
-        if create_result and "payload" in create_result and create_result["payload"].get("contact"):
-            new_id = create_result["payload"]["contact"].get("id")
+        payload_data = create_result.get("payload") if isinstance(create_result, dict) else None
+        if isinstance(payload_data, dict) and payload_data.get("contact"):
+            new_id = payload_data["contact"].get("id")
             logger.info(f"Novo contato criado na conta {target_account}: {name} / {normalized_phone or phone_number} (ID: {new_id})")
             return new_id
 
