@@ -791,6 +791,13 @@ def test_eh_mensagem_agradecimento_ou_despedida():
     assert eh_mensagem_agradecimento_ou_despedida("Tudo certo, valeu!") is True
     assert eh_mensagem_agradecimento_ou_despedida("Tranquilo") is True
 
+    # Mensagens de confirmação simples NÃO devem ser tratadas como despedida pura
+    assert eh_mensagem_agradecimento_ou_despedida("Ta bom") is False
+    assert eh_mensagem_agradecimento_ou_despedida("tá bom") is False
+    assert eh_mensagem_agradecimento_ou_despedida("Ok") is False
+    assert eh_mensagem_agradecimento_ou_despedida("ok") is False
+    assert eh_mensagem_agradecimento_ou_despedida("Certo") is False
+
     # Mensagens com dúvidas, perguntas ou novas demandas NÃO devem ser tratadas como despedida pura
     assert eh_mensagem_agradecimento_ou_despedida("Ok, mas quando fica pronto?") is False
     assert eh_mensagem_agradecimento_ou_despedida("Obrigado. Onde posso pagar?") is False

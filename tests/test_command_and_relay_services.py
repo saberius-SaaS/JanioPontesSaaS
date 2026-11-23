@@ -379,6 +379,61 @@ def test_relay_service_admin_reset_comando_limpa_cache_e_conversa():
         assert "Ambiente de Testes Resetado" in sent_content
 
 
+def test_relay_service_nao_dispara_despedida_se_atendente_humano_atribuido():
+    """Garante que se uma conversa setorial possuir um atendente humano atribuído, o robô NÃO envia despedida cordial."""
+    from unittest.mock import patch, AsyncMock
+    import asyncio
+    from app.services.central_atendimento.relay_service import relay_service
+    from app.core.chatwoot_service import chatwoot_service
+    from app.core.config import settings
 
+    payload = {
+        "id": 9999,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Muito obrigado!",
+        "account": {"id": 1},
+        "sender": {"id": 200, "type": "Contact", "name": "Tiago Cliente", "phone_number": "+553491166393"},
+        "conversation": {
+            "id": 751,
+            "account_id": 1,
+            "status": "open",
+            "labels": []
+        }
+    }
 
+    with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+         patch.object(chatwoot_service, "obter_ativo_departamento") as mock_cache, \
+         patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+         patch.object(chatwoot_service, "inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.garantir_conversa_aberta", new_callable=AsyncMock) as mock_open, \
+         patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_lock, \
+         patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as mock_send:
 
+        # Atendimento ativo no Societário (Conta 3, conversa 340)
+        mock_cache.return_value = {"account_id": 3, "conversation_id": 340}
+
+        # Conversa atribuída à atendente humana 'Alriane'
+        mock_req.return_value = {
+            "payload": {
+                "id": 340,
+                "status": "open",
+                "meta": {
+                    "assignee": {
+                        "id": 10,
+                        "name": "Alriane",
+                        "email": "cadastro@janiopontes.com.br"
+                    }
+                }
+            }
+        }
+        mock_inject.return_value = True
+        mock_open.return_value = True
+        mock_lock.return_value = True
+
+        sucesso = asyncio.run(relay_service.processar_mensagem_incoming(payload))
+
+        assert sucesso is True
+        mock_inject.assert_called_once()
+        # O robô NUNCA deve enviar despedida para o cliente pois Alriane está atribuída
+        mock_send.assert_not_called()

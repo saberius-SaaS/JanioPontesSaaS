@@ -371,12 +371,12 @@ def gerar_texto_menu_fallback() -> str:
 
 # Palavras-chave e expressões de agradecimento e despedida cordial
 GATILHOS_AGRADECIMENTO_DESPEDIDA = {
-    "ok", "ok!", "ok obrigado", "ok obrigada", "ok valeu", "ok, obrigado", "ok, obrigada", "ok, valeu",
+    "ok obrigado", "ok obrigada", "ok valeu", "ok, obrigado", "ok, obrigada", "ok, valeu",
     "obrigado", "obrigada", "muito obrigado", "muito obrigada", "valeu", "valeu!", "valeu obrigado",
     "combinado", "combinado!", "combinado obrigado", "combinado, obrigado", "perfeito", "perfeito!",
-    "perfeito obrigado", "perfeito, obrigado", "certo", "certo!", "certo obrigado", "certo, obrigado",
+    "perfeito obrigado", "perfeito, obrigado", "certo obrigado", "certo, obrigado",
     "agradeco", "agradeço", "obrigado pela atencao", "obrigado pela atenção", "obrigado pelo atendimento",
-    "bom descanso", "bom fim de semana", "bom final de semana", "ta bom", "tá bom", "ta ok", "tá ok",
+    "bom descanso", "bom fim de semana", "bom final de semana",
     "show", "show!", "show de bola", "show de bola obrigado", "show obrigado",
     "beleza", "beleza!", "blz", "blz!", "beleza obrigado", "beleza, obrigado", "blz obrigado",
     "joia", "joia!", "jóia", "jóia!", "tudo joia", "tudo jóia", "joia obrigado", "jóia obrigado",
@@ -407,6 +407,10 @@ def eh_mensagem_agradecimento_ou_despedida(texto: str) -> bool:
     if not t_norm:
         return False
 
+    # Confirmações operacionais simples (sem gratidão/despedida) NÃO encerram nem disparam bot
+    if t_norm in ("ok", "ta bom", "tá bom", "ta ok", "tá ok", "certo", "sim", "isso"):
+        return False
+
     palavras = t_norm.split()
     if len(palavras) > 7:
         return False
@@ -424,7 +428,7 @@ def eh_mensagem_agradecimento_ou_despedida(texto: str) -> bool:
 
     padrao = (
         r'^(?:ok|ta bom|tá bom|show|show de bola|beleza|blz|joia|jóia|certo|tudo certo|perfeito|combinado|top|maravilha|tranquilo)?\s*'
-        r'(?:muito\s*)?(?:obrigad[oa]|valeu|agrade[cç]o)?(?:\s*(?:demais|muito|pela aten[cç][aã]o|bom descanso|bom fim de semana))?$'
+        r'(?:muito\s*)?(?:obrigad[oa]|valeu|agrade[cç]o)(?:\s*(?:demais|muito|pela aten[cç][aã]o|bom descanso|bom fim de semana))?$'
     )
     if re.match(padrao, t_norm):
         return True

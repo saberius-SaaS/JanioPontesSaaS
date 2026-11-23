@@ -11,7 +11,7 @@ Modo Token-Saver ativo. Respostas técnicas, diretas e econômicas.
 
 1. **Contexto cirúrgico**: Não leia arquivos inteiros. Se precisar, peça o trecho/assinatura ou use slices restritos.
 2. **Zero Changelog/Diário no MEMORY.md**: Histórico de conclusões e tarefas pertence exclusivamente ao Git (`git log`). O `MEMORY.md` DEVE conter apenas convenções e diretrizes ativas permanentes. Nunca registre diários ou resumos extensos de conclusão.
-3. **Zero Comandos de Terminal Pela IA & Protocolo Terminal-Lean (P0)**: Proibido rodar testes, comandos git, migrações ou scripts via terminal. Toda ação via terminal DEVE ser fornecida expressamente ao usuário com o comando exato. A IA pausa com o marcador `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]` e aguarda a confirmação de "OK" (ou saída colada) do usuário com **custo zero de tokens**. Somente após o OK a IA segue adiante.
+3. **Atuação Direta da IA & Execução Delegada de Testes/Deploy (P0)**: A IA pode atuar diretamente com scripts e comandos para investigações, inspeções e soluções de problemas. Fica estritamente reservado ao usuário a execução da bateria de testes automatizados e deploy (`.\deploy.ps1`) no terminal local. Ao concluir as alterações, a IA pausa com o marcador `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`.
 4. **Lean Code & Lean Responses**: Envie apenas linhas alteradas (Git Diff) ou trechos isolados. Nunca reescreva funções intactas. Respostas curtas, sem explicações longas não solicitadas.
 5. **Gatilhos**: Padrão = Apenas código/resultado, sem texto prolixo. Explicação detalhada = apenas se o usuário solicitar explicitamente (`-e` ou `/explain`).
 6. **Overspending**: Se resposta >30 linhas, PARE, resuma em 1 linha e pergunte: "Confirma geração longa?".

@@ -184,6 +184,7 @@ class MessageRelayService:
         active_target_acc = None
         active_target_conv_id = None
         active_target_is_open = True
+        active_target_assignee = None
         open_candidates = []
 
         # Prioridade 0: Consultar cache em memória para roteamento instantâneo
@@ -199,6 +200,7 @@ class MessageRelayService:
                         active_target_acc = c_acc
                         active_target_conv_id = c_conv
                         active_target_is_open = True
+                        active_target_assignee = c_dict.get("meta", {}).get("assignee") or c_dict.get("assignee")
                         logger.info(f"[RELAY CACHE SUCESSO] Roteamento direto via cache para Conta #{c_acc} (Conversa #{c_conv}).")
                 except Exception as e:
                     logger.warning(f"[RELAY CACHE] Falha ao verificar conversa #{c_conv} na conta {c_acc}: {e}")
@@ -215,7 +217,8 @@ class MessageRelayService:
                         return {
                             "account_id": dept_acc,
                             "conversation_id": open_conv_id,
-                            "activity_time": activity_time
+                            "activity_time": activity_time,
+                            "assignee": c_dict.get("meta", {}).get("assignee") or c_dict.get("assignee")
                         }
                 except Exception as e:
                     logger.error(f"[RELAY ERRO] Falha ao verificar conversa ativa no depto #{dept_acc}: {e}")
@@ -232,6 +235,7 @@ class MessageRelayService:
                 active_target_acc = open_candidates[0]["account_id"]
                 active_target_conv_id = open_candidates[0]["conversation_id"]
                 active_target_is_open = True
+                active_target_assignee = open_candidates[0].get("assignee")
 
                 # Registrar no cache para as próximas mensagens em lote
                 chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
@@ -343,11 +347,20 @@ class MessageRelayService:
                     tasks.append(lifecycle_service.travar_bot_conta_principal(phone_number))
 
                 # 3. Fechamento Cordial Automático (Zero Vácuo pós-triagem / fora de expediente)
-                if settings.AI_TRIAGE_ENABLED and eh_mensagem_agradecimento_ou_despedida(content):
+                # Proteção: NUNCA interrompe se houver atendente humano atribuído na conversa do departamento
+                is_human_assigned = False
+                if active_target_assignee:
+                    if isinstance(active_target_assignee, dict):
+                        a_email = str(active_target_assignee.get("email") or "").lower()
+                        is_human_assigned = bool(active_target_assignee.get("id")) and "bot" not in a_email and "sistema" not in a_email
+                    elif isinstance(active_target_assignee, int):
+                        is_human_assigned = True
+
+                if settings.AI_TRIAGE_ENABLED and not is_human_assigned and eh_mensagem_agradecimento_ou_despedida(content):
                     digits = re.sub(r'[^0-9]', '', str(phone_number))
                     import time
                     agora_ts = time.time()
-                    if agora_ts - self._last_despedida_sent.get(digits, 0) > 120:
+                    if agora_ts - self._last_despedida_sent.get(digits, 0) > 14400:  # 4 horas de cooldown
                         self._last_despedida_sent[digits] = agora_ts
                         resposta_despedida = obter_resposta_despedida_cordial(nome_contato=customer_name)
                         logger.info(f"[RELAY DESPEDIDA] Enviando encerramento cordial para {phone_number} na Conta 1: '{resposta_despedida}'")

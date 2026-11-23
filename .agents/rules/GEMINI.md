@@ -120,9 +120,10 @@ When user's prompt is NOT in English:
 - **Performance**: Measure first. Adhere to current Core Web Vitals standards.
 - **Infra/Safety**: 5-Phase Deployment. Verify secrets security.
 
-### 🛑 Terminal-Lean: Zero Execuções de Comandos Pela IA & Fluxo de Deploy Direto (P0 Mandatory)
+### 🛑 Atuação Direta na Solução & Fluxo de Deploy Direto pelo Usuário (P0 Mandatory)
 
-**A IA NUNCA DEVE EXECUTAR COMANDOS DE TERMINAL (TESTES, GIT, SCRIPTS) VIA RUN_COMMAND.**
+**A IA possui autorização expressa para atuar diretamente com ferramentas e terminal para diagnósticos, inspeções e soluções de problemas.**
+- **Exceção Estrita (Testes e Deploy)**: A execução de baterias de testes (`pytest`) e o deploy para produção (`deploy.ps1`) permanecem sob execução exclusiva do usuário no terminal local.
 - **Protocolo de Pausa Obrigatória**: Ao finalizar a escrita ou refatoração, a IA **DEVE PAUSAR O TURNO** emitindo:
   `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`
 - **Fluxo Oficial do Usuário (`.\deploy.ps1`)**:

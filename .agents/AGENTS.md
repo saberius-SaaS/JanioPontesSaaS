@@ -48,9 +48,10 @@
      ```
    - Isso garante que o `deploy.ps1` local nunca seja interrompido por falha de coleta de módulos ausentes. Qualquer download/instalação intensiva de dependências deve ser feita exclusivamente na área reserva local `c:\Projetos\JanioPontesSaaS`.
 
-5. **PROIBIÇÃO DE COMANDOS DE TERMINAL PELA IA & FLUXO DE DEPLOY DIRETO (ZERO TOKEN WASTE - P0)**:
-   - A IA está TERMINANTEMENTE PROIBIDA de executar comandos de terminal de forma autônoma via ferramentas (`run_command`) gastando tokens do usuário.
-   - **Protocolo de Conclusão Obrigatório**: Ao preparar o código, validação estática de sintaxe ou refatoração, a IA DEVE PAUSAR IMEDIATAMENTE o turno com o marcador:
+5. **ATUAÇÃO DIRETA NA SOLUÇÃO DE PROBLEMAS & FLUXO DE TESTES/DEPLOY PELO USUÁRIO (P0)**:
+   - A IA possui autorização expressa para atuar diretamente com ferramentas e comandos de terminal (`run_command`) para diagnósticos, inspeções, investigações e correções necessárias à resolução dos problemas.
+   - **Exceção Estrita (Testes Automatizados e Deploy)**: A execução da bateria de testes automatizados (`pytest`) e o deploy para produção (`deploy.ps1`) permanecem sob responsabilidade do usuário no terminal local para proteção de produção e preservação de ambiente.
+   - **Protocolo de Conclusão Obrigatório**: Ao preparar o código, validação estática de sintaxe ou refatoração, a IA DEVE pausar o turno com o marcador:
      `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`
    - **Fluxo Operacional Oficial do Usuário (`.\deploy.ps1`)**:
      - O usuário simplesmente executa `.\deploy.ps1` no terminal local.
