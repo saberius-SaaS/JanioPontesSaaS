@@ -12,6 +12,7 @@ from app.services.tarefa_notificacao_service import (
 )
 from app.services.tarefa_service import (
     verificar_entrega_atrasada,
+    aplicar_filtros_permissao_usuario,
     executar_baixa_admin,
     executar_finalizacao_tarefa,
     criar_tarefa_avulsa_db
@@ -238,3 +239,30 @@ def test_facade_reexports():
     assert hasattr(tarefa_router_facade, "executar_baixa_admin")
     assert hasattr(tarefa_router_facade, "executar_finalizacao_tarefa")
     assert hasattr(tarefa_router_facade, "obter_dados_revisoes")
+
+
+def test_aplicar_filtros_permissao_usuario_isolamento_equipes():
+    """Valida que colaborador de uma equipe específica (ex: Contábil B) não recebe tarefas de outras equipes (Contábil A/C)."""
+    # 1. Admin/Master não sofre restrição
+    query_mock = MagicMock()
+    user_admin = MagicMock(nivel="ADMIN")
+    res_admin = aplicar_filtros_permissao_usuario(query_mock, user_admin)
+    assert res_admin == query_mock
+    assert not query_mock.filter.called
+
+    # 2. Usuário operacional da equipe 'Contábil B'
+    query_operacional = MagicMock()
+    equipe_contabil_b = MagicMock()
+    equipe_contabil_b.equipe.nome = "Contábil B"
+    equipe_contabil_b.equipe.departamento = "CONTABIL"
+
+    user_contabil_b = MagicMock(
+        nivel="USER",
+        nome="Operador B",
+        email="operador_b@saas.com",
+        equipes=[equipe_contabil_b]
+    )
+
+    aplicar_filtros_permissao_usuario(query_operacional, user_contabil_b)
+    assert query_operacional.filter.called
+

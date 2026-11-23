@@ -85,7 +85,15 @@ def aplicar_filtros_permissao_usuario(query, current_user: models.Usuario):
         condicoes.append(or_(*[models.Tarefa.responsavel.ilike(f"%{f}%") for f in filtros_resp]))
     
     if deptos_equipes:
-        condicoes.append(models.Tarefa.departamento.in_(deptos_equipes))
+        # Tarefas não atribuídas ou do SISTEMA dentro dos departamentos do usuário
+        condicoes.append(
+            models.Tarefa.departamento.in_(deptos_equipes) &
+            (
+                models.Tarefa.responsavel.is_(None) |
+                (models.Tarefa.responsavel == '') |
+                models.Tarefa.responsavel.ilike('SISTEMA%')
+            )
+        )
         
     if condicoes:
         return query.filter(or_(*condicoes))

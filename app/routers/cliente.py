@@ -261,6 +261,22 @@ async def update_cliente(
     obj.status = status
     obj.canal_entrega = canal_entrega
 
+    # Sincroniza equipes responsáveis nas tarefas pendentes e atrasadas
+    dept_map = {
+        'FISCAL': fiscal,
+        'CONTABIL': contabil,
+        'PESSOAL': pessoal,
+        'SOCIETARIO': societario
+    }
+    for dept, eq_nome in dept_map.items():
+        if eq_nome:
+            db.query(models.Tarefa).filter(
+                models.Tarefa.cliente_id == obj.id,
+                models.Tarefa.tenant_id == current_user.tenant_id,
+                models.Tarefa.status.in_(['PENDENTE', 'ATRASADO']),
+                models.Tarefa.departamento.ilike(f"%{dept}%")
+            ).update({"responsavel": eq_nome}, synchronize_session=False)
+
     if status == "INATIVO":
         db.query(models.Tarefa).filter(
             models.Tarefa.cliente_id == obj.id,
