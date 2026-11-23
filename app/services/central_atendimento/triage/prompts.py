@@ -13,12 +13,26 @@ def construir_prompt_concierge(
     fora_expediente: bool,
     motivo_expediente: str,
     ja_saudou: bool,
-    saudacao_periodo: str
+    saudacao_periodo: str,
+    depto_recente: Optional[str] = None
 ) -> str:
     """
     Constrói o prompt multimodal e as diretrizes de persona do assistente virtual da contabilidade.
-    Garante compliance estrito com a regra de turno ja_saudou.
+    Garante compliance estrito com a regra de turno ja_saudou e contexto de atendimento recente.
     """
+    from .rules import MATRIZ_DEPARTAMENTOS
+
+    info_recente = ""
+    if depto_recente and depto_recente in MATRIZ_DEPARTAMENTOS:
+        nome_depto_recente = MATRIZ_DEPARTAMENTOS[depto_recente]["nome"]
+        info_recente = (
+            f"- HISTÓRICO DE ATENDIMENTO RECENTE: O cliente concluiu um atendimento com o Departamento {nome_depto_recente} (< 24h).\n"
+            f"- DIRETRIZ CRÍTICA DE CONTINUIDADE VS NOVA DEMANDA:\n"
+            f"  1. Se a mensagem do cliente for nitidamente uma continuação, complemento ou agradecimento com envio de documento relacionado àquele assunto anterior com o {nome_depto_recente}, defina a área como '{depto_recente}'.\n"
+            f"  2. Se a mensagem for sobre um assunto diferente de outro departamento (ex: solicitou folha/férias e antes falou com fiscal), classifique para o novo setor correto.\n"
+            f"  3. Se a mensagem for uma saudação curta, vaga ou ambígua ('olá', 'boa tarde', 'tudo bem', 'preciso de mais uma ajuda'), acolha o cliente cordialmente, pergunte se deseja continuar tratando daquele assunto com o Departamento {nome_depto_recente} ou se precisa de apoio com uma nova demanda, e defina a área como 'INDEFINIDO'.\n\n"
+        )
+
     if ja_saudou:
         instrucoes_saudacao = (
             "- Estado da Conversa: DIÁLOGO EM ANDAMENTO (O cliente JÁ FOI SAUDADO anteriormente nesta conversa).\n"
@@ -63,6 +77,7 @@ def construir_prompt_concierge(
         f"- Empresa vinculada: {empresa_nome or 'Não informada'}\n"
         f"{analistas_crm_str}"
         f"- Expediente presencial: {'Expediente normal' if not fora_expediente else f'Fora do expediente ({motivo_expediente})'}\n\n"
+        f"{info_recente}"
         "Diretório Oficial de Profissionais e Departamentos:\n"
         "- DIRETORIA: Pedro Lucas, Jânio Pontes, Jadir Dutra (Honorários, parcerias, assuntos estratégicos, reclamações ou elogios)\n"
         "- PESSOAL: Sílvia, Márcia (Folha, férias, rescisão, admissão, holerite, eSocial, ponto, colaboradores)\n"

@@ -298,7 +298,8 @@ def gerar_briefing_privado(
     resumo_demanda: str,
     dt_triagem: Optional[datetime] = None,
     anexo_tipo: Optional[str] = None,
-    anexos: Optional[List[dict]] = None
+    anexos: Optional[List[dict]] = None,
+    depto_recente: Optional[str] = None
 ) -> str:
     """
     Gera a Nota Privada executiva (Briefing VIP) para a equipe do departamento.
@@ -340,11 +341,16 @@ def gerar_briefing_privado(
     else:
         linha_anexo = ""
 
+    linha_recente = ""
+    if depto_recente and depto_recente in MATRIZ_DEPARTAMENTOS:
+        nome_ant = MATRIZ_DEPARTAMENTOS[depto_recente].get("nome", depto_recente)
+        linha_recente = f"\n• Histórico Recente (<24h): Atendimento anterior no setor {nome_ant}"
+
     briefing = (
         f"📌 RESUMO DA TRIAGEM (IA):\n"
         f"• Contato: {contato_str}\n"
         f"• Empresa: {empresa_str}{linha_analista}\n"
-        f"• Setor Solicitado: Departamento {area_nome}\n"
+        f"• Setor Solicitado: Departamento {area_nome}{linha_recente}\n"
         f"• Demanda: {resumo_demanda or 'Não detalhada'}\n"
         f"• Horário da Triagem: {agora_formatado}{linha_anexo}"
     )

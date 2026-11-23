@@ -41,7 +41,8 @@ def processar_triagem_core(
     anexos: Optional[List[dict]] = None,
     gemini_model: Any = None,
     classificar_semantica_fn: Optional[Callable] = None,
-    parse_json_fn: Optional[Callable] = None
+    parse_json_fn: Optional[Callable] = None,
+    depto_recente: Optional[str] = None
 ) -> AiTriageResult:
     """
     Executa a triagem completa:
@@ -169,10 +170,29 @@ def processar_triagem_core(
         fora_expediente=fora_expediente,
         motivo_expediente=motivo_expediente,
         ja_saudou=ja_saudou,
-        saudacao_periodo=saudacao_periodo
+        saudacao_periodo=saudacao_periodo,
+        depto_recente=depto_recente
     )
 
-    if gemini_model and audio_bytes:
+    # Detecção rápida de continuidade do atendimento anterior com o depto recente
+    clean_lower = clean_msg.lower().strip()
+    termos_continuidade = ["continuar", "prosseguir", "mesmo assunto", "mesmo setor", "o mesmo", "aquele mesmo"]
+    eh_confirmacao_continuidade = (
+        (
+            any(termo in clean_lower for termo in termos_continuidade)
+            or clean_lower in ("sim", "sim!", "sim por favor", "sim, por favor", "com certeza", "isso", "pode ser", "positivo")
+            or clean_lower.startswith("sim,")
+            or clean_lower.startswith("sim ")
+        )
+        and not any(neg in clean_lower for neg in ["não", "nao", "outro", "outra", "novo", "nova", "diferente"])
+    )
+
+    if eh_confirmacao_continuidade and depto_recente and depto_recente in MATRIZ_DEPARTAMENTOS:
+        area_identificada = depto_recente
+        nome_depto = MATRIZ_DEPARTAMENTOS[area_identificada]["nome"]
+        resposta_ia = f"Perfeito! Já estou te reconectando com a equipe do **Departamento {nome_depto}** para dar sequência ao seu atendimento."
+        resumo_demanda = f"Cliente optou por dar continuidade ao atendimento recente com o Departamento {nome_depto}."
+    elif gemini_model and audio_bytes:
         try:
             part_audio = {"mime_type": "audio/ogg", "data": audio_bytes}
             resposta_gemini = gemini_model.generate_content([instrucoes_concierge, part_audio])
@@ -219,7 +239,21 @@ def processar_triagem_core(
             )
             precisa_menu = False
         else:
-            if not clean_msg and anexo_tipo in ("documento", "imagem"):
+            if depto_recente and depto_recente in MATRIZ_DEPARTAMENTOS:
+                nome_depto_ant = MATRIZ_DEPARTAMENTOS[depto_recente]["nome"]
+                nome_saudacao = f", {primeiro_nome}" if primeiro_nome != "Cliente" else ""
+                if ja_saudou:
+                    resp_fallback = (
+                        f"Vi que concluímos seu atendimento recente com o **Departamento {nome_depto_ant}**. "
+                        f"Você gostaria de continuar tratando daquele assunto ou precisa de apoio com uma nova demanda?"
+                    )
+                else:
+                    resp_fallback = (
+                        f"{saudacao_periodo}{nome_saudacao}! Que bom falar com você novamente.\n"
+                        f"Vi que concluímos seu atendimento recente com o **Departamento {nome_depto_ant}**. "
+                        f"Você gostaria de continuar tratando daquele assunto ou precisa de apoio com uma nova demanda?"
+                    )
+            elif not clean_msg and anexo_tipo in ("documento", "imagem"):
                 if ja_saudou:
                     resp_fallback = "Recebi o seu documento! Para qual departamento você gostaria de encaminhá-lo ou do que você precisa a respeito dele?"
                 else:
@@ -325,7 +359,8 @@ def processar_triagem_core(
         resumo_demanda=resumo_demanda,
         dt_triagem=dt_ref,
         anexo_tipo=anexo_tipo,
-        anexos=anexos
+        anexos=anexos,
+        depto_recente=depto_recente
     )
 
     return AiTriageResult(

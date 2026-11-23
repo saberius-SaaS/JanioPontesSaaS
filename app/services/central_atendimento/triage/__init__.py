@@ -96,7 +96,8 @@ class AiTriageService:
         dt_evento: Optional[datetime] = None,
         ja_saudou: bool = False,
         nome_remetente: Optional[str] = None,
-        anexos: Optional[List[dict]] = None
+        anexos: Optional[List[dict]] = None,
+        depto_recente: Optional[str] = None
     ) -> AiTriageResult:
         """Executa a triagem completa do contato e demanda."""
         return processar_triagem_core(
@@ -112,7 +113,8 @@ class AiTriageService:
             anexos=anexos,
             gemini_model=self._get_gemini_model(),
             classificar_semantica_fn=self._classificar_semantica_fallback,
-            parse_json_fn=self._parse_json_resposta
+            parse_json_fn=self._parse_json_resposta,
+            depto_recente=depto_recente
         )
 
     async def rotear_departamento(
@@ -138,9 +140,19 @@ class AiTriageService:
             anexos=anexos
         )
 
-    async def interceptar_e_processar(self, payload: dict, db: Session) -> bool:
+    async def interceptar_e_processar(
+        self,
+        payload: dict,
+        db: Session,
+        depto_recente: Optional[str] = None
+    ) -> bool:
         """Intercepta mensagens recebidas na Conta 1 para atendimento com IA Nativa."""
-        return await interceptar_e_processar_core(payload=payload, db=db, triage_service=self)
+        return await interceptar_e_processar_core(
+            payload=payload,
+            db=db,
+            triage_service=self,
+            depto_recente=depto_recente
+        )
 
 
 ai_triage_service = AiTriageService()

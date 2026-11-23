@@ -2,6 +2,7 @@ import asyncio
 import pytest
 from unittest.mock import AsyncMock, patch
 
+from app.core.config import settings
 from app.services.central_atendimento.command_service import command_service
 from app.services.central_atendimento.relay_service import relay_service
 
@@ -301,7 +302,8 @@ def test_relay_service_atendimento_recente_resolvido_nao_reabre_conversa_antiga(
         }
     }
 
-    with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+    with patch.object(settings, "AI_TRIAGE_ENABLED", False), \
+         patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
          patch("app.core.chatwoot_service.chatwoot_service.find_conversation_by_phone", new_callable=AsyncMock) as mock_find_open, \
          patch("app.core.chatwoot_service.chatwoot_service.find_latest_conversation_by_phone", new_callable=AsyncMock) as mock_find_latest, \
          patch("app.core.chatwoot_service.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \

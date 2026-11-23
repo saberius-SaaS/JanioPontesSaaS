@@ -247,9 +247,13 @@ class MessageRelayService:
                     except Exception as e:
                         logger.warning(f"[RELAY UNICIDADE] Erro ao encerrar residual #{l_conv} no depto #{l_acc}: {e}")
 
-        # Prioridade 1.5: Auto-Cura / Reabertura de Atendimentos Recentes (< 24h)
-        # Se for Administrador em testes da IA, não reabre atendimento antigo resolvido
-        if not active_target_conv_id and not is_admin:
+        # Prioridade 1.5: Atendimentos Recentes (< 24h)
+        # - Se houver atendimento recente ABERTO ou PENDENTE, reabre e encaminha ao departamento.
+        # - Se o atendimento anterior já foi ENCERRADO (resolved):
+        #   * Se a IA Nativa estiver habilitada: NÃO reabre direto no departamento. Identifica a área recente e delega o acolhimento à IA da Conta 1.
+        #   * Se a IA Nativa estiver desabilitada (legado) e não for admin: mantém a reabertura automática legada.
+        recent_closed_dept = None
+        if not active_target_conv_id:
             async def _check_recent_dept(dept_acc: int):
                 try:
                     recent = await chatwoot_service.find_latest_conversation_by_phone(
@@ -271,14 +275,38 @@ class MessageRelayService:
             if recent_candidates:
                 recent_candidates.sort(key=lambda x: x["activity_time"], reverse=True)
                 target = recent_candidates[0]
-                active_target_acc = target["account_id"]
-                active_target_conv_id = target["conversation_id"]
-                active_target_is_open = (target.get("status") in ("open", "pending", "bot"))
-                logger.info(
-                    f"[RELAY AUTO-REOPEN] Cliente {phone_number} possui atendimento recente (#{active_target_conv_id}) "
-                    f"no depto #{active_target_acc} (status: {target.get('status')}). Encaminhando via Meta Webhook (<24h)."
-                )
-                chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
+                target_status = target.get("status")
+                is_open_candidate = (target_status in ("open", "pending", "bot"))
+
+                if is_open_candidate:
+                    active_target_acc = target["account_id"]
+                    active_target_conv_id = target["conversation_id"]
+                    active_target_is_open = True
+                    logger.info(
+                        f"[RELAY AUTO-REOPEN] Cliente {phone_number} possui atendimento aberto/pendente recente (#{active_target_conv_id}) "
+                        f"no depto #{active_target_acc} (status: {target_status}). Encaminhando via Meta Webhook."
+                    )
+                    chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
+                else:
+                    for k, v in settings.CHATWOOT_AREA_ACCOUNTS.items():
+                        if v == target["account_id"]:
+                            recent_closed_dept = k
+                            break
+
+                    if not settings.AI_TRIAGE_ENABLED and not is_admin:
+                        active_target_acc = target["account_id"]
+                        active_target_conv_id = target["conversation_id"]
+                        active_target_is_open = False
+                        logger.info(
+                            f"[RELAY AUTO-REOPEN LEGADO] Cliente {phone_number} reabrindo atendimento encerrado (#{active_target_conv_id}) "
+                            f"no depto #{active_target_acc} (<24h)."
+                        )
+                        chatwoot_service.registrar_ativo_departamento(phone_number, active_target_acc, active_target_conv_id)
+                    else:
+                        logger.info(
+                            f"[RELAY IA-CONTEXT] Cliente {phone_number} possui atendimento recente encerrado (#{target['conversation_id']}) "
+                            f"no depto {recent_closed_dept} (Conta #{target['account_id']}). Delegando acolhimento contextualizado para IA na Conta 1."
+                        )
 
         if active_target_conv_id and active_target_acc:
             dept_acc = active_target_acc
@@ -358,14 +386,15 @@ class MessageRelayService:
             # Não intercepta aceitação de mensagens proativas ("OK", "Sim", etc.)
             is_acceptance = content_clean in ("ok", "ok!", "sim", "confirmado", "pode ser", "aceito", "certo", "beleza")
             if not is_acceptance:
+                payload["_depto_recente"] = recent_closed_dept
                 if db is not None:
-                    interceptou = await ai_triage_service.interceptar_e_processar(payload, db=db)
+                    interceptou = await ai_triage_service.interceptar_e_processar(payload, db=db, depto_recente=recent_closed_dept)
                     if interceptou:
                         return True
                 else:
                     from app.database import SessionLocal
                     with SessionLocal() as session:
-                        interceptou = await ai_triage_service.interceptar_e_processar(payload, db=session)
+                        interceptou = await ai_triage_service.interceptar_e_processar(payload, db=session, depto_recente=recent_closed_dept)
                         if interceptou:
                             return True
 

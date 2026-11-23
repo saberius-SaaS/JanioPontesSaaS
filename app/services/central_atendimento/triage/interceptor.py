@@ -21,7 +21,12 @@ from .rules import (
 logger = logging.getLogger(__name__)
 
 
-async def interceptar_e_processar_core(payload: dict, db: Session, triage_service: Any) -> bool:
+async def interceptar_e_processar_core(
+    payload: dict,
+    db: Session,
+    triage_service: Any,
+    depto_recente: Optional[str] = None
+) -> bool:
     """
     Intercepta mensagens recebidas na Conta 1 (WhatsApp Oficial) para atendimento com IA Nativa.
     Retorna True se a mensagem foi tratada pela IA (impedindo fallback para o Typebot).
@@ -90,11 +95,20 @@ async def interceptar_e_processar_core(payload: dict, db: Session, triage_servic
     sessao = triage_service._session_states.get(digits) or {}
     anexos_acumulados = (sessao.get("anexos") or []) + anexos_documentos
 
+    # Resolução de histórico de atendimento recente (<24h)
+    if not depto_recente:
+        depto_recente = payload.get("_depto_recente")
+    if depto_recente:
+        sessao["depto_recente"] = depto_recente
+    elif "depto_recente" in sessao:
+        depto_recente = sessao["depto_recente"]
+
     # 1. Expiração por inatividade (20 minutos)
     if sessao and (agora_ts - sessao.get("updated_at", 0) > 1200):
         sessao = {}
         triage_service._session_states.pop(digits, None)
         anexos_acumulados = anexos_documentos
+        depto_recente = None
 
     # 2. Se a mensagem for uma saudação pura de abertura, força Turno 1
     eh_gatilho_abertura = eh_mensagem_abertura(content)
@@ -126,7 +140,7 @@ async def interceptar_e_processar_core(payload: dict, db: Session, triage_servic
                 sessao.pop("empresas", None)
                 break
 
-    logger.info(f"[AiTriageInterceptor] Interceptando mensagem de {phone_number} (Admin={is_admin}, JaSaudou={ja_saudou}, Anexo={anexo_tipo}): '{content}'")
+    logger.info(f"[AiTriageInterceptor] Interceptando mensagem de {phone_number} (Admin={is_admin}, JaSaudou={ja_saudou}, DeptoRecente={depto_recente}, Anexo={anexo_tipo}): '{content}'")
 
     # Executar triagem com controle de turno delegando para o service
     result = triage_service.processar_triagem(
@@ -138,7 +152,8 @@ async def interceptar_e_processar_core(payload: dict, db: Session, triage_servic
         empresa_id_escolhida=empresa_escolhida_id,
         ja_saudou=ja_saudou,
         nome_remetente=contact_name,
-        anexos=anexos_acumulados
+        anexos=anexos_acumulados,
+        depto_recente=depto_recente
     )
 
     if result.is_reset:
@@ -166,7 +181,8 @@ async def interceptar_e_processar_core(payload: dict, db: Session, triage_servic
             "stage": "awaiting_company",
             "empresas": ctx.empresas,
             "updated_at": agora_ts,
-            "anexos": anexos_acumulados
+            "anexos": anexos_acumulados,
+            "depto_recente": depto_recente
         }
         if conversation_id:
             await chatwoot_service.send_message_with_attachments(
@@ -183,7 +199,8 @@ async def interceptar_e_processar_core(payload: dict, db: Session, triage_servic
             "conversation_id": conversation_id,
             "ja_saudou": True,
             "updated_at": agora_ts,
-            "anexos": anexos_acumulados
+            "anexos": anexos_acumulados,
+            "depto_recente": depto_recente
         }
         if conversation_id:
             await chatwoot_service.send_message_with_attachments(
@@ -223,7 +240,8 @@ async def interceptar_e_processar_core(payload: dict, db: Session, triage_servic
             "conversation_id": conversation_id,
             "ja_saudou": True,
             "updated_at": agora_ts,
-            "anexos": anexos_acumulados
+            "anexos": anexos_acumulados,
+            "depto_recente": depto_recente
         }
         await chatwoot_service.send_message_with_attachments(
             conversation_id=conversation_id,
