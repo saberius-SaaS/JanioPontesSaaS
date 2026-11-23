@@ -65,8 +65,25 @@ def parse_sanitizar_command(content: Optional[str]) -> Optional[Dict[str, Any]]:
     cmd = partes[0]
     args = partes[1:] if len(partes) > 1 else []
     
+    target_area = None
+    args_sem_area = []
+    for arg in args:
+        if arg.startswith("#"):
+            target_area = arg.replace("#", "").upper().strip()
+        elif arg != "force":
+            args_sem_area.append(arg)
+
+    # Extrai todos os dígitos dos argumentos restantes como telefone
+    target_phone = None
+    if args_sem_area:
+        resto_digits = "".join(filter(str.isdigit, " ".join(args_sem_area)))
+        if len(resto_digits) >= 8:
+            target_phone = resto_digits
+
     return {
         "command": cmd,
         "is_force": "force" in args,
+        "target_phone": target_phone,
+        "target_area": target_area,
         "raw_args": args
     }

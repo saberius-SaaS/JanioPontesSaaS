@@ -309,6 +309,95 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // MODAL: Sanitização por Telefone (Admin-only no cabeçalho da Central)
+        const btnHeaderSanitizar = document.getElementById('btn-header-sanitizar-telefone');
+        const modalSanitizarTelefone = document.getElementById('modal-sanitizar-telefone');
+        const btnCloseSanitizarModal = document.getElementById('btn-close-sanitizar-modal');
+        const btnCancelSanitizarModal = document.getElementById('btn-cancel-sanitizar-modal');
+        const formSanitizarTelefone = document.getElementById('form-sanitizar-telefone');
+        const inputSanitizarPhone = document.getElementById('input-sanitizar-phone');
+        const selectSanitizarArea = document.getElementById('select-sanitizar-area');
+        const btnSubmitSanitizar = document.getElementById('btn-submit-sanitizar-modal');
+
+        const fecharModalSanitizar = () => {
+            if (modalSanitizarTelefone) {
+                modalSanitizarTelefone.classList.add('hidden');
+                modalSanitizarTelefone.classList.remove('flex');
+            }
+        };
+
+        if (btnHeaderSanitizar && modalSanitizarTelefone) {
+            btnHeaderSanitizar.addEventListener('click', () => {
+                modalSanitizarTelefone.classList.remove('hidden');
+                modalSanitizarTelefone.classList.add('flex');
+                if (inputSanitizarPhone) {
+                    inputSanitizarPhone.value = '';
+                    setTimeout(() => inputSanitizarPhone.focus(), 60);
+                }
+            });
+        }
+
+        if (btnCloseSanitizarModal) {
+            btnCloseSanitizarModal.addEventListener('click', fecharModalSanitizar);
+        }
+        if (btnCancelSanitizarModal) {
+            btnCancelSanitizarModal.addEventListener('click', fecharModalSanitizar);
+        }
+        if (modalSanitizarTelefone) {
+            modalSanitizarTelefone.addEventListener('click', (e) => {
+                if (e.target === modalSanitizarTelefone) fecharModalSanitizar();
+            });
+        }
+
+        if (formSanitizarTelefone) {
+            formSanitizarTelefone.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const phoneVal = (inputSanitizarPhone?.value || '').trim();
+                const areaVal = selectSanitizarArea?.value || null;
+
+                if (!phoneVal) {
+                    if (typeof showToast === 'function') {
+                        showToast('Campo Obrigatório', 'Informe o telefone do cliente.', 'warning');
+                    }
+                    return;
+                }
+
+                const originalBtnHtml = btnSubmitSanitizar ? btnSubmitSanitizar.innerHTML : '';
+                if (btnSubmitSanitizar) {
+                    btnSubmitSanitizar.disabled = true;
+                    btnSubmitSanitizar.innerHTML = '<span>⏳</span> <span>Sanitizando...</span>';
+                }
+
+                try {
+                    const res = await CA.api.sanitizarPorTelefone(phoneVal, areaVal);
+                    if (res && res.status === 'success') {
+                        fecharModalSanitizar();
+                        if (typeof showToast === 'function') {
+                            showToast('Sanitização Concluída', res.message || 'Telefone sanitizado com sucesso.', 'success');
+                        }
+                        if (CA.conversations) {
+                            CA.conversations.loadConversations();
+                        }
+                    } else {
+                        const errMsg = res?.detail || res?.message || 'Erro ao sanitizar telefone.';
+                        if (typeof showToast === 'function') {
+                            showToast('Erro na Sanitização', errMsg, 'error');
+                        }
+                    }
+                } catch (err) {
+                    console.error('[SANITIZER TELEFONE ERRO]', err);
+                    if (typeof showToast === 'function') {
+                        showToast('Erro na Sanitização', 'Falha na comunicação com o servidor.', 'error');
+                    }
+                } finally {
+                    if (btnSubmitSanitizar) {
+                        btnSubmitSanitizar.disabled = false;
+                        btnSubmitSanitizar.innerHTML = originalBtnHtml;
+                    }
+                }
+            });
+        }
+
         // Transferência de departamento
         document.querySelectorAll('.btn-transfer-target').forEach(btn => {
             btn.addEventListener('click', (e) => {

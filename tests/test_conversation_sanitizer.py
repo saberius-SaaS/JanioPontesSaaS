@@ -249,3 +249,93 @@ def test_command_service_sanitizar_bloqueio_nao_admin():
             mock_sanitizar.assert_not_called()
 
     asyncio.run(_run())
+
+
+def test_parse_sanitizar_command_com_telefone_e_area():
+    """Valida extração de número de telefone e setor no comando !sanitizar."""
+    cmd1 = parse_sanitizar_command("!sanitizar 34999998888")
+    assert cmd1 is not None
+    assert cmd1["target_phone"] == "34999998888"
+    assert cmd1["target_area"] is None
+
+    cmd2 = parse_sanitizar_command("!sanitizar (34) 99888-7777 #fiscal")
+    assert cmd2 is not None
+    assert cmd2["target_phone"] == "34998887777"
+    assert cmd2["target_area"] == "FISCAL"
+
+
+def test_conversation_sanitizer_por_telefone_fluxo():
+    """Valida o método sanitizar_por_telefone com todos os passos mockados."""
+    async def _run():
+        sanitizer = ConversationSanitizer()
+
+        fake_search_res = [{"id": 101, "name": "Contato Teste"}]
+        fake_conv_res = [{"id": 505, "status": "pending"}]
+
+        with patch("app.services.central_atendimento.sanitizer.core.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \
+             patch("app.services.central_atendimento.sanitizer.core.chatwoot_service.limpar_ativo_departamento") as mock_limpar_cache, \
+             patch("app.services.central_atendimento.sanitizer.core.chatwoot_service.add_conversation_labels", new_callable=AsyncMock) as mock_add_labels, \
+             patch("app.services.central_atendimento.sanitizer.core.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle_status, \
+             patch("app.services.central_atendimento.sanitizer.core.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_travar_bot, \
+             patch("app.services.central_atendimento.sanitizer.core.injetar_nota_auditoria", new_callable=AsyncMock) as mock_injetar_audit, \
+             patch("app.services.central_atendimento.sanitizer.core.ai_triage_service") as mock_triage:
+
+            # Retorno condicional do _request
+            def _fake_request(*args, **kwargs):
+                endpoint = kwargs.get("endpoint") or (args[1] if len(args) > 1 else "")
+                if "contacts/search" in endpoint:
+                    return fake_search_res
+                if "/conversations" in endpoint:
+                    return fake_conv_res
+                return {}
+
+            mock_req.side_effect = _fake_request
+            mock_travar_bot.return_value = True
+            mock_injetar_audit.return_value = True
+            mock_triage._session_states = {"5534998887777": {"state": "waiting"}}
+
+            resultado = await sanitizer.sanitizar_por_telefone(
+                phone_number="34998887777",
+                admin_nome="Janio Admin",
+                target_area="FISCAL"
+            )
+
+            assert resultado["status"] == "success"
+            assert resultado["bot_travado"] is True
+            assert resultado["ia_resetada"] is True
+            assert "5534998887777" not in mock_triage._session_states
+            assert len(resultado["conversas_afetadas"]) > 0
+
+    asyncio.run(_run())
+
+
+def test_command_service_sanitizar_por_telefone_acionamento():
+    """Valida que !sanitizar com telefone chama sanitizar_por_telefone."""
+    async def _run():
+        payload = {
+            "message_type": "outgoing",
+            "content": "!sanitizar 34991113333 #pessoal",
+            "sender": {
+                "type": "user",
+                "email": "janiopontes@janiopontes.com.br",
+                "name": "Janio Pontes"
+            },
+            "conversation": {
+                "id": 999,
+                "account_id": 1
+            }
+        }
+
+        with patch("app.services.central_atendimento.sanitizer.core.conversation_sanitizer.sanitizar_por_telefone", new_callable=AsyncMock) as mock_sanitizar_tel:
+            mock_sanitizar_tel.return_value = {"status": "success", "conversas_afetadas": []}
+
+            executou = await command_service.verificar_e_executar_atalho_chat(payload)
+            assert executou is True
+            mock_sanitizar_tel.assert_called_once_with(
+                phone_number="34991113333",
+                admin_nome="Janio Pontes",
+                target_area="PESSOAL"
+            )
+
+    asyncio.run(_run())
+

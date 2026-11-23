@@ -291,6 +291,22 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 };
             }
             return data;
+        },
+
+        async sanitizarPorTelefone(telefone, area = null) {
+            const res = await fetch('/api/central/conversas/sanitizar-telefone', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ telefone, area })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                return {
+                    status: 'error',
+                    detail: data.detail || `Erro no servidor (${res.status})`
+                };
+            }
+            return data;
         }
     };
 

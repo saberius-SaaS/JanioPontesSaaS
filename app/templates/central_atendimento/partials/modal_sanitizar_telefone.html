@@ -1,0 +1,94 @@
+<!-- MODAL: SANITIZAR CONVERSA POR NÚMERO DE TELEFONE (ADMIN-ONLY) -->
+<div id="modal-sanitizar-telefone" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+  <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+    
+    <!-- CABEÇALHO DO MODAL -->
+    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-gradient-to-r from-slate-900 via-cyan-950 to-slate-900 text-white">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300 font-bold text-sm">
+          🧹
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-white tracking-wide">Sanitizar por Telefone</h3>
+          <p class="text-[11px] text-cyan-200/80">Reset de IA, Trava Anti-Bot e Normalização</p>
+        </div>
+      </div>
+      <button id="btn-close-sanitizar-modal" type="button" class="text-slate-400 hover:text-white text-xl font-bold transition">&times;</button>
+    </div>
+
+    <!-- CORPO DO FORMULÁRIO -->
+    <form id="form-sanitizar-telefone" class="p-5 space-y-4 bg-slate-50/50">
+      
+      <div>
+        <label for="input-sanitizar-phone" class="text-[11px] font-bold text-slate-700 block mb-1">
+          Número de Telefone do WhatsApp *
+        </label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs font-semibold">
+            📱
+          </span>
+          <input 
+            type="tel" 
+            id="input-sanitizar-phone" 
+            required 
+            placeholder="(34) 99999-8888" 
+            class="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none shadow-2xs"
+          />
+        </div>
+        <p class="text-[10px] text-slate-500 mt-1">
+          Digite o DDD e número com 8 ou 9 dígitos.
+        </p>
+      </div>
+
+      <!-- SELEÇÃO OPCIONAL DA ÁREA DE DESTINO -->
+      <div>
+        <label for="select-sanitizar-area" class="text-[11px] font-bold text-slate-700 block mb-1">
+          Área / Departamento de Destino (Opcional)
+        </label>
+        <select id="select-sanitizar-area" class="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-800 focus:border-cyan-500 focus:outline-none shadow-2xs">
+          <option value="">🔄 Manter atual / Automático</option>
+          <option value="FISCAL">📑 Fiscal</option>
+          <option value="PESSOAL">👥 Pessoal / RH</option>
+          <option value="CONTABIL">📊 Contábil</option>
+          <option value="SOCIETARIO">📜 Societário</option>
+          <option value="COMERCIAL">🛍️ Comercial</option>
+          <option value="DIRETORIA">👑 Diretoria</option>
+        </select>
+        <p class="text-[10px] text-slate-500 mt-1">
+          Se a conversa não existir no departamento escolhido, ela será aberta lá.
+        </p>
+      </div>
+
+      <!-- INFORMAÇÕES DO QUE SERÁ EXECUTADO -->
+      <div class="p-3 bg-cyan-50/60 border border-cyan-200/70 rounded-xl text-[11px] text-cyan-900 space-y-1">
+        <div class="font-bold flex items-center gap-1.5 text-cyan-950">
+          <span>⚡</span> Ações Automáticas de Retaguarda:
+        </div>
+        <ul class="list-disc list-inside text-[10.5px] space-y-0.5 text-cyan-900/90 pl-1">
+          <li>Bloqueio e trava do Typebot na Conta Principal</li>
+          <li>Limpeza da máquina de estados da IA e cache setorial</li>
+          <li>Garantia de status <code>open</code> e etiquetas normalizadas</li>
+          <li>Injeção de nota interna de auditoria no Chatwoot</li>
+        </ul>
+      </div>
+
+      <!-- AÇÕES / BOTÕES -->
+      <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200">
+        <button 
+          id="btn-cancel-sanitizar-modal" 
+          type="button" 
+          class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition"
+        >
+          Cancelar
+        </button>
+        <button 
+          id="btn-submit-sanitizar-modal" 
+          type="submit" 
+          class="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
+        >
+          <span>🧹</span> <span>Sanitizar e Abrir</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

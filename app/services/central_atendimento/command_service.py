@@ -287,6 +287,18 @@ class CommandService:
             return False
 
         admin_nome = sender.get("name") or "Administrador"
+        target_phone = cmd_info.get("target_phone")
+        target_area = cmd_info.get("target_area")
+
+        if target_phone:
+            logger.info(f"[COMMAND SANITIZER] Sanitização de telefone {target_phone} acionada por {admin_nome} ({sender_email}).")
+            await conversation_sanitizer.sanitizar_por_telefone(
+                phone_number=target_phone,
+                admin_nome=admin_nome,
+                target_area=target_area
+            )
+            return True
+
         logger.info(f"[COMMAND SANITIZER] Comando !sanitizar acionado por {admin_nome} ({sender_email}) na conversa #{conversation_id}.")
         await conversation_sanitizer.sanitizar(
             account_id=account_id,

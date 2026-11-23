@@ -269,6 +269,47 @@ async def sanitizar_conversa_atendimento(
     return resultado
 
 
+@router.post("/conversas/sanitizar-telefone")
+async def sanitizar_conversa_por_telefone(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Sanitiza conversas associadas a um número de telefone específico (Admin-only).
+    Útil quando a conversa sequer chegou/apareceu no painel do SaaS.
+    """
+    from app.services.central_atendimento.sanitizer import conversation_sanitizer, is_admin_user
+
+    user = _obter_usuario_atual(request, db)
+    if not is_admin_user(user):
+        db.close()
+        raise HTTPException(
+            status_code=403,
+            detail="Apenas administradores têm permissão para sanitizar conversas por telefone."
+        )
+    db.close()
+
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+
+    telefone = data.get("telefone") or data.get("phone")
+    if not telefone:
+        raise HTTPException(status_code=400, detail="Número de telefone é obrigatório.")
+
+    area = data.get("area")
+    admin_nome = getattr(user, "nome", None) or getattr(user, "name", "Administrador")
+
+    resultado = await conversation_sanitizer.sanitizar_por_telefone(
+        phone_number=telefone,
+        admin_nome=admin_nome,
+        target_area=area
+    )
+    _CONVERSAS_CACHE.clear()
+    return resultado
+
+
 __all__ = [
     "router",
     "listar_conversas",
@@ -282,6 +323,7 @@ __all__ = [
     "obter_status_sincronizacao_conversa",
     "sincronizar_conversa_atendimento",
     "sanitizar_conversa_atendimento",
+    "sanitizar_conversa_por_telefone",
     "MENSAGEM_PADRAO_ENCERRAMENTO",
     "_CONVERSAS_CACHE",
     "_CACHE_TTL",

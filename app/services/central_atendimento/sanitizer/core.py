@@ -149,5 +149,170 @@ class ConversationSanitizer:
             "atendente": atendente_nome
         }
 
+    async def sanitizar_por_telefone(
+        self,
+        phone_number: str,
+        admin_nome: str = "Administrador",
+        target_area: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Executa a sanitização de um contato/número específico quando a conversa não está visível:
+        1. Formata e normaliza o número do telefone
+        2. Neutraliza o Typebot na Conta Principal
+        3. Limpa o estado da IA e o cache departamental
+        4. Varre as contas setoriais em busca de conversas
+        5. Reabre como 'open', normaliza etiquetas e registra auditoria
+        """
+        digits = "".join(filter(str.isdigit, phone_number))
+        if not digits or len(digits) < 8:
+            return {
+                "status": "error",
+                "message": f"Número de telefone inválido: '{phone_number}'."
+            }
+
+        if not phone_number.startswith("+"):
+            phone_formatted = f"+55{digits}" if not digits.startswith("55") else f"+{digits}"
+        else:
+            phone_formatted = phone_number
+
+        logger.info(f"[SANITIZER TELEFONE] Iniciando sanitização para {phone_formatted} por {admin_nome}...")
+
+        # 1. Reset da máquina de estados da IA
+        ia_resetada = False
+        if hasattr(ai_triage_service, "_session_states") and isinstance(ai_triage_service._session_states, dict):
+            chave_com_55 = f"55{digits}" if not digits.startswith("55") else digits
+            chave_sem_55 = digits[2:] if digits.startswith("55") else digits
+            variacoes = {digits, phone_formatted, chave_com_55, chave_sem_55}
+            for v in variacoes:
+                if v and v in ai_triage_service._session_states:
+                    ai_triage_service._session_states.pop(v, None)
+                    ia_resetada = True
+
+        # 2. Limpeza do cache departamental
+        chatwoot_service.limpar_ativo_departamento(phone_formatted)
+        chatwoot_service.limpar_ativo_departamento(digits)
+
+        # 3. Trava anti-bot na Conta Principal
+        bot_travado = False
+        try:
+            bot_travado = await lifecycle_service.travar_bot_conta_principal(phone_formatted)
+        except Exception as e:
+            logger.error(f"[SANITIZER TELEFONE ERRO] Falha ao travar bot na Conta 1: {e}")
+
+        # 4. Determinar conta de destino se fornecida
+        target_account_id = None
+        target_inbox_id = None
+        if target_area:
+            area_upper = target_area.upper().strip()
+            if area_upper in settings.CHATWOOT_AREA_ACCOUNTS:
+                target_account_id = settings.CHATWOOT_AREA_ACCOUNTS[area_upper]
+                target_inbox_id = settings.CHATWOOT_AREA_INBOXES.get(area_upper)
+
+        # 5. Varrer contas do Chatwoot procurando conversas do contato
+        contas_para_varrer = list(settings.CHATWOOT_AREA_ACCOUNTS.values())
+        if settings.CHATWOOT_ACCOUNT_ID not in contas_para_varrer:
+            contas_para_varrer.insert(0, settings.CHATWOOT_ACCOUNT_ID)
+
+        conversas_afetadas = []
+        for acc_id in contas_para_varrer:
+            try:
+                search_res = await chatwoot_service._request(
+                    method="GET",
+                    endpoint=f"contacts/search?q={digits}",
+                    account_id=acc_id
+                )
+                if isinstance(search_res, dict):
+                    contacts = search_res.get("payload", search_res)
+                elif isinstance(search_res, list):
+                    contacts = search_res
+                else:
+                    contacts = []
+
+                if isinstance(contacts, list) and contacts:
+                    contact_id = contacts[0].get("id")
+                    if contact_id:
+                        convs_res = await chatwoot_service._request(
+                            method="GET",
+                            endpoint=f"contacts/{contact_id}/conversations",
+                            account_id=acc_id
+                        )
+                        if isinstance(convs_res, dict):
+                            conv_list = convs_res.get("payload", convs_res)
+                        elif isinstance(convs_res, list):
+                            conv_list = convs_res
+                        else:
+                            conv_list = []
+
+                        if isinstance(conv_list, list):
+                            for conv in conv_list:
+                                cid = conv.get("id")
+                                if cid:
+                                    await chatwoot_service.toggle_conversation_status(cid, "open", account_id=acc_id)
+                                    await chatwoot_service.add_conversation_labels(cid, ["sistema", "proativo"], account_id=acc_id)
+                                    await injetar_nota_auditoria(
+                                        account_id=acc_id,
+                                        conversation_id=cid,
+                                        admin_nome=admin_nome,
+                                        detalhes={
+                                            "phone": phone_formatted,
+                                            "bot_travado": bot_travado,
+                                            "ia_resetada": ia_resetada,
+                                            "conversation_id": cid,
+                                            "account_id": acc_id
+                                        }
+                                    )
+                                    conversas_afetadas.append({"account_id": acc_id, "conversation_id": cid})
+            except Exception as e:
+                logger.warning(f"[SANITIZER TELEFONE] Aviso ao varrer conta #{acc_id}: {e}")
+
+        # 6. Se não encontrou conversa e o admin especificou uma área alvo, cria a conversa lá
+        if not conversas_afetadas and target_account_id and target_inbox_id:
+            try:
+                new_contact_id = await chatwoot_service.get_or_create_contact(
+                    name=f"Cliente {digits[-4:]}",
+                    email=None,
+                    phone_number=phone_formatted,
+                    account_id=target_account_id,
+                    inbox_id=target_inbox_id
+                )
+                if new_contact_id:
+                    new_conv_id = await chatwoot_service.get_or_create_conversation(
+                        contact_id=new_contact_id,
+                        account_id=target_account_id,
+                        inbox_id=target_inbox_id
+                    )
+                    if new_conv_id:
+                        await chatwoot_service.add_conversation_labels(new_conv_id, ["sistema", "proativo"], account_id=target_account_id)
+                        await injetar_nota_auditoria(
+                            account_id=target_account_id,
+                            conversation_id=new_conv_id,
+                            admin_nome=admin_nome,
+                            detalhes={
+                                "phone": phone_formatted,
+                                "bot_travado": bot_travado,
+                                "ia_resetada": ia_resetada,
+                                "conversation_id": new_conv_id,
+                                "account_id": target_account_id
+                            }
+                        )
+                        conversas_afetadas.append({"account_id": target_account_id, "conversation_id": new_conv_id})
+            except Exception as e:
+                logger.error(f"[SANITIZER TELEFONE ERRO] Falha ao criar conversa na conta alvo: {e}")
+
+        msg = f"Telefone {phone_formatted} sanitizado com sucesso."
+        if conversas_afetadas:
+            msg += f" {len(conversas_afetadas)} conversa(s) normalizada(s) e reaberta(s)."
+        else:
+            msg += " Travas de bot e sessão de IA neutralizadas com sucesso."
+
+        return {
+            "status": "success",
+            "message": msg,
+            "phone": phone_formatted,
+            "bot_travado": bot_travado,
+            "ia_resetada": ia_resetada,
+            "conversas_afetadas": conversas_afetadas
+        }
+
 
 conversation_sanitizer = ConversationSanitizer()
