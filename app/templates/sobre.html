@@ -16,6 +16,9 @@
         <p class="text-sm text-slate-600 mt-2">
             Este documento contém informações sensíveis e essenciais para a continuidade do Janio Pontes SaaS. Em caso de ausência permanente ou incapacidade do idealizador e gestor principal (Janio Pontes), este documento deve ser entregue a um Engenheiro de Software ou Desenvolvedor Full-Stack Sênior para assumir a manutenção e evolução do sistema.
         </p>
+        <p class="text-xs text-slate-400 mt-2 italic">
+            <i class="fa-solid fa-calendar-check mr-1"></i> Última revisão: 24/11/2026
+        </p>
     </div>
 </div>
 
@@ -33,11 +36,11 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-1">Módulos Operacionais & Fiscais</span>
-                <p class="text-xs text-slate-600">Tarefas e Rotinas Recorrentes, Protocolos Digitais com Rastreamento, Reforma Tributária (Simulador LC 214/2024 IBS/CBS), Gestão MEI, Processos Internos, Controle Societário, Balancetes e Gestão de Certificados Digitais.</p>
+                <p class="text-xs text-slate-600">Tarefas e Rotinas Recorrentes, Protocolos Digitais com Rastreamento, Reforma Tributária (Simulador LC 214/2024 IBS/CBS com Parecer e Relatórios em PDF), Gestão MEI (cadastro e movimentações), Processos Internos com Workflow, Controle Societário (Licenças, Alvarás, AVCB, Inscrição Municipal), Balancetes com Resumo Executivo IA, Gestão de Certificados Digitais, Compliance de Prazos e Solicitações Recorrentes Automáticas.</p>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-1">Comunicação, Atendimento & Clientes</span>
-                <p class="text-xs text-slate-600">Central de Atendimento Omnichannel Headless (WhatsApp Meta Cloud API / Chatwoot), Métricas & SLA em Tempo Real, Automações de Cobrança/Avisos e Portal do Cliente com autosserviço.</p>
+                <p class="text-xs text-slate-600">Central de Atendimento Omnichannel Headless (WhatsApp Meta Cloud API / Chatwoot) com IA Triage nativa (Gemini), Métricas & SLA em Tempo Real, Comunicações Internas com alertas e histórico, Disparos em Massa (Broadcast WhatsApp), Entrega Automatizada de Documentos via WhatsApp (merge PDF), Portal do Cliente com autosserviço (documentos, financeiro, MEI e solicitações) e Chat CFO (IA contábil conversacional).</p>
             </div>
         </div>
 
@@ -46,7 +49,10 @@
             <li><strong>Central de Atendimento Nativa:</strong> <a href="/atendimento" class="text-indigo-600 hover:underline font-semibold">/atendimento</a> (Interface Headless em 3 colunas)</li>
             <li><strong>Analytics & SLAs da Central:</strong> <a href="/atendimento/metricas" class="text-indigo-600 hover:underline font-semibold">/atendimento/metricas</a> (Dashboard operacional e tempos de resposta)</li>
             <li><strong>Módulo Reforma Tributária:</strong> <a href="/reforma-tributaria" class="text-indigo-600 hover:underline font-semibold">/reforma-tributaria</a> (Simulação comparativa Simples Nacional vs IBS/CBS)</li>
-            <li><strong>Portal do Cliente:</strong> <a href="/portal" class="text-indigo-600 hover:underline font-semibold">/portal</a> (Acesso restrito para consulta de guias e solicitações)</li>
+            <li><strong>Portal do Cliente:</strong> <a href="/portal" class="text-indigo-600 hover:underline font-semibold">/portal</a> (Acesso restrito para consulta de guias, documentos, financeiro e solicitações)</li>
+            <li><strong>Painel de Gestão:</strong> <a href="/painel-gestao" class="text-indigo-600 hover:underline font-semibold">/painel-gestao</a> (Visão consolidada de produtividade e operações — ADMIN/MASTER)</li>
+            <li><strong>Compliance de Prazos:</strong> <a href="/compliance" class="text-indigo-600 hover:underline font-semibold">/compliance</a> (Monitoramento de tarefas atrasadas e em risco)</li>
+            <li><strong>Ferramentas Administrativas:</strong> <a href="/ferramentas" class="text-indigo-600 hover:underline font-semibold">/ferramentas</a> (Utilitários de gestão e diagnóstico — ADMIN/MASTER)</li>
             <li><strong>URL do Chatwoot (Servidor VM WhatsApp):</strong> <a href="https://chat.janiopontes.com.br" target="_blank" class="text-indigo-600 hover:underline">chat.janiopontes.com.br</a></li>
         </ul>
     </div>
@@ -76,11 +82,11 @@
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Automação IA & WhatsApp</span>
-                <span class="text-sm text-slate-700 font-semibold">Meta Cloud API, Chatwoot REST API Multi-Conta e Agentes IA (.agents)</span>
+                <span class="text-sm text-slate-700 font-semibold">Meta Cloud API, Chatwoot REST API Multi-Conta, Google Gemini API (gemini-3.8-flash para Triage IA, gemini-3.5-flash-lite para Chat CFO/Resumos)</span>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-400 block mb-1">Infraestrutura & Hosting</span>
-                <span class="text-sm text-slate-700 font-semibold">Google Cloud Run, Compute Engine VM, Cloud Storage & Firebase Hosting</span>
+                <span class="text-sm text-slate-700 font-semibold">Google Cloud Run, Compute Engine VM, Cloud SQL, Cloud Storage, Cloud Scheduler & Firebase Hosting</span>
             </div>
         </div>
     </div>
@@ -146,10 +152,28 @@
                         <td class="p-2.5 font-mono">/scheduler/run-cron-solicitacoes</td>
                         <td class="p-2.5">Processamento matinal de solicitações automáticas de clientes às 08:00h (Seg-Sex).</td>
                     </tr>
+                    <tr class="bg-emerald-50/50">
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-backup-database</td>
+                        <td class="p-2.5 font-mono text-indigo-600">0 3 * * 0</td>
+                        <td class="p-2.5 font-mono">/scheduler/backup-database</td>
+                        <td class="p-2.5">Backup semanal: exporta CSVs compactados em ZIP para <code class="text-[10px]">gs://jp-saas-backups-producao/core-saas/</code> e limpa backups com mais de 30 dias.</td>
+                    </tr>
+                    <tr class="bg-emerald-50/50">
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-societario-alerts</td>
+                        <td class="p-2.5 font-mono text-indigo-600">0 7 * * 1-5</td>
+                        <td class="p-2.5 font-mono">/scheduler/societario-alerts</td>
+                        <td class="p-2.5">Alertas de vencimento do controle societário (certificados, licenças, alvarás, AVCB, inscrição municipal) com 30, 15, 10 e 5 dias de antecedência.</td>
+                    </tr>
+                    <tr class="bg-emerald-50/50">
+                        <td class="p-2.5 font-mono font-bold text-slate-700">job-auto-resolve-conversas</td>
+                        <td class="p-2.5 font-mono text-indigo-600">0 22 * * *</td>
+                        <td class="p-2.5 font-mono">/scheduler/auto-resolve-conversas</td>
+                        <td class="p-2.5">Encerramento automático de conversas do Chatwoot com inatividade do cliente superior a 24 horas (todas as contas).</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
-        <p class="text-[11px] text-slate-400 italic">Todos os jobs do Cloud Scheduler estão alocados na região <code>southamerica-east1</code> e autenticados via OIDC/Service Account.</p>
+        <p class="text-[11px] text-slate-400 italic">Todos os jobs do Cloud Scheduler estão alocados na região <code>southamerica-east1</code> e autenticados via OIDC/Service Account. Endpoints protegidos por header <code>X-Scheduler-Key</code>.</p>
     </div>
 
     <!-- Acessos e Credenciais -->
@@ -168,7 +192,8 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
                 <h4 class="font-bold text-indigo-900 text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-terminal mr-1"></i> Deploy & Variáveis de Ambiente</h4>
-                <p class="text-xs text-indigo-800 mb-2">Secrets injetados nativamente no Cloud Run: <code>JPSAAS_DB_PASSWORD</code>, <code>JPSAAS_SECRET_KEY</code>, <code>JPSAAS_GOOGLE_CLIENT_SECRET</code>, <code>JPSAAS_GCP_CREDENTIALS</code>.</p>
+                <p class="text-xs text-indigo-800 mb-2">Secrets injetados nativamente no Cloud Run: <code>JPSAAS_DB_PASSWORD</code>, <code>JPSAAS_SECRET_KEY</code>, <code>JPSAAS_GOOGLE_CLIENT_SECRET</code>, <code>JPSAAS_GCP_CREDENTIALS</code>, <code>GEMINI_API_KEY</code>.</p>
+                <p class="text-xs text-indigo-800 mb-2">Variáveis de ambiente adicionais relevantes: <code>CHATWOOT_API_TOKEN</code>, <code>CHATWOOT_PLATFORM_TOKEN</code>, <code>AI_TRIAGE_ENABLED</code>, <code>GEMINI_MODEL</code>.</p>
                 <p class="text-xs text-indigo-800 mb-2">Comando padrão de publicação (via PowerShell local na pasta raiz):<br><code class="bg-white px-2 py-1 rounded text-indigo-900 font-bold mt-1 inline-block font-mono">.\deploy.ps1</code></p>
                 <p class="text-[11px] text-indigo-700">O deploy executa testes em isolamento, valida migrações Alembic e realiza o build/deploy automático no Cloud Run.</p>
             </div>
@@ -196,7 +221,7 @@
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
                 <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-cloud mr-1"></i> Core SaaS & Banco de Dados (Cloud SQL)</h4>
                 <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
-                    <li><strong>Backup do Sistema:</strong> Rota interna <code>/backup-database</code> (disparada via Cloud Scheduler) que exporta tabelas compactadas para <code>gs://jp-saas-backups-producao/core-saas/</code>.</li>
+                    <li><strong>Backup Automatizado do Sistema:</strong> Rota interna <code>/scheduler/backup-database</code> (disparada semanalmente via Cloud Scheduler) que exporta tabelas como CSVs compactados em ZIP para <code>gs://jp-saas-backups-producao/core-saas/</code> e remove backups com mais de 30 dias.</li>
                     <li><strong>Ponto de Recuperação (RPO):</strong> Quase nulo, devido ao <strong>Point-in-Time Recovery (PITR)</strong> contínuo habilitado no Cloud SQL (recuperação até o segundo exato).</li>
                 </ul>
                 <p class="text-xs text-slate-700 font-semibold mb-1">Passos para Restauração:</p>
@@ -273,7 +298,7 @@
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
                 <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-sitemap text-indigo-500 mr-1"></i> Arquitetura Multi-Conta (1 Número Físico Meta API)</h4>
                 <p class="text-xs text-slate-600 mb-2">
-                    Opera com <strong>1 linha física oficial WhatsApp Cloud API (+553433186219)</strong> vinculada à Conta Principal e roteia as conversas para as 5 contas setorizadas e isoladas no Chatwoot:
+                    Opera com <strong>1 linha física oficial WhatsApp Cloud API (+553433186219)</strong> vinculada à Conta Principal e roteia as conversas para as 6 contas setorizadas e isoladas no Chatwoot:
                 </p>
                 <ul class="space-y-1 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>Conta 1 (Principal/Triagem):</strong> Linha Física WhatsApp + Bot Typebot (Inbox 1)</li>
@@ -298,7 +323,7 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
                 <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-right-left text-indigo-500 mr-1"></i> Atalhos de Transferência & Encerramento</h4>
                 <p class="text-xs text-slate-600 mb-2">Atendentes podem transferir conversas instantaneamente digitando atalhos rápidos no chat:</p>
@@ -317,7 +342,49 @@
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>Interface 3 Colunas:</strong> Painel lateral com lista filtrada por perfil/setor (RBAC), chat centralizado com notas privadas e Raio-X do cliente com dados contábeis em tempo real.</li>
                     <li><strong>Respostas Rápidas com RLS:</strong> Tabela <code>respostas_rapidas</code> com isolamento por usuário. Atendentes cadastram e editam atalhos com acionamento por botão rápido (⚡).</li>
-                    <li><strong>Arquitetura IA Nativa:</strong> Inteligência artificial operando diretamente no backend FastAPI, integrada com CRM ativo e histórico cadastral sem intermediários externos.</li>
+                    <li><strong>Arquitetura IA Nativa:</strong> Inteligência artificial (Google Gemini <code>gemini-3.8-flash</code>) operando diretamente no backend FastAPI, integrada com CRM ativo e histórico cadastral sem intermediários externos.</li>
+                </ul>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-tower-broadcast text-indigo-500 mr-1"></i> Automações & Lifecycle</h4>
+                <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
+                    <li><strong>IA Triage (Triagem Inteligente):</strong> Classificação automática de setor/intenção do cliente via Gemini com whitelist controlável (<code>AI_TRIAGE_ENABLED</code>).</li>
+                    <li><strong>Broadcast (Disparos em Massa):</strong> Envio de templates HSM oficiais para múltiplos contatos via serviço dedicado com rate limiting.</li>
+                    <li><strong>Auto-Resolve (Lifecycle):</strong> Encerramento automático de conversas com inatividade do cliente superior a 24 horas via Cloud Scheduler (<code>/scheduler/auto-resolve-conversas</code>).</li>
+                    <li><strong>Sanitização de Contatos:</strong> Validação e normalização automática de dados de contato e telefones.</li>
+                    <li><strong>Entrega de Documentos:</strong> Envio automatizado de guias/documentos via WhatsApp com merge de múltiplos PDFs (<code>pypdf</code>).</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Portal do Cliente -->
+    <div class="card-premium p-6">
+        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+            <i class="fa-solid fa-users text-indigo-500"></i> 7. Portal do Cliente (Autosserviço)
+        </h3>
+        <p class="text-sm text-slate-600 mb-4">
+            O Portal do Cliente (<a href="/portal" class="text-indigo-600 hover:underline font-semibold">/portal</a>) oferece uma interface de autosserviço com autenticação independente, permitindo que clientes acessem documentos, guias e informações diretamente sem depender de intermediação.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-folder-open text-indigo-500 mr-1"></i> Módulos de Autosserviço</h4>
+                <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
+                    <li><strong>Documentos:</strong> Download de guias, recibos, declarações e demais documentos protocolados pelo escritório.</li>
+                    <li><strong>Financeiro:</strong> Visualização de honorários, boletos e situação financeira.</li>
+                    <li><strong>MEI:</strong> Consulta de DAS, situação cadastral e movimentações do microempreendedor.</li>
+                    <li><strong>Solicitações:</strong> Abertura e acompanhamento de solicitações de serviço.</li>
+                    <li><strong>Preview de Guias:</strong> Visualização prévia de guias antes da entrega via WhatsApp.</li>
+                </ul>
+            </div>
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-shield-check text-indigo-500 mr-1"></i> Segurança & Isolamento</h4>
+                <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
+                    <li><strong>Autenticação Independente:</strong> Fluxo de login exclusivo para clientes, separado do sistema interno.</li>
+                    <li><strong>Row-Level Security (RLS):</strong> Cada cliente acessa exclusivamente seus próprios dados via políticas de RLS no PostgreSQL.</li>
+                    <li><strong>Chat CFO (IA Contábil):</strong> Assistente inteligente integrado ao portal que responde dúvidas contábeis utilizando Google Gemini (<code>gemini-3.5-flash-lite</code>) com contexto cadastral do cliente.</li>
                 </ul>
             </div>
         </div>
