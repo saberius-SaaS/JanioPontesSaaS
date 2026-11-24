@@ -1450,6 +1450,28 @@ def test_get_conversation_messages_paginacao_completa():
         assert ids == set(range(1, 41))
 
 
+@patch("app.routers.central_atendimento.messages._obter_usuario_atual")
+@patch("app.routers.central_atendimento.messages._validar_permissao_conta")
+@patch("app.core.chatwoot_service.chatwoot_service.mark_conversation_as_read", new_callable=AsyncMock)
+@patch("app.core.chatwoot_service.chatwoot_service.get_conversation_messages", new_callable=AsyncMock)
+def test_obter_mensagens_conversa_timeout_retorna_erro_amigavel(mock_get_msgs, mock_mark_read, mock_perm, mock_user, client):
+    """Garante que lentidao ou timeout na busca de mensagens retorna status error com HTTP 200 sem estourar 500."""
+    import asyncio
+    from app.models.usuario import Usuario
+    mock_user.return_value = Usuario(id="u1", nome="Alriane", nivel="ADMIN", ativo=True)
+    mock_perm.return_value = True
+    mock_mark_read.return_value = True
+
+    mock_get_msgs.side_effect = asyncio.TimeoutError()
+
+    response = client.get("/api/central/conversas/1/999/mensagens")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "error"
+    assert "Tempo limite" in data["message"]
+    assert data["payload"] == []
+
+
 
 
 

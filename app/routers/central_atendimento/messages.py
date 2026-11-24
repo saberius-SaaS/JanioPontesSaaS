@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 import logging
 import re
 import time
+import asyncio
 
 from app.database import get_db
 from app.core.chatwoot_service import (
@@ -68,7 +69,26 @@ async def obter_mensagens_conversa(
         if now - cached_time < 4.0 and cached_msgs:
             return {"status": "success", "payload": cached_msgs, "can_reply": cached_can_reply}
 
-    resp = await chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id)
+    try:
+        resp = await asyncio.wait_for(
+            chatwoot_service.get_conversation_messages(conversation_id, account_id=account_id),
+            timeout=12.0
+        )
+    except asyncio.TimeoutError:
+        logger.warning(
+            f"[CENTRAL] Timeout de 12s ao buscar mensagens da conversa {conversation_id} (acc {account_id})"
+        )
+        if cached:
+            _, cached_msgs, cached_can_reply = cached
+            return {"status": "success", "payload": cached_msgs, "can_reply": cached_can_reply}
+        return {"status": "error", "message": "Tempo limite excedido ao consultar mensagens. Tente novamente.", "payload": []}
+    except Exception as e:
+        logger.error(f"[CENTRAL] Erro ao buscar mensagens ({conversation_id}): {e}")
+        if cached:
+            _, cached_msgs, cached_can_reply = cached
+            return {"status": "success", "payload": cached_msgs, "can_reply": cached_can_reply}
+        return {"status": "error", "message": "Falha temporária ao carregar mensagens do Chatwoot", "payload": []}
+
     if not resp:
         if cached:
             _, cached_msgs, cached_can_reply = cached

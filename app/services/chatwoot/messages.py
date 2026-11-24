@@ -5,6 +5,7 @@ Central de Atendimento - Janio Pontes Contabilidade
 import httpx
 import asyncio
 import logging
+import time
 from typing import Optional, Dict, Any, List
 
 from app.core.config import settings
@@ -440,8 +441,12 @@ class ChatwootMessagesMixin:
 
         seen_ids = {m.get("id") for m in messages if isinstance(m, dict) and m.get("id") is not None}
         max_iterations = 8  # Até 8 páginas adicionais (cobrindo até 160-200 mensagens)
+        start_time = time.time()
 
         for _ in range(max_iterations):
+            if time.time() - start_time > 6.0:
+                logger.info(f"[CHATWOOT] Paginação interrompida após 6s para proteger tempo de resposta ({len(messages)} msgs)")
+                break
             if len(messages) >= max_messages:
                 break
 
