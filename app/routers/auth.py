@@ -197,12 +197,18 @@ def login_google_oauth(
         token_atual = request.cookies.get("__session")
         cliente = None
         portal_tenant = None
+        portal_cliente_id = None
+        portal_email = None
+        portal_magic = None
         if token_atual:
             try:
                 from jose import jwt
                 payload = jwt.decode(token_atual, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
                 cliente = payload.get("cliente")
                 portal_tenant = payload.get("tenant_id")
+                portal_cliente_id = payload.get("cliente_id")
+                portal_email = payload.get("email_usuario")
+                portal_magic = payload.get("magic_link")
             except Exception:
                 pass
 
@@ -215,6 +221,12 @@ def login_google_oauth(
         if cliente and portal_tenant:
             token_data["cliente"] = cliente
             token_data["tenant_id"] = portal_tenant
+            if portal_cliente_id:
+                token_data["cliente_id"] = portal_cliente_id
+            if portal_email:
+                token_data["email_usuario"] = portal_email
+            if portal_magic is not None:
+                token_data["magic_link"] = portal_magic
             
         from jose import jwt
         token = jwt.encode(token_data, settings.SECRET_KEY, algorithm=settings.ALGORITHM)

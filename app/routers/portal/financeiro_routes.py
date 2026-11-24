@@ -28,13 +28,20 @@ async def portal_analise_financeira(
         pass
 
     cliente_id = cliente_data["cliente_id"]
+    try:
+        import uuid
+        cliente_id_uuid = uuid.UUID(str(cliente_id))
+    except Exception:
+        cliente_id_uuid = cliente_id
+
     cliente = db.query(models.Cliente).filter(
-        models.Cliente.id == cliente_id
+        models.Cliente.id == cliente_id_uuid
     ).first()
 
     magic_link = cliente_data.get("magic_link", False)
+    is_admin = cliente_data.get("is_admin", False)
     acesso_negado = False
-    if not magic_link:
+    if not magic_link and not is_admin:
         if not cliente or not cliente.email_acesso_sensivel or not email_usuario:
             acesso_negado = True
         else:
@@ -42,7 +49,7 @@ async def portal_analise_financeira(
             if email_usuario.strip().lower() not in emails_permitidos:
                 acesso_negado = True
 
-    is_mei = is_cliente_mei(db, cliente_id)
+    is_mei = is_cliente_mei(db, cliente_id_uuid)
 
     if acesso_negado:
         return templates.TemplateResponse(request, "portal/analise_financeira.html", {
@@ -55,7 +62,7 @@ async def portal_analise_financeira(
 
     # Busca balancetes do cliente
     balancetes = db.query(BalanceteAnalise).filter(
-        BalanceteAnalise.cliente_id == cliente_id,
+        BalanceteAnalise.cliente_id == cliente_id_uuid,
         BalanceteAnalise.disponibilizado_cliente == True
     ).order_by(BalanceteAnalise.mes_ano.asc()).all()
 

@@ -152,6 +152,28 @@ def get_cliente_from_cookie(request: Request) -> Optional[dict]:
         email_usuario = payload.get("email_usuario", "")
         magic_link = payload.get("magic_link", False)
         cliente_id = payload.get("cliente_id")
+        admin_sub = payload.get("sub")
+        is_admin = False
+
+        if admin_sub:
+            try:
+                from app.database import SessionLocal
+                from app.models import Usuario
+                from sqlalchemy import text
+                db_sub = SessionLocal()
+                try:
+                    db_sub.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+                    u_sub = db_sub.query(Usuario).filter(Usuario.id == admin_sub).first()
+                    if u_sub:
+                        if u_sub.nivel in ("ADMIN", "MASTER"):
+                            is_admin = True
+                        if not email_usuario and u_sub.email:
+                            email_usuario = u_sub.email.strip().lower()
+                finally:
+                    db_sub.close()
+            except Exception:
+                pass
+
         if not cliente_nome or not tenant_id:
             return None
 
@@ -174,7 +196,9 @@ def get_cliente_from_cookie(request: Request) -> Optional[dict]:
             "cliente_id": cliente_id,
             "tenant_id": tenant_id,
             "email_usuario": email_usuario,
-            "magic_link": magic_link
+            "magic_link": magic_link,
+            "admin_sub": admin_sub,
+            "is_admin": is_admin
         }
     except Exception as e:
         import logging

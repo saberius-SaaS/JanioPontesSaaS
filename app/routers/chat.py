@@ -31,13 +31,20 @@ async def chat_cfo(
         pass
 
     cliente_id = cliente_data["cliente_id"]
+    try:
+        import uuid
+        cliente_id_uuid = uuid.UUID(str(cliente_id))
+    except Exception:
+        cliente_id_uuid = cliente_id
+
     cliente = db.query(Cliente).filter(
-        Cliente.id == cliente_id
+        Cliente.id == cliente_id_uuid
     ).first()
 
     magic_link = cliente_data.get("magic_link", False)
+    is_admin = cliente_data.get("is_admin", False)
     acesso_negado = False
-    if not magic_link:
+    if not magic_link and not is_admin:
         if not cliente or not cliente.email_acesso_sensivel or not email_usuario:
             acesso_negado = True
         else:
@@ -51,7 +58,7 @@ async def chat_cfo(
     # Busca a sessão atual ou cria nova
     sessao = db.query(SessaoChatCFO).filter(
         SessaoChatCFO.tenant_id == tenant_id,
-        SessaoChatCFO.cliente_id == cliente_id,
+        SessaoChatCFO.cliente_id == cliente_id_uuid,
         SessaoChatCFO.email_usuario == email_usuario
     ).first()
 

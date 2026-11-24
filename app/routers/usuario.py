@@ -109,11 +109,17 @@ async def register_ping(
         token_atual = request.cookies.get("__session")
         cliente = None
         portal_tenant = None
+        portal_cliente_id = None
+        portal_email = None
+        portal_magic = None
         if token_atual:
             try:
                 payload = jwt.decode(token_atual, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
                 cliente = payload.get("cliente")
                 portal_tenant = payload.get("tenant_id")
+                portal_cliente_id = payload.get("cliente_id")
+                portal_email = payload.get("email_usuario")
+                portal_magic = payload.get("magic_link")
             except Exception:
                 pass
         
@@ -125,6 +131,12 @@ async def register_ping(
         if cliente and portal_tenant:
             token_data["cliente"] = cliente
             token_data["tenant_id"] = portal_tenant
+            if portal_cliente_id:
+                token_data["cliente_id"] = portal_cliente_id
+            if portal_email:
+                token_data["email_usuario"] = portal_email
+            if portal_magic is not None:
+                token_data["magic_link"] = portal_magic
             
         new_token = jwt.encode(token_data, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
         
@@ -276,9 +288,18 @@ async def stop_impersonate(request: Request, db: Session = Depends(get_db)):
         
         cliente = payload.get("cliente")
         tenant_id = payload.get("tenant_id")
+        portal_cliente_id = payload.get("cliente_id")
+        portal_email = payload.get("email_usuario")
+        portal_magic = payload.get("magic_link")
         if cliente and tenant_id:
             token_data["cliente"] = cliente
             token_data["tenant_id"] = tenant_id
+            if portal_cliente_id:
+                token_data["cliente_id"] = portal_cliente_id
+            if portal_email:
+                token_data["email_usuario"] = portal_email
+            if portal_magic is not None:
+                token_data["magic_link"] = portal_magic
             
         new_token = jwt.encode(token_data, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
         
