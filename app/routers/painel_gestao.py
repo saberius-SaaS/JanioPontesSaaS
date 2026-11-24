@@ -39,6 +39,16 @@ async def painel_gestao_view(
     })
 
 from sqlalchemy import extract
+from app.services.painel_telemetria_service import obter_telemetria_recursos
+
+@router.get("/painel-gestao/telemetria")
+async def telemetria_painel_view(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_login)
+):
+    if current_user.nivel not in ['ADMIN', 'MASTER']:
+        raise HTTPException(status_code=403, detail="Acesso negado")
+    return await obter_telemetria_recursos(db, current_user)
 
 @router.get("/painel-gestao/dados")
 async def obter_dados_painel(
