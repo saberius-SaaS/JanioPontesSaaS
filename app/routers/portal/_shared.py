@@ -55,3 +55,17 @@ def validar_documento(doc: str) -> str:
         return limpo
     else:
         raise ValueError("Documento invalido")
+
+
+def is_cliente_mei(db, cliente_id) -> bool:
+    """Verifica se o cliente é MEI pelo campo regime ou perfis_ativos."""
+    from app import models
+    try:
+        cli = db.query(models.Cliente).filter(models.Cliente.id == cliente_id).first()
+        if not cli:
+            return False
+        regime = (cli.regime or "").upper()
+        perfis = (cli.perfis_ativos or "").upper()
+        return "MEI" in regime or "MEI" in perfis
+    except Exception:
+        return False

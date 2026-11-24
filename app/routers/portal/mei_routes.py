@@ -14,7 +14,7 @@ from app.api.deps import require_cliente_login, require_admin
 from app.models.mei import MeiMovimentacaoCaixa
 from app.services.mei import MeiFaturamentoService, MeiIrpfService, MeiClassificacaoService
 from app.core.timezone import agora_br
-from ._shared import templates
+from ._shared import templates, is_cliente_mei
 
 router = APIRouter()
 
@@ -39,6 +39,9 @@ async def portal_meu_mei(
         pass
 
     cliente_uuid = uuid.UUID(cliente_id) if isinstance(cliente_id, str) else cliente_id
+    if not is_cliente_mei(db, cliente_uuid):
+        return RedirectResponse(url="/portal", status_code=status.HTTP_303_SEE_OTHER)
+
     ano_vigente = agora_br().year
 
     # Controle e termômetro
@@ -77,7 +80,8 @@ async def portal_meu_mei(
         "movimentacoes": movimentacoes,
         "pendencias_count": pendencias_count,
         "irpf": irpf,
-        "preview_mode": False
+        "preview_mode": False,
+        "is_mei": True
     })
 
 
@@ -131,7 +135,8 @@ async def portal_preview_meu_mei(
         "movimentacoes": movimentacoes,
         "pendencias_count": pendencias_count,
         "irpf": irpf,
-        "preview_mode": True
+        "preview_mode": True,
+        "is_mei": is_cliente_mei(db, cliente_uuid)
     })
 
 
@@ -152,6 +157,9 @@ async def portal_meu_mei_upload_extrato(
         pass
 
     cliente_uuid = uuid.UUID(cliente_id) if isinstance(cliente_id, str) else cliente_id
+    if not is_cliente_mei(db, cliente_uuid):
+        raise HTTPException(status_code=403, detail="Serviço disponível apenas para clientes MEI")
+
     tenant_uuid = uuid.UUID(tenant_id) if isinstance(tenant_id, str) else tenant_id
 
     conteudo = await arquivo_extrato.read()

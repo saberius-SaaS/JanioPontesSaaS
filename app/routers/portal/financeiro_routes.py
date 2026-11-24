@@ -7,7 +7,7 @@ from app import models
 from app.database import get_db
 from app.api.deps import require_cliente_login
 from app.models import BalanceteAnalise
-from ._shared import templates
+from ._shared import templates, is_cliente_mei
 
 router = APIRouter()
 
@@ -42,12 +42,15 @@ async def portal_analise_financeira(
             if email_usuario.strip().lower() not in emails_permitidos:
                 acesso_negado = True
 
+    is_mei = is_cliente_mei(db, cliente_id)
+
     if acesso_negado:
         return templates.TemplateResponse(request, "portal/analise_financeira.html", {
             "request": request,
             "cliente": cliente_nome,
             "acesso_negado": True,
-            "dados_grafico": None
+            "dados_grafico": None,
+            "is_mei": is_mei
         })
 
     # Busca balancetes do cliente
@@ -62,7 +65,8 @@ async def portal_analise_financeira(
             "cliente": cliente_nome,
             "dados": [],
             "ultimo": None,
-            "resumo_ia": "<p>Nenhuma análise contábil disponível ainda.</p>"
+            "resumo_ia": "<p>Nenhuma análise contábil disponível ainda.</p>",
+            "is_mei": is_mei
         })
 
     ultimo = balancetes[-1]
@@ -172,5 +176,6 @@ async def portal_analise_financeira(
         "dados_economico": dados_economico,
         "dados_operacional": dados_operacional,
         "tabela": tabela,
-        "resumo_ia": resumo_ia
+        "resumo_ia": resumo_ia,
+        "is_mei": is_mei
     })

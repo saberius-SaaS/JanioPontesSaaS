@@ -8,7 +8,7 @@ from app.database import get_db
 from app.api.deps import require_cliente_login
 from app.core.timezone import agora_br
 from app.core.storage_service import storage_service
-from ._shared import templates
+from ._shared import templates, is_cliente_mei
 
 router = APIRouter()
 
@@ -39,7 +39,8 @@ async def portal_solicitacoes_list(
     return templates.TemplateResponse(request, "portal/solicitacoes.html", {
         "request": request,
         "cliente": cliente_nome,
-        "solicitacoes": solicitacoes
+        "solicitacoes": solicitacoes,
+        "is_mei": is_cliente_mei(db, cliente_id)
     })
 
 
@@ -76,7 +77,8 @@ async def portal_solicitacao_view(
         "request": request,
         "cliente": cliente_nome,
         "solicitacao": solic,
-        "sucesso": False
+        "sucesso": False,
+        "is_mei": is_cliente_mei(db, cliente_id)
     })
 
 
@@ -144,5 +146,6 @@ async def portal_solicitacao_reply(
         "request": request,
         "cliente": cliente_nome,
         "solicitacao": solic,
-        "sucesso": True
+        "sucesso": True,
+        "is_mei": is_cliente_mei(db, cliente_id)
     })

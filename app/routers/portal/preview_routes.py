@@ -14,7 +14,7 @@ from app.database import get_db
 from app.api.deps import require_admin
 from app.models import BalanceteAnalise
 from app.core.timezone import BRT as _tz_brasilia
-from ._shared import templates, meses_pt
+from ._shared import templates, meses_pt, is_cliente_mei
 
 router = APIRouter()
 
@@ -121,7 +121,8 @@ async def portal_preview_dashboard(
         "cliente": cliente_nome,
         "meses_grupos": dict(meses_grupos),
         "preview_mode": True,
-        "cliente_id": cliente_id
+        "cliente_id": cliente_id,
+        "is_mei": is_cliente_mei(db, c_uuid)
     })
 
 
@@ -234,7 +235,8 @@ async def portal_preview_repositorio(
         "acesso_negado": False,
         "documentos": documentos_lista,
         "preview_mode": True,
-        "cliente_id": cliente_id
+        "cliente_id": cliente_id,
+        "is_mei": is_cliente_mei(db, c_uuid)
     })
 
 
@@ -271,7 +273,8 @@ async def portal_preview_solicitacoes(
         "cliente": cliente.cliente,
         "solicitacoes": solicitacoes,
         "preview_mode": True,
-        "cliente_id": cliente_id
+        "cliente_id": cliente_id,
+        "is_mei": is_cliente_mei(db, c_uuid)
     })
 
 
@@ -314,7 +317,8 @@ async def portal_preview_solicitacao_view(
         "solicitacao": solic,
         "sucesso": False,
         "preview_mode": True,
-        "cliente_id": cliente_id
+        "cliente_id": cliente_id,
+        "is_mei": is_cliente_mei(db, c_uuid)
     })
 
 
@@ -357,7 +361,8 @@ async def portal_preview_analise_financeira(
             "ultimo": None,
             "resumo_ia": "<p>Nenhuma análise contábil disponível ainda.</p>",
             "preview_mode": True,
-            "cliente_id": cliente_id
+            "cliente_id": cliente_id,
+            "is_mei": is_cliente_mei(db, c_uuid)
         })
 
     ultimo = balancetes[-1]
@@ -466,5 +471,6 @@ async def portal_preview_analise_financeira(
         "tabela": tabela,
         "resumo_ia": resumo_ia,
         "preview_mode": True,
-        "cliente_id": cliente_id
+        "cliente_id": cliente_id,
+        "is_mei": is_cliente_mei(db, c_uuid)
     })

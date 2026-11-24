@@ -13,7 +13,7 @@ from app import models
 from app.database import get_db
 from app.api.deps import require_cliente_login
 from app.core.timezone import agora_br, BRT as _tz_brasilia
-from ._shared import templates, meses_pt
+from ._shared import templates, meses_pt, is_cliente_mei
 
 router = APIRouter()
 
@@ -118,7 +118,8 @@ async def portal_dashboard(
     return templates.TemplateResponse(request, "portal/dashboard.html", {
         "request": request,
         "cliente": cliente_nome,
-        "meses_grupos": dict(meses_grupos)
+        "meses_grupos": dict(meses_grupos),
+        "is_mei": is_cliente_mei(db, cliente_id)
     })
 
 
@@ -164,7 +165,8 @@ async def portal_documento(
         "request": request,
         "cliente": cliente_nome,
         "protocolo": protocolo,
-        "links": links
+        "links": links,
+        "is_mei": is_cliente_mei(db, cliente_data["cliente_id"])
     })
 
 
@@ -311,5 +313,6 @@ async def portal_repositorio(
         "request": request,
         "cliente": cliente_nome,
         "acesso_negado": acesso_negado,
-        "documentos": documentos_lista
+        "documentos": documentos_lista,
+        "is_mei": is_cliente_mei(db, cliente_data["cliente_id"])
     })

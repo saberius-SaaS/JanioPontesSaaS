@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ._shared import templates, validar_documento, meses_pt
+from ._shared import templates, validar_documento, meses_pt, is_cliente_mei
 from .auth_routes import (
     router as auth_router,
     acesso_magico,
@@ -53,6 +53,7 @@ __all__ = [
     "templates",
     "validar_documento",
     "meses_pt",
+    "is_cliente_mei",
     "acesso_magico",
     "portal_login",
     "portal_auth",

@@ -5,6 +5,7 @@ from app.routers.portal import (
     templates,
     validar_documento,
     meses_pt,
+    is_cliente_mei,
     acesso_magico,
     portal_login,
     portal_auth,
@@ -136,4 +137,65 @@ def test_acesso_magico_sanitizacao_meta_variable():
 
     assert resp.status_code == 302
     assert "/portal/documento/" in resp.headers.get("location", "")
+
+
+def test_is_cliente_mei_logica():
+    """Valida identificacao de cliente MEI por regime ou perfis_ativos."""
+    from unittest.mock import MagicMock
+
+    mock_db = MagicMock()
+    mock_query = MagicMock()
+    mock_db.query.return_value = mock_query
+    mock_query.filter.return_value = mock_query
+
+    # Cenário 1: Regime MEI
+    c1 = MagicMock(regime="MEI", perfis_ativos="BASICO")
+    mock_query.first.return_value = c1
+    assert is_cliente_mei(mock_db, "id-1") is True
+
+    # Cenário 2: perfis_ativos contém MEI
+    c2 = MagicMock(regime="SIMPLES", perfis_ativos="MEI, FISCAL")
+    mock_query.first.return_value = c2
+    assert is_cliente_mei(mock_db, "id-2") is True
+
+    # Cenário 3: Não é MEI
+    c3 = MagicMock(regime="SIMPLES NACIONAL", perfis_ativos="PADRAO")
+    mock_query.first.return_value = c3
+    assert is_cliente_mei(mock_db, "id-3") is False
+
+    # Cenário 4: Cliente não encontrado
+    mock_query.first.return_value = None
+    assert is_cliente_mei(mock_db, "id-inexistente") is False
+
+
+def test_portal_meu_mei_redirects_non_mei():
+    """Valida que cliente nao-MEI e redirecionado para /portal ao tentar acessar /portal/meu-mei."""
+    import asyncio
+    from unittest.mock import MagicMock
+    from fastapi import status
+
+    mock_db = MagicMock()
+    mock_query = MagicMock()
+    mock_db.query.return_value = mock_query
+    mock_query.filter.return_value = mock_query
+    
+    # Cliente Simples Nacional (não MEI)
+    cliente_nao_mei = MagicMock(regime="LUCRO PRESUMIDO", perfis_ativos="FINANCEIRO")
+    mock_query.first.return_value = cliente_nao_mei
+
+    mock_request = MagicMock()
+    cliente_data = {
+        "cliente": "Empresa Grande Ltda",
+        "tenant_id": "00000000-0000-0000-0000-000000000001",
+        "cliente_id": "00000000-0000-0000-0000-000000000002"
+    }
+
+    resp = asyncio.run(portal_meu_mei(
+        request=mock_request,
+        db=mock_db,
+        cliente_data=cliente_data
+    ))
+
+    assert resp.status_code == status.HTTP_303_SEE_OTHER
+    assert resp.headers.get("location") == "/portal"
 
