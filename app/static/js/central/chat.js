@@ -390,6 +390,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
         _renderPrivateNoteCard(m) {
             const senderName = m.sender && m.sender.name ? m.sender.name : (CA.state.userName || 'Atendente');
             const createdTime = CA.formatTime(m.created_at);
+            const fullTime = CA.formatFullDateTime(m.created_at);
             const contentStr = m.content || '';
             const attHtml = this.renderAttachmentsHTML(m.attachments, false, true);
 
@@ -408,7 +409,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     <i class="fa-solid fa-lock text-[8px]"></i> Nota Privada
                                 </span>
                             </div>
-                            <span class="font-mono text-[10px] text-amber-700/80 dark:text-amber-400">
+                            <span class="font-mono text-[10px] text-amber-700/80 dark:text-amber-400" title="${fullTime}">
                                 ${createdTime}
                             </span>
                         </div>
@@ -429,6 +430,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
          */
         _renderTransferCard(m) {
             const createdTime = CA.formatTime(m.created_at);
+            const fullTime = CA.formatFullDateTime(m.created_at);
             const contentStr = (m.content || '').trim();
             const attHtml = this.renderAttachmentsHTML(m.attachments);
 
@@ -636,7 +638,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                     </div>
                                 </div>
                             </div>
-                            <span class="font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-semibold shrink-0">
+                            <span class="font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-semibold shrink-0" title="${fullTime}">
                                 ${createdTime}
                             </span>
                         </div>
@@ -706,6 +708,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                 // 2. Mensagens Públicas no Fluxo Cronológico Normal da Linha do Tempo
                 const isOutgoing = m.message_type === 1;
                 const createdTime = CA.formatTime(m.created_at);
+                const fullTime = CA.formatFullDateTime(m.created_at);
                 const attHtml = this.renderAttachmentsHTML(m.attachments, isOutgoing);
 
                 if (isOutgoing) {
@@ -731,12 +734,12 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                             : (isMediaSizeError ? 'Vídeo excede limite de 16 MB da Meta' : 'Falha na entrega Meta')
                                     }
                                 </span>
-                                <span class="font-mono text-[9px] text-rose-200/90">${createdTime}</span>
+                                <span class="font-mono text-[9px] text-rose-200/90" title="${fullTime}">${createdTime}</span>
                             </div>
                             ${is24hError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-clipboard-list text-amber-300"></i> Dispare um Template Meta para retomar o contato</div>' : ''}
                             ${isMediaSizeError ? '<div class="text-[9.5px] text-amber-100 mt-1 font-semibold bg-rose-800/80 p-1.5 rounded-lg flex items-center gap-1.5"><i class="fa-solid fa-file-circle-exclamation text-amber-300"></i> Limite da Meta WhatsApp Cloud API é 16 MB. Comprima o vídeo para enviá-lo pelo WhatsApp.</div>' : ''}
                         `
-                        : `<div class="text-[9px] ${isTemplateLog ? 'text-teal-200/80' : 'text-emerald-100/80'} text-right mt-1 font-mono">${createdTime}</div>`;
+                        : `<div class="text-[9px] ${isTemplateLog ? 'text-teal-200/80' : 'text-emerald-100/80'} text-right mt-1 font-mono" title="${fullTime}">${createdTime}</div>`;
 
                     html += `
                         <div class="flex justify-end my-1.5">
@@ -758,7 +761,7 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                                 <div class="text-[10px] font-bold text-indigo-600 mb-0.5">${CA.escapeHtml(senderName)}</div>
                                 ${m.content ? `<div class="whitespace-pre-wrap leading-relaxed">${this.formatMessageText(m.content)}</div>` : ''}
                                 ${attHtml}
-                                <div class="text-[9px] text-slate-400 text-right mt-1 font-mono">${createdTime}</div>
+                                <div class="text-[9px] text-slate-400 text-right mt-1 font-mono" title="${fullTime}">${createdTime}</div>
                             </div>
                         </div>
                     `;

@@ -1717,8 +1717,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function formatTime(timestamp) {
         if (!timestamp) return '';
-        const d = new Date(typeof timestamp === 'number' ? timestamp * 1000 : timestamp);
-        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const d = new Date(typeof timestamp === 'number' ? (timestamp < 1e11 ? timestamp * 1000 : timestamp) : timestamp);
+        if (isNaN(d.getTime())) return '';
+
+        const now = new Date();
+        const timeStr = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+        const isSameDay = d.getDate() === now.getDate() &&
+                          d.getMonth() === now.getMonth() &&
+                          d.getFullYear() === now.getFullYear();
+
+        if (isSameDay) {
+            return timeStr;
+        }
+
+        const day = String(d.getDate()).padStart(2, '0');
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+
+        const isSameYear = d.getFullYear() === now.getFullYear();
+        if (isSameYear) {
+            return `${day}/${month} ${timeStr}`;
+        }
+
+        return `${day}/${month}/${d.getFullYear()} ${timeStr}`;
     }
 
     function formatTimeAgo(timestamp) {
