@@ -1723,14 +1723,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const now = new Date();
         const timeStr = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-        const isSameDay = d.getDate() === now.getDate() &&
-                          d.getMonth() === now.getMonth() &&
-                          d.getFullYear() === now.getFullYear();
-
-        if (isSameDay) {
-            return timeStr;
-        }
-
         const day = String(d.getDate()).padStart(2, '0');
         const month = String(d.getMonth() + 1).padStart(2, '0');
 
