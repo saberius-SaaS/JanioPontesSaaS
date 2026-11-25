@@ -6,6 +6,7 @@ from datetime import datetime
 from unittest.mock import MagicMock, patch
 import uuid
 import pytest
+import asyncio
 
 from app.core.timezone import BRT, agora_br
 from app.models.contato import Contato
@@ -891,6 +892,138 @@ def test_desambiguacao_selecao_empresa():
             assert sessao_atual is not None
             assert sessao_atual.get("empresa_id_escolhida") == "101"
             assert sessao_atual.get("stage") is None
+    finally:
+        ai_triage_service._session_states.clear()
+
+
+def test_desambiguacao_escolha_empresa_por_nome(db):
+    """Valida que o cliente pode escolher a empresa digitando o nome parcial ou fantasia (ex: 'Matriz')."""
+    import time
+    from unittest.mock import patch, AsyncMock
+    from app.services.central_atendimento.ai_triage_crm_service import EmpresaContext
+    from app.core.chatwoot_service import chatwoot_service
+    from app.core.config import settings
+
+    emp1 = EmpresaContext(id="101", nome_fantasia="Aconchego Matriz", razao_social="ACONCHEGO MATRIZ LTDA")
+    emp2 = EmpresaContext(id="102", nome_fantasia="Aconchego Filial", razao_social="ACONCHEGO FILIAL LTDA")
+
+    phone = "+5534998766633"
+    digits = "5534998766633"
+    agora = time.time()
+    ai_triage_service._session_states[digits] = {
+        "conversation_id": 804,
+        "ja_saudou": True,
+        "stage": "awaiting_company",
+        "empresas": [emp1, emp2],
+        "updated_at": agora,
+        "anexos": []
+    }
+
+    payload = {
+        "id": 1235,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "Aconchego Matriz",
+        "account": {"id": 1},
+        "sender": {"id": 56, "type": "Contact", "name": "Alex", "phone_number": phone},
+        "conversation": {
+            "id": 804,
+            "account_id": 1,
+            "status": "open"
+        }
+    }
+
+    mock_db = MagicMock()
+
+    try:
+        with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+             patch.object(settings, "AI_TRIAGE_WHITELIST_ONLY", False), \
+             patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as mock_send, \
+             patch.object(chatwoot_service, "ensure_main_account_bot_lock", new_callable=AsyncMock), \
+             patch("app.services.central_atendimento.triage.interceptor.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_lock:
+
+            mock_send.return_value = {"id": 1000}
+            mock_lock.return_value = 804
+
+            interceptou = asyncio.run(ai_triage_service.interceptar_e_processar(payload, db=mock_db))
+
+            assert interceptou is True
+            mock_send.assert_called_once()
+            msg_enviada = mock_send.call_args[1]["content"]
+            assert "Aconchego Matriz" in msg_enviada
+
+            sessao_atual = ai_triage_service._session_states.get(digits)
+            assert sessao_atual is not None
+            assert sessao_atual.get("empresa_id_escolhida") == "101"
+    finally:
+        ai_triage_service._session_states.clear()
+
+
+def test_desambiguacao_recuperacao_resiliente_historico(db):
+    """Valida recuperação do estado de desambiguação pelo histórico do Chatwoot quando sessão em memória foi reiniciada."""
+    from unittest.mock import patch, AsyncMock
+    from app.services.central_atendimento.ai_triage_crm_service import EmpresaContext, CRMContext
+    from app.core.chatwoot_service import chatwoot_service
+    from app.core.config import settings
+
+    emp1 = EmpresaContext(id="201", nome_fantasia="JP Contabilidade", razao_social="JANIO PONTES CONTABILIDADE LTDA")
+    emp2 = EmpresaContext(id="202", nome_fantasia="MaqSilva", razao_social="MAQSILVA SERV E MANUTENCAO LTDA")
+
+    phone = "+5534999301703"
+    digits = "5534999301703"
+
+    # Sessão em memória completamente VAZIA (simulando nova instância Cloud Run)
+    ai_triage_service._session_states.clear()
+
+    payload = {
+        "id": 9999,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "1",
+        "account": {"id": 1},
+        "sender": {"id": 99, "type": "Contact", "name": "Pedro Lucas", "phone_number": phone},
+        "conversation": {
+            "id": 1026,
+            "account_id": 1,
+            "status": "open"
+        }
+    }
+
+    mock_msgs = [
+        {
+            "id": 1,
+            "message_type": 1,
+            "private": False,
+            "content": "Identifiquei que você responde por mais de uma empresa em nossa base:\n• 1. JP Contabilidade\n• 2. MaqSilva\nSobre qual dessas empresas gostaria de falar hoje?"
+        }
+    ]
+
+    mock_db = MagicMock()
+    fake_crm = CRMContext(identificado=True, nome_contato="Pedro Lucas", empresas=[emp1, emp2])
+
+    try:
+        with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+             patch.object(settings, "AI_TRIAGE_WHITELIST_ONLY", False), \
+             patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+             patch("app.services.central_atendimento.triage.interceptor.buscar_contexto_crm", return_value=fake_crm), \
+             patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as mock_send, \
+             patch.object(chatwoot_service, "ensure_main_account_bot_lock", new_callable=AsyncMock), \
+             patch("app.services.central_atendimento.triage.interceptor.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock):
+
+            mock_req.return_value = {"payload": mock_msgs}
+            mock_send.return_value = {"id": 1001}
+
+            interceptou = asyncio.run(ai_triage_service.interceptar_e_processar(payload, db=mock_db))
+
+            assert interceptou is True
+            mock_send.assert_called_once()
+            msg_enviada = mock_send.call_args[1]["content"]
+            assert "JP Contabilidade" in msg_enviada
+            assert "Como posso te ajudar hoje" in msg_enviada
+
+            sessao_atual = ai_triage_service._session_states.get(digits)
+            assert sessao_atual is not None
+            assert sessao_atual.get("empresa_id_escolhida") == "201"
     finally:
         ai_triage_service._session_states.clear()
 

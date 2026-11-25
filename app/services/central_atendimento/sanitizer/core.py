@@ -215,6 +215,13 @@ class ConversationSanitizer:
 
         conversas_afetadas = []
         for acc_id in contas_para_varrer:
+            # Se target_account_id foi especificado, varre apenas a conta alvo.
+            # Se NÃO foi especificado, varre EXCLUSIVAMENTE a Conta Principal para não reabrir históricos concluídos de outros setores!
+            if target_account_id and acc_id != target_account_id:
+                continue
+            if not target_account_id and acc_id != settings.CHATWOOT_ACCOUNT_ID:
+                continue
+
             try:
                 search_res = await chatwoot_service._request(
                     method="GET",
@@ -243,25 +250,27 @@ class ConversationSanitizer:
                         else:
                             conv_list = []
 
-                        if isinstance(conv_list, list):
-                            for conv in conv_list:
-                                cid = conv.get("id")
-                                if cid:
-                                    await chatwoot_service.toggle_conversation_status(cid, "open", account_id=acc_id)
-                                    await chatwoot_service.add_conversation_labels(cid, ["sistema", "proativo"], account_id=acc_id)
-                                    await injetar_nota_auditoria(
-                                        account_id=acc_id,
-                                        conversation_id=cid,
-                                        admin_nome=admin_nome,
-                                        detalhes={
-                                            "phone": phone_formatted,
-                                            "bot_travado": bot_travado,
-                                            "ia_resetada": ia_resetada,
-                                            "conversation_id": cid,
-                                            "account_id": acc_id
-                                        }
-                                    )
-                                    conversas_afetadas.append({"account_id": acc_id, "conversation_id": cid})
+                        if isinstance(conv_list, list) and conv_list:
+                            # Reabre exclusivamente a conversa mais recente da conta selecionada
+                            sorted_convs = sorted(conv_list, key=lambda c: c.get("id", 0), reverse=True)
+                            alvo_conv = sorted_convs[0]
+                            cid = alvo_conv.get("id")
+                            if cid:
+                                await chatwoot_service.toggle_conversation_status(cid, "open", account_id=acc_id)
+                                await chatwoot_service.add_conversation_labels(cid, ["sistema", "proativo"], account_id=acc_id)
+                                await injetar_nota_auditoria(
+                                    account_id=acc_id,
+                                    conversation_id=cid,
+                                    admin_nome=admin_nome,
+                                    detalhes={
+                                        "phone": phone_formatted,
+                                        "bot_travado": bot_travado,
+                                        "ia_resetada": ia_resetada,
+                                        "conversation_id": cid,
+                                        "account_id": acc_id
+                                    }
+                                )
+                                conversas_afetadas.append({"account_id": acc_id, "conversation_id": cid})
             except Exception as e:
                 logger.warning(f"[SANITIZER TELEFONE] Aviso ao varrer conta #{acc_id}: {e}")
 

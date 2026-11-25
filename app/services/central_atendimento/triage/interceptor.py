@@ -128,6 +128,7 @@ async def interceptar_e_processar_core(
     eh_gatilho_abertura = eh_mensagem_abertura(content)
 
     ja_saudou = False
+    payload_msgs = []
     if eh_gatilho_abertura:
         ja_saudou = False
         if sessao:
@@ -143,22 +144,73 @@ async def interceptar_e_processar_core(
         except Exception as e_hist:
             logger.debug(f"[AiTriageInterceptor] Verificação de histórico de mensagens ignorada: {e_hist}")
 
+    def _identificar_empresa_por_mensagem(texto: str, lista_empresas: list) -> Optional[Any]:
+        if not texto or not lista_empresas:
+            return None
+        raw = texto.strip().lower()
+        # 1. Match numérico direto ou com pontuação/prefixos (ex: "1", "1.", "#1", "opcao 1", "opção 1")
+        m_num = re.search(r'(?:op[cç][aã]o|empresa|n[ºo#]?)?\s*([1-9])\b', raw)
+        if m_num:
+            idx = int(m_num.group(1)) - 1
+            if 0 <= idx < len(lista_empresas):
+                return lista_empresas[idx]
+
+        # 2. Match textual por nome/razão social
+        c_norm = re.sub(r'[^\w\s]', ' ', raw).strip()
+        c_tokens = [w for w in c_norm.split() if len(w) >= 3 and w not in ("sobre", "empresa", "falar", "quero", "essa", "esse", "qual", "para", "com")]
+
+        for emp in lista_empresas:
+            nome_exib = (getattr(emp, "nome_exibicao", "") or "").lower()
+            razao = (getattr(emp, "razao_social", "") or "").lower()
+            nome_fant = (getattr(emp, "nome_fantasia", "") or "").lower()
+            emp_textos = f"{nome_exib} {razao} {nome_fant}"
+            emp_norm = re.sub(r'[^\w\s]', ' ', emp_textos)
+
+            if c_norm and (c_norm in emp_norm):
+                return emp
+
+            if c_tokens and any(tok in emp_norm.split() for tok in c_tokens):
+                return emp
+
+        return None
+
     empresa_escolhida_id = sessao.get("empresa_id_escolhida") if sessao else None
-    if sessao and sessao.get("stage") == "awaiting_company":
-        empresas = sessao.get("empresas", [])
-        empresa_encontrada = None
-        for idx, emp in enumerate(empresas):
-            num_opcao = str(idx + 1)
-            if content.strip() == num_opcao or emp.nome_exibicao.lower() in content.lower():
-                empresa_encontrada = emp
-                empresa_escolhida_id = emp.id
-                sessao.pop("stage", None)
-                sessao.pop("empresas", None)
-                sessao["empresa_id_escolhida"] = emp.id
-                sessao["empresa_nome"] = emp.nome_exibicao
+
+    # Recuperação resiliente do estado awaiting_company a partir do histórico se a sessão em memória não existir
+    aguardando_empresa = bool(sessao and sessao.get("stage") == "awaiting_company")
+    empresas_candidatas = (sessao.get("empresas") if sessao else None) or []
+
+    if not aguardando_empresa and not empresa_escolhida_id and payload_msgs:
+        # Verifica se a última mensagem do bot solicitou desambiguação de empresas
+        for m in reversed(payload_msgs):
+            if isinstance(m, dict) and m.get("message_type") in (1, "outgoing") and not m.get("private"):
+                c_text = str(m.get("content") or "").lower()
+                if "mais de uma empresa" in c_text and "qual dessas empresas" in c_text:
+                    ctx_crm = buscar_contexto_crm(db, phone_number)
+                    if ctx_crm.multiplas_empresas:
+                        aguardando_empresa = True
+                        empresas_candidatas = ctx_crm.empresas
+                elif "registrei que o seu atendimento é referente à empresa" in c_text:
+                    # Cliente já havia escolhido em turno anterior
+                    ctx_crm = buscar_contexto_crm(db, phone_number)
+                    for e in ctx_crm.empresas:
+                        if e.nome_exibicao.lower() in c_text:
+                            empresa_escolhida_id = e.id
+                            break
                 break
 
+    if aguardando_empresa and empresas_candidatas:
+        empresa_encontrada = _identificar_empresa_por_mensagem(content, empresas_candidatas)
         if empresa_encontrada:
+            empresa_escolhida_id = empresa_encontrada.id
+            if sessao:
+                sessao.pop("stage", None)
+                sessao.pop("empresas", None)
+            else:
+                sessao = {}
+            sessao["empresa_id_escolhida"] = empresa_encontrada.id
+            sessao["empresa_nome"] = empresa_encontrada.nome_exibicao
+
             primeiro_nome = contact_name.split()[0] if contact_name and contact_name.lower() not in ("cliente whatsapp", "cliente", "desconhecido") else ""
             saud_nome = f", {primeiro_nome}" if primeiro_nome else ""
             resp_confirmacao = (
@@ -277,6 +329,8 @@ async def interceptar_e_processar_core(
         triage_service._session_states[digits] = {
             "conversation_id": conversation_id,
             "ja_saudou": True,
+            "empresa_id_escolhida": empresa_escolhida_id or (sessao.get("empresa_id_escolhida") if sessao else None),
+            "empresa_nome": (sessao.get("empresa_nome") if sessao else None),
             "updated_at": agora_ts,
             "anexos": anexos_acumulados,
             "depto_recente": depto_recente
