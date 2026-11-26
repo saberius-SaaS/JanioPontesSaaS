@@ -1,34 +1,124 @@
-# 📐 Plano de Refatoração Modular: Frontend da Central & Suítes de Testes
+# 📐 Plano de Refatoração Modular: Frontend, Templates & Suítes de Testes
 
 > **Status:** Planejado para Execução Futura (Não Bloqueante)  
-> **Diretriz Máxima:** Zero disrupção na operação ativa em produção, preservação total de namespaces e contratos, isolamento de testes (< 500ms).
+> **Diretriz Máxima:** Zero disrupção na operação ativa em produção, preservação total de namespaces e contratos, isolamento de testes (< 500ms).  
+> **Última Auditoria:** 2026-11-26
 
 ---
 
 ## 🎯 1. Diagnóstico e Justificativa
 
-Após a eliminação de 100% dos monólitos de backend em `app/` (todos os módulos Python $\le 500$ linhas), os pontos de atenção remanescentes concentram-se no frontend da Central de Atendimento e em suítes de testes consolidadas.
+Após a eliminação de 100% dos monólitos de backend em `app/` (todos os módulos Python $\le 500$ linhas), os pontos de atenção remanescentes concentram-se em **templates HTML monolíticos**, **JavaScript inline/grandes** e **suítes de testes consolidadas**.
 
-### 1.1 Resumo dos Alvos Identificados
+### 1.1 Inventário Completo dos Alvos (Auditoria 2026-11-26)
 
-| Arquivo | Tamanho Atual | Domínio | Classificação de Risco |
+#### 🔴 Templates HTML (> 500 linhas)
+
+| Arquivo | Linhas | Domínio | Classificação |
 | :--- | :---: | :---: | :--- |
-| `app/static/js/central_atendimento.js` | 1.783 linhas | Frontend (Legado) | **Eliminado ✅** (Código morto, removido com segurança) |
-| `app/static/js/central/chat.js` | 1.202 linhas | Frontend (Central) | 🟡 Médio (Produção ativa / Múltiplas responsabilidades) |
-| `app/static/js/central/conversations.js` | 803 linhas | Frontend (Central) | 🟢 Moderado (Lista lateral e filtros) |
-| `app/static/js/central/main.js` | 570 linhas | Frontend (Central) | 🟢 Baixo (Coordenação de inicialização) |
-| `tests/test_central_atendimento.py` | 1.263 linhas | Testes Backend | ⚪ Informativo (Sem impacto em runtime) |
-| `tests/test_reforma_tributaria_relatorios.py` | 887 linhas | Testes Backend | ⚪ Informativo (Sem impacto em runtime) |
-| `tests/test_ai_triage_service.py` | 753 linhas | Testes Backend | ⚪ Informativo (Sem impacto em runtime) |
-| `tests/test_mei_core.py` | 625 linhas | Testes Backend | ⚪ Informativo (Sem impacto em runtime) |
+| `app/templates/reforma_tributaria/index.html` | **3.113** | Reforma Tributária | 🔴 **Crítico** — Maior monólito do projeto (~1.950 lin JS inline) |
+| `app/templates/base.html` | **980** | Template Base | 🟡 Alto — Fundação de todo o sistema |
+| `app/templates/painel_gestao.html` | **979** | Painel de Gestão | 🟡 Alto |
+| `app/templates/tarefas.html` | **794** | Tarefas | 🟡 Médio |
+| `app/templates/portal/analise_financeira.html` | **745** | Portal do Cliente | 🟡 Médio |
+| `app/templates/clientes.html` | **701** | Cadastro de Clientes | 🟡 Médio |
+| `app/templates/comunicacoes/detalhe.html` | **533** | Comunicações | 🟢 Moderado |
+| `app/templates/comunicacoes/index.html` | **525** | Comunicações | 🟢 Moderado |
+| `app/templates/portal/dashboard.html` | **522** | Portal do Cliente | 🟢 Moderado |
+| `app/templates/gestao_mei/ficha_cliente.html` | **492** | Gestão MEI | 🟢 Limítrofe |
+| `app/templates/atendimento.html` | **468** | Central de Atendimento | 🟢 OK (< 500) |
+
+#### 🟡 JavaScript (> 300 linhas)
+
+| Arquivo | Linhas | Domínio | Classificação |
+| :--- | :---: | :---: | :--- |
+| `app/static/js/central/chat.js` | **1.092** | Central (Chat) | 🟡 Médio (Produção ativa / Múltiplas responsabilidades) |
+| `app/static/js/central/conversations.js` | **803** | Central (Lista lateral) | 🟢 Moderado |
+| `app/static/js/central/main.js` | **570** | Central (Init) | 🟢 Baixo |
+| `app/static/js/central/media.js` | **455** | Central (Mídia) | 🟢 Moderado |
+| `app/static/js/central/modals_start_chat.js` | **379** | Central (Modal novo chat) | 🟢 Baixo |
+| `app/static/js/central/modals_disparo_multiplo.js` | **355** | Central (Disparo em massa) | 🟢 Baixo |
+| `app/static/js/central/modals_diagnostico.js` | **322** | Central (Diagnóstico) | 🟢 Baixo |
+
+#### ⚪ Suítes de Testes (> 500 linhas)
+
+| Arquivo | Linhas | Foco |
+| :--- | :---: | :--- |
+| `tests/test_central_atendimento.py` | **1.281** | Central de Atendimento |
+| `tests/test_reforma_tributaria_relatorios.py` | **931** | Relatórios da Reforma |
+| `tests/test_ai_triage_service.py` | **862** | IA de Triagem |
+| `tests/test_mei_core.py` | **625** | Motor MEI |
+| `tests/test_reforma_tributaria_router.py` | **513** | Router da Reforma |
+| `tests/test_reforma_tributaria_engine.py` | **506** | Engine da Reforma |
+
+#### ✅ Legado já eliminado
+
+| Arquivo | Status |
+| :--- | :--- |
+| `app/static/js/central_atendimento.js` (1.783 linhas) | **Eliminado ✅** (Código morto, removido) |
 
 ---
 
-## 🎨 2. Roadmap: Frontend da Central de Atendimento
+## 🔴 2. PRIORIDADE MÁXIMA: Modularização de `reforma_tributaria/index.html` (3.113 linhas)
+
+Este é o **maior monólito do projeto** — maior que qualquer arquivo Python jamais foi. Contém ~1.160 linhas de HTML e ~1.950 linhas de JavaScript inline com **37 funções de lógica de negócio** (simulação tributária, composição de créditos, ingestão de relatórios, governança de pareceres).
+
+### 2.1 Estratégia: Extração de JS → Arquivos Externos
+
+Extrair o bloco `<script>` (linhas 1162–3111) em arquivos `.js` modulares na pasta `app/static/js/reforma_tributaria/`, mantendo as funções acessíveis globalmente (padrão Vanilla JS sem bundler).
+
+```mermaid
+graph TD
+    HTML["index.html (~1.160 lin HTML puro)"] --> S1
+    HTML --> S2
+    HTML --> S3
+    HTML --> S4
+    HTML --> S5
+    HTML --> S6
+
+    S1["reforma_ui.js (~200 lin)<br/>• alternarModoOperacao()<br/>• configurarCamposPorRegime()<br/>• atualizarExibicaoCnaeESetor()<br/>• alternarPerfilAtividade()<br/>• normalizarRegimeTexto()<br/>• formatarBRL() / formatarPercentual()"]
+
+    S2["reforma_cliente.js (~200 lin)<br/>• aoSelecionarCliente()<br/>• aoMudarRegimeManual()<br/>• preencherFormularioComDossie()<br/>• aoTrocarCnaeAtividade()"]
+
+    S3["reforma_checklist.js (~400 lin)<br/>• carregarChecklistRelatorios()<br/>• renderizarChecklistDinamico()<br/>• atualizarCardsSistemas()<br/>• renderizarArquivosAnexados()<br/>• toggleRelatoriosOpcionais()<br/>• copiarSolicitacaoCliente() / fallbackCopiarTexto()"]
+
+    S4["reforma_upload.js (~200 lin)<br/>• fazerUploadPorSistema()<br/>• fazerUploadDireto()<br/>• aoSelecionarArquivosMulti()<br/>• reprocessarRelatoriosCliente()<br/>• removerRelatorioAnexado()"]
+
+    S5["reforma_simulacao.js (~600 lin)<br/>• executarSimulacao()<br/>• recalcularComposicaoCreditos()<br/>• renderizarResultados()<br/>• selecionarAnoTransicao()<br/>• sincronizarMiniResumoSimplificado()<br/>• gerarParecerModoSimplificado()"]
+
+    S6["reforma_governanca.js (~200 lin)<br/>• salvarDossieContinuo()<br/>• congelarSnapshotParecer()<br/>• sincronizarNormasOficiais()<br/>• togglePortalCliente()<br/>• homologarParecer()<br/>• excluirParecer()<br/>• carregarSnapshotNaTela()<br/>• abrirModalConferencia()<br/>• confirmarExtracaoModal()<br/>• fecharModalConferencia()"]
+```
+
+#### Fase R1: Extração de JS (3.113 → ~1.160 lin HTML + 6 arquivos JS ≤ 400 lin cada)
+
+**Regras de Execução:**
+1. **Zero reescrita de lógica**: Recortar-e-colar as funções exatamente como estão. Nenhuma alteração de comportamento.
+2. **Ordem de carregamento**: Incluir `<script src="/static/js/reforma_tributaria/reforma_ui.js?v=...">` etc. no `{% block scripts %}` do template, antes de qualquer função que dependa de outra.
+3. **Variáveis de estado compartilhado**: Variáveis do escopo do `<script>` (ex: `let clienteSelecionado`, `let dossieAtual`) devem ser isoladas em um objeto namespace `window.ReformaTributaria = {}` ou permanecer no `index.html` como inicializador mínimo (~50 lin).
+4. **Validação funcional**: Testar fluxo completo (seleção de cliente → upload de relatórios → simulação → snapshot → parecer) em ambiente controlado.
+
+#### Fase R2: Partials HTML com `{% include %}` (1.160 → ~400 lin + partials)
+
+Extrair seções HTML maiores para partials Jinja2 em `app/templates/reforma_tributaria/partials/`:
+
+| Partial | Seção do Template | Linhas estimadas |
+| :--- | :--- | :---: |
+| `_etapa1_selecao_empresa.html` | Seleção da empresa e dados cadastrais | ~80 lin |
+| `_etapa2_central_relatorios.html` | Central de ingestão, checklist e uploads | ~200 lin |
+| `_modal_conferencia.html` | Modal de conferência prévia | ~200 lin |
+| `_etapa3_formulario_avancado.html` | Formulário guiado (modo avançado) | ~200 lin |
+| `_etapa3_painel_resultados.html` | Resultados, cronograma, memorial de cálculo | ~300 lin |
+| `_tabela_snapshots.html` | Tabela de diagnósticos históricos | ~100 lin |
+
+O `index.html` ficaria como orquestrador (~400 lin) com `{% include %}` para cada seção.
+
+---
+
+## 🎨 3. Roadmap: Frontend da Central de Atendimento
 
 A Central de Atendimento opera com clientes e atendentes reais em tempo real. A refatoração do frontend **não** deve reescrever a arquitetura nem introduzir bundlers pesados, mantendo o padrão Vanilla JS estruturado sob o namespace `window.CentralAtendimento` (CA).
 
-### Fase F1: Modularização de `app/static/js/central/chat.js` (1.202 linhas ➔ $\le 300$ linhas)
+### Fase F1: Modularização de `app/static/js/central/chat.js` (1.092 linhas → $\le 300$ linhas)
 
 O módulo `chat.js` acumula atualmente 6 responsabilidades. Ele será fatiado em 3 sub-módulos especialistas, mantendo `chat.js` como Facade coordenador:
 
@@ -47,7 +137,7 @@ graph TD
 
 ---
 
-### Fase F2: Modularização de `app/static/js/central/conversations.js` (803 linhas ➔ $\le 300$ linhas)
+### Fase F2: Modularização de `app/static/js/central/conversations.js` (803 linhas → $\le 300$ linhas)
 
 Dividir a gestão da lista lateral de conversas:
 1. `conversations_render.js` (~350 lin): Renderização dos cards de conversa, formatação de badges, preview de última mensagem e indicadores de canal (WhatsApp/Meta).
@@ -56,11 +146,42 @@ Dividir a gestão da lista lateral de conversas:
 
 ---
 
-## 🧪 3. Roadmap: Fatiamento de Suítes de Testes
+## 🏗️ 4. Roadmap: Templates HTML Monolíticos (> 500 linhas)
+
+Estes templates não possuem a mesma urgência do `index.html` da Reforma, mas devem ser endereçados progressivamente. A estratégia é a mesma: **partials Jinja2 com `{% include %}`** e **extração de JS inline para arquivos `.js` externos**.
+
+### 4.1 Prioridade Alta (> 900 linhas)
+
+| Template | Linhas | Estratégia |
+| :--- | :---: | :--- |
+| `base.html` (980 lin) | **980** | Extrair modais globais (`showConfirm`, `showAlert`, `showToast`) e blocos JS de inicialização para partials `_modals.html` e `_scripts_base.js`. |
+| `painel_gestao.html` (979 lin) | **979** | Fatiar gráficos Chart.js e tabelas de KPI em partials por seção. Extrair JS inline para `painel_gestao.js`. |
+
+### 4.2 Prioridade Média (500–800 linhas)
+
+| Template | Linhas | Estratégia |
+| :--- | :---: | :--- |
+| `tarefas.html` | **794** | Partials para formulário de criação, kanban e lista de tarefas. JS inline → `tarefas.js`. |
+| `portal/analise_financeira.html` | **745** | Partials por seção de análise. JS de gráficos → arquivo externo. |
+| `clientes.html` | **701** | Partials para listagem, modal de edição e filtros. |
+| `comunicacoes/detalhe.html` | **533** | Partial para editor e histórico. |
+| `comunicacoes/index.html` | **525** | Partial para tabela e filtros. |
+| `portal/dashboard.html` | **522** | Partials por widget de dashboard. |
+
+### 4.3 Monitorar (< 500 linhas, limítrofe)
+
+| Template | Linhas | Ação |
+| :--- | :---: | :--- |
+| `gestao_mei/ficha_cliente.html` | **492** | Monitorar. Fatiar se crescer acima de 500. |
+| `atendimento.html` | **468** | OK. Já modular (JS em arquivos externos da Central). |
+
+---
+
+## 🧪 5. Roadmap: Fatiamento de Suítes de Testes
 
 Os testes automatizados não impactam o runtime de produção e já estão em conformidade com o P0 (100% isolados, sem chamadas HTTP externas e $\le 500$ms por teste). A divisão deve ocorrer **organicamente** sob demanda de desenvolvimento:
 
-### Fatiamento Proposto para `tests/test_central_atendimento.py` (1.263 linhas)
+### 5.1 Fatiamento Proposto para `tests/test_central_atendimento.py` (1.281 linhas)
 
 | Novo Arquivo de Teste | Foco de Cobertura | Linhas Estimadas |
 | :--- | :--- | :---: |
@@ -69,9 +190,50 @@ Os testes automatizados não impactam o runtime de produção e já estão em co
 | `tests/central/test_central_webhooks_router.py` | Roteamento de webhooks e injeção Meta | ~300 lin |
 | `tests/central/test_central_raiox_metrics.py` | Integração do Raio-X e indicadores de SLA | ~300 lin |
 
+### 5.2 Demais Testes (> 500 linhas) — Fatiamento Sob Demanda
+
+| Arquivo | Linhas | Estratégia |
+| :--- | :---: | :--- |
+| `test_reforma_tributaria_relatorios.py` | **931** | Separar testes de checklist, upload/ingestão e geração de PDF. |
+| `test_ai_triage_service.py` | **862** | Separar por regra de triagem (keywords, roteamento, prioridade). |
+| `test_mei_core.py` | **625** | Separar por domínio (cálculo DAS, obrigações, alertas). |
+| `test_reforma_tributaria_router.py` | **513** | Separar rotas de simulação, snapshot e parâmetros. |
+| `test_reforma_tributaria_engine.py` | **506** | Separar cálculos de créditos, progressividade e enquadramento. |
+
 ---
 
-## 🛡️ 4. Protocolo de Segurança e Ativação
+## 📊 6. Ordem de Execução Recomendada
 
-- Cada etapa de fatiamento frontend só deve ser iniciada fora do horário de pico de atendimento ou em janela técnica.
+```mermaid
+gantt
+    title Roadmap de Refatoração Frontend & Templates
+    dateFormat  YYYY-MM-DD
+    axisFormat  %b
+
+    section 🔴 Prioridade Máxima
+    R1 - Extrair JS do index.html da Reforma       :r1, 2026-12-01, 3d
+    R2 - Partials HTML do index.html da Reforma     :r2, after r1, 2d
+
+    section 🟡 Frontend Central
+    F1 - Modularizar chat.js                        :f1, after r2, 2d
+    F2 - Modularizar conversations.js               :f2, after f1, 1d
+
+    section 🟡 Templates HTML
+    H1 - base.html (modais + JS)                    :h1, after f2, 1d
+    H2 - painel_gestao.html                         :h2, after h1, 1d
+    H3 - Demais templates (sob demanda)             :h3, after h2, 5d
+
+    section ⚪ Testes (orgânico)
+    T1 - test_central_atendimento.py                :t1, after f1, 1d
+    T2 - Demais testes (sob demanda)                :t2, after t1, 3d
+```
+
+---
+
+## 🛡️ 7. Protocolo de Segurança e Ativação
+
+- Cada etapa de fatiamento frontend só deve ser iniciada **fora do horário de pico de atendimento** ou em janela técnica.
 - Todo commit deve passar obrigatoriamente pela validação local via `.\deploy.ps1`.
+- **Regra de ouro**: Recortar-e-colar → testar → commitar. Nunca reescrever lógica durante o fatiamento.
+- Templates HTML com `{% include %}` devem manter os mesmos IDs e classes CSS para zero impacto visual.
+- Arquivos JS extraídos devem manter todas as funções no escopo global (ou namespace explícito) para compatibilidade retroativa total.
