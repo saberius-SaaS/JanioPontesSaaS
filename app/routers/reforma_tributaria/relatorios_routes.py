@@ -30,6 +30,7 @@ router = APIRouter(prefix="/reforma-tributaria")
 async def obter_checklist_relatorios(
     cliente_id: str,
     atividade: Optional[str] = Query(None),
+    simplificado: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login)
 ):
@@ -64,13 +65,17 @@ async def obter_checklist_relatorios(
         dossie.setor_atuacao = tipo_atividade
         db.commit()
 
-    checklist_base = ReportChecklistService.obter_checklist(
-        regime=regime_cliente,
-        setor_chave=setor_cliente,
-        tipo_atividade=tipo_atividade,
-        razao_social=cliente.cliente,
-        cnae=cnae_cliente
-    )
+    if simplificado:
+        checklist_base = ReportChecklistService.obter_checklist_simplificado(regime=regime_cliente)
+    else:
+        checklist_base = ReportChecklistService.obter_checklist(
+            regime=regime_cliente,
+            setor_chave=setor_cliente,
+            tipo_atividade=tipo_atividade,
+            razao_social=cliente.cliente,
+            cnae=cnae_cliente
+        )
+
     relatorios_enviados = dossie.relatorios_anexados if (dossie and dossie.relatorios_anexados) else []
 
     status_validado = ReportChecklistService.validar_status_envio(checklist_base, relatorios_enviados)

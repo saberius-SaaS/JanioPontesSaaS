@@ -1025,6 +1025,61 @@ def test_extracao_balancete_cab_industrial_presumido():
     assert dados["origem_aliquota"] in ["BALANCETE_ICMS", "BALANCETE_ICMS_ISS"]
 
 
+def test_checklist_simplificado_por_regime():
+    """Valida o checklist simplificado essencial (Wizard 3 Etapas).
+    - Simples Nacional: 3 documentos essenciais (PGDAS_EXTRATO, DOMINIO_BALANCETE, DOMINIO_SERVICOS).
+    - Lucro Presumido / Lucro Real: 2 documentos essenciais (DOMINIO_BALANCETE, DOMINIO_SERVICOS).
+    """
+    chk_simples = ReportChecklistService.obter_checklist_simplificado("SIMPLES NACIONAL")
+    ids_simples = [item["id"] for item in chk_simples]
+    assert len(chk_simples) == 3
+    assert ids_simples == ["PGDAS_EXTRATO", "DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+    assert all(item["obrigatorio"] for item in chk_simples)
+
+    chk_presumido = ReportChecklistService.obter_checklist_simplificado("LUCRO PRESUMIDO")
+    ids_presumido = [item["id"] for item in chk_presumido]
+    assert len(chk_presumido) == 2
+    assert ids_presumido == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+    assert all(item["obrigatorio"] for item in chk_presumido)
+
+    chk_real = ReportChecklistService.obter_checklist_simplificado("LUCRO REAL")
+    ids_real = [item["id"] for item in chk_real]
+    assert len(chk_real) == 2
+    assert ids_real == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+
+
+def test_rota_checklist_relatorios_simplificado(client, ambiente_relatorios, db):
+    """Valida o endpoint GET /reforma-tributaria/cliente/{id}/checklist-relatorios?simplificado=true."""
+    admin = ambiente_relatorios["admin"]
+    cliente_simples = ambiente_relatorios["cliente_simples"]
+    cliente_presumido = ambiente_relatorios["cliente_presumido"]
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    # Simples Nacional com simplificado=true
+    resp_sn = client.get(
+        f"/reforma-tributaria/cliente/{cliente_simples.id}/checklist-relatorios?simplificado=true"
+    )
+    assert resp_sn.status_code == 200
+    data_sn = resp_sn.json()
+    assert data_sn["total_obrigatorios"] == 3
+    ids_sn = [it["id"] for it in data_sn["checklist"]]
+    assert ids_sn == ["PGDAS_EXTRATO", "DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+
+    # Lucro Presumido com simplificado=true
+    resp_lp = client.get(
+        f"/reforma-tributaria/cliente/{cliente_presumido.id}/checklist-relatorios?simplificado=true"
+    )
+    assert resp_lp.status_code == 200
+    data_lp = resp_lp.json()
+    assert data_lp["total_obrigatorios"] == 2
+    ids_lp = [it["id"] for it in data_lp["checklist"]]
+    assert ids_lp == ["DOMINIO_BALANCETE", "DOMINIO_SERVICOS"]
+
+
+
+
+
 
 
 

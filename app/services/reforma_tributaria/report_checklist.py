@@ -339,6 +339,49 @@ class ReportChecklistService:
         return sorted(checklist, key=lambda x: x.get("ordem", 99))
 
     @classmethod
+    def obter_checklist_simplificado(
+        cls,
+        regime: Optional[str]
+    ) -> List[Dict[str, Any]]:
+        """
+        Retorna o checklist estritamente essencial para o fluxo simplificado (Wizard):
+        - Lucro Real / Lucro Presumido: Balancete de Verificação + Relatório de Serviços (Domínio)
+        - Simples Nacional / MEI: Extrato PGDAS-D + Balancete de Verificação + Relatório de Serviços (Domínio)
+        """
+        regime_norm = cls.normalizar_regime(regime)
+        checklist: List[Dict[str, Any]] = []
+        is_simples = regime_norm in ("SIMPLES NACIONAL", "MEI")
+        ordem = 1
+
+        if is_simples:
+            checklist.append({
+                **CATALOGO_RELATORIOS["PGDAS_EXTRATO"],
+                "obrigatorio": True,
+                "ordem": ordem,
+                "motivo_recomendado": "Essencial Simples: apura faturamento acumulado e alíquotas efetivas de ISS/ICMS."
+            })
+            ordem += 1
+
+        checklist.append({
+            **CATALOGO_RELATORIOS["DOMINIO_BALANCETE"],
+            "obrigatorio": True,
+            "ordem": ordem,
+            "motivo_recomendado": "Essencial: apura receitas totais, insumos e custos de folha de salários."
+        })
+        ordem += 1
+
+        checklist.append({
+            **CATALOGO_RELATORIOS["DOMINIO_SERVICOS"],
+            "obrigatorio": True,
+            "ordem": ordem,
+            "equivalentes": ["FATURAMENTO_DESTINATARIOS", "A10_FATURAMENTO"],
+            "motivo_recomendado": "Essencial: determina a segregação de clientes B2B (empresas) vs B2C (pessoas físicas)."
+        })
+
+        return sorted(checklist, key=lambda x: x.get("ordem", 99))
+
+
+    @classmethod
     def validar_status_envio(
         cls,
         checklist: List[Dict[str, Any]],

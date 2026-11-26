@@ -47,6 +47,31 @@
         </button>
       </div>
     </div>
+  <!-- ==================== CONTROLE DE FLUXO / SELETOR DE MODO ==================== -->
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/80 p-3.5 rounded-2xl border border-slate-700/70 shadow-lg">
+    <div class="flex items-center gap-2.5">
+      <span class="text-xs font-bold text-slate-300">Modo de Operação:</span>
+      <div class="inline-flex rounded-xl p-1 bg-slate-950/90 border border-slate-700/80 shadow-inner">
+        <button type="button" 
+                id="btn-modo-rapido" 
+                onclick="alternarModoOperacao('rapido')" 
+                class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-indigo-600 text-white shadow">
+          <i class="fa-solid fa-bolt-lightning text-amber-300"></i>
+          <span>Modo Simplificado (3 Etapas)</span>
+        </button>
+        <button type="button" 
+                id="btn-modo-avancado" 
+                onclick="alternarModoOperacao('avancado')" 
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-indigo-400"></i>
+          <span>Modo Completo (Avançado)</span>
+        </button>
+      </div>
+    </div>
+    <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
+      <i class="fa-solid fa-circle-info text-sky-400"></i>
+      <span id="desc-modo-ativo">Modo Simplificado: Selecione a empresa, anexe os relatórios e gere o parecer oficial.</span>
+    </div>
   </div>
 
   <!-- ==================== ETAPA 1: SELEÇÃO DA EMPRESA (CARTEIRA ATIVA) ==================== -->
@@ -240,142 +265,6 @@
           </button>
           <div id="lista-relatorios-opcionais" class="hidden mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-3">
             <!-- Renderizado dinamicamente -->
-          </div>
-        </div>
-      </div>
-
-      <!-- CARDS DEDICADOS AO SIMPLES NACIONAL (PGDAS-D, BALANCETE, SERVIÇOS) -->
-      <div id="grid-cards-simples" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Card Extrato PGDAS-D -->
-        <div id="card-sistema-pgdas" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-emerald-500/20 hover:border-emerald-500/40 transition-all shadow-md flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-emerald-300">
-                <i class="fa-solid fa-receipt text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Extrato PGDAS-D</h4>
-              </div>
-              <span id="badge-status-pgdas" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
-                Pendente
-              </span>
-            </div>
-            <p id="desc-relatorio-pgdas" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Extrato do Simples Nacional acumulado (últimos 12 meses), apuração por anexo e alíquota efetiva.
-            </p>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-            <span class="text-[10px] text-emerald-200/80 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
-              Receita Bruta + Alíquota DAS
-            </span>
-            <button type="button" onclick="fazerUploadDireto('PGDAS_EXTRATO')" class="text-xs text-emerald-300 hover:text-emerald-200 font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-plus-circle"></i> Anexar
-            </button>
-          </div>
-        </div>
-
-        <!-- Card Balancete Analítico -->
-        <div id="card-sistema-balancete" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-amber-300">
-                <i class="fa-solid fa-scale-balanced text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Balancete Analítico</h4>
-              </div>
-              <span id="badge-status-balancete" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
-                Pendente
-              </span>
-            </div>
-            <p id="desc-relatorio-balancete" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Balancete contábil com contas de despesas operacionais, custos e encargos de folha.
-            </p>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-            <span class="text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
-              Insumos + Folha + Encargos
-            </span>
-            <button type="button" onclick="fazerUploadDireto('DOMINIO_BALANCETE')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-plus-circle"></i> Anexar
-            </button>
-          </div>
-        </div>
-
-        <!-- Card Serviços Prestados / Destinatários -->
-        <div id="card-sistema-servicos" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-sky-300">
-                <i class="fa-solid fa-users-gear text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Serviços Prestados</h4>
-              </div>
-              <span id="badge-status-servicos" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
-                Pendente
-              </span>
-            </div>
-            <p id="desc-relatorio-servicos" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Relatório analítico de notas fiscais com discriminação de tomadores PJ (CNPJ) e PF (CPF).
-            </p>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-            <span class="text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
-              Auditoria B2B vs B2C
-            </span>
-            <button type="button" onclick="fazerUploadDireto('DOMINIO_SERVICOS')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-plus-circle"></i> Anexar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- CARDS PADRONIZADOS DO SISTEMA DOMÍNIO (PARA LUCRO PRESUMIDO E REAL) -->
-      <div id="grid-cards-sistemas" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Card 1: Balancete Analítico Completo (Domínio Contábil) -->
-        <div id="card-sistema-dominio-balancete" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-amber-500/20 hover:border-amber-500/40 transition-all shadow-md flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-amber-300">
-                <i class="fa-solid fa-scale-balanced text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Balancete Analítico Completo (inclui DRE)</h4>
-              </div>
-              <span id="badge-status-dominio-balancete" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
-                Pendente
-              </span>
-            </div>
-            <p id="desc-relatorio-dominio-balancete" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Domínio Contábil: Receita operacional bruta, custos/insumos com créditos de IBS/CBS, despesas operacionais e folha de pagamento com encargos (dispensa DRE e folha avulsas).
-            </p>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-            <span class="text-[10px] text-amber-200/80 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/40">
-              Obrigatório • Insumos, Custos & Folha
-            </span>
-            <button type="button" onclick="fazerUploadDireto('DOMINIO_BALANCETE')" class="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-plus-circle"></i> Anexar
-            </button>
-          </div>
-        </div>
-
-        <!-- Card 2: Serviços Prestados (Domínio Escrita Fiscal) -->
-        <div id="card-sistema-dominio-servicos" class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800/90 border border-sky-500/20 hover:border-sky-500/40 transition-all shadow-md flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-sky-300">
-                <i class="fa-solid fa-users-gear text-lg"></i>
-                <h4 class="text-xs font-bold uppercase tracking-wider">Serviços Prestados (Domínio)</h4>
-              </div>
-              <span id="badge-status-dominio-servicos" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold">
-                Pendente
-              </span>
-            </div>
-            <p id="desc-relatorio-dominio-servicos" class="text-xs text-slate-300 leading-relaxed mb-3">
-              Domínio Fiscal: Relação analítica das notas fiscais emitidas discriminando CNPJ (PJ) e CPF (PF) para cálculo exato do percentual de serviços prestados para PJ.
-            </p>
-          </div>
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-            <span class="text-[10px] text-sky-200/80 bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/40">
-              Obrigatório • Mix PJ (% B2B)
-            </span>
-            <button type="button" onclick="fazerUploadDireto('DOMINIO_SERVICOS')" class="text-xs text-sky-300 hover:text-sky-200 font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-plus-circle"></i> Anexar
-            </button>
           </div>
         </div>
       </div>
@@ -595,12 +484,68 @@
       </div>
     </div>
 
-    <!-- FORMULÁRIO DE PREENCHIMENTO GUIADO -->
-    <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
+    <!-- ==================== MODO SIMPLIFICADO: ETAPA 3 — CONFERÊNCIA RÁPIDA & PARECER ==================== -->
+    <div id="card-simplificado-gerar" class="card-premium p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-slate-850 to-indigo-950 border border-indigo-500/40 rounded-2xl shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-800 gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center justify-center font-bold text-xs">
+            3
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Conferência Rápida & Emissão do Parecer</h4>
+            <p class="text-xs text-slate-300">Dados consolidados automaticamente dos relatórios anexados</p>
+          </div>
+        </div>
+        <span id="badge-simplificado-pronto" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold self-start sm:self-auto">
+          Aguardando relatórios
+        </span>
+      </div>
+
+      <!-- Mini Resumo dos Dados Identificados -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+          <span class="text-[10px] uppercase font-bold text-slate-400 block">Faturamento Bruto</span>
+          <span id="simp-fat-total" class="text-sm font-mono font-bold text-white block mt-0.5">R$ 0,00</span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+          <span class="text-[10px] uppercase font-bold text-slate-400 block">Insumos c/ Crédito</span>
+          <span id="simp-insumos" class="text-sm font-mono font-bold text-sky-300 block mt-0.5">R$ 0,00</span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+          <span class="text-[10px] uppercase font-bold text-slate-400 block">Folha + Encargos</span>
+          <span id="simp-folha" class="text-sm font-mono font-bold text-amber-300 block mt-0.5">R$ 0,00</span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+          <span class="text-[10px] uppercase font-bold text-slate-400 block">Vendas B2B (% PJ)</span>
+          <span id="simp-b2b" class="text-sm font-mono font-bold text-emerald-300 block mt-0.5">0,0%</span>
+        </div>
+      </div>
+
+      <!-- Ações do Modo Simplificado -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+        <button type="button" 
+                onclick="alternarModoOperacao('avancado')" 
+                class="text-xs text-indigo-300 hover:text-white flex items-center gap-1.5 transition-colors">
+          <i class="fa-solid fa-sliders"></i>
+          <span>Deseja testar outros cenários ou editar valores? Abrir Modo Completo</span>
+        </button>
+
+        <button type="button" 
+                id="btn-simp-gerar-parecer" 
+                onclick="gerarParecerModoSimplificado()" 
+                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2">
+          <i class="fa-solid fa-file-pdf text-sm"></i>
+          <span>Confirmar & Gerar Parecer Oficial (PDF)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FORMULÁRIO DE PREENCHIMENTO GUIADO (MODO AVANÇADO) -->
+    <div id="container-parametros-avancados" class="hidden card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
       <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
         <div class="flex items-center gap-2">
           <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 flex items-center justify-center text-xs font-bold">2</span>
-          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Parâmetros Contábeis da Empresa</h3>
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Parâmetros Contábeis da Empresa (Avançado)</h3>
         </div>
         <div class="flex items-center gap-2">
           <span id="badge-tipo-formulario" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-900/50 border border-indigo-700 text-indigo-300 font-semibold">
@@ -1224,6 +1169,90 @@
 
 let ultimoResultadoSimulacao = null;
 let clienteAtualSelecionado = null;
+let modoOperacaoAtivo = 'rapido';
+
+function alternarModoOperacao(modo) {
+  modoOperacaoAtivo = modo;
+  const btnRapido = document.getElementById('btn-modo-rapido');
+  const btnAvancado = document.getElementById('btn-modo-avancado');
+  const cardSimplificado = document.getElementById('card-simplificado-gerar');
+  const containerAvancado = document.getElementById('container-parametros-avancados');
+  const descModo = document.getElementById('desc-modo-ativo');
+
+  if (modo === 'rapido') {
+    if (btnRapido) {
+      btnRapido.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-indigo-600 text-white shadow';
+    }
+    if (btnAvancado) {
+      btnAvancado.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-2';
+    }
+    if (cardSimplificado) cardSimplificado.classList.remove('hidden');
+    if (containerAvancado) containerAvancado.classList.add('hidden');
+    if (descModo) descModo.textContent = 'Modo Simplificado: Selecione a empresa, anexe os relatórios e gere o parecer oficial.';
+  } else {
+    if (btnRapido) {
+      btnRapido.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-2';
+    }
+    if (btnAvancado) {
+      btnAvancado.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-indigo-600 text-white shadow';
+    }
+    if (cardSimplificado) cardSimplificado.classList.add('hidden');
+    if (containerAvancado) containerAvancado.classList.remove('hidden');
+    if (descModo) descModo.textContent = 'Modo Completo: Acesso livre a todos os parâmetros contábeis manuais, sliders e simulação de cenários.';
+  }
+
+  // Recarrega o checklist do cliente com base no modo
+  const clienteId = document.getElementById('f-cliente-id')?.value;
+  if (clienteId) {
+    carregarChecklistRelatorios(clienteId);
+  }
+}
+
+function sincronizarMiniResumoSimplificado() {
+  const fatVal = parseFloat(document.getElementById('f-receita-bruta')?.value) || 0;
+  const insVal = parseFloat(document.getElementById('f-compras-insumos')?.value) || 0;
+  const folhaVal = parseFloat(document.getElementById('f-folha-salarios')?.value) || 0;
+  const b2bVal = parseFloat(document.getElementById('f-perc-vendas-b2b')?.value) || 0;
+
+  const simpFat = document.getElementById('simp-fat-total');
+  const simpIns = document.getElementById('simp-insumos');
+  const simpFolha = document.getElementById('simp-folha');
+  const simpB2b = document.getElementById('simp-b2b');
+  const badgePronto = document.getElementById('badge-simplificado-pronto');
+
+  if (simpFat) simpFat.textContent = formatarBRL(fatVal);
+  if (simpIns) simpIns.textContent = formatarBRL(insVal);
+  if (simpFolha) simpFolha.textContent = formatarBRL(folhaVal);
+  if (simpB2b) simpB2b.textContent = formatarPercentual(b2bVal);
+
+  if (badgePronto) {
+    if (fatVal > 0) {
+      badgePronto.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-semibold self-start sm:self-auto';
+      badgePronto.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Dados prontos para parecer';
+    } else {
+      badgePronto.className = 'text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold self-start sm:self-auto';
+      badgePronto.innerHTML = '<i class="fa-solid fa-clock mr-1"></i> Aguardando relatórios';
+    }
+  }
+}
+
+async function gerarParecerModoSimplificado() {
+  const fatVal = parseFloat(document.getElementById('f-receita-bruta')?.value) || 0;
+  if (fatVal <= 0) {
+    showToast('Atenção', 'Anexe os relatórios obrigatórios da empresa para apurar os dados fiscais antes de gerar o parecer.', 'warning');
+    return;
+  }
+
+  // Executa o cálculo determinístico oficial
+  await executarSimulacao();
+
+  // Rola suavemente até os resultados e botão de download do PDF
+  const secaoResultados = document.getElementById('secao-resultados');
+  if (secaoResultados) {
+    secaoResultados.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
 
 // Formatação BRL
 function formatarBRL(valor) {
@@ -1437,25 +1466,24 @@ function configurarCamposPorRegime(regime) {
   const blocoLucro = document.getElementById('bloco-campos-lucro');
   const badgeModo = document.getElementById('badge-tipo-formulario');
 
-  const gridSimples = document.getElementById('grid-cards-simples');
-  const gridGeral = document.getElementById('grid-cards-sistemas');
-
   if (isSimples) {
-    blocoSimples.classList.remove('hidden');
+    if (blocoSimples) blocoSimples.classList.remove('hidden');
     if (blocoLucro) blocoLucro.classList.add('hidden');
-    if (gridSimples) gridSimples.classList.remove('hidden');
-    if (gridGeral) gridGeral.classList.add('hidden');
-    badgeModo.textContent = `Modo: ${regNorm}`;
-    badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700 text-emerald-300 font-semibold';
-    document.getElementById('f-aliquota-atual').placeholder = 'Ex: 9.34';
+    if (badgeModo) {
+      badgeModo.textContent = `Modo: ${regNorm}`;
+      badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700 text-emerald-300 font-semibold';
+    }
+    const aliqInput = document.getElementById('f-aliquota-atual');
+    if (aliqInput) aliqInput.placeholder = 'Ex: 9.34';
   } else {
-    blocoSimples.classList.add('hidden');
+    if (blocoSimples) blocoSimples.classList.add('hidden');
     if (blocoLucro) blocoLucro.classList.remove('hidden');
-    if (gridSimples) gridSimples.classList.add('hidden');
-    if (gridGeral) gridGeral.classList.remove('hidden');
-    badgeModo.textContent = `Modo: ${regNorm}`;
-    badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-indigo-950/70 border border-indigo-700 text-indigo-300 font-semibold';
-    document.getElementById('f-aliquota-atual').placeholder = 'Ex: 14.25';
+    if (badgeModo) {
+      badgeModo.textContent = `Modo: ${regNorm}`;
+      badgeModo.className = 'text-xs px-2.5 py-1 rounded-lg bg-indigo-950/70 border border-indigo-700 text-indigo-300 font-semibold';
+    }
+    const aliqInput = document.getElementById('f-aliquota-atual');
+    if (aliqInput) aliqInput.placeholder = 'Ex: 14.25';
   }
 }
 
@@ -1490,7 +1518,9 @@ function preencherFormularioComDossie(dossie) {
 
   // Recalcula composição 100% de créditos e custos
   recalcularComposicaoCreditos('valores_reais');
+  sincronizarMiniResumoSimplificado();
 }
+
 
 // Recalcular e Balancear Composição de Custos e Fornecedores (Total: 100%)
 function recalcularComposicaoCreditos(origem) {
@@ -1579,8 +1609,15 @@ function recalcularComposicaoCreditos(origem) {
 }
 
 // Conectar listeners de eventos para recálculo automático em tempo real
-document.getElementById('f-folha-salarios')?.addEventListener('input', () => recalcularComposicaoCreditos('valores_reais'));
-document.getElementById('f-compras-insumos')?.addEventListener('input', () => recalcularComposicaoCreditos('valores_reais'));
+document.getElementById('f-receita-bruta')?.addEventListener('input', () => sincronizarMiniResumoSimplificado());
+document.getElementById('f-folha-salarios')?.addEventListener('input', () => {
+  recalcularComposicaoCreditos('valores_reais');
+  sincronizarMiniResumoSimplificado();
+});
+document.getElementById('f-compras-insumos')?.addEventListener('input', () => {
+  recalcularComposicaoCreditos('valores_reais');
+  sincronizarMiniResumoSimplificado();
+});
 document.getElementById('f-perc-folha-custo')?.addEventListener('input', () => recalcularComposicaoCreditos('folha'));
 document.getElementById('f-perc-fornecedores-simples')?.addEventListener('input', () => recalcularComposicaoCreditos('simples'));
 document.getElementById('f-perc-fornecedores-mei')?.addEventListener('input', () => recalcularComposicaoCreditos('mei'));
@@ -1592,7 +1629,9 @@ document.getElementById('f-perc-vendas-b2b')?.addEventListener('input', function
   if (b2b < 0) { b2b = 0; e.target.value = 0; }
   const b2c = Math.round((100 - b2b) * 100) / 100;
   document.getElementById('f-perc-vendas-b2c').value = b2c;
+  sincronizarMiniResumoSimplificado();
 });
+
 
 // Executar Simulação via Motor da API
 async function executarSimulacao() {
@@ -2371,9 +2410,11 @@ async function carregarChecklistRelatorios(clienteId, atividadeSelecionada = nul
 
   try {
     const ativParam = atividadeSelecionada || atividadeForcadaChecklist;
-    const url = ativParam 
-      ? `/reforma-tributaria/cliente/${clienteId}/checklist-relatorios?atividade=${encodeURIComponent(ativParam)}`
-      : `/reforma-tributaria/cliente/${clienteId}/checklist-relatorios`;
+    const isSimp = (typeof modoOperacaoAtivo !== 'undefined' && modoOperacaoAtivo === 'rapido');
+    let url = `/reforma-tributaria/cliente/${clienteId}/checklist-relatorios?simplificado=${isSimp}`;
+    if (ativParam) {
+      url += `&atividade=${encodeURIComponent(ativParam)}`;
+    }
 
     const res = await fetch(url);
     if (!res.ok) throw new Error('Falha ao carregar checklist');
@@ -2399,6 +2440,7 @@ async function carregarChecklistRelatorios(clienteId, atividadeSelecionada = nul
     atualizarCardsSistemas(data.checklist);
     renderizarArquivosAnexados(data.relatorios_enviados || []);
     renderizarChecklistDinamico(data);
+    sincronizarMiniResumoSimplificado();
   } catch (err) {
     console.error('Erro no checklist:', err);
     if (badgeStatus) badgeStatus.textContent = 'Checklist pronto para anexos';
@@ -3024,6 +3066,7 @@ async function confirmarExtracaoModal() {
     document.getElementById('f-perc-fornecedores-mei').value = payload.percentual_compras_mei_sem_credito;
 
     recalcularComposicaoCreditos('valores_reais');
+    sincronizarMiniResumoSimplificado();
 
     fecharModalConferencia();
     showToast('Dossiê Atualizado', 'Dados validados com sucesso e aplicados no formulário de apuração.', 'success');
