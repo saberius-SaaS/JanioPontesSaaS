@@ -1,21 +1,21 @@
 <!-- Modal Comparativo de Carga Tributária (Planejamento Tributário - Exclusivo ADMIN/MASTER) -->
-<div id="modal-comparativo-planejamento" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-  <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+<div id="modal-comparativo-planejamento" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-start justify-center p-2 sm:p-4 pt-3 sm:pt-6 overflow-y-auto">
+  <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-6xl w-full h-[93vh] max-h-[93vh] flex flex-col shadow-2xl relative overflow-hidden">
     
-    <!-- Header -->
-    <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-gradient-to-r from-slate-900 via-slate-850 to-emerald-950/80">
+    <!-- Header Fixo no Topo -->
+    <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between bg-gradient-to-r from-slate-900 via-slate-850 to-emerald-950/80 shrink-0">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-scale-balanced text-lg"></i>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h3 class="text-base font-bold text-white tracking-tight">Comparativo de Carga Tributária (Planejamento Tributário)</h3>
+            <h3 class="text-sm sm:text-base font-bold text-white tracking-tight">Comparativo de Carga Tributária (Planejamento & Reforma)</h3>
             <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-600/50 uppercase font-bold">
               <i class="fa-solid fa-lock mr-1"></i>Acesso Restrito ADMIN
             </span>
           </div>
-          <p class="text-xs text-slate-300">Simulação dos regimes com base no balancete e dados cadastrais do cliente.</p>
+          <p class="text-xs text-slate-300">Análise simultânea: Ano Atual vs Ano Seguinte Simulado na Reforma Tributária.</p>
         </div>
       </div>
       <button type="button" onclick="fecharModalComparativoTributario()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors">
@@ -23,135 +23,164 @@
       </button>
     </div>
 
+    <!-- Barra de Parâmetros de Simulação dos Dois Anos -->
+    <div class="px-5 py-3 bg-slate-850 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
+      <div class="flex flex-wrap items-center gap-4">
+        <!-- Ano Atual -->
+        <div class="flex items-center gap-1.5">
+          <label class="text-slate-400 font-semibold text-[11px] uppercase">Ano Atual:</label>
+          <select id="sel-ano-atual" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-white font-bold focus:outline-none focus:border-emerald-500">
+            <option value="2026" selected>2026 (Transição Teste)</option>
+            <option value="2027">2027 (CBS Plena)</option>
+          </select>
+        </div>
+
+        <!-- Ano Seguinte Simulado -->
+        <div class="flex items-center gap-1.5">
+          <label class="text-slate-400 font-semibold text-[11px] uppercase">Ano Seguinte:</label>
+          <select id="sel-ano-seguinte" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-emerald-400 font-bold focus:outline-none focus:border-emerald-500">
+            <option value="2027" selected>2027 (CBS Plena / Fim PIS/COF)</option>
+            <option value="2028">2028 (CBS Plena)</option>
+            <option value="2029">2029 (Início IBS e Redução ISS/ICMS)</option>
+            <option value="2030">2030 (IBS 20% / ISS-ICMS 80%)</option>
+          </select>
+        </div>
+
+        <!-- Projeção de Crescimento -->
+        <div class="flex items-center gap-1.5">
+          <label class="text-slate-400 font-semibold text-[11px] uppercase">Crescimento Faturamento:</label>
+          <select id="sel-crescimento-pct" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-amber-300 font-bold focus:outline-none focus:border-emerald-500">
+            <option value="0" selected>0% (Estável - Apenas Efeito da Lei)</option>
+            <option value="5">+5% a.a.</option>
+            <option value="10">+10% a.a.</option>
+            <option value="20">+20% a.a.</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="button" onclick="recalcularComparativoDoisAnos()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition-all">
+        <i class="fa-solid fa-rotate text-xs"></i>
+        <span>Simular Cenários</span>
+      </button>
+    </div>
+
     <!-- Conteúdo Scrollável -->
-    <div class="p-5 space-y-5 overflow-y-auto text-xs text-slate-200">
+    <div class="p-5 space-y-5 overflow-y-auto text-xs text-slate-200 flex-1">
       
       <!-- Estado Carregando -->
-      <div id="comp-trib-loading" class="py-12 flex flex-col items-center justify-center space-y-3">
+      <div id="comp-trib-loading" class="py-16 flex flex-col items-center justify-center space-y-3">
         <i class="fa-solid fa-circle-notch fa-spin text-3xl text-emerald-400"></i>
-        <span class="text-slate-400 font-medium">Processando apuração tributária nos 3 regimes...</span>
+        <span class="text-slate-400 font-medium">Processando apuração tributária comparativa nos dois anos...</span>
       </div>
 
       <!-- Estado Sem Dados -->
-      <div id="comp-trib-sem-dados" class="hidden p-6 text-center space-y-3 bg-slate-800/40 border border-slate-700/60 rounded-xl">
+      <div id="comp-trib-sem-dados" class="hidden p-6 text-center space-y-3 bg-slate-800/40 border border-slate-700/60 rounded-xl my-auto">
         <div class="w-12 h-12 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto">
           <i class="fa-solid fa-file-invoice text-xl"></i>
         </div>
         <h4 class="text-sm font-bold text-white">Nenhum dado financeiro coletado para este cliente</h4>
         <p class="text-xs text-slate-400 max-w-md mx-auto" id="comp-trib-sem-dados-msg">
-          Poste o balancete de 12 meses na Central de Relatórios para que o sistema extraia receita, folha e custos automaticamente.
+          Poste o balancete na Central de Relatórios para que o sistema extraia receita, folha e custos automaticamente.
         </p>
       </div>
 
       <!-- Área de Resultados do Comparativo -->
       <div id="comp-trib-conteudo" class="hidden space-y-5">
         
-        <!-- Banner de Destaque / Recomendação do Vencedor -->
-        <div class="p-4 rounded-xl bg-gradient-to-r from-emerald-950/80 via-slate-900 to-slate-900 border border-emerald-500/40 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center shrink-0">
-              <i class="fa-solid fa-trophy text-xl"></i>
-            </div>
-            <div>
-              <span class="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">Regime Mais Econômico Recomendado</span>
-              <h4 id="comp-regime-vencedor" class="text-base font-extrabold text-white">-</h4>
-              <p id="comp-alerta-estrategico" class="text-xs text-slate-300 mt-0.5">-</p>
-            </div>
+        <!-- Banner de Diagnóstico Estratégico e Ponto de Inflexão -->
+        <div id="banner-transicao-regimes" class="p-4 rounded-xl border shadow-sm flex items-start gap-3.5 transition-all">
+          <div id="icon-transicao" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-xl font-bold">
+            <!-- Injetado via JS -->
           </div>
-          <div class="text-right sm:border-l sm:border-slate-800 sm:pl-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Economia Anual Estimada</span>
-            <span id="comp-economia-valor" class="text-base font-extrabold text-emerald-400 font-mono block">R$ 0,00</span>
-            <span id="comp-economia-pct" class="text-[11px] text-emerald-300 font-semibold block">0% de redução</span>
+          <div class="space-y-1">
+            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Parecer de Transição Tributária (CFO Virtual)</span>
+            <p id="comp-diagnostico-transicao" class="text-xs sm:text-sm font-bold text-white leading-relaxed">-</p>
           </div>
         </div>
 
-        <!-- Cards Comparativos dos 3 Regimes -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <!-- OS DOIS QUADROS LADO A LADO -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           
-          <!-- Simples Nacional -->
-          <div id="card-regime-simples" class="p-4 rounded-xl bg-slate-800/60 border border-slate-700/70 space-y-3 transition-all relative overflow-hidden">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white uppercase tracking-wider">Simples Nacional</span>
-              <span id="badge-status-simples" class="text-[10px] px-2 py-0.5 rounded font-bold bg-slate-700 text-slate-300">Elegível</span>
+          <!-- ==================== QUADRO 1: ANO ATUAL ==================== -->
+          <div class="p-4 rounded-xl bg-slate-850/80 border border-slate-700/80 space-y-3 flex flex-col justify-between">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-750">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 flex items-center justify-center font-bold text-xs">1</span>
+                  <h4 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                    Quadro 1: Ano Atual (<span id="label-ano-atual-card">2026</span>)
+                  </h4>
+                </div>
+                <span id="badge-vencedor-ano-atual" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-600">
+                  🏆 Vencedor: -
+                </span>
+              </div>
+
+              <!-- Tabela Comparativa Ano Atual -->
+              <div class="rounded-xl border border-slate-700/60 overflow-hidden">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead class="bg-slate-800 text-[10px] text-slate-400 uppercase tracking-wider border-b border-slate-700">
+                    <tr>
+                      <th class="p-2.5">Regime</th>
+                      <th class="p-2.5 text-right">Alíq. Efetiva</th>
+                      <th class="p-2.5 text-right">Carga Anual</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-ano-atual" class="divide-y divide-slate-800 font-mono text-[11px]">
+                    <!-- Injetado via JS -->
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div>
-              <span class="text-[10px] text-slate-400 uppercase font-semibold block">Carga Total Anual</span>
-              <span id="val-total-simples" class="text-lg font-extrabold text-white font-mono block">R$ 0,00</span>
-              <span id="val-aliq-simples" class="text-xs text-emerald-400 font-semibold block">Alíquota Efetiva: 0,00%</span>
-            </div>
-            <div class="pt-2.5 border-t border-slate-700/60 space-y-1 text-[11px] text-slate-300">
-              <div class="flex justify-between">
-                <span class="text-slate-400">Guia Única (DAS):</span>
-                <span id="det-das-simples" class="font-mono text-white">R$ 0,00</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-400">INSS Patronal (Folha):</span>
-                <span id="det-cpp-simples" class="font-mono text-white">Incluso no DAS</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-400">Enquadramento:</span>
-                <span id="det-anexo-simples" class="font-semibold text-sky-300">-</span>
-              </div>
+
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] flex justify-between items-center">
+              <span class="text-slate-400">Economia no Ano Atual:</span>
+              <strong id="label-economia-ano-atual" class="text-emerald-400 font-mono">R$ 0,00</strong>
             </div>
           </div>
 
-          <!-- Lucro Presumido -->
-          <div id="card-regime-presumido" class="p-4 rounded-xl bg-slate-800/60 border border-slate-700/70 space-y-3 transition-all relative overflow-hidden">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white uppercase tracking-wider">Lucro Presumido</span>
-              <span id="badge-status-presumido" class="text-[10px] px-2 py-0.5 rounded font-bold bg-slate-700 text-slate-300">Elegível</span>
+          <!-- ==================== QUADRO 2: ANO SEGUINTE SIMULADO ==================== -->
+          <div class="p-4 rounded-xl bg-slate-850/80 border border-emerald-500/40 space-y-3 flex flex-col justify-between shadow-lg shadow-emerald-950/20">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-750">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-400/30 flex items-center justify-center font-bold text-xs">2</span>
+                  <h4 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                    Quadro 2: Ano Seguinte (<span id="label-ano-seguinte-card">2027</span>)
+                  </h4>
+                </div>
+                <span id="badge-vencedor-ano-seguinte" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-600">
+                  🏆 Vencedor: -
+                </span>
+              </div>
+
+              <!-- Tabela Comparativa Ano Seguinte -->
+              <div class="rounded-xl border border-slate-700/60 overflow-hidden">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead class="bg-slate-800 text-[10px] text-slate-400 uppercase tracking-wider border-b border-slate-700">
+                    <tr>
+                      <th class="p-2.5">Regime</th>
+                      <th class="p-2.5 text-right">Alíq. Efetiva</th>
+                      <th class="p-2.5 text-right">Carga Projetada</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-ano-seguinte" class="divide-y divide-slate-800 font-mono text-[11px]">
+                    <!-- Injetado via JS -->
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div>
-              <span class="text-[10px] text-slate-400 uppercase font-semibold block">Carga Total Anual</span>
-              <span id="val-total-presumido" class="text-lg font-extrabold text-white font-mono block">R$ 0,00</span>
-              <span id="val-aliq-presumido" class="text-xs text-emerald-400 font-semibold block">Alíquota Efetiva: 0,00%</span>
-            </div>
-            <div class="pt-2.5 border-t border-slate-700/60 space-y-1 text-[11px] text-slate-300">
-              <div class="flex justify-between">
-                <span class="text-slate-400">PIS/COFINS (3,65%):</span>
-                <span id="det-piscof-presumido" class="font-mono text-white">R$ 0,00</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-400">IRPJ + CSLL Presumidos:</span>
-                <span id="det-irpj-presumido" class="font-mono text-white">R$ 0,00</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-400">INSS Patronal (28,8%):</span>
-                <span id="det-cpp-presumido" class="font-mono text-white">R$ 0,00</span>
-              </div>
+
+            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] flex justify-between items-center">
+              <span class="text-slate-400">Economia no Ano Seguinte:</span>
+              <strong id="label-economia-ano-seguinte" class="text-emerald-400 font-mono">R$ 0,00</strong>
             </div>
           </div>
 
-          <!-- Lucro Real -->
-          <div id="card-regime-real" class="p-4 rounded-xl bg-slate-800/60 border border-slate-700/70 space-y-3 transition-all relative overflow-hidden">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white uppercase tracking-wider">Lucro Real (Macro)</span>
-              <span id="badge-status-real" class="text-[10px] px-2 py-0.5 rounded font-bold bg-slate-700 text-slate-300">Elegível</span>
-            </div>
-            <div>
-              <span class="text-[10px] text-slate-400 uppercase font-semibold block">Carga Total Anual</span>
-              <span id="val-total-real" class="text-lg font-extrabold text-white font-mono block">R$ 0,00</span>
-              <span id="val-aliq-real" class="text-xs text-emerald-400 font-semibold block">Alíquota Efetiva: 0,00%</span>
-            </div>
-            <div class="pt-2.5 border-t border-slate-700/60 space-y-1 text-[11px] text-slate-300">
-              <div class="flex justify-between">
-                <span class="text-slate-400">PIS/COFINS (Não-cumul.):</span>
-                <span id="det-piscof-real" class="font-mono text-white">R$ 0,00</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-400">IRPJ/CSLL (s/ Lucro Real):</span>
-                <span id="det-irpj-real" class="font-mono text-white">R$ 0,00</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-400">INSS Patronal (28,8%):</span>
-                <span id="det-cpp-real" class="font-mono text-white">R$ 0,00</span>
-              </div>
-            </div>
-          </div>
         </div>
 
         <!-- Seção do Fator R (Diagnóstico Estratégico) -->
-        <div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2.5">
+        <div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <i class="fa-solid fa-chart-pie text-indigo-400"></i>
@@ -164,7 +193,7 @@
           <p id="fator-r-orientacao" class="text-xs text-slate-300 leading-relaxed">-</p>
         </div>
 
-        <!-- Seção de Aprofundamento do Lucro Real (Etapa 2 - Submodalidades) -->
+        <!-- Seção de Aprofundamento do Lucro Real (Submodalidades) -->
         <div id="secao-submodalidades-lucro-real" class="hidden p-4 sm:p-5 rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950/40 border border-indigo-500/40 space-y-4">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-3">
@@ -173,7 +202,7 @@
               </div>
               <div>
                 <h5 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">Refinamento do Lucro Real: Trimestral vs Anual por Estimativa</h5>
-                <p class="text-xs text-slate-300">Análise de oscilações de margem, meses de prejuízo e impacto da trava dos 30%.</p>
+                <p class="text-xs text-slate-300">Análise de oscilações de margem, trimestres com prejuízo e trava dos 30%.</p>
               </div>
             </div>
           </div>
@@ -181,7 +210,7 @@
           <!-- Banner de Solicitação Sob Demanda -->
           <div id="box-solicitar-trimestrais" class="hidden p-3.5 rounded-xl bg-indigo-950/70 border border-indigo-500/50 space-y-2">
             <p class="text-xs text-indigo-200" id="texto-orientacao-trimestrais">
-              O Lucro Real foi o regime vencedor. Para apurar se a melhor submodalidade é o Trimestral ou a Estimativa Anual com suspensão/redução, informe os valores dos 4 trimestres.
+              O Lucro Real foi o regime mais vantajoso. Informe os valores dos 4 trimestres para apurar a melhor submodalidade.
             </p>
             <button type="button" onclick="mostrarFormularioTrimestral()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-2">
               <i class="fa-solid fa-table-list"></i>
@@ -267,9 +296,9 @@
     </div>
 
     <!-- Footer do Modal -->
-    <div class="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-900/90">
+    <div class="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-900/90 shrink-0">
       <span class="text-[11px] text-slate-400">
-        <i class="fa-solid fa-info-circle mr-1 text-indigo-400"></i> Cálculo executado conforme tabelas da LC 123/2006 e RIR/2018.
+        <i class="fa-solid fa-info-circle mr-1 text-indigo-400"></i> Cálculos balizados pela LC 123/2006, RIR/2018 e EC 132/2023.
       </span>
       <button type="button" onclick="fecharModalComparativoTributario()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
         Fechar
@@ -298,12 +327,25 @@ async function abrirModalComparativoTributario() {
   const modal = document.getElementById('modal-comparativo-planejamento');
   modal.classList.remove('hidden');
 
+  await recalcularComparativoDoisAnos();
+}
+
+async function recalcularComparativoDoisAnos() {
+  const clienteSelect = document.getElementById('select-cliente');
+  const clienteId = clienteSelect ? clienteSelect.value : null;
+  if (!clienteId) return;
+
+  const anoAtual = document.getElementById('sel-ano-atual').value;
+  const anoSeguinte = document.getElementById('sel-ano-seguinte').value;
+  const crescimento = document.getElementById('sel-crescimento-pct').value;
+
   document.getElementById('comp-trib-loading').classList.remove('hidden');
   document.getElementById('comp-trib-sem-dados').classList.add('hidden');
   document.getElementById('comp-trib-conteudo').classList.add('hidden');
 
   try {
-    const resp = await fetch(`/api/planejamento-tributario/${clienteId}/comparativo`);
+    const url = `/api/planejamento-tributario/${clienteId}/comparativo?ano_atual=${anoAtual}&ano_seguinte=${anoSeguinte}&crescimento_pct=${crescimento}`;
+    const resp = await fetch(url);
     if (resp.status === 403) {
       if (typeof showToast === 'function') {
         showToast('Acesso Negado', 'Este serviço é restrito a administradores.', 'error');
@@ -322,7 +364,7 @@ async function abrirModalComparativoTributario() {
     }
 
     if (data.status === 'SUCESSO') {
-      renderizarResultadosComparativo(data);
+      renderizarResultadosEvolutivos(data);
       document.getElementById('comp-trib-conteudo').classList.remove('hidden');
     }
   } catch (err) {
@@ -343,72 +385,88 @@ function formatarMoedaBR(valor) {
   return (valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-function renderizarResultadosComparativo(data) {
-  const res = data.resultado;
-  const cenarios = data.cenarios;
+function renderizarTabelaQuadro(tbodyId, cenarios, regimeVencedor) {
+  const tbody = document.getElementById(tbodyId);
+  tbody.innerHTML = '';
+
+  const listaRegimes = [
+    { key: 'SIMPLES_NACIONAL', nome: 'Simples Nacional' },
+    { key: 'LUCRO_PRESUMIDO', nome: 'Lucro Presumido' },
+    { key: 'LUCRO_REAL', nome: 'Lucro Real' }
+  ];
+
+  listaRegimes.forEach(reg => {
+    const c = cenarios[reg.key];
+    if (!c) return;
+
+    const tr = document.createElement('tr');
+    const isVencedor = regimeVencedor && regimeVencedor.includes(reg.key.replace('_', ' '));
+
+    if (isVencedor) {
+      tr.className = 'bg-emerald-950/40 text-emerald-300 font-bold border-l-2 border-emerald-400';
+    } else {
+      tr.className = 'hover:bg-slate-800/40 text-slate-300';
+    }
+
+    tr.innerHTML = `
+      <td class="p-2.5">
+        <div class="flex items-center gap-1.5 font-sans">
+          ${isVencedor ? '<i class="fa-solid fa-trophy text-amber-400 text-xs"></i>' : ''}
+          <span>${reg.nome}</span>
+        </div>
+      </td>
+      <td class="p-2.5 text-right">${(c.aliquota_efetiva * 100).toFixed(2)}%</td>
+      <td class="p-2.5 text-right font-semibold">${formatarMoedaBR(c.total_tributos)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderizarResultadosEvolutivos(data) {
+  const evol = data.analise_evolutiva;
+  const qAtual = data.quadro_ano_atual;
+  const qSeguinte = data.quadro_ano_seguinte;
   const base = data.dados_base;
 
-  // Destaque do vencedor
-  document.getElementById('comp-regime-vencedor').textContent = res.regime_recomendado;
-  document.getElementById('comp-alerta-estrategico').textContent = res.alerta_estrategico;
-  document.getElementById('comp-economia-valor').textContent = formatarMoedaBR(res.economia_anual_estimada);
-  document.getElementById('comp-economia-pct').textContent = `${res.percentual_economia}% de economia estimada`;
+  // Labels de ano
+  document.getElementById('label-ano-atual-card').textContent = evol.ano_atual;
+  document.getElementById('label-ano-seguinte-card').textContent = `${evol.ano_seguinte} (${evol.crescimento_receita_pct >= 0 ? '+' : ''}${evol.crescimento_receita_pct}%)`;
 
-  // Simples Nacional
-  const simples = cenarios.SIMPLES_NACIONAL;
-  if (simples) {
-    document.getElementById('val-total-simples').textContent = formatarMoedaBR(simples.total_tributos);
-    document.getElementById('val-aliq-simples').textContent = `Alíquota Efetiva: ${(simples.aliquota_efetiva * 100).toFixed(2)}%`;
-    document.getElementById('det-das-simples').textContent = formatarMoedaBR(simples.tributos_sobre_faturamento);
-    document.getElementById('det-cpp-simples').textContent = simples.inss_patronal_folha > 0 ? formatarMoedaBR(simples.inss_patronal_folha) : 'Incluso no DAS';
-    document.getElementById('det-anexo-simples').textContent = simples.detalhes.anexo_enquadrado || '-';
+  // Banner de Transição / Ponto de Inflexão
+  const banner = document.getElementById('banner-transicao-regimes');
+  const iconDiv = document.getElementById('icon-transicao');
+  document.getElementById('comp-diagnostico-transicao').textContent = evol.diagnostico_transicao;
+
+  if (evol.houve_virada_regime) {
+    banner.className = 'p-4 rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-950/60 to-slate-900 shadow-sm flex items-start gap-3.5';
+    iconDiv.className = 'w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 text-xl font-bold';
+    iconDiv.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+  } else {
+    banner.className = 'p-4 rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 to-slate-900 shadow-sm flex items-start gap-3.5';
+    iconDiv.className = 'w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 text-xl font-bold';
+    iconDiv.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
   }
 
-  // Lucro Presumido
-  const presumido = cenarios.LUCRO_PRESUMIDO;
-  if (presumido) {
-    document.getElementById('val-total-presumido').textContent = formatarMoedaBR(presumido.total_tributos);
-    document.getElementById('val-aliq-presumido').textContent = `Alíquota Efetiva: ${(presumido.aliquota_efetiva * 100).toFixed(2)}%`;
-    const pisCof = (presumido.detalhes.pis || 0) + (presumido.detalhes.cofins || 0);
-    document.getElementById('det-piscof-presumido').textContent = formatarMoedaBR(pisCof);
-    document.getElementById('det-irpj-presumido').textContent = formatarMoedaBR(presumido.irpj + presumido.csll);
-    document.getElementById('det-cpp-presumido').textContent = formatarMoedaBR(presumido.inss_patronal_folha);
-  }
+  // Quadro 1: Ano Atual
+  document.getElementById('badge-vencedor-ano-atual').textContent = `🏆 ${qAtual.resultado.regime_recomendado}`;
+  document.getElementById('label-economia-ano-atual').textContent = formatarMoedaBR(qAtual.resultado.economia_anual_estimada);
+  renderizarTabelaQuadro('tbody-ano-atual', qAtual.cenarios, qAtual.resultado.regime_recomendado);
 
-  // Lucro Real
-  const real = cenarios.LUCRO_REAL;
-  if (real) {
-    document.getElementById('val-total-real').textContent = formatarMoedaBR(real.total_tributos);
-    document.getElementById('val-aliq-real').textContent = `Alíquota Efetiva: ${(real.aliquota_efetiva * 100).toFixed(2)}%`;
-    document.getElementById('det-piscof-real').textContent = formatarMoedaBR(real.detalhes.pis_cofins_liquido);
-    document.getElementById('det-irpj-real').textContent = formatarMoedaBR(real.irpj + real.csll);
-    document.getElementById('det-cpp-real').textContent = formatarMoedaBR(real.inss_patronal_folha);
-  }
+  // Quadro 2: Ano Seguinte
+  document.getElementById('badge-vencedor-ano-seguinte').textContent = `🏆 ${qSeguinte.resultado.regime_recomendado}`;
+  document.getElementById('label-economia-ano-seguinte').textContent = formatarMoedaBR(qSeguinte.resultado.economia_anual_estimada);
+  renderizarTabelaQuadro('tbody-ano-seguinte', qSeguinte.cenarios, qSeguinte.resultado.regime_recomendado);
 
   // Fator R
   document.getElementById('badge-fator-r').textContent = `Fator R: ${(base.fator_r * 100).toFixed(2)}%`;
   document.getElementById('fator-r-orientacao').textContent = base.diagnostico_fator_r.orientacao || '';
 
-  // Destaque de borda no vencedor
-  ['card-regime-simples', 'card-regime-presumido', 'card-regime-real'].forEach(id => {
-    document.getElementById(id).classList.remove('ring-2', 'ring-emerald-400', 'bg-emerald-950/20');
-  });
-  if (res.regime_recomendado.includes('SIMPLES')) {
-    document.getElementById('card-regime-simples').classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-950/20');
-  } else if (res.regime_recomendado.includes('PRESUMIDO')) {
-    document.getElementById('card-regime-presumido').classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-950/20');
-  } else if (res.regime_recomendado.includes('REAL')) {
-    document.getElementById('card-regime-real').classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-950/20');
-  }
-
-  // Se o vencedor for o Lucro Real, ativa a seção de submodalidades
+  // Se o Lucro Real for o vencedor em qualquer dos anos, exibe seção de submodalidades
   const secaoReal = document.getElementById('secao-submodalidades-lucro-real');
-  if (res.regime_recomendado.includes('REAL')) {
+  const realVenceu = qAtual.resultado.regime_recomendado.includes('REAL') || qSeguinte.resultado.regime_recomendado.includes('REAL');
+  if (realVenceu) {
     secaoReal.classList.remove('hidden');
-    if (res.solicitar_balancetes_trimestrais) {
-      document.getElementById('box-solicitar-trimestrais').classList.remove('hidden');
-      document.getElementById('texto-orientacao-trimestrais').textContent = res.orientacao_balancetes_trimestrais;
-    }
+    document.getElementById('box-solicitar-trimestrais').classList.remove('hidden');
   } else {
     secaoReal.classList.add('hidden');
   }

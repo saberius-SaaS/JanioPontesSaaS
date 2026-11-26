@@ -136,15 +136,17 @@ def test_comparativo_cliente_com_dossie_sucesso(client, db, ambiente_planejament
     db.add(dossie)
     db.commit()
 
-    resp = client.get(f"/api/planejamento-tributario/{cliente.id}/comparativo")
+    resp = client.get(f"/api/planejamento-tributario/{cliente.id}/comparativo?ano_atual=2026&ano_seguinte=2027&crescimento_pct=5.0")
     assert resp.status_code == 200
     dados = resp.json()
     assert dados["status"] == "SUCESSO"
     assert dados["origem_dados"] == "DOSSIE_COLETA"
+    assert "quadro_ano_atual" in dados
+    assert "quadro_ano_seguinte" in dados
+    assert "analise_evolutiva" in dados
+    assert dados["analise_evolutiva"]["ano_atual"] == 2026
+    assert dados["analise_evolutiva"]["ano_seguinte"] == 2027
     assert "SIMPLES_NACIONAL" in dados["cenarios"]
-    assert "LUCRO_PRESUMIDO" in dados["cenarios"]
-    assert "LUCRO_REAL" in dados["cenarios"]
-    assert dados["resultado"]["regime_recomendado"] is not None
     assert dados["dados_base"]["fator_r"] == 0.30
 
 

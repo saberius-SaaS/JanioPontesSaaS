@@ -1,19 +1,20 @@
 """
 Motor Principal de Comparativo Tributário:
-Simples Nacional, Lucro Presumido, Lucro Real Macro e Gestão de Etapas de Diagnóstico.
+Simples Nacional, Lucro Presumido, Lucro Real Macro e Análise Evolutiva de Dois Anos (Reforma Tributária).
 """
 from typing import Dict, Any, List, Optional
 from .types import (
     DadosPlanejamentoInput,
     CenarioTributarioResult,
     RelatorioComparativoResult,
+    RelatorioComparativoEvolutivoResult,
     SubmodalidadeRealResult
 )
 from .lucro_real_submodalidades import LucroRealSubmodalidadesEngine
 
 
 class PlanejamentoTributarioEngine:
-    """Motor de cálculo e comparação de regimes tributários."""
+    """Motor de cálculo e comparação de regimes tributários com transição da Reforma Tributária."""
 
     TABELAS_SIMPLES = {
         "ANEXO_I": [
@@ -63,14 +64,12 @@ class PlanejamentoTributarioEngine:
 
     @classmethod
     def calcular_fator_r(cls, folha_anual: float, receita_anual: float) -> float:
-        """Calcula o Fator R (Folha de Salários / Receita Bruta Total)."""
         if receita_anual <= 0:
             return 0.0
         return round(folha_anual / receita_anual, 4)
 
     @classmethod
     def calcular_aliquota_efetiva_simples(cls, anexo: str, rbt12: float) -> float:
-        """Calcula a alíquota efetiva do Simples Nacional conforme fórmula da LC 123/2006."""
         if rbt12 <= 0:
             return 0.0
         tabela = cls.TABELAS_SIMPLES.get(anexo, cls.TABELAS_SIMPLES["ANEXO_III"])
@@ -83,15 +82,16 @@ class PlanejamentoTributarioEngine:
         return max(round(aliq_efetiva, 4), 0.0)
 
     @classmethod
-    def calcular_simples_nacional(cls, dados: DadosPlanejamentoInput) -> CenarioTributarioResult:
-        """Calcula o cenário do Simples Nacional considerando Anexos I a V e Fator R."""
+    def calcular_simples_nacional(cls, dados: DadosPlanejamentoInput, ano_vigencia: Optional[int] = None) -> CenarioTributarioResult:
+        ano = ano_vigencia or dados.ano_vigencia
         rec = dados.receita_bruta_anual
         if rec > cls.LIMITE_SIMPLES:
             return CenarioTributarioResult(
                 regime="SIMPLES NACIONAL",
                 elegivel=False,
                 motivo_inelegibilidade=f"Faturamento de R$ {rec:,.2f} excede o teto legal de R$ 4.800.000,00/ano.",
-                faturamento_base=rec
+                faturamento_base=rec,
+                ano_vigencia=ano
             )
 
         fator_r = cls.calcular_fator_r(dados.despesas_pessoal_anual, rec)
@@ -123,39 +123,61 @@ class PlanejamentoTributarioEngine:
             inss_patronal_folha=cpp_extra,
             total_tributos=total,
             aliquota_efetiva=aliq_final,
+            ano_vigencia=ano,
             detalhes={
                 "anexo_enquadrado": anexo,
                 "fator_r_apurado": fator_r,
                 "aliquota_efetiva_das": aliq_efetiva,
-                "cpp_destacado": cpp_extra > 0
+                "cpp_destacado": cpp_extra > 0,
+                "regra_reforma": "Guia única DAS com parcelas CBS/IBS unificadas (EC 132/2023)."
             }
         )
 
     @classmethod
-    def calcular_lucro_presumido(cls, dados: DadosPlanejamentoInput) -> CenarioTributarioResult:
-        """Calcula o cenário do Lucro Presumido."""
+    def calcular_lucro_presumido(cls, dados: DadosPlanejamentoInput, ano_vigencia: Optional[int] = None) -> CenarioTributarioResult:
+        ano = ano_vigencia or dados.ano_vigencia
         rec = dados.receita_bruta_anual
         if rec > cls.LIMITE_PRESUMIDO:
             return CenarioTributarioResult(
                 regime="LUCRO PRESUMIDO",
                 elegivel=False,
-                motivo_inelegibilidade=f"Faturamento excede o teto de R$ 78.000.000,00/ano.",
-                faturamento_base=rec
+                motivo_inelegibilidade="Faturamento excede o teto de R$ 78.000.000,00/ano.",
+                faturamento_base=rec,
+                ano_vigencia=ano
             )
 
-        pis = round(rec * 0.0065, 2)
-        cofins = round(rec * 0.0300, 2)
+        # Regras de tributos sobre consumo conforme ano da Reforma Tributária
+        if ano >= 2027:
+            # 2027+: PIS e COFINS extintos. Vigência da CBS plena (8.80% padrão ou redutores setoriais)
+            aliq_cbs = 0.088
+            if dados.tipo_atividade == "SERVICOS_INTELECTUAIS":
+                aliq_cbs = 0.088 * 0.70  # Redução de 30% para profissões regulamentadas (6,16%)
+            consumo_federal = round(rec * aliq_cbs, 2)
+            nome_federal = "CBS (Reforma)"
+            detalhe_pis_cof = f"PIS/COFINS Extintos. CBS Plena {round(aliq_cbs * 100, 2)}%"
+        else:
+            # 2026: PIS (0.65%) + COFINS (3.00%) cumulativos
+            consumo_federal = round(rec * 0.0365, 2)
+            nome_federal = "PIS/COFINS"
+            detalhe_pis_cof = "PIS (0,65%) + COFINS (3,00%) Cumulativos"
+
+        # Tributo local (ISS/ICMS com eventual redução a partir de 2029)
+        fator_local = 1.0
+        if ano == 2029:
+            fator_local = 0.90
+        elif ano == 2030:
+            fator_local = 0.80
 
         if dados.tipo_atividade in ("COMERCIO", "INDUSTRIA"):
             presuncao_irpj = 0.08
             presuncao_csll = 0.12
-            tributo_local = round(rec * dados.aliquota_icms_efetiva, 2)
-            nome_local = "ICMS"
+            tributo_local = round(rec * dados.aliquota_icms_efetiva * fator_local, 2)
+            nome_local = "ICMS" if ano < 2029 else f"ICMS ({int(fator_local*100)}%) + IBS (10%)"
         else:
             presuncao_irpj = 0.32
             presuncao_csll = 0.32
-            tributo_local = round(rec * dados.aliquota_iss, 2)
-            nome_local = "ISS"
+            tributo_local = round(rec * dados.aliquota_iss * fator_local, 2)
+            nome_local = "ISS" if ano < 2029 else f"ISS ({int(fator_local*100)}%) + IBS (10%)"
 
         base_irpj = rec * presuncao_irpj
         irpj_basico = base_irpj * 0.15
@@ -166,7 +188,7 @@ class PlanejamentoTributarioEngine:
         csll_total = round(base_csll * 0.09, 2)
         cpp_folha = round(dados.despesas_pessoal_anual * dados.aliquota_cpp_patronal, 2)
 
-        faturamento_tributos = round(pis + cofins + tributo_local, 2)
+        faturamento_tributos = round(consumo_federal + tributo_local, 2)
         total = round(faturamento_tributos + irpj_total + csll_total + cpp_folha, 2)
         aliq_efetiva = round(total / rec, 4) if rec > 0 else 0.0
 
@@ -180,9 +202,11 @@ class PlanejamentoTributarioEngine:
             inss_patronal_folha=cpp_folha,
             total_tributos=total,
             aliquota_efetiva=aliq_efetiva,
+            ano_vigencia=ano,
             detalhes={
-                "pis": pis,
-                "cofins": cofins,
+                "tributo_federal_consumo": consumo_federal,
+                "tributo_federal_nome": nome_federal,
+                "detalhe_consumo": detalhe_pis_cof,
                 "tributo_local_nome": nome_local,
                 "tributo_local_valor": tributo_local,
                 "presuncao_irpj": presuncao_irpj,
@@ -192,20 +216,38 @@ class PlanejamentoTributarioEngine:
         )
 
     @classmethod
-    def calcular_lucro_real(cls, dados: DadosPlanejamentoInput) -> CenarioTributarioResult:
-        """Calcula o cenário do Lucro Real Macro com base no balancete anual consolidado."""
+    def calcular_lucro_real(cls, dados: DadosPlanejamentoInput, ano_vigencia: Optional[int] = None) -> CenarioTributarioResult:
+        ano = ano_vigencia or dados.ano_vigencia
         rec = dados.receita_bruta_anual
         base_creditos = dados.cmv_csp_anual + (dados.despesas_operacionais_anual * 0.50)
-        debito_pis_cofins = rec * 0.0925
-        credito_pis_cofins = min(base_creditos * 0.0925, debito_pis_cofins)
-        pis_cofins_liquido = round(max(0.0, debito_pis_cofins - credito_pis_cofins), 2)
+
+        if ano >= 2027:
+            # 2027+: CBS não-cumulativa plena (8.80%)
+            debito_consumo = rec * 0.088
+            credito_consumo = min(base_creditos * 0.088, debito_consumo)
+            consumo_liquido = round(max(0.0, debito_consumo - credito_consumo), 2)
+            nome_federal = "CBS Líquida (Reforma)"
+            detalhe_consumo = "CBS Não-cumulativa (8,80%) com tomada ampla de créditos"
+        else:
+            # 2026: PIS/COFINS (9.25%)
+            debito_consumo = rec * 0.0925
+            credito_consumo = min(base_creditos * 0.0925, debito_consumo)
+            consumo_liquido = round(max(0.0, debito_consumo - credito_consumo), 2)
+            nome_federal = "PIS/COFINS Líquido"
+            detalhe_consumo = "PIS/COFINS Não-cumulativo (9,25%) com créditos de insumos"
+
+        fator_local = 1.0
+        if ano == 2029:
+            fator_local = 0.90
+        elif ano == 2030:
+            fator_local = 0.80
 
         if dados.tipo_atividade in ("COMERCIO", "INDUSTRIA"):
-            tributo_local = round(rec * dados.aliquota_icms_efetiva, 2)
-            nome_local = "ICMS"
+            tributo_local = round(rec * dados.aliquota_icms_efetiva * fator_local, 2)
+            nome_local = "ICMS" if ano < 2029 else f"ICMS ({int(fator_local*100)}%) + IBS (10%)"
         else:
-            tributo_local = round(rec * dados.aliquota_iss, 2)
-            nome_local = "ISS"
+            tributo_local = round(rec * dados.aliquota_iss * fator_local, 2)
+            nome_local = "ISS" if ano < 2029 else f"ISS ({int(fator_local*100)}%) + IBS (10%)"
 
         if dados.lucro_liquido_contabil is not None:
             lucro_tributavel = max(0.0, dados.lucro_liquido_contabil)
@@ -219,7 +261,7 @@ class PlanejamentoTributarioEngine:
         csll_total = round(lucro_tributavel * 0.09, 2)
         cpp_folha = round(dados.despesas_pessoal_anual * dados.aliquota_cpp_patronal, 2)
 
-        faturamento_tributos = round(pis_cofins_liquido + tributo_local, 2)
+        faturamento_tributos = round(consumo_liquido + tributo_local, 2)
         total = round(faturamento_tributos + irpj_total + csll_total + cpp_folha, 2)
         aliq_efetiva = round(total / rec, 4) if rec > 0 else 0.0
 
@@ -233,9 +275,12 @@ class PlanejamentoTributarioEngine:
             inss_patronal_folha=cpp_folha,
             total_tributos=total,
             aliquota_efetiva=aliq_efetiva,
+            ano_vigencia=ano,
             detalhes={
-                "pis_cofins_liquido": pis_cofins_liquido,
-                "creditos_pis_cofins_aproveitados": round(credito_pis_cofins, 2),
+                "tributo_federal_consumo": consumo_liquido,
+                "tributo_federal_nome": nome_federal,
+                "detalhe_consumo": detalhe_consumo,
+                "creditos_aproveitados": round(credito_consumo, 2),
                 "tributo_local_nome": nome_local,
                 "tributo_local_valor": tributo_local,
                 "lucro_tributavel_apurado": round(lucro_tributavel, 2),
@@ -244,11 +289,15 @@ class PlanejamentoTributarioEngine:
         )
 
     @classmethod
-    def gerar_relatorio_comparativo(cls, dados: DadosPlanejamentoInput) -> RelatorioComparativoResult:
-        """Gera o relatório comparativo e administra o fluxo progressivo em duas etapas."""
-        cenario_simples = cls.calcular_simples_nacional(dados)
-        cenario_presumido = cls.calcular_lucro_presumido(dados)
-        cenario_real = cls.calcular_lucro_real(dados)
+    def gerar_relatorio_comparativo(
+        cls,
+        dados: DadosPlanejamentoInput,
+        ano_vigencia: Optional[int] = None
+    ) -> RelatorioComparativoResult:
+        ano = ano_vigencia or dados.ano_vigencia
+        cenario_simples = cls.calcular_simples_nacional(dados, ano_vigencia=ano)
+        cenario_presumido = cls.calcular_lucro_presumido(dados, ano_vigencia=ano)
+        cenario_real = cls.calcular_lucro_real(dados, ano_vigencia=ano)
 
         cenarios = {
             "SIMPLES_NACIONAL": cenario_simples,
@@ -282,16 +331,14 @@ class PlanejamentoTributarioEngine:
 
         fator_r = cls.calcular_fator_r(dados.despesas_pessoal_anual, dados.receita_bruta_anual)
         diagnostico_fator_r = cls._avaliar_fator_r(dados, fator_r)
-        alerta = cls._gerar_alerta_estrategico(dados, regime_recomendado, economia_anual, diagnostico_fator_r)
+        alerta = cls._gerar_alerta_estrategico(dados, regime_recomendado, economia_anual, diagnostico_fator_r, ano)
 
-        # FLUXO PROGRESSIVO: Se o Lucro Real for o vencedor (ou estiver muito vantajoso)
         solicitar_trimestrais = False
         orientacao_trimestrais = None
         submodalidade_res = None
 
         if regime_recomendado == "LUCRO REAL":
             if dados.balancetes_trimestrais and len(dados.balancetes_trimestrais) >= 2:
-                # Se os balancetes trimestrais foram fornecidos, executa o cálculo de submodalidades
                 submodalidade_res = LucroRealSubmodalidadesEngine.analisar(
                     trimestres=dados.balancetes_trimestrais,
                     tipo_atividade=dados.tipo_atividade,
@@ -300,12 +347,11 @@ class PlanejamentoTributarioEngine:
                     aliquota_cpp_patronal=dados.aliquota_cpp_patronal
                 )
             else:
-                # Solicita sob demanda ao Admin
                 solicitar_trimestrais = True
                 orientacao_trimestrais = (
-                    "O Lucro Real foi identificado como o regime mais econômico. "
+                    f"O Lucro Real foi o regime mais econômico para {ano}. "
                     "Para determinar com precisão se a melhor submodalidade é o 'Trimestral' ou 'Anual por Estimativa' "
-                    "(avaliando oscilações e impacto da trava dos 30% s/ prejuízos), poste os balancetes trimestrais."
+                    "(avaliando oscilações e impacto da trava dos 30% s/ prejuízos), informe os balancetes trimestrais."
                 )
 
         return RelatorioComparativoResult(
@@ -316,9 +362,80 @@ class PlanejamentoTributarioEngine:
             fator_r=fator_r,
             diagnostico_fator_r=diagnostico_fator_r,
             alerta_estrategico=alerta,
+            ano_vigencia=ano,
             solicitar_balancetes_trimestrais=solicitar_trimestrais,
             orientacao_balancetes_trimestrais=orientacao_trimestrais,
             submodalidade_lucro_real=submodalidade_res
+        )
+
+    @classmethod
+    def gerar_comparativo_dois_anos(
+        cls,
+        dados: DadosPlanejamentoInput,
+        ano_atual: int = 2026,
+        ano_seguinte: int = 2027,
+        crescimento_receita_pct: float = 0.0
+    ) -> RelatorioComparativoEvolutivoResult:
+        """
+        Gera dois quadros simultâneos:
+        Quadro 1: Ano Atual com as regras tributárias daquele ano.
+        Quadro 2: Ano Seguinte Simulado com avanço da Reforma Tributária e crescimento estimado.
+        """
+        # 1. Apuração Ano Atual
+        quadro_atual = cls.gerar_relatorio_comparativo(dados, ano_vigencia=ano_atual)
+
+        # 2. Projeção Ano Seguinte
+        fator_crescimento = 1.0 + (crescimento_receita_pct / 100.0)
+        rec_proj = round(dados.receita_bruta_anual * fator_crescimento, 2)
+        folha_proj = round(dados.despesas_pessoal_anual * fator_crescimento, 2)
+        cmv_proj = round(dados.cmv_csp_anual * fator_crescimento, 2)
+        desp_proj = round(dados.despesas_operacionais_anual * fator_crescimento, 2)
+        lucro_proj = round(dados.lucro_liquido_contabil * fator_crescimento, 2) if dados.lucro_liquido_contabil is not None else None
+
+        dados_seguinte = DadosPlanejamentoInput(
+            receita_bruta_anual=rec_proj,
+            despesas_pessoal_anual=folha_proj,
+            cmv_csp_anual=cmv_proj,
+            despesas_operacionais_anual=desp_proj,
+            lucro_liquido_contabil=lucro_proj,
+            tipo_atividade=dados.tipo_atividade,
+            aliquota_iss=dados.aliquota_iss,
+            aliquota_icms_efetiva=dados.aliquota_icms_efetiva,
+            aliquota_cpp_patronal=dados.aliquota_cpp_patronal,
+            ano_vigencia=ano_seguinte
+        )
+        quadro_seguinte = cls.gerar_relatorio_comparativo(dados_seguinte, ano_vigencia=ano_seguinte)
+
+        # 3. Análise de Ponto de Inflexão / Virada de Regime
+        reg_atual = quadro_atual.regime_recomendado
+        reg_seg = quadro_seguinte.regime_recomendado
+        virada = (reg_atual != reg_seg)
+        diff_economia = round(abs(quadro_atual.economia_anual_estimada - quadro_seguinte.economia_anual_estimada), 2)
+
+        if virada:
+            diagnostico = (
+                f"⚠️ Ponto de Inflexão Tributário Detectado: Em {ano_atual}, o regime mais vantajoso é o {reg_atual}. "
+                f"Contudo, em {ano_seguinte} (com o cronograma da Reforma Tributária e crescimento de {crescimento_receita_pct}%), "
+                f"o {reg_seg} passa a ser mais econômico, gerando economia projetada de R$ {quadro_seguinte.economia_anual_estimada:,.2f}/ano. "
+                f"Planeje a migração com antecedência!"
+            )
+        else:
+            diagnostico = (
+                f"✅ Manutenção Estratégica Confirmada: O regime {reg_atual} se mantém como a opção mais econômica "
+                f"tanto em {ano_atual} quanto em {ano_seguinte} (economia projetada de R$ {quadro_seguinte.economia_anual_estimada:,.2f}/ano em {ano_seguinte})."
+            )
+
+        return RelatorioComparativoEvolutivoResult(
+            ano_atual=ano_atual,
+            ano_seguinte=ano_seguinte,
+            crescimento_receita_pct=crescimento_receita_pct,
+            quadro_ano_atual=quadro_atual,
+            quadro_ano_seguinte=quadro_seguinte,
+            houve_virada_regime=virada,
+            regime_atual_vencedor=reg_atual,
+            regime_seguinte_vencedor=reg_seg,
+            diferenca_economia_evolucao=diff_economia,
+            diagnostico_transicao=diagnostico
         )
 
     @staticmethod
@@ -352,12 +469,13 @@ class PlanejamentoTributarioEngine:
         dados: DadosPlanejamentoInput,
         regime_rec: str,
         economia: float,
-        diag_fator_r: Dict[str, Any]
+        diag_fator_r: Dict[str, Any],
+        ano_vigencia: int
     ) -> str:
         if economia > 0:
-            alerta = f"Recomendação de migração/manutenção no {regime_rec} com economia projetada de R$ {economia:,.2f}/ano."
+            alerta = f"Para {ano_vigencia}, a melhor opção é o {regime_rec} (economia de R$ {economia:,.2f}/ano)."
         else:
-            alerta = f"A empresa já se encontra no regime tributário de menor custo ({regime_rec})."
+            alerta = f"Para {ano_vigencia}, a empresa já se encontra no regime de menor custo ({regime_rec})."
 
         if dados.tipo_atividade == "SERVICOS_INTELECTUAIS" and not diag_fator_r["enquadrado_anexo_iii"]:
             alerta += f" Estratégia Fator R: {diag_fator_r['orientacao']}"

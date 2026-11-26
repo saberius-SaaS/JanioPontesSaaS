@@ -1,13 +1,14 @@
 """
 Roteador da API de Planejamento e Comparativo Tributário.
 Acesso estritamente restrito a administradores (ADMIN e MASTER).
+Suporta apuração simultânea de dois anos (Ano Atual vs Ano Seguinte Simulado na Reforma Tributária).
 """
 import uuid
 import re
 from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func
+from sqlalchemy import select
 
 from app.database import get_db
 from app.api.deps import require_login
@@ -24,14 +25,14 @@ from app.services.planejamento_tributario import (
     LucroRealSubmodalidadesEngine,
     DadosPlanejamentoInput,
     BalanceteTrimestralInput,
-    RelatorioComparativoResult
+    RelatorioComparativoResult,
+    RelatorioComparativoEvolutivoResult
 )
 
 router = APIRouter(prefix="/api/planejamento-tributario", tags=["Planejamento Tributário"])
 
 
 def _exigir_admin(current_user: Usuario) -> None:
-    """Verifica se o usuário possui permissão de ADMIN ou MASTER."""
     if not current_user or current_user.nivel not in ("ADMIN", "MASTER"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -40,7 +41,6 @@ def _exigir_admin(current_user: Usuario) -> None:
 
 
 def _determinar_tipo_atividade(cnae: Optional[str], razao_social: Optional[str]) -> str:
-    """Determina o tipo de atividade para fins tributários a partir do CNAE."""
     if not cnae:
         return "SERVICOS_GERAIS"
     cnae_digitos = re.sub(r"\D", "", str(cnae).strip())
@@ -50,24 +50,56 @@ def _determinar_tipo_atividade(cnae: Optional[str], razao_social: Optional[str])
             return "COMERCIO"
         if 10 <= divisao <= 33:
             return "INDUSTRIA"
-        # Profissões regulamentadas / intelectuais (TI, engenharia, contábil, advocacia, saúde)
         if divisao in (62, 63, 69, 70, 71, 72, 73, 74, 86):
-            if cnae_digitos.startswith("691"):  # Advocacia
+            if cnae_digitos.startswith("691"):
                 return "SERVICOS_ANEXO_IV"
             return "SERVICOS_INTELECTUAIS"
     return "SERVICOS_GERAIS"
 
 
+def _serializar_relatorio(relatorio: RelatorioComparativoResult) -> Dict[str, Any]:
+    return {
+        "ano_vigencia": relatorio.ano_vigencia,
+        "cenarios": {
+            regime_k: {
+                "regime": c.regime,
+                "elegivel": c.elegivel,
+                "motivo_inelegibilidade": c.motivo_inelegibilidade,
+                "faturamento_base": c.faturamento_base,
+                "tributos_sobre_faturamento": c.tributos_sobre_faturamento,
+                "irpj": c.irpj,
+                "csll": c.csll,
+                "inss_patronal_folha": c.inss_patronal_folha,
+                "total_tributos": c.total_tributos,
+                "aliquota_efetiva": c.aliquota_efetiva,
+                "ano_vigencia": c.ano_vigencia,
+                "detalhes": c.detalhes
+            }
+            for regime_k, c in relatorio.cenarios.items()
+        },
+        "resultado": {
+            "regime_recomendado": relatorio.regime_recomendado,
+            "economia_anual_estimada": relatorio.economia_anual_estimada,
+            "percentual_economia": relatorio.percentual_economia,
+            "alerta_estrategico": relatorio.alerta_estrategico,
+            "solicitar_balancetes_trimestrais": relatorio.solicitar_balancetes_trimestrais,
+            "orientacao_balancetes_trimestrais": relatorio.orientacao_balancetes_trimestrais
+        }
+    }
+
+
 @router.get("/{cliente_id}/comparativo")
 async def obter_comparativo_tributario(
     cliente_id: str,
+    ano_atual: int = Query(2026, ge=2024, le=2035),
+    ano_seguinte: int = Query(2027, ge=2024, le=2035),
+    crescimento_pct: float = Query(0.0, ge=-50.0, le=100.0),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login)
 ):
     """
-    Gera o comparativo completo de carga tributária (Simples vs Presumido vs Real).
+    Gera o comparativo em dois quadros: Ano Atual vs Ano Seguinte Simulado (Reforma Tributária).
     Acesso estritamente restrito a ADMINs e MASTERs.
-    Consome os dados coletados de relatórios / balancetes e informações cadastrais.
     """
     _exigir_admin(current_user)
 
@@ -100,7 +132,6 @@ async def obter_comparativo_tributario(
         cmv_anual = float(dossie.compras_insumos_com_credito or 0.0)
         origem_dados = "DOSSIE_COLETA"
     else:
-        # Fallback para os balancetes mensais cadastrados no módulo de balancetes
         balancetes = db.execute(
             select(BalanceteAnalise).where(
                 BalanceteAnalise.cliente_id == c_uuid,
@@ -145,10 +176,19 @@ async def obter_comparativo_tributario(
         regime_atual=cliente.regime,
         tipo_atividade=tipo_atividade,
         aliquota_iss=aliq_iss,
-        aliquota_icms_efetiva=aliq_icms
+        aliquota_icms_efetiva=aliq_icms,
+        ano_vigencia=ano_atual
     )
 
-    relatorio: RelatorioComparativoResult = PlanejamentoTributarioService.gerar_relatorio_comparativo(dados_input)
+    evolutivo: RelatorioComparativoEvolutivoResult = PlanejamentoTributarioService.gerar_comparativo_dois_anos(
+        dados=dados_input,
+        ano_atual=ano_atual,
+        ano_seguinte=ano_seguinte,
+        crescimento_receita_pct=crescimento_pct
+    )
+
+    quadro_atual_dict = _serializar_relatorio(evolutivo.quadro_ano_atual)
+    quadro_seguinte_dict = _serializar_relatorio(evolutivo.quadro_ano_seguinte)
 
     return {
         "status": "SUCESSO",
@@ -166,32 +206,24 @@ async def obter_comparativo_tributario(
             "despesas_pessoal_anual": folha_anual,
             "cmv_csp_anual": cmv_anual,
             "lucro_liquido_contabil": lucro_contabil,
-            "fator_r": relatorio.fator_r,
-            "diagnostico_fator_r": relatorio.diagnostico_fator_r
+            "fator_r": evolutivo.quadro_ano_atual.fator_r,
+            "diagnostico_fator_r": evolutivo.quadro_ano_atual.diagnostico_fator_r
         },
-        "cenarios": {
-            regime_k: {
-                "regime": c.regime,
-                "elegivel": c.elegivel,
-                "motivo_inelegibilidade": c.motivo_inelegibilidade,
-                "faturamento_base": c.faturamento_base,
-                "tributos_sobre_faturamento": c.tributos_sobre_faturamento,
-                "irpj": c.irpj,
-                "csll": c.csll,
-                "inss_patronal_folha": c.inss_patronal_folha,
-                "total_tributos": c.total_tributos,
-                "aliquota_efetiva": c.aliquota_efetiva,
-                "detalhes": c.detalhes
-            }
-            for regime_k, c in relatorio.cenarios.items()
-        },
-        "resultado": {
-            "regime_recomendado": relatorio.regime_recomendado,
-            "economia_anual_estimada": relatorio.economia_anual_estimada,
-            "percentual_economia": relatorio.percentual_economia,
-            "alerta_estrategico": relatorio.alerta_estrategico,
-            "solicitar_balancetes_trimestrais": relatorio.solicitar_balancetes_trimestrais,
-            "orientacao_balancetes_trimestrais": relatorio.orientacao_balancetes_trimestrais
+        # Campos retrocompatíveis para o Ano Atual
+        "cenarios": quadro_atual_dict["cenarios"],
+        "resultado": quadro_atual_dict["resultado"],
+        # Novos campos evolutivos (Dois Quadros)
+        "quadro_ano_atual": quadro_atual_dict,
+        "quadro_ano_seguinte": quadro_seguinte_dict,
+        "analise_evolutiva": {
+            "ano_atual": evolutivo.ano_atual,
+            "ano_seguinte": evolutivo.ano_seguinte,
+            "crescimento_receita_pct": evolutivo.crescimento_receita_pct,
+            "houve_virada_regime": evolutivo.houve_virada_regime,
+            "regime_atual_vencedor": evolutivo.regime_atual_vencedor,
+            "regime_seguinte_vencedor": evolutivo.regime_seguinte_vencedor,
+            "diferenca_economia_evolucao": evolutivo.diferenca_economia_evolucao,
+            "diagnostico_transicao": evolutivo.diagnostico_transicao
         }
     }
 
@@ -203,11 +235,6 @@ async def analisar_submodalidades_trimestrais(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login)
 ):
-    """
-    Executa a etapa 2 de refinamento do Lucro Real:
-    Compara Trimestral vs Anual por Estimativa (com suspensão/redução e análise da trava dos 30%).
-    Acesso restrito a administradores.
-    """
     _exigir_admin(current_user)
 
     try:
@@ -260,7 +287,6 @@ async def simulacao_rapida(
     payload: SimularComparativoManualInput,
     current_user: Usuario = Depends(require_login)
 ):
-    """Permite ao administrador rodar uma simulação rápida com dados manuais."""
     _exigir_admin(current_user)
 
     dados = DadosPlanejamentoInput(

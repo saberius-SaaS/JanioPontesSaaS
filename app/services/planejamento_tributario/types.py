@@ -30,6 +30,7 @@ class DadosPlanejamentoInput:
     aliquota_iss: float = 0.05      # 5% padrão municipal
     aliquota_icms_efetiva: float = 0.04  # 4% a 18% estimada
     aliquota_cpp_patronal: float = 0.288  # 28,8% (20% patronal + 3% RAT + 5,8% Terceiros)
+    ano_vigencia: int = 2026        # Ano de vigência tributária (2026, 2027, etc.)
     balancetes_trimestrais: Optional[List[BalanceteTrimestralInput]] = None
 
 
@@ -46,6 +47,7 @@ class CenarioTributarioResult:
     inss_patronal_folha: float = 0.0
     total_tributos: float = 0.0
     aliquota_efetiva: float = 0.0
+    ano_vigencia: int = 2026
     detalhes: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -64,7 +66,7 @@ class SubmodalidadeRealResult:
 
 @dataclass
 class RelatorioComparativoResult:
-    """Resultado consolidado do comparativo tributário."""
+    """Resultado consolidado do comparativo tributário para um determinado ano."""
     cenarios: Dict[str, CenarioTributarioResult]
     regime_recomendado: str
     economia_anual_estimada: float
@@ -72,6 +74,22 @@ class RelatorioComparativoResult:
     fator_r: float
     diagnostico_fator_r: Dict[str, Any]
     alerta_estrategico: str
+    ano_vigencia: int = 2026
     solicitar_balancetes_trimestrais: bool = False
     orientacao_balancetes_trimestrais: Optional[str] = None
     submodalidade_lucro_real: Optional[SubmodalidadeRealResult] = None
+
+
+@dataclass
+class RelatorioComparativoEvolutivoResult:
+    """Resultado com dois quadros lado a lado: Ano Atual vs Ano Seguinte (Reforma Tributária)."""
+    ano_atual: int
+    ano_seguinte: int
+    crescimento_receita_pct: float
+    quadro_ano_atual: RelatorioComparativoResult
+    quadro_ano_seguinte: RelatorioComparativoResult
+    houve_virada_regime: bool
+    regime_atual_vencedor: str
+    regime_seguinte_vencedor: str
+    diferenca_economia_evolucao: float
+    diagnostico_transicao: str

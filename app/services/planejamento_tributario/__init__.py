@@ -8,11 +8,11 @@ from .types import (
     CenarioTributarioResult,
     SubmodalidadeRealResult,
     RelatorioComparativoResult,
+    RelatorioComparativoEvolutivoResult,
 )
 from .lucro_real_submodalidades import LucroRealSubmodalidadesEngine
 from .engine import PlanejamentoTributarioEngine
 
-# Alias para compatibilidade
 PlanejamentoTributarioService = PlanejamentoTributarioEngine
 
 __all__ = [
@@ -21,6 +21,7 @@ __all__ = [
     "CenarioTributarioResult",
     "SubmodalidadeRealResult",
     "RelatorioComparativoResult",
+    "RelatorioComparativoEvolutivoResult",
     "LucroRealSubmodalidadesEngine",
     "PlanejamentoTributarioEngine",
     "PlanejamentoTributarioService",
