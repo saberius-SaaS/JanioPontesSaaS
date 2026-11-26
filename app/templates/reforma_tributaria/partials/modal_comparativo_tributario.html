@@ -191,6 +191,8 @@
             </span>
           </div>
           <p id="fator-r-orientacao" class="text-xs text-slate-300 leading-relaxed">-</p>
+        </div>
+
         <!-- Card de Compensação de Prejuízos Fiscais de Anos Anteriores (Trava dos 30% - Lucro Real) -->
         <div id="card-prejuizo-compensacao" class="hidden p-4 rounded-xl bg-slate-800/40 border border-amber-500/40 space-y-2">
           <div class="flex items-center justify-between">
@@ -355,33 +357,36 @@
 
 async function abrirModalComparativoTributario() {
   const clienteSelect = document.getElementById('select-cliente');
-  const clienteId = clienteSelect ? clienteSelect.value : null;
+  const clienteId = (clienteSelect && clienteSelect.value) ? clienteSelect.value : (window.clienteAtualSelecionado ? window.clienteAtualSelecionado.cliente?.id : null);
 
   if (!clienteId) {
     if (typeof showToast === 'function') {
-      showToast('Atenção', 'Selecione primeiro uma empresa da carteira.', 'warning');
+      showToast('Atenção', 'Selecione primeiro uma empresa da carteira para abrir o comparativo.', 'warning');
     }
     return;
   }
 
   const modal = document.getElementById('modal-comparativo-planejamento');
-  modal.classList.remove('hidden');
+  if (modal) modal.classList.remove('hidden');
 
   await recalcularComparativoDoisAnos();
 }
 
 async function recalcularComparativoDoisAnos() {
   const clienteSelect = document.getElementById('select-cliente');
-  const clienteId = clienteSelect ? clienteSelect.value : null;
+  const clienteId = (clienteSelect && clienteSelect.value) ? clienteSelect.value : (window.clienteAtualSelecionado ? window.clienteAtualSelecionado.cliente?.id : null);
   if (!clienteId) return;
 
-  const anoAtual = document.getElementById('sel-ano-atual').value;
-  const anoSeguinte = document.getElementById('sel-ano-seguinte').value;
-  const crescimento = document.getElementById('sel-crescimento-pct').value;
+  const anoAtual = document.getElementById('sel-ano-atual')?.value || '2026';
+  const anoSeguinte = document.getElementById('sel-ano-seguinte')?.value || '2027';
+  const crescimento = document.getElementById('sel-crescimento-pct')?.value || '0';
 
-  document.getElementById('comp-trib-loading').classList.remove('hidden');
-  document.getElementById('comp-trib-sem-dados').classList.add('hidden');
-  document.getElementById('comp-trib-conteudo').classList.add('hidden');
+  const elLoading = document.getElementById('comp-trib-loading');
+  if (elLoading) elLoading.classList.remove('hidden');
+  const elSemDados = document.getElementById('comp-trib-sem-dados');
+  if (elSemDados) elSemDados.classList.add('hidden');
+  const elConteudo = document.getElementById('comp-trib-conteudo');
+  if (elConteudo) elConteudo.classList.add('hidden');
 
   try {
     const url = `/api/planejamento-tributario/${clienteId}/comparativo?ano_atual=${anoAtual}&ano_seguinte=${anoSeguinte}&crescimento_pct=${crescimento}`;
@@ -561,6 +566,7 @@ async function calcularSubmodalidadesTrimestrais() {
     }
   ];
 
+  try {
     const prejAnterior = parseFloat(document.getElementById('tri-prejuizo-anterior')?.value) || 0;
     const resp = await fetch(`/api/planejamento-tributario/${clienteId}/submodalidades-trimestrais`, {
       method: 'POST',

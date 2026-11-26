@@ -2932,104 +2932,145 @@ async function reprocessarRelatoriosCliente() {
 }
 
 function abrirModalConferencia(proposta = null) {
-  const modal = document.getElementById('modal-conferencia-previa');
-  if (!modal) return;
+  try {
+    const modal = document.getElementById('modal-conferencia-previa');
+    if (!modal) return;
 
-  if (proposta) {
-    ultimaPropostaExtracao = proposta;
-  } else if (!ultimaPropostaExtracao && clienteAtualSelecionado && clienteAtualSelecionado.dossie) {
-    const d = clienteAtualSelecionado.dossie;
-    const isFabril = (d.faturamento_produtos > 0 || (clienteAtualSelecionado.cliente && clienteAtualSelecionado.cliente.setor_sugerido === 'INDUSTRIA')) && (!d.faturamento_servicos || d.faturamento_servicos === 0);
-    const aliqConsumo = d.aliquota_efetiva_consumo_atual || (isFabril ? (d.aliquota_icms_media_atual || 9.87) : (d.aliquota_iss_atual || 5));
-    ultimaPropostaExtracao = {
-      dados_consolidados: {
-        faturamento_anual_total: d.faturamento_anual_total || 0,
-        faturamento_servicos: d.faturamento_servicos || 0,
-        faturamento_produtos: d.faturamento_produtos || 0,
-        despesas_folha_salarios: d.despesas_folha_salarios || 0,
-        compras_insumos_com_credito: d.compras_insumos_com_credito || 0,
-        percentual_b2b: d.percentual_b2b || 50,
-        percentual_compras_simples: d.percentual_compras_simples || 30,
-        aliquota_iss_atual: isFabril ? 0.0 : (d.aliquota_iss_atual || 5),
-        aliquota_icms_media_atual: d.aliquota_icms_media_atual || 18,
-        aliquota_efetiva_consumo_atual: aliqConsumo,
-        origem_aliquota: isFabril ? 'BALANCETE_ICMS' : 'DOSSIE'
-      },
-      competencia_base: d.competencia_base || 'LTM - Últimos 12 Meses',
+    const clienteSelect = document.getElementById('select-cliente');
+    const clienteId = (clienteSelect && clienteSelect.value) ? clienteSelect.value : (window.clienteAtualSelecionado ? window.clienteAtualSelecionado.cliente?.id : null);
+
+    if (!clienteId) {
+      if (typeof showToast === 'function') {
+        showToast('Atenção', 'Selecione primeiro uma empresa da carteira para conferir os dados.', 'warning');
+      }
+      return;
+    }
+
+    if (proposta) {
+      ultimaPropostaExtracao = proposta;
+    } else if (!ultimaPropostaExtracao && clienteAtualSelecionado && clienteAtualSelecionado.dossie) {
+      const d = clienteAtualSelecionado.dossie;
+      const isFabril = (d.faturamento_produtos > 0 || (clienteAtualSelecionado.cliente && clienteAtualSelecionado.cliente.setor_sugerido === 'INDUSTRIA')) && (!d.faturamento_servicos || d.faturamento_servicos === 0);
+      const aliqConsumo = d.aliquota_efetiva_consumo_atual || (isFabril ? (d.aliquota_icms_media_atual || 9.87) : (d.aliquota_iss_atual || 5));
+      ultimaPropostaExtracao = {
+        dados_consolidados: {
+          faturamento_anual_total: d.faturamento_anual_total || 0,
+          faturamento_servicos: d.faturamento_servicos || 0,
+          faturamento_produtos: d.faturamento_produtos || 0,
+          despesas_folha_salarios: d.despesas_folha_salarios || 0,
+          compras_insumos_com_credito: d.compras_insumos_com_credito || 0,
+          percentual_b2b: d.percentual_b2b || 50,
+          percentual_compras_simples: d.percentual_compras_simples || 30,
+          aliquota_iss_atual: isFabril ? 0.0 : (d.aliquota_iss_atual || 5),
+          aliquota_icms_media_atual: d.aliquota_icms_media_atual || 18,
+          aliquota_efetiva_consumo_atual: aliqConsumo,
+          origem_aliquota: isFabril ? 'BALANCETE_ICMS' : 'DOSSIE'
+        },
+        competencia_base: d.competencia_base || 'LTM - Últimos 12 Meses',
+        avisos_inconsistencia: [],
+        campos_pendentes: [],
+        total_processados: (d.relatorios_anexados || []).length
+      };
+    }
+
+    const prop = ultimaPropostaExtracao || {
+      dados_consolidados: {},
+      competencia_base: 'LTM - Últimos 12 Meses',
       avisos_inconsistencia: [],
       campos_pendentes: [],
-      total_processados: (d.relatorios_anexados || []).length
+      total_processados: 0
     };
-  }
 
-  const prop = ultimaPropostaExtracao || {
-    dados_consolidados: {},
-    competencia_base: 'LTM - Últimos 12 Meses',
-    avisos_inconsistencia: [],
-    campos_pendentes: [],
-    total_processados: 0
-  };
+    const dados = prop.dados_consolidados || {};
 
-  const dados = prop.dados_consolidados || {};
+    const bannerAlerta = document.getElementById('banner-alerta-divergencia');
+    const textoAlerta = document.getElementById('texto-alerta-divergencia');
+    if (bannerAlerta && textoAlerta) {
+      if (prop.avisos_inconsistencia && prop.avisos_inconsistencia.length > 0) {
+        bannerAlerta.classList.remove('hidden');
+        textoAlerta.textContent = prop.avisos_inconsistencia.join(' ');
+      } else {
+        bannerAlerta.classList.add('hidden');
+      }
+    }
 
-  const bannerAlerta = document.getElementById('banner-alerta-divergencia');
-  const textoAlerta = document.getElementById('texto-alerta-divergencia');
-  if (prop.avisos_inconsistencia && prop.avisos_inconsistencia.length > 0) {
-    bannerAlerta.classList.remove('hidden');
-    textoAlerta.textContent = prop.avisos_inconsistencia.join(' ');
-  } else {
-    bannerAlerta.classList.add('hidden');
-  }
+    const elComp = document.getElementById('conf-competencia-base');
+    if (elComp) elComp.value = prop.competencia_base || 'LTM - Últimos 12 Meses';
 
-  document.getElementById('conf-competencia-base').value = prop.competencia_base || 'LTM - Últimos 12 Meses';
-  document.getElementById('conf-status-coleta').innerHTML = `<i class="fa-solid fa-check-circle mr-1.5"></i> ${prop.total_processados || 0} relatório(s) lido(s) com sucesso`;
+    const elStatus = document.getElementById('conf-status-coleta');
+    if (elStatus) elStatus.innerHTML = `<i class="fa-solid fa-check-circle mr-1.5"></i> ${prop.total_processados || 0} relatório(s) lido(s) com sucesso`;
 
-  const fatTotal = dados.faturamento_anual_total || (parseFloat(document.getElementById('f-receita-bruta').value) || 0);
-  document.getElementById('conf-fat-total').value = fatTotal ? fatTotal.toFixed(2) : '0.00';
-  document.getElementById('disp-ext-fat-total').textContent = fatTotal ? `R$ ${fatTotal.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+    const getNumVal = (id) => {
+      const el = document.getElementById(id);
+      return el ? (parseFloat(el.value) || 0) : 0;
+    };
 
-  const folha = dados.despesas_folha_salarios || (parseFloat(document.getElementById('f-folha-salarios').value) || 0);
-  document.getElementById('conf-folha').value = folha ? folha.toFixed(2) : '0.00';
-  document.getElementById('disp-ext-folha').textContent = folha ? `R$ ${folha.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+    const fatTotal = dados.faturamento_anual_total || getNumVal('f-receita-bruta');
+    const elFat = document.getElementById('conf-fat-total');
+    if (elFat) elFat.value = fatTotal ? fatTotal.toFixed(2) : '0.00';
+    const elDispFat = document.getElementById('disp-ext-fat-total');
+    if (elDispFat) elDispFat.textContent = fatTotal ? `R$ ${fatTotal.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
 
-  const insumos = dados.compras_insumos_com_credito || (parseFloat(document.getElementById('f-compras-insumos').value) || 0);
-  document.getElementById('conf-insumos').value = insumos ? insumos.toFixed(2) : '0.00';
-  document.getElementById('disp-ext-insumos').textContent = insumos ? `R$ ${insumos.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+    const folha = dados.despesas_folha_salarios || getNumVal('f-folha-salarios');
+    const elFolha = document.getElementById('conf-folha');
+    if (elFolha) elFolha.value = folha ? folha.toFixed(2) : '0.00';
+    const elDispFolha = document.getElementById('disp-ext-folha');
+    if (elDispFolha) elDispFolha.textContent = folha ? `R$ ${folha.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
 
-  const b2b = dados.percentual_b2b !== undefined ? dados.percentual_b2b : (parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 50);
-  document.getElementById('conf-b2b').value = b2b;
-  document.getElementById('disp-ext-b2b').textContent = `${b2b}%`;
+    const insumos = dados.compras_insumos_com_credito || getNumVal('f-compras-insumos');
+    const elInsumos = document.getElementById('conf-insumos');
+    if (elInsumos) elInsumos.value = insumos ? insumos.toFixed(2) : '0.00';
+    const elDispInsumos = document.getElementById('disp-ext-insumos');
+    if (elDispInsumos) elDispInsumos.textContent = insumos ? `R$ ${insumos.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
 
-  const comprasSimples = dados.percentual_compras_simples !== undefined ? dados.percentual_compras_simples : (parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 30);
-  document.getElementById('conf-compras-simples').value = comprasSimples;
-  document.getElementById('disp-ext-simples').textContent = `${comprasSimples}%`;
+    const b2b = dados.percentual_b2b !== undefined ? dados.percentual_b2b : (getNumVal('f-perc-vendas-b2b') || 50);
+    const elB2b = document.getElementById('conf-b2b');
+    if (elB2b) elB2b.value = b2b;
+    const elDispB2b = document.getElementById('disp-ext-b2b');
+    if (elDispB2b) elDispB2b.textContent = `${b2b}%`;
 
-  const comprasMei = dados.percentual_compras_mei_sem_credito !== undefined ? dados.percentual_compras_mei_sem_credito : (parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0);
-  document.getElementById('conf-compras-mei').value = comprasMei;
-  document.getElementById('disp-ext-mei').textContent = `${comprasMei}%`;
+    const comprasSimples = dados.percentual_compras_simples !== undefined ? dados.percentual_compras_simples : (getNumVal('f-perc-fornecedores-simples') || 30);
+    const elComprasSimples = document.getElementById('conf-compras-simples');
+    if (elComprasSimples) elComprasSimples.value = comprasSimples;
+    const elDispSimples = document.getElementById('disp-ext-simples');
+    if (elDispSimples) elDispSimples.textContent = `${comprasSimples}%`;
 
-  const aliqAtual = dados.aliquota_efetiva_consumo_atual || dados.aliquota_das_atual || (dados.faturamento_produtos > 0 && (!dados.faturamento_servicos || dados.faturamento_servicos === 0) ? dados.aliquota_icms_media_atual : null) || dados.aliquota_iss_atual || (parseFloat(document.getElementById('f-aliquota-atual').value) || 8.5);
-  document.getElementById('conf-aliq-atual').value = aliqAtual;
-  document.getElementById('disp-ext-aliq').textContent = `${aliqAtual}%`;
+    const comprasMei = dados.percentual_compras_mei_sem_credito !== undefined ? dados.percentual_compras_mei_sem_credito : getNumVal('f-perc-fornecedores-mei');
+    const elComprasMei = document.getElementById('conf-compras-mei');
+    if (elComprasMei) elComprasMei.value = comprasMei;
+    const elDispMei = document.getElementById('disp-ext-mei');
+    if (elDispMei) elDispMei.textContent = `${comprasMei}%`;
 
-  const tagAliq = document.getElementById('tag-origem-aliq');
-  if (tagAliq) {
-    if (dados.origem_aliquota === 'BALANCETE_ICMS' || dados.origem_aliquota === 'BALANCETE_ICMS_ISS' || (dados.icms_total_apurado || dados.iss_total_apurado)) {
-      tagAliq.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono';
-      tagAliq.textContent = dados.origem_aliquota === 'BALANCETE_ICMS' ? 'Balancete (ICMS)' : 'Balancete (ICMS/ISS)';
-    } else if (dados.origem_aliquota === 'DOMINIO_SAIDAS_ICMS') {
-      tagAliq.className = 'px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800 text-[10px] font-mono';
-      tagAliq.textContent = 'Saídas (ICMS)';
-    } else if (dados.das_total_apurado || dados.aliquota_das_atual) {
-      tagAliq.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono';
-      tagAliq.textContent = 'Balancete (DAS)';
-    } else {
-      tagAliq.className = 'px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono';
-      tagAliq.textContent = 'Referência';
+    const aliqAtual = dados.aliquota_efetiva_consumo_atual || dados.aliquota_das_atual || (dados.faturamento_produtos > 0 && (!dados.faturamento_servicos || dados.faturamento_servicos === 0) ? dados.aliquota_icms_media_atual : null) || dados.aliquota_iss_atual || (getNumVal('f-aliquota-atual') || 8.5);
+    const elAliqAtual = document.getElementById('conf-aliq-atual');
+    if (elAliqAtual) elAliqAtual.value = aliqAtual;
+    const elDispAliq = document.getElementById('disp-ext-aliq');
+    if (elDispAliq) elDispAliq.textContent = `${aliqAtual}%`;
+
+    const tagAliq = document.getElementById('tag-origem-aliq');
+    if (tagAliq) {
+      if (dados.origem_aliquota === 'BALANCETE_ICMS' || dados.origem_aliquota === 'BALANCETE_ICMS_ISS' || (dados.icms_total_apurado || dados.iss_total_apurado)) {
+        tagAliq.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono';
+        tagAliq.textContent = dados.origem_aliquota === 'BALANCETE_ICMS' ? 'Balancete (ICMS)' : 'Balancete (ICMS/ISS)';
+      } else if (dados.origem_aliquota === 'DOMINIO_SAIDAS_ICMS') {
+        tagAliq.className = 'px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800 text-[10px] font-mono';
+        tagAliq.textContent = 'Saídas (ICMS)';
+      } else if (dados.das_total_apurado || dados.aliquota_das_atual) {
+        tagAliq.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono';
+        tagAliq.textContent = 'Balancete (DAS)';
+      } else {
+        tagAliq.className = 'px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono';
+        tagAliq.textContent = 'Referência';
+      }
+    }
+
+    modal.classList.remove('hidden');
+  } catch (err) {
+    console.error('Erro ao abrir modal de conferência prévia:', err);
+    if (typeof showToast === 'function') {
+      showToast('Erro', 'Não foi possível abrir o modal de conferência dos dados.', 'error');
     }
   }
-
-  modal.classList.remove('hidden');
 }
 
 function fecharModalConferencia() {
