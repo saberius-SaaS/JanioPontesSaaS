@@ -202,6 +202,17 @@
             <i class="fa-solid fa-wand-magic-sparkles"></i>
             <span>Conferência Prévia dos Dados</span>
           </button>
+
+          {% if user and user.nivel in ['ADMIN', 'MASTER'] %}
+          <button type="button" 
+                  onclick="abrirModalComparativoTributario()" 
+                  id="btn-comparativo-tributario"
+                  class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 border border-emerald-400/40 text-xs font-bold text-white transition-all flex items-center gap-2 shadow-md shadow-emerald-950/50"
+                  title="Comparativo de Carga Tributária (Simples vs Presumido vs Real)">
+            <i class="fa-solid fa-scale-balanced text-amber-300"></i>
+            <span>Comparativo de Regimes (CFO)</span>
+          </button>
+          {% endif %}
         </div>
       </div>
 
@@ -286,6 +297,10 @@
         </div>
       </div>
     </div>
+
+    {% if user and user.nivel in ['ADMIN', 'MASTER'] %}
+    {% include "reforma_tributaria/partials/modal_comparativo_tributario.html" %}
+    {% endif %}
 
     <!-- ==================== MODAL DE CONFERÊNCIA PRÉVIA (OPÇÃO A) ==================== -->
     <div id="modal-conferencia-previa" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">

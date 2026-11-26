@@ -52,7 +52,8 @@ from app.routers import (
     painel_gestao,
     justificativa,
     reforma_tributaria,
-    gestao_mei
+    gestao_mei,
+    planejamento_tributario
 )
 
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
@@ -123,6 +124,7 @@ app.include_router(painel_gestao.router, tags=["Painel de Gestão"])
 app.include_router(justificativa.router, tags=["Justificativas"])
 app.include_router(reforma_tributaria.router, tags=["Reforma Tributária"])
 app.include_router(gestao_mei.router, tags=["Gestão MEI"])
+app.include_router(planejamento_tributario.router)
 
 # Reexportações Facade para 100% de Retrocompatibilidade
 templates = home.templates
