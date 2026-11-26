@@ -58,10 +58,17 @@
         </div>
       </div>
 
-      <button type="button" onclick="recalcularComparativoDoisAnos()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition-all">
-        <i class="fa-solid fa-rotate text-xs"></i>
-        <span>Simular Cenários</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="baixarParecerPdfComparativo()" id="btn-pdf-topo" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition-all" title="Gerar e Baixar Parecer Técnico em PDF">
+          <i class="fa-solid fa-file-pdf text-rose-300"></i>
+          <span>Baixar Parecer (PDF)</span>
+        </button>
+
+        <button type="button" onclick="recalcularComparativoDoisAnos()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition-all">
+          <i class="fa-solid fa-rotate text-xs"></i>
+          <span>Simular Cenários</span>
+        </button>
+      </div>
     </div>
 
     <!-- Conteúdo Scrollável -->
@@ -342,9 +349,15 @@
       <span class="text-[11px] text-slate-400">
         <i class="fa-solid fa-info-circle mr-1 text-indigo-400"></i> Cálculos balizados pela LC 123/2006, RIR/2018 e EC 132/2023.
       </span>
-      <button type="button" onclick="fecharModalComparativoTributario()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
-        Fechar
-      </button>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="baixarParecerPdfComparativo()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition-all">
+          <i class="fa-solid fa-file-pdf text-rose-300"></i>
+          <span>Baixar Parecer Técnico (PDF)</span>
+        </button>
+        <button type="button" onclick="fecharModalComparativoTributario()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+          Fechar
+        </button>
+      </div>
     </div>
 
   </div>
@@ -592,5 +605,23 @@ async function calcularSubmodalidadesTrimestrais() {
       showToast('Erro', 'Falha ao calcular submodalidades do Lucro Real.', 'error');
     }
   }
+}
+
+function baixarParecerPdfComparativo() {
+  const clienteSelect = document.getElementById('select-cliente');
+  const clienteId = (clienteSelect && clienteSelect.value) ? clienteSelect.value : (window.clienteAtualSelecionado ? window.clienteAtualSelecionado.cliente?.id : null);
+  if (!clienteId) {
+    if (typeof showToast === 'function') {
+      showToast('Atenção', 'Selecione primeiro uma empresa da carteira para emitir o Parecer em PDF.', 'warning');
+    }
+    return;
+  }
+
+  const anoAtual = document.getElementById('sel-ano-atual')?.value || '2026';
+  const anoSeguinte = document.getElementById('sel-ano-seguinte')?.value || '2027';
+  const crescimento = document.getElementById('sel-crescimento-pct')?.value || '0';
+
+  const url = `/api/planejamento-tributario/${clienteId}/parecer-pdf?ano_atual=${anoAtual}&ano_seguinte=${anoSeguinte}&crescimento_pct=${crescimento}`;
+  window.open(url, '_blank');
 }
 </script>

@@ -94,6 +94,11 @@ def test_bloqueio_usuario_nao_admin(client, ambiente_planejamento):
     )
     assert resp3.status_code == 403
 
+    # 4. GET parecer-pdf
+    resp4 = client.get(f"/api/planejamento-tributario/{cliente.id}/parecer-pdf")
+    assert resp4.status_code == 403
+
+
 
 def test_comparativo_cliente_nao_encontrado(client, ambiente_planejamento):
     """Garante 404 para cliente inexistente."""
@@ -190,3 +195,42 @@ def test_simulacao_rapida_manual_sucesso(client, ambiente_planejamento):
     dados = resp.json()
     assert dados["status"] == "SUCESSO"
     assert "SIMPLES_NACIONAL" in dados["cenarios"]
+
+
+def test_baixar_parecer_pdf_sem_dados_retorna_400(client, ambiente_planejamento):
+    """Garante erro 400 amigável caso a empresa não tenha balancete ou dossiê com faturamento."""
+    admin = ambiente_planejamento["admin"]
+    cliente = ambiente_planejamento["cliente"]
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    resp = client.get(f"/api/planejamento-tributario/{cliente.id}/parecer-pdf")
+    assert resp.status_code == 400
+    assert "Nenhum dado de faturamento" in resp.json()["detail"]
+
+
+def test_baixar_parecer_pdf_sucesso(client, ambiente_planejamento, db):
+    """Valida o streaming bem-sucedido do arquivo PDF com headers corretos."""
+    admin = ambiente_planejamento["admin"]
+    cliente = ambiente_planejamento["cliente"]
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    dossie = ClienteDossieReforma(
+        id=uuid.uuid4(),
+        tenant_id=cliente.tenant_id,
+        cliente_id=cliente.id,
+        faturamento_anual_total=1_500_000.0,
+        despesas_folha_salarios=450_000.0,
+        compras_insumos_com_credito=300_000.0,
+        cnae_principal="6201-5/01",
+        aliquota_iss_atual=5.0,
+        aliquota_icms_media_atual=4.0
+    )
+    db.add(dossie)
+    db.commit()
+
+    resp = client.get(f"/api/planejamento-tributario/{cliente.id}/parecer-pdf?ano_atual=2026&ano_seguinte=2027&crescimento_pct=5.0")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert "parecer_comparativo_regimes_" in resp.headers.get("content-disposition", "")
+    assert resp.content.startswith(b"%PDF-")
+
