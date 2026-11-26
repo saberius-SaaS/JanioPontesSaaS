@@ -24,6 +24,9 @@ def consolidar_relatorios(
         "faturamento_produtos": 0.0,
         "compras_insumos_com_credito": 0.0,
         "despesas_folha_salarios": 0.0,
+        "despesas_operacionais": 0.0,
+        "lucro_liquido_contabil": 0.0,
+        "prejuizo_acumulado_anterior": 0.0,
         "percentual_b2b": 50.0,
         "percentual_b2c": 50.0,
         "percentual_compras_simples": 30.0,
@@ -109,6 +112,19 @@ def consolidar_relatorios(
         if dados_consolidados["compras_insumos_com_credito"] == 0.0:
             dados_consolidados["compras_insumos_com_credito"] = balancete_rel["dados_extraidos"]["compras_insumos_com_credito"]
             campos_detectados.add("compras_insumos_com_credito")
+
+    # Contas de resultado e patrimoniais do Balancete
+    if balancete_rel:
+        b_dados = balancete_rel.get("dados_extraidos", {})
+        if b_dados.get("despesas_operacionais", 0.0) > 0:
+            dados_consolidados["despesas_operacionais"] = b_dados["despesas_operacionais"]
+            campos_detectados.add("despesas_operacionais")
+        if b_dados.get("lucro_liquido_contabil", 0.0) > 0:
+            dados_consolidados["lucro_liquido_contabil"] = b_dados["lucro_liquido_contabil"]
+            campos_detectados.add("lucro_liquido_contabil")
+        if b_dados.get("prejuizo_acumulado_anterior", 0.0) > 0:
+            dados_consolidados["prejuizo_acumulado_anterior"] = b_dados["prejuizo_acumulado_anterior"]
+            campos_detectados.add("prejuizo_acumulado_anterior")
 
     # Alíquota de ICMS apurada nas saídas
     if saidas_rel and saidas_rel.get("dados_extraidos", {}).get("aliquota_icms_media_atual"):

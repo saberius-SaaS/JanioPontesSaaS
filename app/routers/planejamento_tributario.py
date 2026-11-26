@@ -124,6 +124,7 @@ async def obter_comparativo_tributario(
     despesas_op = 0.0
     lucro_contabil = None
     tributos_pagos = None
+    prejuizo_anterior = 0.0
     origem_dados = "NENHUMA"
 
     if dossie and (dossie.faturamento_anual_total or 0) > 0:
@@ -131,6 +132,22 @@ async def obter_comparativo_tributario(
         folha_anual = float(dossie.despesas_folha_salarios or 0.0)
         cmv_anual = float(dossie.compras_insumos_com_credito or 0.0)
         origem_dados = "DOSSIE_COLETA"
+
+        # Carrega dados operacionais e prejuízos de dados_complementares ou relatórios anexados
+        compl = dossie.dados_complementares or {}
+        despesas_op = float(compl.get("despesas_operacionais", 0.0))
+        lucro_contabil = float(compl["lucro_liquido_contabil"]) if compl.get("lucro_liquido_contabil") is not None else None
+        prejuizo_anterior = float(compl.get("prejuizo_acumulado_anterior", 0.0))
+
+        # Se não estiver em dados_complementares, extrai de relatorios_anexados (DOMINIO_BALANCETE)
+        for rel in (dossie.relatorios_anexados or []):
+            de = rel.get("dados_extraidos") or {}
+            if despesas_op == 0.0 and de.get("despesas_operacionais"):
+                despesas_op = float(de["despesas_operacionais"])
+            if lucro_contabil is None and de.get("lucro_liquido_contabil") is not None:
+                lucro_contabil = float(de["lucro_liquido_contabil"])
+            if prejuizo_anterior == 0.0 and de.get("prejuizo_acumulado_anterior"):
+                prejuizo_anterior = float(de["prejuizo_acumulado_anterior"])
     else:
         balancetes = db.execute(
             select(BalanceteAnalise).where(
@@ -177,7 +194,8 @@ async def obter_comparativo_tributario(
         tipo_atividade=tipo_atividade,
         aliquota_iss=aliq_iss,
         aliquota_icms_efetiva=aliq_icms,
-        ano_vigencia=ano_atual
+        ano_vigencia=ano_atual,
+        prejuizo_acumulado_anterior=prejuizo_anterior
     )
 
     evolutivo: RelatorioComparativoEvolutivoResult = PlanejamentoTributarioService.gerar_comparativo_dois_anos(
@@ -265,7 +283,8 @@ async def analisar_submodalidades_trimestrais(
         tipo_atividade=payload.tipo_atividade or "SERVICOS_GERAIS",
         aliquota_iss=payload.aliquota_iss or 0.05,
         aliquota_icms_efetiva=payload.aliquota_icms_efetiva or 0.04,
-        aliquota_cpp_patronal=payload.aliquota_cpp_patronal or 0.288
+        aliquota_cpp_patronal=payload.aliquota_cpp_patronal or 0.288,
+        prejuizo_acumulado_anterior=payload.prejuizo_acumulado_anterior or 0.0
     )
 
     return {
@@ -299,7 +318,8 @@ async def simulacao_rapida(
         regime_atual=payload.regime_atual,
         tipo_atividade=payload.tipo_atividade,
         aliquota_iss=payload.aliquota_iss,
-        aliquota_icms_efetiva=payload.aliquota_icms_efetiva
+        aliquota_icms_efetiva=payload.aliquota_icms_efetiva,
+        prejuizo_acumulado_anterior=payload.prejuizo_acumulado_anterior
     )
 
     relatorio = PlanejamentoTributarioService.gerar_relatorio_comparativo(dados)

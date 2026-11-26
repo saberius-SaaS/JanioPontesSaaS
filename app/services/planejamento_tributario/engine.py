@@ -13,54 +13,15 @@ from .types import (
 from .lucro_real_submodalidades import LucroRealSubmodalidadesEngine
 
 
+from .constants import TABELAS_SIMPLES, LIMITE_SIMPLES, LIMITE_PRESUMIDO
+
+
 class PlanejamentoTributarioEngine:
     """Motor de cálculo e comparação de regimes tributários com transição da Reforma Tributária."""
 
-    TABELAS_SIMPLES = {
-        "ANEXO_I": [
-            (180_000.0, 0.0400, 0.0),
-            (360_000.0, 0.0730, 5_940.0),
-            (720_000.0, 0.0950, 13_860.0),
-            (1_800_000.0, 0.1070, 22_500.0),
-            (3_600_000.0, 0.1430, 87_300.0),
-            (4_800_000.0, 0.1900, 378_000.0),
-        ],
-        "ANEXO_II": [
-            (180_000.0, 0.0450, 0.0),
-            (360_000.0, 0.0780, 5_940.0),
-            (720_000.0, 0.1000, 13_860.0),
-            (1_800_000.0, 0.1120, 22_500.0),
-            (3_600_000.0, 0.1470, 85_500.0),
-            (4_800_000.0, 0.3000, 720_000.0),
-        ],
-        "ANEXO_III": [
-            (180_000.0, 0.0600, 0.0),
-            (360_000.0, 0.1120, 9_360.0),
-            (720_000.0, 0.1350, 17_640.0),
-            (1_800_000.0, 0.1600, 35_640.0),
-            (3_600_000.0, 0.2100, 125_640.0),
-            (4_800_000.0, 0.3300, 648_000.0),
-        ],
-        "ANEXO_IV": [
-            (180_000.0, 0.0450, 0.0),
-            (360_000.0, 0.0900, 8_100.0),
-            (720_000.0, 0.1020, 12_420.0),
-            (1_800_000.0, 0.1400, 39_780.0),
-            (3_600_000.0, 0.2200, 183_780.0),
-            (4_800_000.0, 0.3300, 820_800.0),
-        ],
-        "ANEXO_V": [
-            (180_000.0, 0.1550, 0.0),
-            (360_000.0, 0.1800, 4_500.0),
-            (720_000.0, 0.1950, 9_900.0),
-            (1_800_000.0, 0.2050, 17_100.0),
-            (3_600_000.0, 0.2300, 62_100.0),
-            (4_800_000.0, 0.3050, 540_000.0),
-        ],
-    }
-
-    LIMITE_SIMPLES = 4_800_000.0
-    LIMITE_PRESUMIDO = 78_000_000.0
+    TABELAS_SIMPLES = TABELAS_SIMPLES
+    LIMITE_SIMPLES = LIMITE_SIMPLES
+    LIMITE_PRESUMIDO = LIMITE_PRESUMIDO
 
     @classmethod
     def calcular_fator_r(cls, folha_anual: float, receita_anual: float) -> float:
@@ -250,16 +211,27 @@ class PlanejamentoTributarioEngine:
             nome_local = "ISS" if ano < 2029 else f"ISS ({int(fator_local*100)}%) + IBS (10%)"
 
         if dados.lucro_liquido_contabil is not None:
-            lucro_tributavel = max(0.0, dados.lucro_liquido_contabil)
+            lucro_apurado = max(0.0, dados.lucro_liquido_contabil)
         else:
             despesas_totais = dados.cmv_csp_anual + dados.despesas_pessoal_anual + dados.despesas_operacionais_anual
-            lucro_tributavel = max(0.0, rec - despesas_totais)
+            lucro_apurado = max(0.0, rec - despesas_totais)
+
+        # Compensação de Prejuízos Fiscais Anteriores (Lei 8.981/95 art. 42 e Lei 9.065/95 art. 15 - Trava dos 30%)
+        prejuizo_acumulado_inicial = max(0.0, float(getattr(dados, "prejuizo_acumulado_anterior", 0.0) or 0.0))
+        limite_compensacao_30 = round(lucro_apurado * 0.30, 2)
+        compensacao_prejuizo = min(prejuizo_acumulado_inicial, limite_compensacao_30) if lucro_apurado > 0 else 0.0
+        lucro_tributavel = max(0.0, round(lucro_apurado - compensacao_prejuizo, 2))
+        saldo_prejuizo_remanescente = max(0.0, round(prejuizo_acumulado_inicial - compensacao_prejuizo, 2))
 
         irpj_basico = lucro_tributavel * 0.15
         adicional_irpj = max(0.0, (lucro_tributavel - 240_000.0) * 0.10)
         irpj_total = round(irpj_basico + adicional_irpj, 2)
         csll_total = round(lucro_tributavel * 0.09, 2)
         cpp_folha = round(dados.despesas_pessoal_anual * dados.aliquota_cpp_patronal, 2)
+
+        # Economia tributária gerada pela compensação do prejuízo fiscal (IRPJ 15% ou 25% + CSLL 9%)
+        aliq_economia_prejuizo = 0.34 if (lucro_apurado > 240_000.0 and lucro_tributavel >= 240_000.0) else 0.24
+        economia_compensacao_prejuizo = round(compensacao_prejuizo * aliq_economia_prejuizo, 2)
 
         faturamento_tributos = round(consumo_liquido + tributo_local, 2)
         total = round(faturamento_tributos + irpj_total + csll_total + cpp_folha, 2)
@@ -283,7 +255,13 @@ class PlanejamentoTributarioEngine:
                 "creditos_aproveitados": round(credito_consumo, 2),
                 "tributo_local_nome": nome_local,
                 "tributo_local_valor": tributo_local,
+                "lucro_apurado_antes_compensacao": round(lucro_apurado, 2),
                 "lucro_tributavel_apurado": round(lucro_tributavel, 2),
+                "prejuizo_acumulado_inicial": round(prejuizo_acumulado_inicial, 2),
+                "limite_trava_30_pct": round(limite_compensacao_30, 2),
+                "prejuizo_compensado": round(compensacao_prejuizo, 2),
+                "saldo_prejuizo_remanescente": round(saldo_prejuizo_remanescente, 2),
+                "economia_compensacao_prejuizo": round(economia_compensacao_prejuizo, 2),
                 "adicional_irpj": round(adicional_irpj, 2)
             }
         )

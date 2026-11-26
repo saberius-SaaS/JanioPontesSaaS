@@ -22,6 +22,7 @@ class SubmodalidadesTrimestraisInput(BaseModel):
     aliquota_iss: Optional[float] = 0.05
     aliquota_icms_efetiva: Optional[float] = 0.04
     aliquota_cpp_patronal: Optional[float] = 0.288
+    prejuizo_acumulado_anterior: Optional[float] = 0.0
 
 
 class SimularComparativoManualInput(BaseModel):
@@ -36,3 +37,4 @@ class SimularComparativoManualInput(BaseModel):
     tipo_atividade: str = "SERVICOS_GERAIS"
     aliquota_iss: float = 0.05
     aliquota_icms_efetiva: float = 0.04
+    prejuizo_acumulado_anterior: float = 0.0

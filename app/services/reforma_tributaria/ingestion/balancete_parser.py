@@ -74,7 +74,45 @@ def extrair_dados_balancete(texto: str, regime: Optional[str] = None) -> Dict[st
             valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
             break
 
-    # 4. Apuração de Tributos de Consumo Segregada por Regime (DAS / ICMS / ISS / Alíquota Efetiva)
+    # 4. Despesas Operacionais Gerais e Administrativas (Débito D)
+    desp_op_max = 0.0
+    for linha in texto.split("\n"):
+        linha_up = linha.upper()
+        if "DESPESAS OPERACIONAIS" in linha_up or "DESPESAS ADMINISTRATIVAS" in linha_up or "DESPESAS GERAIS" in linha_up:
+            m_desp = re.findall(r"([\d.,]+)\s*D", linha_up)
+            for v_str in m_desp:
+                v = parse_float_br(v_str)
+                if v > desp_op_max:
+                    desp_op_max = v
+    if desp_op_max > 0:
+        valores["despesas_operacionais"] = desp_op_max
+
+    # 5. Prejuízos Fiscais / Contábeis Acumulados de Anos Anteriores (Patrimônio Líquido - Débito D)
+    prej_acumulado_max = 0.0
+    for linha in texto.split("\n"):
+        linha_up = linha.upper()
+        if ("PREJU" in linha_up and ("ACUMULAD" in linha_up or "ANTERIOR" in linha_up)) or "LUCROS OU PREJU" in linha_up:
+            m_prej = re.findall(r"([\d.,]+)\s*D", linha_up)
+            for v_str in m_prej:
+                v = parse_float_br(v_str)
+                if v > prej_acumulado_max:
+                    prej_acumulado_max = v
+    if prej_acumulado_max > 0:
+        valores["prejuizo_acumulado_anterior"] = prej_acumulado_max
+
+    # 6. Resultado do Exercício / Lucro Líquido Contábil Apurado
+    res_exercicio_max = 0.0
+    for linha in texto.split("\n"):
+        linha_up = linha.upper()
+        if ("RESULTADO DO EXERC" in linha_up or "APURA" in linha_up and "RESULTADO" in linha_up) or "LUCRO L" in linha_up:
+            for v_str in re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up):
+                v = parse_float_br(v_str)
+                if v > res_exercicio_max:
+                    res_exercicio_max = v
+    if res_exercicio_max > 0:
+        valores["lucro_liquido_contabil"] = res_exercicio_max
+
+    # 7. Apuração de Tributos de Consumo Segregada por Regime (DAS / ICMS / ISS / Alíquota Efetiva)
     dados_tributos = BalanceteTaxExtractor.extrair_tributos_consumo(texto, fat, regime=regime)
     valores.update(dados_tributos)
 

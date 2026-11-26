@@ -17,7 +17,8 @@ class LucroRealSubmodalidadesEngine:
         tipo_atividade: str = "SERVICOS_GERAIS",
         aliquota_iss: float = 0.05,
         aliquota_icms_efetiva: float = 0.04,
-        aliquota_cpp_patronal: float = 0.288
+        aliquota_cpp_patronal: float = 0.288,
+        prejuizo_acumulado_anterior: float = 0.0
     ) -> SubmodalidadeRealResult:
         """
         Executa a apuração lado a lado dos 4 trimestres.
@@ -34,7 +35,7 @@ class LucroRealSubmodalidadesEngine:
         total_local_trimestral = 0.0
         total_cpp_trimestral = 0.0
 
-        prejuizo_acumulado_trimestral = 0.0
+        prejuizo_acumulado_trimestral = max(0.0, float(prejuizo_acumulado_anterior or 0.0))
         houve_prejuizo = False
         impacto_trava_30 = 0.0
 
@@ -116,9 +117,13 @@ class LucroRealSubmodalidadesEngine:
             2
         )
 
-        # 2. Apuração Anual por Estimativa (Compensação Integral no Exercício Fiscal)
+        # 2. Apuração Anual por Estimativa (Compensação Integral no Exercício Fiscal com Trava 30% para Anteriores)
         lucro_anual_consolidado = sum(d["lucro_apurado"] for d in detalhes_trimestrais)
-        base_anual_real = max(0.0, lucro_anual_consolidado)
+        lucro_anual_bruto = max(0.0, lucro_anual_consolidado)
+        prej_anual_disp = max(0.0, float(prejuizo_acumulado_anterior or 0.0))
+        limite_anual_30 = round(lucro_anual_bruto * 0.30, 2)
+        compensado_anual = min(prej_anual_disp, limite_anual_30) if lucro_anual_bruto > 0 else 0.0
+        base_anual_real = max(0.0, round(lucro_anual_bruto - compensado_anual, 2))
 
         irpj_anual_basico = base_anual_real * 0.15
         adicional_anual = max(0.0, (base_anual_real - 240_000.0) * 0.10)

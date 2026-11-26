@@ -32,6 +32,7 @@ class DadosPlanejamentoInput:
     aliquota_cpp_patronal: float = 0.288  # 28,8% (20% patronal + 3% RAT + 5,8% Terceiros)
     ano_vigencia: int = 2026        # Ano de vigência tributária (2026, 2027, etc.)
     balancetes_trimestrais: Optional[List[BalanceteTrimestralInput]] = None
+    prejuizo_acumulado_anterior: float = 0.0  # Saldo de prejuízos fiscais / base negativa acumulados (trava dos 30%)
 
 
 @dataclass

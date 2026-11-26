@@ -175,3 +175,53 @@ def test_comparativo_dois_anos_reforma_tributaria():
     # Receita no ano seguinte projetada com +10%
     assert evol.quadro_ano_seguinte.cenarios["SIMPLES_NACIONAL"].faturamento_base == 1_100_000.0
     assert len(evol.diagnostico_transicao) > 10
+
+
+def test_lucro_real_com_compensacao_prejuizo_anterior_trava_30():
+    """Valida aplicação estrita da trava legal dos 30% (Lei 8.981/95) sobre prejuízos fiscais anteriores."""
+    # Lucro apurado: R$ 1.000.000,00
+    # Prejuízo fiscal acumulado: R$ 500.000,00
+    # Limite 30%: R$ 300.000,00
+    # Compensado: R$ 300.000,00
+    # Base tributável final: R$ 700.000,00
+    # Saldo remanescente de prejuízo: R$ 200.000,00
+    dados = DadosPlanejamentoInput(
+        receita_bruta_anual=2_000_000.0,
+        despesas_pessoal_anual=200_000.0,
+        cmv_csp_anual=300_000.0,
+        despesas_operacionais_anual=500_000.0,
+        lucro_liquido_contabil=1_000_000.0,
+        prejuizo_acumulado_anterior=500_000.0,
+        tipo_atividade="SERVICOS_GERAIS"
+    )
+    res = PlanejamentoTributarioService.calcular_lucro_real(dados)
+    assert res.elegivel is True
+    assert res.detalhes["lucro_apurado_antes_compensacao"] == 1_000_000.0
+    assert res.detalhes["prejuizo_acumulado_inicial"] == 500_000.0
+    assert res.detalhes["limite_trava_30_pct"] == 300_000.0
+    assert res.detalhes["prejuizo_compensado"] == 300_000.0
+    assert res.detalhes["lucro_tributavel_apurado"] == 700_000.0
+    assert res.detalhes["saldo_prejuizo_remanescente"] == 200_000.0
+    # IRPJ sobre 700.000: 15% * 700k (105k) + 10% * (700k - 240k) (46k) = 151k
+    assert res.irpj == 151_000.0
+    # CSLL sobre 700.000: 9% * 700k = 63k
+    assert res.csll == 63_000.0
+    # Economia de 34% sobre os 300k compensados: 102.000,00
+    assert res.detalhes["economia_compensacao_prejuizo"] == 102_000.0
+
+
+def test_extrair_dados_balancete_contas_operacionais_e_prejuizos():
+    """Valida extração de despesas operacionais, prejuízos acumulados no PL e lucro do exercício."""
+    from app.services.reforma_tributaria.ingestion.balancete_parser import extrair_dados_balancete
+
+    texto_balancete = """
+    295 4.2 5.601.886,25D0,00 7.808.967,34 2.207.081,09DESPESAS OPERACIONAIS
+    (-) PREJUÍZOS ACUMULADOS 267 2.3.40.100.02 6.720.869,45D6.715.804,06D
+    RESULTADO DO EXERCÍCIO 473 5.1.40.100.01 0,000,00 2.518.638,79 2.518.638,79RESULTADO DO EXERCÍCIO
+    RECEITA BRUTA 10.621.856,33C
+    """
+    valores = extrair_dados_balancete(texto_balancete)
+    assert valores["faturamento_anual_total"] == 10_621_856.33
+    assert valores["despesas_operacionais"] == 5_601_886.25
+    assert valores["prejuizo_acumulado_anterior"] == 6_720_869.45
+    assert valores["lucro_liquido_contabil"] == 2_518_638.79

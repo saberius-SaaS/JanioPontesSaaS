@@ -191,6 +191,35 @@
             </span>
           </div>
           <p id="fator-r-orientacao" class="text-xs text-slate-300 leading-relaxed">-</p>
+        <!-- Card de Compensação de Prejuízos Fiscais de Anos Anteriores (Trava dos 30% - Lucro Real) -->
+        <div id="card-prejuizo-compensacao" class="hidden p-4 rounded-xl bg-slate-800/40 border border-amber-500/40 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-scale-balanced text-amber-400"></i>
+              <h5 class="text-xs font-bold uppercase tracking-wider text-white">Compensação de Prejuízos Fiscais Anteriores (Lei 8.981/95)</h5>
+            </div>
+            <span id="badge-status-prejuizo" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-950 text-amber-300 border border-amber-700">
+              Trava dos 30% Ativa
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1 text-xs font-mono">
+            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
+              <span class="text-[10px] font-sans text-slate-400 block">Saldo Acumulado Inicial</span>
+              <strong id="val-prej-inicial" class="text-white">R$ 0,00</strong>
+            </div>
+            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
+              <span class="text-[10px] font-sans text-slate-400 block">Compensado no Ano (30%)</span>
+              <strong id="val-prej-compensado" class="text-emerald-400">- R$ 0,00</strong>
+            </div>
+            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
+              <span class="text-[10px] font-sans text-slate-400 block">Economia Tributária Gerada</span>
+              <strong id="val-prej-economia" class="text-emerald-300 font-bold">R$ 0,00</strong>
+            </div>
+            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
+              <span class="text-[10px] font-sans text-slate-400 block">Saldo Restante Futuro</span>
+              <strong id="val-prej-remanescente" class="text-slate-300">R$ 0,00</strong>
+            </div>
+          </div>
         </div>
 
         <!-- Seção de Aprofundamento do Lucro Real (Submodalidades) -->
@@ -267,6 +296,17 @@
                   <label class="text-[10px] text-slate-400 block">Lucro Contábil (ou Prejuízo)</label>
                   <input type="number" id="tri4-lucro" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
                 </div>
+              </div>
+            </div>
+
+            <!-- Campo de Prejuízo Acumulado Anterior no Formulário Trimestral -->
+            <div class="p-3 bg-slate-900/90 border border-slate-700 rounded-lg flex items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-bold text-amber-300 block">Prejuízos Fiscais / Base Negativa de Anos Anteriores</span>
+                <span class="text-[10px] text-slate-400">Saldo acumulado na Parte B do LALUR/LACS disponível para compensação até o limite de 30%.</span>
+              </div>
+              <div class="w-48">
+                <input type="number" id="tri-prejuizo-anterior" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-xs text-white font-mono text-right" placeholder="0.00">
               </div>
             </div>
 
@@ -461,6 +501,23 @@ function renderizarResultadosEvolutivos(data) {
   document.getElementById('badge-fator-r').textContent = `Fator R: ${(base.fator_r * 100).toFixed(2)}%`;
   document.getElementById('fator-r-orientacao').textContent = base.diagnostico_fator_r.orientacao || '';
 
+  // Prejuízos de anos anteriores no Lucro Real
+  const detReal = (qAtual.cenarios && qAtual.cenarios.LUCRO_REAL) ? qAtual.cenarios.LUCRO_REAL.detalhes : {};
+  const cardPrej = document.getElementById('card-prejuizo-compensacao');
+  if (detReal && (detReal.prejuizo_acumulado_inicial > 0 || detReal.prejuizo_compensado > 0)) {
+    cardPrej.classList.remove('hidden');
+    document.getElementById('val-prej-inicial').textContent = formatarMoedaBR(detReal.prejuizo_acumulado_inicial);
+    document.getElementById('val-prej-compensado').textContent = `- ${formatarMoedaBR(detReal.prejuizo_compensado)}`;
+    document.getElementById('val-prej-economia').textContent = formatarMoedaBR(detReal.economia_compensacao_prejuizo);
+    document.getElementById('val-prej-remanescente').textContent = formatarMoedaBR(detReal.saldo_prejuizo_remanescente);
+    const inputPrejTri = document.getElementById('tri-prejuizo-anterior');
+    if (inputPrejTri && !inputPrejTri.value) {
+      inputPrejTri.value = detReal.prejuizo_acumulado_inicial;
+    }
+  } else {
+    cardPrej.classList.add('hidden');
+  }
+
   // Se o Lucro Real for o vencedor em qualquer dos anos, exibe seção de submodalidades
   const secaoReal = document.getElementById('secao-submodalidades-lucro-real');
   const realVenceu = qAtual.resultado.regime_recomendado.includes('REAL') || qSeguinte.resultado.regime_recomendado.includes('REAL');
@@ -504,11 +561,14 @@ async function calcularSubmodalidadesTrimestrais() {
     }
   ];
 
-  try {
+    const prejAnterior = parseFloat(document.getElementById('tri-prejuizo-anterior')?.value) || 0;
     const resp = await fetch(`/api/planejamento-tributario/${clienteId}/submodalidades-trimestrais`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trimestres: trimestres })
+      body: JSON.stringify({
+        trimestres: trimestres,
+        prejuizo_acumulado_anterior: prejAnterior
+      })
     });
 
     const res = await resp.json();
