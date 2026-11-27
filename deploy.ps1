@@ -176,9 +176,13 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "URL: $url"                                 -ForegroundColor Green
     Write-Host "==========================================" -ForegroundColor Green
 
-    # Executa a limpeza do Artifact Registry em segundo plano / script
+    # Executa a limpeza do Artifact Registry em segundo plano (background job) para nao bloquear a conclusao
     if (Test-Path ".\scripts\cleanup_artifact_registry.ps1") {
-        .\scripts\cleanup_artifact_registry.ps1 -Project $GCP_PROJECT -Region $CLOUDRUN_REGION -Service $CLOUDRUN_SVC
+        Write-Host "`nIniciando limpeza do Artifact Registry em background..." -ForegroundColor Gray
+        Start-Job -ScriptBlock {
+            param($proj, $reg, $svc, $scriptPath)
+            & $scriptPath -Project $proj -Region $reg -Service $svc
+        } -ArgumentList $GCP_PROJECT, $CLOUDRUN_REGION, $CLOUDRUN_SVC, (Resolve-Path ".\scripts\cleanup_artifact_registry.ps1").Path | Out-Null
     }
 }
 else {
