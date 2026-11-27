@@ -231,22 +231,26 @@
               </span>
             </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1 text-xs font-mono">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 text-xs font-mono">
             <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
-              <span class="text-[10px] font-sans text-slate-400 block">Saldo Acumulado Inicial</span>
-              <strong id="val-prej-inicial" class="text-white">R$ 0,00</strong>
+              <span class="text-[10px] font-sans text-slate-400 block">Lucro Apurado (Antes)</span>
+              <strong id="val-prej-lucro-apurado" class="text-white">R$ 0,00</strong>
             </div>
             <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
-              <span class="text-[10px] font-sans text-slate-400 block">Compensado no Ano (30%)</span>
-              <strong id="val-prej-compensado" class="text-emerald-400">- R$ 0,00</strong>
+              <span class="text-[10px] font-sans text-slate-400 block">Abatimento Trava 30%</span>
+              <strong id="val-prej-compensado" class="text-emerald-400 font-bold">- R$ 0,00</strong>
+            </div>
+            <div class="p-2 rounded bg-slate-900/80 border border-indigo-700/60 bg-indigo-950/20">
+              <span class="text-[10px] font-sans text-indigo-300 block">Base Tributável Final</span>
+              <strong id="val-prej-base-tributavel" class="text-indigo-200 font-bold">R$ 0,00</strong>
             </div>
             <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
               <span class="text-[10px] font-sans text-slate-400 block">Economia Tributária Gerada</span>
               <strong id="val-prej-economia" class="text-emerald-300 font-bold">R$ 0,00</strong>
             </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
+            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60 col-span-2 sm:col-span-1">
               <span class="text-[10px] font-sans text-slate-400 block">Saldo Restante Futuro</span>
-              <strong id="val-prej-remanescente" class="text-slate-300">R$ 0,00</strong>
+              <strong id="val-prej-remanescente" class="text-amber-200 font-bold">R$ 0,00</strong>
             </div>
           </div>
         </div>
@@ -580,8 +584,11 @@ function renderizarResultadosEvolutivos(data) {
 
   if (detReal && (detReal.prejuizo_acumulado_inicial > 0 || detReal.prejuizo_compensado > 0 || valorPrejAnterior > 0)) {
     cardPrej.classList.remove('hidden');
-    document.getElementById('val-prej-inicial').textContent = formatarMoedaBR(detReal.prejuizo_acumulado_inicial || valorPrejAnterior);
+    const elLucroAp = document.getElementById('val-prej-lucro-apurado');
+    if (elLucroAp) elLucroAp.textContent = formatarMoedaBR(detReal.lucro_apurado_antes_compensacao || 0);
     document.getElementById('val-prej-compensado').textContent = `- ${formatarMoedaBR(detReal.prejuizo_compensado || 0)}`;
+    const elBaseTrib = document.getElementById('val-prej-base-tributavel');
+    if (elBaseTrib) elBaseTrib.textContent = formatarMoedaBR(detReal.lucro_tributavel_apurado || 0);
     document.getElementById('val-prej-economia').textContent = formatarMoedaBR(detReal.economia_compensacao_prejuizo || 0);
     document.getElementById('val-prej-remanescente').textContent = formatarMoedaBR(detReal.saldo_prejuizo_remanescente || valorPrejAnterior);
   } else {

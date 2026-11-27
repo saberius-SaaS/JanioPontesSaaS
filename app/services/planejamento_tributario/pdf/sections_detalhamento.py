@@ -263,6 +263,7 @@ def _build_linhas_real(
     detalhe_consumo = det.get("detalhe_consumo", "")
     local_nome = det.get("tributo_local_nome", "ISS/ICMS")
     local_valor = det.get("tributo_local_valor", 0.0)
+    lucro_apurado = det.get("lucro_apurado_antes_compensacao", 0.0)
     lucro_tributavel = det.get("lucro_tributavel_apurado", 0.0)
     prejuizo_inicial = det.get("prejuizo_acumulado_inicial", 0.0)
     trava_30 = det.get("limite_trava_30_pct", 0.0)
@@ -304,8 +305,9 @@ def _build_linhas_real(
             Paragraph("3", estilos['tabela_td_centro']),
             Paragraph(
                 f"<b>IRPJ – Lucro Real</b><br/>"
-                f"<font size=5.5 color='#64748B'>Base: Lucro tributável {format_br(lucro_tributavel)} | "
-                f"15% + adic. 10% s/ excedente R$ 240 mil</font>",
+                f"<font size=5.5 color='#64748B'>Lucro Apurado: {format_br(lucro_apurado)}"
+                f"{f' − Compensação Prej. (30%): {format_br(prejuizo_compensado)}' if prejuizo_compensado > 0 else ''}<br/>"
+                f"<b>Base Tributável: {format_br(lucro_tributavel)}</b> | 15% + adic. 10% s/ excedente R$ 240 mil</font>",
                 estilos['tabela_td']
             ),
             Paragraph(format_br(lucro_tributavel), estilos['tabela_td_dir']),
@@ -317,7 +319,9 @@ def _build_linhas_real(
             Paragraph("4", estilos['tabela_td_centro']),
             Paragraph(
                 f"<b>CSLL – Lucro Real</b><br/>"
-                f"<font size=5.5 color='#64748B'>Base: Lucro tributável {format_br(lucro_tributavel)} | 9%</font>",
+                f"<font size=5.5 color='#64748B'>Lucro Apurado: {format_br(lucro_apurado)}"
+                f"{f' − Compensação Prej. (30%): {format_br(prejuizo_compensado)}' if prejuizo_compensado > 0 else ''}<br/>"
+                f"<b>Base Tributável: {format_br(lucro_tributavel)}</b> | 9%</font>",
                 estilos['tabela_td']
             ),
             Paragraph(format_br(lucro_tributavel), estilos['tabela_td_dir']),
@@ -343,12 +347,12 @@ def _build_linhas_real(
         linhas.append([
             Paragraph("", estilos['tabela_td_centro']),
             Paragraph(
-                f"<font size=5.5 color='#0369A1'><b>Compensação de Prejuízos Fiscais (Trava dos 30%)</b><br/>"
-                f"Prejuízo acumulado: {format_br(prejuizo_inicial)} | "
-                f"Limite (30% do lucro): {format_br(trava_30)} | "
-                f"Compensado: {format_br(prejuizo_compensado)}<br/>"
-                f"Saldo remanescente: {format_br(saldo_prejuizo)} | "
-                f"Economia tributária gerada: <b>{format_br(economia_prejuizo)}</b></font>",
+                f"<font size=5.5 color='#0369A1'><b>Compensação de Prejuízos Fiscais / Base Negativa (Trava dos 30% - Lei 8.981/95)</b><br/>"
+                f"Saldo anterior disponível: {format_br(prejuizo_inicial)} | "
+                f"Limite de compensação (30% s/ Lucro de {format_br(lucro_apurado)}): {format_br(trava_30)}<br/>"
+                f"<b>Valor abatido da base de IRPJ/CSLL: {format_br(prejuizo_compensado)}</b> | "
+                f"Saldo remanescente para exercícios futuros: {format_br(saldo_prejuizo)}<br/>"
+                f"Economia tributária efetiva gerada pelo abatimento: <b>{format_br(economia_prejuizo)}</b></font>",
                 estilos['tabela_td']
             ),
             Paragraph("", estilos['tabela_td']),

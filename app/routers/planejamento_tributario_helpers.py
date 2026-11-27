@@ -92,6 +92,8 @@ def extrair_dados_financeiros_cliente(
         origem_dados = "DOSSIE_COLETA"
 
         compl = dossie.dados_complementares or {}
+        tot_desp_bal = float(compl.get("total_despesas_balancete", 0.0) or getattr(dossie, "total_despesas_balancete", 0.0) or 0.0)
+        outras_desp = float(compl.get("outras_despesas_operacionais", 0.0) or getattr(dossie, "outras_despesas_operacionais", 0.0) or 0.0)
         despesas_op = float(compl.get("despesas_operacionais", 0.0))
         lucro_contabil = float(compl["lucro_liquido_contabil"]) if compl.get("lucro_liquido_contabil") is not None else None
         
@@ -102,12 +104,30 @@ def extrair_dados_financeiros_cliente(
             prejuizo_anterior = float(compl.get("prejuizo_acumulado_anterior", 0.0))
             for rel in (dossie.relatorios_anexados or []):
                 de = rel.get("dados_extraidos") or {}
+                if tot_desp_bal == 0.0 and de.get("total_despesas_balancete"):
+                    tot_desp_bal = float(de["total_despesas_balancete"])
+                if outras_desp == 0.0 and de.get("outras_despesas_operacionais"):
+                    outras_desp = float(de["outras_despesas_operacionais"])
                 if despesas_op == 0.0 and de.get("despesas_operacionais"):
                     despesas_op = float(de["despesas_operacionais"])
                 if lucro_contabil is None and de.get("lucro_liquido_contabil") is not None:
                     lucro_contabil = float(de["lucro_liquido_contabil"])
                 if prejuizo_anterior == 0.0 and de.get("prejuizo_acumulado_anterior"):
                     prejuizo_anterior = float(de["prejuizo_acumulado_anterior"])
+
+        # Reconciliação com Parâmetros Contábeis do Modo Avançado:
+        # Se despesas_op não estiver explícita, usa outras_despesas_operacionais ou (total_despesas_balancete - CMV - Folha)
+        if despesas_op == 0.0:
+            if outras_desp > 0.0:
+                despesas_op = outras_desp
+            elif tot_desp_bal > (cmv_anual + folha_anual):
+                despesas_op = round(tot_desp_bal - (cmv_anual + folha_anual), 2)
+            elif tot_desp_bal > 0.0:
+                despesas_op = tot_desp_bal
+
+        # Se lucro_contabil não foi extraído diretamente mas há total de despesas do balancete, calcula o lucro real
+        if lucro_contabil is None and tot_desp_bal > 0.0:
+            lucro_contabil = max(0.0, round(rec_anual - tot_desp_bal, 2))
     else:
         balancetes = db.execute(
             select(BalanceteAnalise).where(
