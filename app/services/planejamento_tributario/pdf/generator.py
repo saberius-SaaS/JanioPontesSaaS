@@ -42,8 +42,8 @@ class ComparativoPdfGenerator:
             pagesize=A4,
             leftMargin=14 * mm,
             rightMargin=14 * mm,
-            topMargin=15 * mm,
-            bottomMargin=15 * mm,
+            topMargin=12 * mm,
+            bottomMargin=12 * mm,
             title=f"Parecer Comparativo Tributário - {razao_social}"
         )
 
@@ -90,15 +90,23 @@ class ComparativoPdfGenerator:
         # 6. Seção 3 — Veredito e Economia
         elements.extend(build_veredito_e_economia(relatorio_principal, regime_atual, estilos))
 
-        # 7. Seção 4 — Análise do Fator R
-        elements.extend(build_analise_fator_r(
-            diagnostico_fator_r=relatorio_principal.diagnostico_fator_r,
-            fator_r=fator_r,
-            estilos=estilos
-        ))
+        # 7. Seção 4 — Análise do Fator R (Apenas se elegível ao Simples Nacional e aplicável)
+        simples_cenario = relatorio_principal.cenarios.get("SIMPLES_NACIONAL")
+        simples_elegivel = simples_cenario.elegivel if simples_cenario else False
+        fator_r_aplicavel = relatorio_principal.diagnostico_fator_r.get("aplicavel", True) and simples_elegivel
 
-        # 8. Seção 5 — Análise Evolutiva (Ano Atual vs Ano Seguinte)
-        elements.extend(build_analise_evolutiva(evolutivo, estilos))
+        num_secao = 4
+        if fator_r_aplicavel:
+            elements.extend(build_analise_fator_r(
+                diagnostico_fator_r=relatorio_principal.diagnostico_fator_r,
+                fator_r=fator_r,
+                estilos=estilos,
+                numero_secao=num_secao
+            ))
+            num_secao += 1
+
+        # 8. Análise Evolutiva (Ano Atual vs Ano Seguinte)
+        elements.extend(build_analise_evolutiva(evolutivo, estilos, numero_secao=num_secao))
 
         # 9. Assinatura Técnica e Disclaimer
         elements.extend(build_assinatura_tecnica(agora, estilos))

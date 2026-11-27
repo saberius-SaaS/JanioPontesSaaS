@@ -47,3 +47,9 @@ TABELAS_SIMPLES = {
 
 LIMITE_SIMPLES = 4_800_000.0
 LIMITE_PRESUMIDO = 78_000_000.0
+
+
+def format_moeda_br(val: float) -> str:
+    """Formata valor float no padrão monetário brasileiro R$ 0.000,00."""
+    return f"R$ {val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+

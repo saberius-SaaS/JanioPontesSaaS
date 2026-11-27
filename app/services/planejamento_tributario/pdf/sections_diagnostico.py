@@ -92,11 +92,15 @@ def build_veredito_e_economia(
 def build_analise_fator_r(
     diagnostico_fator_r: Dict[str, Any],
     fator_r: float,
-    estilos: Dict[str, Any]
+    estilos: Dict[str, Any],
+    numero_secao: int = 4
 ) -> List:
     """Seção 4: Análise do Fator R e estratégia de pró-labore."""
+    if not diagnostico_fator_r.get("aplicavel", True):
+        return []
+
     elements = []
-    elements.append(Paragraph("4. ANÁLISE DO FATOR R — ESTRATÉGIA DE PRÓ-LABORE", estilos['secao']))
+    elements.append(Paragraph(f"{numero_secao}. ANÁLISE DO FATOR R — ESTRATÉGIA DE PRÓ-LABORE", estilos['secao']))
     elements.append(Spacer(1, 2 * mm))
 
     enquadrado = diagnostico_fator_r.get("enquadrado_anexo_iii", False)
@@ -160,12 +164,13 @@ def build_analise_fator_r(
 
 def build_analise_evolutiva(
     evolutivo: RelatorioComparativoEvolutivoResult,
-    estilos: Dict[str, Any]
+    estilos: Dict[str, Any],
+    numero_secao: int = 5
 ) -> List:
-    """Seção 5: Análise evolutiva (Ano Atual vs Ano Seguinte) com diagnóstico de transição."""
+    """Análise evolutiva (Ano Atual vs Ano Seguinte) com diagnóstico de transição."""
     elements = []
     elements.append(Paragraph(
-        "5. ANÁLISE EVOLUTIVA — PROJEÇÃO DE TRANSIÇÃO (REFORMA TRIBUTÁRIA)",
+        f"{numero_secao}. ANÁLISE EVOLUTIVA — PROJEÇÃO DE TRANSIÇÃO (REFORMA TRIBUTÁRIA)",
         estilos['secao']
     ))
     elements.append(Spacer(1, 2 * mm))

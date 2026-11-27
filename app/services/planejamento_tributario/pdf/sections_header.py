@@ -97,6 +97,10 @@ def build_dados_contribuinte(
     ]))
 
     # Premissas numéricas
+    fator_r_texto = f"<b>{format_pct(fator_r * 100)}</b>"
+    if receita_bruta > 4_800_000.0:
+        fator_r_texto = f"<b>{format_pct(fator_r * 100)}</b> <font size=6 color='#64748B'>(Inaplicável)</font>"
+
     dados_premissas = [
         [
             Paragraph("<b>Receita Bruta Anual:</b>", estilos['texto']),
@@ -104,7 +108,7 @@ def build_dados_contribuinte(
             Paragraph("<b>Folha de Salários Anual:</b>", estilos['texto']),
             Paragraph(f"<b>{format_br(folha_anual)}</b>", estilos['texto']),
             Paragraph("<b>Fator R:</b>", estilos['texto']),
-            Paragraph(f"<b>{format_pct(fator_r * 100)}</b>", estilos['texto'])
+            Paragraph(fator_r_texto, estilos['texto'])
         ]
     ]
     t2 = Table(dados_premissas, colWidths=[32 * mm, 32 * mm, 35 * mm, 32 * mm, 18 * mm, 33 * mm])
@@ -116,7 +120,7 @@ def build_dados_contribuinte(
         ('BOTTOMPADDING', (0, 0), (-1, -1), 3)
     ]))
 
-    return [t1, Spacer(1, 2 * mm), t2, Spacer(1, 5 * mm)]
+    return [t1, Spacer(1, 2 * mm), t2, Spacer(1, 4 * mm)]
 
 
 def build_assinatura_tecnica(agora: datetime, estilos: Dict[str, Any]) -> List:
@@ -147,12 +151,16 @@ def build_assinatura_tecnica(agora: datetime, estilos: Dict[str, Any]) -> List:
     t_assina = Table(dados_assinatura, colWidths=[182 * mm])
     t_assina.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('TOPPADDING', (0, 0), (-1, -1), 8)
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2)
     ]))
 
     return [
-        Spacer(1, 3 * mm),
-        Paragraph(disclaimer, estilos['texto']),
-        Spacer(1, 4 * mm),
-        KeepTogether([t_assina])
+        Spacer(1, 2 * mm),
+        KeepTogether([
+            Paragraph(disclaimer, estilos['texto']),
+            Spacer(1, 2 * mm),
+            t_assina
+        ])
     ]
+

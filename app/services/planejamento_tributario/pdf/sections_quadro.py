@@ -80,7 +80,7 @@ def build_quadro_comparativo_geral(
                 motivo = c.motivo_inelegibilidade or "Não elegível"
                 row_eleg.append(Paragraph(
                     f"<font color='#991B1B'><b>✗ Inelegível</b></font><br/>"
-                    f"<font size=5.5 color='#64748B'>{motivo[:60]}</font>",
+                    f"<font size=5.5 color='#64748B'>{motivo}</font>",
                     estilos['tabela_td_centro']
                 ))
     rows.append(row_eleg)

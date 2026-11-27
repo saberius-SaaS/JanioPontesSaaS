@@ -13,7 +13,7 @@ from .types import (
 from .lucro_real_submodalidades import LucroRealSubmodalidadesEngine
 
 
-from .constants import TABELAS_SIMPLES, LIMITE_SIMPLES, LIMITE_PRESUMIDO
+from .constants import TABELAS_SIMPLES, LIMITE_SIMPLES, LIMITE_PRESUMIDO, format_moeda_br
 
 
 class PlanejamentoTributarioEngine:
@@ -50,7 +50,7 @@ class PlanejamentoTributarioEngine:
             return CenarioTributarioResult(
                 regime="SIMPLES NACIONAL",
                 elegivel=False,
-                motivo_inelegibilidade=f"Faturamento de R$ {rec:,.2f} excede o teto legal de R$ 4.800.000,00/ano.",
+                motivo_inelegibilidade=f"Faturamento de {format_moeda_br(rec)} excede o teto legal de R$ 4.800.000,00/ano.",
                 faturamento_base=rec,
                 ano_vigencia=ano
             )
@@ -308,7 +308,8 @@ class PlanejamentoTributarioEngine:
         pct_economia = round((economia_anual / custo_referencia) * 100, 2) if custo_referencia > 0 else 0.0
 
         fator_r = cls.calcular_fator_r(dados.despesas_pessoal_anual, dados.receita_bruta_anual)
-        diagnostico_fator_r = cls._avaliar_fator_r(dados, fator_r)
+        simples_elegivel = cenarios.get("SIMPLES_NACIONAL").elegivel if "SIMPLES_NACIONAL" in cenarios else True
+        diagnostico_fator_r = cls._avaliar_fator_r(dados, fator_r, simples_elegivel=simples_elegivel)
         alerta = cls._gerar_alerta_estrategico(dados, regime_recomendado, economia_anual, diagnostico_fator_r, ano)
 
         solicitar_trimestrais = False
@@ -394,13 +395,13 @@ class PlanejamentoTributarioEngine:
             diagnostico = (
                 f"⚠️ Ponto de Inflexão Tributário Detectado: Em {ano_atual}, o regime mais vantajoso é o {reg_atual}. "
                 f"Contudo, em {ano_seguinte} (com o cronograma da Reforma Tributária e crescimento de {crescimento_receita_pct}%), "
-                f"o {reg_seg} passa a ser mais econômico, gerando economia projetada de R$ {quadro_seguinte.economia_anual_estimada:,.2f}/ano. "
+                f"o {reg_seg} passa a ser mais econômico, gerando economia projetada de {format_moeda_br(quadro_seguinte.economia_anual_estimada)}/ano. "
                 f"Planeje a migração com antecedência!"
             )
         else:
             diagnostico = (
                 f"✅ Manutenção Estratégica Confirmada: O regime {reg_atual} se mantém como a opção mais econômica "
-                f"tanto em {ano_atual} quanto em {ano_seguinte} (economia projetada de R$ {quadro_seguinte.economia_anual_estimada:,.2f}/ano em {ano_seguinte})."
+                f"tanto em {ano_atual} quanto em {ano_seguinte} (economia projetada de {format_moeda_br(quadro_seguinte.economia_anual_estimada)}/ano em {ano_seguinte})."
             )
 
         return RelatorioComparativoEvolutivoResult(
@@ -416,14 +417,27 @@ class PlanejamentoTributarioEngine:
             diagnostico_transicao=diagnostico
         )
 
-    @staticmethod
-    def _avaliar_fator_r(dados: DadosPlanejamentoInput, fator_r: float) -> Dict[str, Any]:
+    @classmethod
+    def _avaliar_fator_r(cls, dados: DadosPlanejamentoInput, fator_r: float, simples_elegivel: bool = True) -> Dict[str, Any]:
         rec = dados.receita_bruta_anual
         folha = dados.despesas_pessoal_anual
         meta_28 = round(rec * 0.28, 2)
 
+        if not simples_elegivel or rec > cls.LIMITE_SIMPLES:
+            return {
+                "aplicavel": False,
+                "enquadrado_anexo_iii": False,
+                "fator_r_pct": round(fator_r * 100, 2),
+                "folha_atual": folha,
+                "folha_minima_necessaria": meta_28,
+                "aumento_necessario_anual": 0.0,
+                "aumento_necessario_mensal": 0.0,
+                "orientacao": "Fator R inaplicável: empresa excede o teto legal de faturamento do Simples Nacional."
+            }
+
         if fator_r >= 0.28:
             return {
+                "aplicavel": True,
                 "enquadrado_anexo_iii": True,
                 "fator_r_pct": round(fator_r * 100, 2),
                 "folha_atual": folha,
@@ -433,13 +447,14 @@ class PlanejamentoTributarioEngine:
             }
         gap_mensal = round((meta_28 - folha) / 12, 2)
         return {
+            "aplicavel": True,
             "enquadrado_anexo_iii": False,
             "fator_r_pct": round(fator_r * 100, 2),
             "folha_atual": folha,
             "folha_minima_necessaria": meta_28,
             "aumento_necessario_anual": round(meta_28 - folha, 2),
             "aumento_necessario_mensal": gap_mensal,
-            "orientacao": f"Fator R em {round(fator_r * 100, 1)}%. Aumentar pró-labore em R$ {gap_mensal:,.2f}/mês enquadra a empresa no Anexo III."
+            "orientacao": f"Fator R em {round(fator_r * 100, 1)}%. Aumentar pró-labore em {format_moeda_br(gap_mensal)}/mês enquadra a empresa no Anexo III."
         }
 
     @staticmethod
@@ -451,10 +466,11 @@ class PlanejamentoTributarioEngine:
         ano_vigencia: int
     ) -> str:
         if economia > 0:
-            alerta = f"Para {ano_vigencia}, a melhor opção é o {regime_rec} (economia de R$ {economia:,.2f}/ano)."
+            alerta = f"Para {ano_vigencia}, a melhor opção é o {regime_rec} (economia de {format_moeda_br(economia)}/ano)."
         else:
             alerta = f"Para {ano_vigencia}, a empresa já se encontra no regime de menor custo ({regime_rec})."
 
-        if dados.tipo_atividade == "SERVICOS_INTELECTUAIS" and not diag_fator_r["enquadrado_anexo_iii"]:
+        if dados.tipo_atividade == "SERVICOS_INTELECTUAIS" and diag_fator_r.get("aplicavel", True) and not diag_fator_r.get("enquadrado_anexo_iii", False):
             alerta += f" Estratégia Fator R: {diag_fator_r['orientacao']}"
         return alerta
+
