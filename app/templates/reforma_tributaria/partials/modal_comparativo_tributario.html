@@ -380,7 +380,12 @@ async function abrirModalComparativoTributario() {
   }
 
   const modal = document.getElementById('modal-comparativo-planejamento');
-  if (modal) modal.classList.remove('hidden');
+  if (modal) {
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+    modal.classList.remove('hidden');
+  }
 
   await recalcularComparativoDoisAnos();
 }

@@ -47,6 +47,8 @@
         </button>
       </div>
     </div>
+  </div>
+
   <!-- ==================== CONTROLE DE FLUXO / SELETOR DE MODO ==================== -->
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/80 p-3.5 rounded-2xl border border-slate-700/70 shadow-lg">
     <div class="flex items-center gap-2.5">
@@ -1550,26 +1552,12 @@ function recalcularComposicaoCreditos(origem) {
   const insumosVal = parseFloat(document.getElementById('f-compras-insumos')?.value) || 0;
   const custoTotal = folhaVal + insumosVal;
 
-  // Se a alteração veio dos valores em R$ da Linha 1 e há custo total > 0
-  if (origem === 'valores_reais' && custoTotal > 0) {
+  // 1. Proporção da Folha sobre o Custo Operacional Total (informativo para análise de risco)
+  if (custoTotal > 0) {
     const folhaCalculada = Math.round((folhaVal / custoTotal) * 1000) / 10;
     folhaInput.value = folhaCalculada;
-
-    const saldoInsumos = Math.max(0, 100 - folhaCalculada);
-    let s = parseFloat(simplesInput.value) || 0;
-    let m = parseFloat(meiInput.value) || 0;
-    if (s + m > saldoInsumos) {
-      const totalMix = s + m;
-      if (totalMix > 0) {
-        s = Math.round((s / totalMix) * saldoInsumos * 10) / 10;
-        m = Math.round(Math.max(0, saldoInsumos - s) * 10) / 10;
-        simplesInput.value = s;
-        meiInput.value = m;
-      } else {
-        simplesInput.value = 0;
-        meiInput.value = 0;
-      }
-    }
+  } else {
+    folhaInput.value = 0;
   }
 
   let folhaPct = parseFloat(folhaInput.value) || 0;
@@ -1581,23 +1569,20 @@ function recalcularComposicaoCreditos(origem) {
   if (simplesPct < 0) { simplesPct = 0; simplesInput.value = 0; }
   if (meiPct < 0) { meiPct = 0; meiInput.value = 0; }
 
-  // Se folha + simples + mei > 100, ajusta o campo que gerou o estouro
-  if (folhaPct + simplesPct + meiPct > 100) {
-    const excesso = (folhaPct + simplesPct + meiPct) - 100;
+  // 2. Mix de Insumos: Simples + MEI <= 100% das aquisições com crédito
+  if (simplesPct + meiPct > 100) {
+    const excesso = (simplesPct + meiPct) - 100;
     if (origem === 'simples') {
-      simplesPct = Math.max(0, Math.round((simplesPct - excesso) * 10) / 10);
-      simplesInput.value = simplesPct;
-    } else if (origem === 'mei') {
       meiPct = Math.max(0, Math.round((meiPct - excesso) * 10) / 10);
       meiInput.value = meiPct;
-    } else if (origem === 'folha') {
-      folhaPct = Math.max(0, Math.round((folhaPct - excesso) * 10) / 10);
-      folhaInput.value = folhaPct;
+    } else {
+      simplesPct = Math.max(0, Math.round((simplesPct - excesso) * 10) / 10);
+      simplesInput.value = simplesPct;
     }
   }
 
-  // Complemento automático para fechar exatamente 100%
-  const integralPct = Math.max(0, Math.round((100 - folhaPct - simplesPct - meiPct) * 10) / 10);
+  // 3. Complemento automático para fechar exatamente 100% dos insumos (Regime Normal / Crédito Pleno)
+  const integralPct = Math.max(0, Math.round((100 - simplesPct - meiPct) * 10) / 10);
   integralInput.value = integralPct;
 
   // Atualiza a barra segmentada visualmente
@@ -1607,19 +1592,15 @@ function recalcularComposicaoCreditos(origem) {
   const barIntegral = document.getElementById('bar-integral');
   const badgeTotal = document.getElementById('badge-total-creditos');
 
-  if (barFolha) barFolha.style.width = `${folhaPct}%`;
+  if (barFolha) barFolha.style.width = `${Math.min(100, folhaPct)}%`;
   if (barMei) barMei.style.width = `${meiPct}%`;
   if (barSimples) barSimples.style.width = `${simplesPct}%`;
   if (barIntegral) barIntegral.style.width = `${integralPct}%`;
 
-  const totalSoma = Math.round((folhaPct + meiPct + simplesPct + integralPct) * 10) / 10;
+  const totalInsumos = Math.round((meiPct + simplesPct + integralPct) * 10) / 10;
   if (badgeTotal) {
-    badgeTotal.textContent = `Total: ${totalSoma.toFixed(1)}%`;
-    if (Math.abs(totalSoma - 100) < 0.2) {
-      badgeTotal.className = 'text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-emerald-950 text-emerald-300 border border-emerald-700';
-    } else {
-      badgeTotal.className = 'text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-amber-950 text-amber-300 border border-amber-700';
-    }
+    badgeTotal.textContent = `Mix Insumos: ${totalInsumos.toFixed(0)}%`;
+    badgeTotal.className = 'text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-emerald-950 text-emerald-300 border border-emerald-700';
   }
 }
 
@@ -1659,16 +1640,8 @@ async function executarSimulacao() {
   const aliqAtual = parseFloat(document.getElementById('f-aliquota-atual').value) || 0;
   const b2b = parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 50;
 
-  const folhaPct = parseFloat(document.getElementById('f-perc-folha-custo').value) || 0;
-  let fornecedoresSimples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
-  let fornecedoresMei = parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0;
-
-  // Converte a proporção do Simples e MEI para a base de insumos se especificados sobre o custo total
-  const saldoInsumos = Math.max(0, 100 - folhaPct);
-  if (saldoInsumos > 0 && (fornecedoresSimples + fornecedoresMei <= saldoInsumos)) {
-    fornecedoresSimples = Math.round((fornecedoresSimples / saldoInsumos) * 100 * 10) / 10;
-    fornecedoresMei = Math.round((fornecedoresMei / saldoInsumos) * 100 * 10) / 10;
-  }
+  const fornecedoresSimples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
+  const fornecedoresMei = parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0;
 
   if (receita <= 0) {
     showToast('Atenção', 'Informe uma Receita Bruta maior que zero.', 'warning');
@@ -2936,6 +2909,10 @@ function abrirModalConferencia(proposta = null) {
     const modal = document.getElementById('modal-conferencia-previa');
     if (!modal) return;
 
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+
     const clienteSelect = document.getElementById('select-cliente');
     const clienteId = (clienteSelect && clienteSelect.value) ? clienteSelect.value : (window.clienteAtualSelecionado ? window.clienteAtualSelecionado.cliente?.id : null);
 
@@ -3029,7 +3006,9 @@ function abrirModalConferencia(proposta = null) {
     const elDispB2b = document.getElementById('disp-ext-b2b');
     if (elDispB2b) elDispB2b.textContent = `${b2b}%`;
 
-    const comprasSimples = dados.percentual_compras_simples !== undefined ? dados.percentual_compras_simples : (getNumVal('f-perc-fornecedores-simples') || 30);
+    const comprasSimples = (dados.percentual_compras_simples !== undefined && dados.percentual_compras_simples !== null)
+      ? dados.percentual_compras_simples 
+      : (!isNaN(getNumVal('f-perc-fornecedores-simples')) ? getNumVal('f-perc-fornecedores-simples') : 30);
     const elComprasSimples = document.getElementById('conf-compras-simples');
     if (elComprasSimples) elComprasSimples.value = comprasSimples;
     const elDispSimples = document.getElementById('disp-ext-simples');
@@ -3087,6 +3066,14 @@ async function confirmarExtracaoModal() {
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Consolidando Dossiê...';
 
+  const valSimplesRaw = document.getElementById('conf-compras-simples')?.value;
+  const parsedSimples = parseFloat(valSimplesRaw);
+  const percSimples = !isNaN(parsedSimples) ? Math.min(100, Math.max(0, parsedSimples)) : 30.0;
+
+  const valMeiRaw = document.getElementById('conf-compras-mei')?.value;
+  const parsedMei = parseFloat(valMeiRaw);
+  const percMei = !isNaN(parsedMei) ? Math.min(100, Math.max(0, parsedMei)) : 0.0;
+
   const payload = {
     competencia_base: document.getElementById('conf-competencia-base').value,
     faturamento_anual_total: parseFloat(document.getElementById('conf-fat-total').value) || 0,
@@ -3096,8 +3083,8 @@ async function confirmarExtracaoModal() {
     percentual_b2c: Math.max(0, 100 - (parseFloat(document.getElementById('conf-b2b').value) || 50)),
     compras_insumos_com_credito: parseFloat(document.getElementById('conf-insumos').value) || 0,
     despesas_folha_salarios: parseFloat(document.getElementById('conf-folha').value) || 0,
-    percentual_compras_simples: parseFloat(document.getElementById('conf-compras-simples').value) || 30,
-    percentual_compras_mei_sem_credito: parseFloat(document.getElementById('conf-compras-mei').value) || 0,
+    percentual_compras_simples: percSimples,
+    percentual_compras_mei_sem_credito: percMei,
     aliquota_iss_atual: parseFloat(document.getElementById('conf-aliq-atual').value) || 5,
     aliquota_icms_media_atual: 18.0
   };
@@ -3121,7 +3108,32 @@ async function confirmarExtracaoModal() {
     document.getElementById('f-perc-fornecedores-simples').value = payload.percentual_compras_simples;
     document.getElementById('f-perc-fornecedores-mei').value = payload.percentual_compras_mei_sem_credito;
 
-    recalcularComposicaoCreditos('valores_reais');
+    // Atualiza cache em memória para preservar o valor configurado pelo usuário ao reabrir
+    if (!ultimaPropostaExtracao) {
+      ultimaPropostaExtracao = { dados_consolidados: {} };
+    }
+    if (!ultimaPropostaExtracao.dados_consolidados) {
+      ultimaPropostaExtracao.dados_consolidados = {};
+    }
+    ultimaPropostaExtracao.dados_consolidados.percentual_compras_simples = payload.percentual_compras_simples;
+    ultimaPropostaExtracao.dados_consolidados.percentual_compras_mei_sem_credito = payload.percentual_compras_mei_sem_credito;
+    ultimaPropostaExtracao.dados_consolidados.faturamento_anual_total = payload.faturamento_anual_total;
+    ultimaPropostaExtracao.dados_consolidados.despesas_folha_salarios = payload.despesas_folha_salarios;
+    ultimaPropostaExtracao.dados_consolidados.compras_insumos_com_credito = payload.compras_insumos_com_credito;
+    ultimaPropostaExtracao.dados_consolidados.percentual_b2b = payload.percentual_b2b;
+    ultimaPropostaExtracao.dados_consolidados.aliquota_iss_atual = payload.aliquota_iss_atual;
+
+    if (window.clienteAtualSelecionado && window.clienteAtualSelecionado.dossie) {
+      window.clienteAtualSelecionado.dossie.percentual_compras_simples = payload.percentual_compras_simples;
+      window.clienteAtualSelecionado.dossie.percentual_compras_mei_sem_credito = payload.percentual_compras_mei_sem_credito;
+      window.clienteAtualSelecionado.dossie.faturamento_anual_total = payload.faturamento_anual_total;
+      window.clienteAtualSelecionado.dossie.despesas_folha_salarios = payload.despesas_folha_salarios;
+      window.clienteAtualSelecionado.dossie.compras_insumos_com_credito = payload.compras_insumos_com_credito;
+      window.clienteAtualSelecionado.dossie.percentual_b2b = payload.percentual_b2b;
+      window.clienteAtualSelecionado.dossie.aliquota_iss_atual = payload.aliquota_iss_atual;
+    }
+
+    recalcularComposicaoCreditos('simples');
     sincronizarMiniResumoSimplificado();
 
     fecharModalConferencia();
