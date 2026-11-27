@@ -183,12 +183,15 @@ class PlanejamentoTributarioEngine:
         base_creditos = dados.cmv_csp_anual + (dados.despesas_operacionais_anual * 0.50)
 
         if ano >= 2027:
-            # 2027+: CBS não-cumulativa plena (8.80%)
-            debito_consumo = rec * 0.088
-            credito_consumo = min(base_creditos * 0.088, debito_consumo)
+            # 2027+: CBS não-cumulativa plena (8.80% padrão ou redutores setoriais)
+            aliq_cbs = 0.088
+            if dados.tipo_atividade == "SERVICOS_INTELECTUAIS":
+                aliq_cbs = 0.088 * 0.70  # Redução de 30% para profissões regulamentadas (6,16%)
+            debito_consumo = rec * aliq_cbs
+            credito_consumo = min(base_creditos * aliq_cbs, debito_consumo)
             consumo_liquido = round(max(0.0, debito_consumo - credito_consumo), 2)
             nome_federal = "CBS Líquida (Reforma)"
-            detalhe_consumo = "CBS Não-cumulativa (8,80%) com tomada ampla de créditos"
+            detalhe_consumo = f"CBS Não-cumulativa ({round(aliq_cbs * 100, 2)}%) com créditos de insumos"
         else:
             # 2026: PIS/COFINS (9.25%)
             debito_consumo = rec * 0.0925
@@ -371,6 +374,12 @@ class PlanejamentoTributarioEngine:
         desp_proj = round(dados.despesas_operacionais_anual * fator_crescimento, 2)
         lucro_proj = round(dados.lucro_liquido_contabil * fator_crescimento, 2) if dados.lucro_liquido_contabil is not None else None
 
+        # Saldo remanescente de prejuízos fiscais apurado no Lucro Real do ano atual
+        saldo_remanescente_prejuizo = 0.0
+        cenario_real_atual = quadro_atual.cenarios.get("LUCRO_REAL")
+        if cenario_real_atual and cenario_real_atual.detalhes:
+            saldo_remanescente_prejuizo = float(cenario_real_atual.detalhes.get("saldo_prejuizo_remanescente", 0.0) or 0.0)
+
         dados_seguinte = DadosPlanejamentoInput(
             receita_bruta_anual=rec_proj,
             despesas_pessoal_anual=folha_proj,
@@ -381,7 +390,10 @@ class PlanejamentoTributarioEngine:
             aliquota_iss=dados.aliquota_iss,
             aliquota_icms_efetiva=dados.aliquota_icms_efetiva,
             aliquota_cpp_patronal=dados.aliquota_cpp_patronal,
-            ano_vigencia=ano_seguinte
+            ano_vigencia=ano_seguinte,
+            prejuizo_acumulado_anterior=saldo_remanescente_prejuizo,
+            regime_atual=dados.regime_atual,
+            tributos_pagos_atual=dados.tributos_pagos_atual
         )
         quadro_seguinte = cls.gerar_relatorio_comparativo(dados_seguinte, ano_vigencia=ano_seguinte)
 
@@ -399,9 +411,10 @@ class PlanejamentoTributarioEngine:
                 f"Planeje a migração com antecedência!"
             )
         else:
+            eco_msg = f" (economia projetada de {format_moeda_br(quadro_seguinte.economia_anual_estimada)}/ano em {ano_seguinte})" if quadro_seguinte.economia_anual_estimada > 0 else ""
             diagnostico = (
                 f"✅ Manutenção Estratégica Confirmada: O regime {reg_atual} se mantém como a opção mais econômica "
-                f"tanto em {ano_atual} quanto em {ano_seguinte} (economia projetada de {format_moeda_br(quadro_seguinte.economia_anual_estimada)}/ano em {ano_seguinte})."
+                f"tanto em {ano_atual} quanto em {ano_seguinte}{eco_msg}."
             )
 
         return RelatorioComparativoEvolutivoResult(

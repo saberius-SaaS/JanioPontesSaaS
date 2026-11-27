@@ -227,3 +227,39 @@ def test_extrair_dados_balancete_contas_operacionais_e_prejuizos():
     assert valores["despesas_operacionais"] == 5_601_886.25
     assert valores["prejuizo_acumulado_anterior"] == 6_720_869.45
     assert valores["lucro_liquido_contabil"] == 2_518_638.79
+
+
+def test_gerar_comparativo_dois_anos_transporte_prejuizo_fiscal_remanescente():
+    """Valida transporte automático do saldo de prejuízo fiscal remanescente para o ano projetado."""
+    dados = DadosPlanejamentoInput(
+        receita_bruta_anual=10_000_000.0,
+        despesas_pessoal_anual=100_000.0,
+        cmv_csp_anual=4_000_000.0,
+        despesas_operacionais_anual=1_000_000.0,
+        lucro_liquido_contabil=1_500_000.0,
+        prejuizo_acumulado_anterior=5_000_000.0,
+        tipo_atividade="SERVICOS_INTELECTUAIS",
+        regime_atual="LUCRO REAL"
+    )
+    evol = PlanejamentoTributarioService.gerar_comparativo_dois_anos(
+        dados=dados,
+        ano_atual=2026,
+        ano_seguinte=2027,
+        crescimento_receita_pct=0.0
+    )
+    # Ano atual: lucro apurado 1.5M, compensou 30% (450k), saldo remanescente = 4.550.000,00
+    detalhes_2026 = evol.quadro_ano_atual.cenarios["LUCRO_REAL"].detalhes
+    assert detalhes_2026["prejuizo_compensado"] == 450_000.0
+    assert detalhes_2026["saldo_prejuizo_remanescente"] == 4_550_000.0
+
+    # Ano seguinte: deve ter herdado os 4.550.000,00 e compensado mais 450.000,00
+    detalhes_2027 = evol.quadro_ano_seguinte.cenarios["LUCRO_REAL"].detalhes
+    assert detalhes_2027["prejuizo_acumulado_inicial"] == 4_550_000.0
+    assert detalhes_2027["prejuizo_compensado"] == 450_000.0
+    assert detalhes_2027["saldo_prejuizo_remanescente"] == 4_100_000.0
+
+    # Não deve haver virada indevida de regime para Presumido
+    assert evol.houve_virada_regime is False
+    assert evol.regime_atual_vencedor == "LUCRO REAL"
+    assert evol.regime_seguinte_vencedor == "LUCRO REAL"
+    assert "✅ Manutenção Estratégica Confirmada" in evol.diagnostico_transicao
