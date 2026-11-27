@@ -211,10 +211,11 @@ def test_lucro_real_com_compensacao_prejuizo_anterior_trava_30():
 
 
 def test_extrair_dados_balancete_contas_operacionais_e_prejuizos():
-    """Valida extração de despesas operacionais, prejuízos acumulados no PL e lucro do exercício."""
+    """Valida extração da Conta 4 (Despesa/Custos), despesas operacionais, prejuízos no PL e lucro."""
     from app.services.reforma_tributaria.ingestion.balancete_parser import extrair_dados_balancete
 
     texto_balancete = """
+    290 4 6.830.088,60D0,00 9.200.000,00 2.369.911,40DESPESA / CUSTOS
     295 4.2 5.601.886,25D0,00 7.808.967,34 2.207.081,09DESPESAS OPERACIONAIS
     (-) PREJUÍZOS ACUMULADOS 267 2.3.40.100.02 6.720.869,45D6.715.804,06D
     RESULTADO DO EXERCÍCIO 473 5.1.40.100.01 0,000,00 2.518.638,79 2.518.638,79RESULTADO DO EXERCÍCIO
@@ -222,6 +223,7 @@ def test_extrair_dados_balancete_contas_operacionais_e_prejuizos():
     """
     valores = extrair_dados_balancete(texto_balancete)
     assert valores["faturamento_anual_total"] == 10_621_856.33
+    assert valores["total_despesas_balancete"] == 6_830_088.60
     assert valores["despesas_operacionais"] == 5_601_886.25
     assert valores["prejuizo_acumulado_anterior"] == 6_720_869.45
     assert valores["lucro_liquido_contabil"] == 2_518_638.79

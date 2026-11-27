@@ -74,18 +74,26 @@ def extrair_dados_balancete(texto: str, regime: Optional[str] = None) -> Dict[st
             valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
             break
 
-    # 4. Despesas Operacionais Gerais e Administrativas (Débito D) e Total de Custos/Despesas
+    # 4. Total de Custos e Despesas (Conta Sintética 4) e Despesas Operacionais (Conta 4.2 / Analítica)
     desp_op_max = 0.0
     total_desp_balancete = 0.0
-    termos_total_despesas = [
-        "DESPESA / CUSTO", "DESPESAS / CUSTOS", "DESPESA/CUSTO", "DESPESAS/CUSTOS",
-        "CUSTOS E DESPESAS OPERACIONAIS", "CUSTO E DESPESA OPERACIONAL",
-        "TOTAL DE CUSTOS E DESPESAS", "TOTAL DE DESPESAS E CUSTOS",
-        "CUSTOS E DESPESAS", "TOTAL DE DESPESAS OPERACIONAIS", "TOTAL DAS DESPESAS"
-    ]
+
+    # Regex para a Conta 4 Mestre (Total de Despesas / Custos):
+    # Detecta "DESPESA / CUSTOS", "DESPESAS / CUSTOS", "4 DESPESA / CUSTOS", "CUSTOS E DESPESAS OPERACIONAIS", etc.
+    regex_total_conta_4 = re.compile(
+        r"(?:DESPESAS?\s*[/eE\\–-]\s*CUSTOS?|CUSTOS?\s*[/eE\\–-]\s*DESPESAS?|"
+        r"TOTAL\s+DE\s+CUSTOS?\s+E\s+DESPESAS?|TOTAL\s+DE\s+DESPESAS?\s+E\s+CUSTOS?|"
+        r"CUSTOS?\s+E\s+DESPESAS?\s+OPERACIONAIS|TOTAL\s+DAS\s+DESPESAS|"
+        r"(?:^|\s)4\s*[-–.]?\s+DESPESAS?|(?:^|\s)4\s*[-–.]?\s+CUSTOS?|"
+        r"\b4(?:\.0+)?\s+[-–.]?\s*(?:DESPESA|CUSTO)|"
+        r"\b4\b.*(?:DESPESA\s*[/eE\\–-]\s*CUSTO|CUSTO\s*[/eE\\–-]\s*DESPESA))",
+        re.IGNORECASE
+    )
+
     for linha in texto.split("\n"):
         linha_up = linha.upper()
-        if any(termo in linha_up for termo in termos_total_despesas):
+        # Não captura subcontas analíticas (ex.: 4.1 ou 4.2) como sendo a conta 4 mestre
+        if regex_total_conta_4.search(linha_up) and not re.search(r"\b4\.[1-9]", linha_up):
             m_tot = re.findall(r"([\d.,]+)\s*D", linha_up)
             for v_str in m_tot:
                 v = parse_float_br(v_str)
@@ -104,10 +112,18 @@ def extrair_dados_balancete(texto: str, regime: Optional[str] = None) -> Dict[st
                 if v > desp_op_max:
                     desp_op_max = v
 
+    # Fallback caso a conta 4 mestre esteja em formato contínuo sem quebras de linha
+    if total_desp_balancete == 0.0:
+        m_tot_fb = re.search(
+            r"(?:DESPESAS?\s*[/eE\\–-]\s*CUSTOS?|CUSTOS?\s*[/eE\\–-]\s*DESPESAS?)\s*[:|;,\t=]?\s*[\d.]*\s*([\d.,]+)\s*[CD]?",
+            texto,
+            re.IGNORECASE
+        )
+        if m_tot_fb:
+            total_desp_balancete = parse_float_br(m_tot_fb.group(1))
+
     if total_desp_balancete > 0:
         valores["total_despesas_balancete"] = total_desp_balancete
-        if total_desp_balancete > desp_op_max:
-            desp_op_max = total_desp_balancete
 
     if desp_op_max > 0:
         valores["despesas_operacionais"] = desp_op_max
