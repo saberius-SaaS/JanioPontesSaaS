@@ -1,0 +1,55 @@
+<!-- ==================== MODO SIMPLIFICADO: ETAPA 3 — CONFERÊNCIA RÁPIDA & PARECER ==================== -->
+<div id="card-simplificado-gerar" class="card-premium p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-slate-850 to-indigo-950 border border-indigo-500/40 rounded-2xl shadow-xl space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-800 gap-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center justify-center font-bold text-xs">
+        3
+      </div>
+      <div>
+        <h4 class="text-sm font-bold text-white uppercase tracking-wider">Conferência Rápida & Emissão do Parecer</h4>
+        <p class="text-xs text-slate-300">Dados consolidados automaticamente dos relatórios anexados</p>
+      </div>
+    </div>
+    <span id="badge-simplificado-pronto" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 font-semibold self-start sm:self-auto">
+      Aguardando relatórios
+    </span>
+  </div>
+
+  <!-- Mini Resumo dos Dados Identificados -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+      <span class="text-[10px] uppercase font-bold text-slate-400 block">Faturamento Bruto</span>
+      <span id="simp-fat-total" class="text-sm font-mono font-bold text-white block mt-0.5">R$ 0,00</span>
+    </div>
+    <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+      <span class="text-[10px] uppercase font-bold text-slate-400 block">Insumos c/ Crédito</span>
+      <span id="simp-insumos" class="text-sm font-mono font-bold text-sky-300 block mt-0.5">R$ 0,00</span>
+    </div>
+    <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+      <span class="text-[10px] uppercase font-bold text-slate-400 block">Folha + Encargos</span>
+      <span id="simp-folha" class="text-sm font-mono font-bold text-amber-300 block mt-0.5">R$ 0,00</span>
+    </div>
+    <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80">
+      <span class="text-[10px] uppercase font-bold text-slate-400 block">Vendas B2B (% PJ)</span>
+      <span id="simp-b2b" class="text-sm font-mono font-bold text-emerald-300 block mt-0.5">0,0%</span>
+    </div>
+  </div>
+
+  <!-- Ações do Modo Simplificado -->
+  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+    <button type="button" 
+            onclick="alternarModoOperacao('avancado')" 
+            class="text-xs text-indigo-300 hover:text-white flex items-center gap-1.5 transition-colors">
+      <i class="fa-solid fa-sliders"></i>
+      <span>Deseja testar outros cenários ou editar valores? Abrir Modo Completo</span>
+    </button>
+
+    <button type="button" 
+            id="btn-simp-gerar-parecer" 
+            onclick="gerarParecerModoSimplificado()" 
+            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2">
+      <i class="fa-solid fa-file-pdf text-sm"></i>
+      <span>Confirmar & Gerar Parecer Oficial (PDF)</span>
+    </button>
+  </div>
+</div>

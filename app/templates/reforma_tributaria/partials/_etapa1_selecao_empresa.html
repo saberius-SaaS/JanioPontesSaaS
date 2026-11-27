@@ -1,0 +1,72 @@
+<!-- ==================== ETAPA 1: SELEÇÃO DA EMPRESA (CARTEIRA ATIVA) ==================== -->
+<div class="card-premium p-4 sm:p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-800 mb-5 gap-2">
+    <div class="flex items-center gap-2">
+      <span class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 flex items-center justify-center text-xs font-bold">1</span>
+      <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Identificação do Cliente (Carteira Ativa)</h3>
+    </div>
+    <span class="text-[11px] text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700 self-start sm:self-auto">
+      <i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Seleção direta — Zero digitação de CNPJ
+    </span>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="md:col-span-2">
+      <label for="select-cliente" class="block text-xs font-semibold text-slate-300 mb-1.5">
+        Selecione a Empresa / Cliente <span class="text-rose-400">*</span>
+      </label>
+      <div class="relative">
+        <i class="fa-solid fa-building absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+        <select id="select-cliente" 
+                onchange="aoSelecionarCliente(this.value)" 
+                class="w-full bg-slate-800/90 border border-slate-600 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400 transition-colors shadow-inner">
+          <option value="">-- Selecione uma empresa da carteira --</option>
+          {% for c in clientes %}
+          <option value="{{ c.id }}" 
+                  data-cnpj="{{ c.cnpj or '' }}" 
+                  data-regime="{{ c.regime or '' }}" 
+                  data-razao="{{ c.cliente }}">
+            {{ c.cliente }}{% if c.cnpj %} ({{ c.cnpj }}){% endif %}{% if c.regime %} — [{{ c.regime }}]{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-300 mb-1.5">Status do Dossiê Técnico</label>
+      <div id="box-dossie-status" class="w-full h-[42px] px-3 bg-slate-800/50 border border-slate-700/60 rounded-xl flex items-center justify-between text-xs text-slate-400">
+        <span class="italic">Selecione uma empresa...</span>
+        <span class="badge-status-dot hidden w-2 h-2 rounded-full bg-slate-500"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini Card dos Dados Cadastrais Carregados com Seletor Ativo de Regime -->
+  <div id="card-dados-empresa" class="hidden mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 bg-slate-800/40 p-4 rounded-xl border border-slate-700/50">
+    <div>
+      <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Razão Social / Nome</span>
+      <span id="disp-empresa-nome" class="text-xs font-semibold text-white block truncate" title="">-</span>
+    </div>
+    <div>
+      <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">CNPJ Identificado</span>
+      <span id="disp-empresa-cnpj" class="text-xs font-mono text-emerald-400 font-bold block truncate">-</span>
+    </div>
+    <div>
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Regime Tributário</span>
+        <span id="badge-regime-origem" class="text-[9px] px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-300 border border-indigo-700 font-mono">Cadastrado</span>
+      </div>
+      <select id="select-regime-empresa" onchange="aoMudarRegimeManual(this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2 py-1 text-xs font-semibold text-amber-300 focus:outline-none focus:border-amber-400">
+        <option value="SIMPLES NACIONAL">Simples Nacional</option>
+        <option value="LUCRO PRESUMIDO">Lucro Presumido</option>
+        <option value="LUCRO REAL">Lucro Real</option>
+        <option value="MEI">MEI (Microempreendedor)</option>
+      </select>
+    </div>
+    <div>
+      <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Enquadramento Setorial</span>
+      <div id="disp-empresa-cnae" class="text-xs font-mono text-sky-300 block">Geral / Não específico</div>
+    </div>
+  </div>
+</div>

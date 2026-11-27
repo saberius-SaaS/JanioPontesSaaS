@@ -16,7 +16,7 @@ Após a eliminação de 100% dos monólitos de backend em `app/` (todos os módu
 
 | Arquivo | Linhas | Domínio | Classificação |
 | :--- | :---: | :---: | :--- |
-| `app/templates/reforma_tributaria/index.html` | **1.190** | Reforma Tributária | 🟡 **Fase R1 Concluída ✅** (100% JS inline extraído para 9 módulos ≤ 486 lin) |
+| `app/templates/reforma_tributaria/index.html` | **123** | Reforma Tributária | 🟢 **100% Modularizado ✅** (3.181 → 123 lin orquestrador + 7 partials ≤ 291 lin + 9 JS ≤ 486 lin) |
 | `app/templates/base.html` | **980** | Template Base | 🟡 Alto — Fundação de todo o sistema |
 | `app/templates/painel_gestao.html` | **979** | Painel de Gestão | 🟡 Alto |
 | `app/templates/tarefas.html` | **794** | Tarefas | 🟡 Médio |
@@ -97,7 +97,7 @@ graph TD
 3. **Variáveis de estado compartilhado**: Variáveis do escopo do `<script>` (ex: `let clienteSelecionado`, `let dossieAtual`) devem ser isoladas em um objeto namespace `window.ReformaTributaria = {}` ou permanecer no `index.html` como inicializador mínimo (~50 lin).
 4. **Validação funcional**: Testar fluxo completo (seleção de cliente → upload de relatórios → simulação → snapshot → parecer) em ambiente controlado.
 
-#### Fase R2: Partials HTML com `{% include %}` (1.160 → ~400 lin + partials)
+#### Fase R2: Partials HTML com `{% include %}` (Concluída ✅ — 1.190 → 123 lin orquestrador + 7 partials)
 
 Extrair seções HTML maiores para partials Jinja2 em `app/templates/reforma_tributaria/partials/`:
 
