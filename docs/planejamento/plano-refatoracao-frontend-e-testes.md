@@ -16,7 +16,7 @@ Após a eliminação de 100% dos monólitos de backend em `app/` (todos os módu
 
 | Arquivo | Linhas | Domínio | Classificação |
 | :--- | :---: | :---: | :--- |
-| `app/templates/reforma_tributaria/index.html` | **3.113** | Reforma Tributária | 🔴 **Crítico** — Maior monólito do projeto (~1.950 lin JS inline) |
+| `app/templates/reforma_tributaria/index.html` | **1.190** | Reforma Tributária | 🟡 **Fase R1 Concluída ✅** (100% JS inline extraído para 9 módulos ≤ 486 lin) |
 | `app/templates/base.html` | **980** | Template Base | 🟡 Alto — Fundação de todo o sistema |
 | `app/templates/painel_gestao.html` | **979** | Painel de Gestão | 🟡 Alto |
 | `app/templates/tarefas.html` | **794** | Tarefas | 🟡 Médio |
@@ -89,7 +89,7 @@ graph TD
     S6["reforma_governanca.js (~200 lin)<br/>• salvarDossieContinuo()<br/>• congelarSnapshotParecer()<br/>• sincronizarNormasOficiais()<br/>• togglePortalCliente()<br/>• homologarParecer()<br/>• excluirParecer()<br/>• carregarSnapshotNaTela()<br/>• abrirModalConferencia()<br/>• confirmarExtracaoModal()<br/>• fecharModalConferencia()"]
 ```
 
-#### Fase R1: Extração de JS (3.113 → ~1.160 lin HTML + 6 arquivos JS ≤ 400 lin cada)
+#### Fase R1: Extração de JS (Concluída ✅ — 3.181 → 1.190 lin HTML + 9 arquivos JS ≤ 486 lin cada)
 
 **Regras de Execução:**
 1. **Zero reescrita de lógica**: Recortar-e-colar as funções exatamente como estão. Nenhuma alteração de comportamento.
