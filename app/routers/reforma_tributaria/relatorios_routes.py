@@ -307,9 +307,13 @@ async def reprocessar_relatorios(
 
         return rel
 
-    async with httpx.AsyncClient(timeout=10.0) as client_http:
-        tasks = [_processar_unico_relatorio(dict(rel), client_http) for rel in dossie.relatorios_anexados]
-        relatorios_atualizados = await asyncio.gather(*tasks)
+    import gc
+    relatorios_atualizados = []
+    async with httpx.AsyncClient(timeout=15.0) as client_http:
+        for rel in dossie.relatorios_anexados:
+            rel_proc = await _processar_unico_relatorio(dict(rel), client_http)
+            relatorios_atualizados.append(rel_proc)
+            gc.collect()
 
     dossie.relatorios_anexados = relatorios_atualizados
     flag_modified(dossie, "relatorios_anexados")

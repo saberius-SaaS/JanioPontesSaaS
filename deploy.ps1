@@ -161,6 +161,8 @@ gcloud run deploy ${CLOUDRUN_SVC} `
     --region $CLOUDRUN_REGION `
     --allow-unauthenticated `
     --max-instances=10 `
+    --memory=1Gi `
+    --timeout=300 `
     --set-env-vars="$ENV_VARS" `
     --set-secrets="DB_PASSWORD=JPSAAS_DB_PASSWORD:latest,SECRET_KEY=JPSAAS_SECRET_KEY:latest,GOOGLE_CLIENT_SECRET=JPSAAS_GOOGLE_CLIENT_SECRET:latest,/secrets/credentials.json=JPSAAS_GCP_CREDENTIALS:latest" `
     --add-cloudsql-instances="jp-saas-producao:us-east1:jpsaas-db-us" `
