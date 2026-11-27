@@ -25,6 +25,8 @@ def consolidar_relatorios(
         "compras_insumos_com_credito": 0.0,
         "despesas_folha_salarios": 0.0,
         "despesas_operacionais": 0.0,
+        "total_despesas_balancete": 0.0,
+        "outras_despesas_operacionais": 0.0,
         "lucro_liquido_contabil": 0.0,
         "prejuizo_acumulado_anterior": 0.0,
         "percentual_b2b": 50.0,
@@ -116,9 +118,26 @@ def consolidar_relatorios(
     # Contas de resultado e patrimoniais do Balancete
     if balancete_rel:
         b_dados = balancete_rel.get("dados_extraidos", {})
+        if b_dados.get("total_despesas_balancete", 0.0) > 0:
+            dados_consolidados["total_despesas_balancete"] = b_dados["total_despesas_balancete"]
+            campos_detectados.add("total_despesas_balancete")
+        elif b_dados.get("despesas_operacionais", 0.0) > 0:
+            dados_consolidados["total_despesas_balancete"] = b_dados["despesas_operacionais"]
+            campos_detectados.add("total_despesas_balancete")
+
         if b_dados.get("despesas_operacionais", 0.0) > 0:
             dados_consolidados["despesas_operacionais"] = b_dados["despesas_operacionais"]
             campos_detectados.add("despesas_operacionais")
+
+        # Reconciliação com Insumos e Folha: calcula outras despesas/custos não creditáveis
+        tot_desp_bal = dados_consolidados.get("total_despesas_balancete", 0.0)
+        insumos_val = dados_consolidados.get("compras_insumos_com_credito", 0.0)
+        folha_val = dados_consolidados.get("despesas_folha_salarios", 0.0)
+        if tot_desp_bal > (insumos_val + folha_val):
+            outras_val = round(tot_desp_bal - (insumos_val + folha_val), 2)
+            dados_consolidados["outras_despesas_operacionais"] = outras_val
+            campos_detectados.add("outras_despesas_operacionais")
+
         if b_dados.get("lucro_liquido_contabil", 0.0) > 0:
             dados_consolidados["lucro_liquido_contabil"] = b_dados["lucro_liquido_contabil"]
             campos_detectados.add("lucro_liquido_contabil")

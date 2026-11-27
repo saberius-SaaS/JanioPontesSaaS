@@ -8,9 +8,9 @@ from reportlab.lib import colors
 from reportlab.lib.units import mm
 from reportlab.platypus import Table, TableStyle, Paragraph, Spacer, HRFlowable, KeepTogether
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.enums import TA_RIGHT, TA_CENTER
+from reportlab.lib.enums import TA_RIGHT
 
-from app.core.timezone import agora_br
+from app.core.timezone import agora_br, para_brasilia
 from .styles import COR_PRIMARIA, COR_SUAVE, COR_BORDA, format_br, format_pct
 
 
@@ -120,7 +120,7 @@ def build_dados_contribuinte(
 
 
 def build_assinatura_tecnica(agora: datetime, estilos: Dict[str, Any]) -> List:
-    """Monta bloco de assinatura técnica e disclaimer ao final do parecer."""
+    """Monta bloco de certificação técnica e disclaimer ao final do parecer."""
     disclaimer = (
         "<font size=6.5 color='#64748B'>"
         "<b>Nota Técnica:</b> Este parecer foi elaborado com base nos dados financeiros e contábeis informados pelo contribuinte, "
@@ -130,23 +130,23 @@ def build_assinatura_tecnica(agora: datetime, estilos: Dict[str, Any]) -> List:
         "</font>"
     )
 
+    dt_emissao = para_brasilia(agora) if agora else agora_br()
+    data_emissao_str = dt_emissao.strftime('%d/%m/%Y às %H:%M')
+    certificacao_texto = f"Emitido e certificado tecnicamente em {data_emissao_str}."
+
     dados_assinatura = [
         [
             Paragraph(
-                "<b>JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</b><br/>"
-                "<font size=7 color='#64748B'>NCE - Núcleo de Consultoria Estratégica</font><br/>"
-                "Parecer Técnico emitido para planejamento tributário e orientação estratégica.",
+                f"<b>JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</b><br/>"
+                f"<font size=7 color='#64748B'>NCE - Núcleo de Consultoria Estratégica</font><br/>"
+                f"{certificacao_texto}",
                 estilos['texto']
-            ),
-            Paragraph(
-                "__________________________________________<br/><b>Responsável Técnico / CRC</b>",
-                ParagraphStyle('AssinaCFO', parent=estilos['texto'], alignment=TA_CENTER)
             )
         ]
     ]
-    t_assina = Table(dados_assinatura, colWidths=[105 * mm, 77 * mm])
+    t_assina = Table(dados_assinatura, colWidths=[182 * mm])
     t_assina.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 8)
     ]))
 

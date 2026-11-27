@@ -375,6 +375,14 @@ async def confirmar_extracao(
     dossie.percentual_compras_mei_sem_credito = payload.percentual_compras_mei_sem_credito
     dossie.aliquota_iss_atual = payload.aliquota_iss_atual
     dossie.aliquota_icms_media_atual = payload.aliquota_icms_media_atual
+    
+    dc = dict(dossie.dados_complementares or {})
+    if payload.total_despesas_balancete:
+        dc["total_despesas_balancete"] = payload.total_despesas_balancete
+    if payload.outras_despesas_operacionais:
+        dc["outras_despesas_operacionais"] = payload.outras_despesas_operacionais
+    dossie.dados_complementares = dc
+    
     dossie.atualizado_por = current_user.nome or current_user.email
     db.commit()
     db.refresh(dossie)

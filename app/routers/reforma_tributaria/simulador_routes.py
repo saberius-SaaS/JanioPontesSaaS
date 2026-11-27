@@ -87,7 +87,9 @@ async def simular_impacto_reforma(
             aliquota_das_atual=aliq_das_efetiva,
             aliquota_padrao_reforma=aliquota_padrao,
             cenario=payload.cenario,
-            origem_b2b=origem_b2b
+            origem_b2b=origem_b2b,
+            outras_despesas_operacionais=payload.outras_despesas_operacionais,
+            total_despesas_balancete=payload.total_despesas_balancete
         )
 
         # Campos de conveniência no nível raiz para a interface e relatórios
@@ -175,7 +177,13 @@ async def salvar_dossie_cliente(
         dossie.percentual_compras_mei_sem_credito = payload.percentual_compras_mei_sem_credito
         dossie.aliquota_iss_atual = payload.aliquota_iss_atual
         dossie.aliquota_icms_media_atual = payload.aliquota_icms_media_atual
-        dossie.dados_complementares = payload.dados_complementares
+        
+        dc = dict(payload.dados_complementares or dossie.dados_complementares or {})
+        if payload.total_despesas_balancete:
+            dc["total_despesas_balancete"] = payload.total_despesas_balancete
+        if payload.outras_despesas_operacionais:
+            dc["outras_despesas_operacionais"] = payload.outras_despesas_operacionais
+        dossie.dados_complementares = dc
         dossie.atualizado_por = current_user.nome or current_user.email
 
     db.commit()

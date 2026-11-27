@@ -18,6 +18,8 @@ class SimularReformaInput(BaseModel):
     percentual_b2b: float = 50.0
     percentual_compras_simples: float = 30.0
     percentual_compras_mei_sem_credito: float = 0.0
+    outras_despesas_operacionais: float = 0.0
+    total_despesas_balancete: float = 0.0
     aliquota_iss_atual: float = 5.0
     aliquota_icms_atual: float = 18.0
     aliquota_das_atual: float = 10.0
@@ -80,6 +82,8 @@ class SalvarDossieInput(BaseModel):
     despesas_folha_salarios: float = 0.0
     percentual_compras_simples: float = 30.0
     percentual_compras_mei_sem_credito: float = 0.0
+    outras_despesas_operacionais: float = 0.0
+    total_despesas_balancete: float = 0.0
     aliquota_iss_atual: float = 5.0
     aliquota_icms_media_atual: float = 18.0
     dados_complementares: Optional[Dict[str, Any]] = None
@@ -225,5 +229,7 @@ class ConfirmarExtracaoInput(BaseModel):
     despesas_folha_salarios: float = 0.0
     percentual_compras_simples: float = 30.0
     percentual_compras_mei_sem_credito: float = 0.0
+    outras_despesas_operacionais: float = 0.0
+    total_despesas_balancete: float = 0.0
     aliquota_iss_atual: float = 5.0
     aliquota_icms_media_atual: float = 18.0

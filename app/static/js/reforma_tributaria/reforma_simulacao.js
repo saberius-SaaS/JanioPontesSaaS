@@ -114,16 +114,61 @@ function recalcularComposicaoCreditos(origem) {
   }
 }
 
+// Recalcular dinamicamente outras despesas operacionais sem crédito (Total Balancete - Insumos - Folha)
+function recalcularOutrosCustosReforma() {
+  const totBalanceteEl = document.getElementById('f-total-despesas-balancete');
+  const insumosEl = document.getElementById('f-compras-insumos');
+  const folhaEl = document.getElementById('f-folha-salarios');
+  const outrasEl = document.getElementById('f-outras-despesas-sem-credito');
+
+  if (!totBalanceteEl || !insumosEl || !folhaEl || !outrasEl) return;
+
+  const totBalancete = parseFloat(totBalanceteEl.value) || 0;
+  const insumos = parseFloat(insumosEl.value) || 0;
+  const folha = parseFloat(folhaEl.value) || 0;
+
+  if (totBalancete > 0) {
+    const diff = Math.max(0, Math.round((totBalancete - insumos - folha) * 100) / 100);
+    outrasEl.value = diff.toFixed(2);
+  }
+}
+
+function onOutrasDespesasManualChange() {
+  const totBalanceteEl = document.getElementById('f-total-despesas-balancete');
+  const insumosEl = document.getElementById('f-compras-insumos');
+  const folhaEl = document.getElementById('f-folha-salarios');
+  const outrasEl = document.getElementById('f-outras-despesas-sem-credito');
+
+  if (!totBalanceteEl || !insumosEl || !folhaEl || !outrasEl) return;
+
+  const insumos = parseFloat(insumosEl.value) || 0;
+  const folha = parseFloat(folhaEl.value) || 0;
+  const outras = parseFloat(outrasEl.value) || 0;
+  const totBalancete = parseFloat(totBalanceteEl.value) || 0;
+
+  if (totBalancete <= 0 && outras > 0) {
+    totBalanceteEl.value = (insumos + folha + outras).toFixed(2);
+  }
+}
+
 // Conectar listeners de eventos para recálculo automático em tempo real
 function inicializarListenersSimulacao() {
   document.getElementById('f-receita-bruta')?.addEventListener('input', () => sincronizarMiniResumoSimplificado());
   document.getElementById('f-folha-salarios')?.addEventListener('input', () => {
     recalcularComposicaoCreditos('valores_reais');
+    recalcularOutrosCustosReforma();
     sincronizarMiniResumoSimplificado();
   });
   document.getElementById('f-compras-insumos')?.addEventListener('input', () => {
     recalcularComposicaoCreditos('valores_reais');
+    recalcularOutrosCustosReforma();
     sincronizarMiniResumoSimplificado();
+  });
+  document.getElementById('f-total-despesas-balancete')?.addEventListener('input', () => {
+    recalcularOutrosCustosReforma();
+  });
+  document.getElementById('f-outras-despesas-sem-credito')?.addEventListener('input', () => {
+    onOutrasDespesasManualChange();
   });
   document.getElementById('f-perc-folha-custo')?.addEventListener('input', () => recalcularComposicaoCreditos('folha'));
   document.getElementById('f-perc-fornecedores-simples')?.addEventListener('input', () => recalcularComposicaoCreditos('simples'));
@@ -159,6 +204,8 @@ async function executarSimulacao() {
 
   const fornecedoresSimples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
   const fornecedoresMei = parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0;
+  const totalBalancete = parseFloat(document.getElementById('f-total-despesas-balancete')?.value) || 0;
+  const outrasDespesas = parseFloat(document.getElementById('f-outras-despesas-sem-credito')?.value) || 0;
 
   if (receita <= 0) {
     if (typeof showToast === 'function') {
@@ -180,6 +227,8 @@ async function executarSimulacao() {
     folha_salarios_anual: folha,
     compras_insumos_com_credito: insumos,
     compras_insumos_anual: insumos,
+    total_despesas_balancete: totalBalancete,
+    outras_despesas_operacionais: outrasDespesas,
     aliquota_das_atual: aliqAtual,
     aliquota_iss_atual: aliqAtual,
     aliquota_efetiva_atual: aliqAtual,

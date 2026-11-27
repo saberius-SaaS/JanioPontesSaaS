@@ -74,16 +74,41 @@ def extrair_dados_balancete(texto: str, regime: Optional[str] = None) -> Dict[st
             valores["despesas_folha_salarios"] = parse_float_br(m_pes.group(1))
             break
 
-    # 4. Despesas Operacionais Gerais e Administrativas (Débito D)
+    # 4. Despesas Operacionais Gerais e Administrativas (Débito D) e Total de Custos/Despesas
     desp_op_max = 0.0
+    total_desp_balancete = 0.0
+    termos_total_despesas = [
+        "DESPESA / CUSTO", "DESPESAS / CUSTOS", "DESPESA/CUSTO", "DESPESAS/CUSTOS",
+        "CUSTOS E DESPESAS OPERACIONAIS", "CUSTO E DESPESA OPERACIONAL",
+        "TOTAL DE CUSTOS E DESPESAS", "TOTAL DE DESPESAS E CUSTOS",
+        "CUSTOS E DESPESAS", "TOTAL DE DESPESAS OPERACIONAIS", "TOTAL DAS DESPESAS"
+    ]
     for linha in texto.split("\n"):
         linha_up = linha.upper()
+        if any(termo in linha_up for termo in termos_total_despesas):
+            m_tot = re.findall(r"([\d.,]+)\s*D", linha_up)
+            for v_str in m_tot:
+                v = parse_float_br(v_str)
+                if v > total_desp_balancete:
+                    total_desp_balancete = v
+            if not m_tot:
+                for v_str in re.findall(r"([\d]{1,3}(?:\.[\d]{3})*,\d{2})", linha_up):
+                    v = parse_float_br(v_str)
+                    if v > total_desp_balancete:
+                        total_desp_balancete = v
+
         if "DESPESAS OPERACIONAIS" in linha_up or "DESPESAS ADMINISTRATIVAS" in linha_up or "DESPESAS GERAIS" in linha_up:
             m_desp = re.findall(r"([\d.,]+)\s*D", linha_up)
             for v_str in m_desp:
                 v = parse_float_br(v_str)
                 if v > desp_op_max:
                     desp_op_max = v
+
+    if total_desp_balancete > 0:
+        valores["total_despesas_balancete"] = total_desp_balancete
+        if total_desp_balancete > desp_op_max:
+            desp_op_max = total_desp_balancete
+
     if desp_op_max > 0:
         valores["despesas_operacionais"] = desp_op_max
 

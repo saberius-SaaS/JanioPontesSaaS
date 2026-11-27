@@ -106,6 +106,10 @@ async function aoSelecionarCliente(clienteId) {
         document.getElementById('f-receita-bruta').value = '';
         document.getElementById('f-folha-salarios').value = '';
         document.getElementById('f-compras-insumos').value = '';
+        const elTotBal = document.getElementById('f-total-despesas-balancete');
+        if (elTotBal) elTotBal.value = '';
+        const elOutrasDesp = document.getElementById('f-outras-despesas-sem-credito');
+        if (elOutrasDesp) elOutrasDesp.value = '';
         const regAtual = document.getElementById('f-regime-atual').value;
         document.getElementById('f-aliquota-atual').value = regAtual.includes('SIMPLES') ? '8.5' : '14.25';
       }
@@ -141,6 +145,18 @@ function preencherFormularioComDossie(dossie) {
   const insumos = dossie.compras_insumos_com_credito || dossie.compras_insumos_anual;
   if (insumos) document.getElementById('f-compras-insumos').value = insumos;
 
+  const totalBalancete = dossie.total_despesas_balancete || dossie.dados_complementares?.total_despesas_balancete;
+  if (totalBalancete !== undefined && totalBalancete !== null) {
+    const elTotBal = document.getElementById('f-total-despesas-balancete');
+    if (elTotBal) elTotBal.value = totalBalancete;
+  }
+
+  const outrasDespesas = dossie.outras_despesas_operacionais || dossie.dados_complementares?.outras_despesas_operacionais;
+  if (outrasDespesas !== undefined && outrasDespesas !== null) {
+    const elOutras = document.getElementById('f-outras-despesas-sem-credito');
+    if (elOutras) elOutras.value = outrasDespesas;
+  }
+
   const aliq = dossie.aliquota_efetiva_consumo_atual || (dossie.faturamento_produtos > 0 && (!dossie.faturamento_servicos || dossie.faturamento_servicos === 0) ? dossie.aliquota_icms_media_atual : null) || dossie.aliquota_das_atual || dossie.aliquota_iss_atual || dossie.aliquota_efetiva_atual;
   if (aliq) document.getElementById('f-aliquota-atual').value = aliq;
 
@@ -160,9 +176,12 @@ function preencherFormularioComDossie(dossie) {
     document.getElementById('f-perc-fornecedores-mei').value = comprasMei;
   }
 
-  // Recalcula composição 100% de créditos e custos
+  // Recalcula composição 100% de créditos e reconciliação com custos do balancete
   if (typeof recalcularComposicaoCreditos === 'function') {
     recalcularComposicaoCreditos('valores_reais');
+  }
+  if (typeof recalcularOutrosCustosReforma === 'function') {
+    recalcularOutrosCustosReforma();
   }
   if (typeof sincronizarMiniResumoSimplificado === 'function') {
     sincronizarMiniResumoSimplificado();

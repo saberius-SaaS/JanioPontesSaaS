@@ -162,6 +162,27 @@ def build_sensibilidade_creditos(
     diagnostico_credito = termometro.get("diagnostico", "Análise de sensibilidade concluída.")
 
     custo_total_op = termometro.get("custo_total_operacional", 0.0) or 1.0
+    outras_desp_val = termometro.get("outras_despesas_valor", 0.0)
+
+    # Se outras_despesas_valor não estiver no termômetro, verifica no resultado consolidado ou snapshot de entrada
+    if outras_desp_val <= 0:
+        tot_bal = (
+            resultado_apuracao.get("total_despesas_balancete", 0.0)
+            or resultado_apuracao.get("outras_despesas_operacionais", 0.0)
+            or resultado_apuracao.get("dados_entrada_snapshot", {}).get("total_despesas_balancete", 0.0)
+            or resultado_apuracao.get("dados_entrada_snapshot", {}).get("outras_despesas_operacionais", 0.0)
+        )
+        if tot_bal > custo_total_op:
+            outras_desp_val = round(tot_bal - custo_total_op, 2)
+            custo_total_op = round(tot_bal, 2)
+        elif tot_bal > 0 and resultado_apuracao.get("outras_despesas_operacionais", 0.0) > 0:
+            outras_desp_val = round(resultado_apuracao.get("outras_despesas_operacionais", 0.0), 2)
+            custo_total_op = round(custo_total_op + outras_desp_val, 2)
+
+    pct_outras = (outras_desp_val / custo_total_op * 100) if custo_total_op > 0 else 0.0
+    insumos_norm = termometro.get("insumos_normal_valor", 0.0)
+    sem_cred_pleno_pct = ((custo_total_op - insumos_norm) / custo_total_op * 100) if custo_total_op > 0 else 0.0
+
     dados_mix_custos = [
         [
             Paragraph("Componente Operacional", estilos['tabela_th']),
@@ -172,8 +193,8 @@ def build_sensibilidade_creditos(
         [
             Paragraph("Insumos/Serviços - Regime Normal", estilos['tabela_td']),
             Paragraph("<font color='#059669'><b>Crédito Pleno (26,50%)</b></font>", estilos['tabela_td']),
-            Paragraph(format_br(termometro.get("insumos_normal_valor", 0.0)), estilos['tabela_td_dir']),
-            Paragraph(f"{termometro.get('proporcao_credito_pleno_pct', 0.0):.2f}%", estilos['tabela_td_dir'])
+            Paragraph(format_br(insumos_norm), estilos['tabela_td_dir']),
+            Paragraph(f"{(insumos_norm / custo_total_op * 100):.2f}%", estilos['tabela_td_dir'])
         ],
         [
             Paragraph("Aquisições de Fornecedores Simples Nacional", estilos['tabela_td']),
@@ -191,12 +212,18 @@ def build_sensibilidade_creditos(
             Paragraph("Folha de Pessoal CLT e Pró-labore", estilos['tabela_td']),
             Paragraph("<font color='#DC2626'>Vedação Legal (EC 132/23 - 0%)</font>", estilos['tabela_td']),
             Paragraph(format_br(termometro.get("folha_valor", 0.0)), estilos['tabela_td_dir']),
-            Paragraph(f"{termometro.get('proporcao_folha_pct', 0.0):.2f}%", estilos['tabela_td_dir'])
+            Paragraph(f"{(termometro.get('folha_valor', 0.0) / custo_total_op * 100):.2f}%", estilos['tabela_td_dir'])
+        ],
+        [
+            Paragraph("Outros Custos/Despesas Operacionais", estilos['tabela_td']),
+            Paragraph("<font color='#DC2626'>Sem Direito a Crédito (0%)</font>", estilos['tabela_td']),
+            Paragraph(format_br(outras_desp_val), estilos['tabela_td_dir']),
+            Paragraph(f"{pct_outras:.2f}%", estilos['tabela_td_dir'])
         ],
         [
             Paragraph("<b>Total de Custos Operacionais Apurados</b>", estilos['tabela_td']),
-            Paragraph(f"<b>Sem Crédito Pleno: {termometro.get('proporcao_sem_credito_pct', 0.0):.2f}%</b>", estilos['tabela_td']),
-            Paragraph(f"<b>{format_br(termometro.get('custo_total_operacional', 0.0))}</b>", estilos['tabela_td_dir']),
+            Paragraph(f"<b>Sem Crédito Pleno: {sem_cred_pleno_pct:.2f}%</b>", estilos['tabela_td']),
+            Paragraph(f"<b>{format_br(custo_total_op)}</b>", estilos['tabela_td_dir']),
             Paragraph("<b>100,00%</b>", estilos['tabela_td_dir'])
         ]
     ]

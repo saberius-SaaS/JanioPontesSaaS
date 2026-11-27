@@ -98,6 +98,18 @@ function abrirModalConferencia(proposta = null) {
     const elDispInsumos = document.getElementById('disp-ext-insumos');
     if (elDispInsumos) elDispInsumos.textContent = insumos ? `R$ ${insumos.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
 
+    const totBalancete = dados.total_despesas_balancete || dados.despesas_operacionais || getNumVal('f-total-despesas-balancete');
+    const elTotBalancete = document.getElementById('conf-total-despesas-balancete');
+    if (elTotBalancete) elTotBalancete.value = totBalancete ? totBalancete.toFixed(2) : '0.00';
+    const elDispTotBal = document.getElementById('disp-ext-total-balancete');
+    if (elDispTotBal) elDispTotBal.textContent = totBalancete ? `R$ ${totBalancete.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+
+    const outrasDesp = dados.outras_despesas_operacionais || (totBalancete > 0 ? Math.max(0, totBalancete - (insumos + folha)) : getNumVal('f-outras-despesas-sem-credito'));
+    const elOutrasDesp = document.getElementById('conf-outras-despesas');
+    if (elOutrasDesp) elOutrasDesp.value = outrasDesp ? outrasDesp.toFixed(2) : '0.00';
+    const elDispOutras = document.getElementById('disp-ext-outras-despesas');
+    if (elDispOutras) elDispOutras.textContent = outrasDesp ? `R$ ${outrasDesp.toLocaleString('pt-BR', {minimumFractionDigits: 2})}` : 'R$ 0,00';
+
     const b2b = dados.percentual_b2b !== undefined ? dados.percentual_b2b : (getNumVal('f-perc-vendas-b2b') || 50);
     const elB2b = document.getElementById('conf-b2b');
     if (elB2b) elB2b.value = b2b;
@@ -183,6 +195,8 @@ async function confirmarExtracaoModal() {
     percentual_b2c: Math.max(0, 100 - (parseFloat(document.getElementById('conf-b2b').value) || 50)),
     compras_insumos_com_credito: parseFloat(document.getElementById('conf-insumos').value) || 0,
     despesas_folha_salarios: parseFloat(document.getElementById('conf-folha').value) || 0,
+    total_despesas_balancete: parseFloat(document.getElementById('conf-total-despesas-balancete')?.value) || 0,
+    outras_despesas_operacionais: parseFloat(document.getElementById('conf-outras-despesas')?.value) || 0,
     percentual_compras_simples: percSimples,
     percentual_compras_mei_sem_credito: percMei,
     aliquota_iss_atual: parseFloat(document.getElementById('conf-aliq-atual').value) || 5,
@@ -202,6 +216,12 @@ async function confirmarExtracaoModal() {
     document.getElementById('f-receita-bruta').value = payload.faturamento_anual_total;
     document.getElementById('f-folha-salarios').value = payload.despesas_folha_salarios;
     document.getElementById('f-compras-insumos').value = payload.compras_insumos_com_credito;
+    if (document.getElementById('f-total-despesas-balancete')) {
+      document.getElementById('f-total-despesas-balancete').value = payload.total_despesas_balancete;
+    }
+    if (document.getElementById('f-outras-despesas-sem-credito')) {
+      document.getElementById('f-outras-despesas-sem-credito').value = payload.outras_despesas_operacionais;
+    }
     document.getElementById('f-aliquota-atual').value = payload.aliquota_iss_atual;
     document.getElementById('f-perc-vendas-b2b').value = payload.percentual_b2b;
     document.getElementById('f-perc-vendas-b2c').value = payload.percentual_b2c;
@@ -220,6 +240,8 @@ async function confirmarExtracaoModal() {
     ultimaPropostaExtracao.dados_consolidados.faturamento_anual_total = payload.faturamento_anual_total;
     ultimaPropostaExtracao.dados_consolidados.despesas_folha_salarios = payload.despesas_folha_salarios;
     ultimaPropostaExtracao.dados_consolidados.compras_insumos_com_credito = payload.compras_insumos_com_credito;
+    ultimaPropostaExtracao.dados_consolidados.total_despesas_balancete = payload.total_despesas_balancete;
+    ultimaPropostaExtracao.dados_consolidados.outras_despesas_operacionais = payload.outras_despesas_operacionais;
     ultimaPropostaExtracao.dados_consolidados.percentual_b2b = payload.percentual_b2b;
     ultimaPropostaExtracao.dados_consolidados.aliquota_iss_atual = payload.aliquota_iss_atual;
 
@@ -229,12 +251,17 @@ async function confirmarExtracaoModal() {
       window.clienteAtualSelecionado.dossie.faturamento_anual_total = payload.faturamento_anual_total;
       window.clienteAtualSelecionado.dossie.despesas_folha_salarios = payload.despesas_folha_salarios;
       window.clienteAtualSelecionado.dossie.compras_insumos_com_credito = payload.compras_insumos_com_credito;
+      window.clienteAtualSelecionado.dossie.total_despesas_balancete = payload.total_despesas_balancete;
+      window.clienteAtualSelecionado.dossie.outras_despesas_operacionais = payload.outras_despesas_operacionais;
       window.clienteAtualSelecionado.dossie.percentual_b2b = payload.percentual_b2b;
       window.clienteAtualSelecionado.dossie.aliquota_iss_atual = payload.aliquota_iss_atual;
     }
 
     if (typeof recalcularComposicaoCreditos === 'function') {
       recalcularComposicaoCreditos('simples');
+    }
+    if (typeof recalcularOutrosCustosReforma === 'function') {
+      recalcularOutrosCustosReforma();
     }
     if (typeof sincronizarMiniResumoSimplificado === 'function') {
       sincronizarMiniResumoSimplificado();
@@ -254,4 +281,37 @@ async function confirmarExtracaoModal() {
       btn.innerHTML = textoOrig;
     }
   }
+}
+
+function recalcularConferenciaOutrosCustos() {
+  const elTotal = document.getElementById('conf-total-despesas-balancete');
+  const elInsumos = document.getElementById('conf-insumos');
+  const elFolha = document.getElementById('conf-folha');
+  const elOutras = document.getElementById('conf-outras-despesas');
+
+  if (!elOutras) return;
+
+  const total = parseFloat(elTotal?.value) || 0;
+  const insumos = parseFloat(elInsumos?.value) || 0;
+  const folha = parseFloat(elFolha?.value) || 0;
+
+  if (total > 0) {
+    const novasOutras = Math.max(0, total - (insumos + folha));
+    elOutras.value = novasOutras.toFixed(2);
+  }
+}
+
+function onConferenciaOutrasDespesasManual() {
+  const elTotal = document.getElementById('conf-total-despesas-balancete');
+  const elInsumos = document.getElementById('conf-insumos');
+  const elFolha = document.getElementById('conf-folha');
+  const elOutras = document.getElementById('conf-outras-despesas');
+
+  if (!elTotal) return;
+
+  const outras = parseFloat(elOutras?.value) || 0;
+  const insumos = parseFloat(elInsumos?.value) || 0;
+  const folha = parseFloat(elFolha?.value) || 0;
+
+  elTotal.value = (insumos + folha + outras).toFixed(2);
 }

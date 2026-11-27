@@ -17,15 +17,28 @@ class CreditAnalyzer:
         despesas_insumos_com_credito: float,
         despesas_folha_salarios: float,
         percentual_compras_simples: float = 0.0,
-        percentual_compras_mei_sem_credito: float = 0.0
+        percentual_compras_mei_sem_credito: float = 0.0,
+        outras_despesas_operacionais: float = 0.0,
+        total_despesas_balancete: float = 0.0
     ) -> Dict[str, Any]:
         """
         Analisa a vulnerabilidade da empresa em relação a custos que NÃO geram crédito pleno de IBS/CBS:
         - Folha de salários CLT e pró-labore (crédito vedado pela EC 132/2023).
         - Terceirizações/serviços de MEI ou PF (sem crédito).
         - Fornecedores/prestadores optantes pelo Simples Nacional (crédito restrito de ~3% a 5%).
+        - Outros custos e despesas operacionais do balancete (sem crédito).
         """
-        custo_total_operacional = despesas_insumos_com_credito + despesas_folha_salarios
+        soma_insumos_folha = despesas_insumos_com_credito + despesas_folha_salarios
+        if total_despesas_balancete > 0:
+            if total_despesas_balancete >= soma_insumos_folha:
+                outras_despesas_operacionais = round(total_despesas_balancete - soma_insumos_folha, 2)
+            else:
+                outras_despesas_operacionais = 0.0
+            custo_total_operacional = round(total_despesas_balancete, 2)
+        elif outras_despesas_operacionais > 0:
+            custo_total_operacional = round(soma_insumos_folha + outras_despesas_operacionais, 2)
+        else:
+            custo_total_operacional = round(soma_insumos_folha, 2)
 
         if custo_total_operacional <= 0:
             return {
@@ -34,10 +47,13 @@ class CreditAnalyzer:
                 "intensidade_insumos_percentual": 0.0,
                 "proporcao_folha_pct": 0.0,
                 "proporcao_sem_credito_pct": 0.0,
+                "proporcao_outras_despesas_pct": 0.0,
                 "insumos_normal_valor": 0.0,
                 "insumos_simples_valor": 0.0,
                 "insumos_mei_valor": 0.0,
                 "folha_valor": 0.0,
+                "outras_despesas_valor": 0.0,
+                "total_despesas_balancete": 0.0,
                 "custo_total_operacional": 0.0,
                 "classificacao_risco": "NEUTRO",
                 "nivel_sensibilidade": "NEUTRO",
@@ -55,20 +71,21 @@ class CreditAnalyzer:
         insumos_simples_valor = despesas_insumos_com_credito * (pct_simples / 100.0)
         insumos_mei_valor = despesas_insumos_com_credito * (pct_mei / 100.0)
 
-        # Custos que NÃO geram crédito pleno (Folha CLT + MEI/PF + Simples Nacional)
-        custos_sem_credito_pleno = despesas_folha_salarios + insumos_mei_valor + insumos_simples_valor
+        # Custos que NÃO geram crédito pleno (Folha CLT + MEI/PF + Simples Nacional + Outras Despesas)
+        custos_sem_credito_pleno = despesas_folha_salarios + insumos_mei_valor + insumos_simples_valor + outras_despesas_operacionais
 
         pct_sem_credito = round((custos_sem_credito_pleno / custo_total_operacional) * 100.0, 2)
         pct_credito_pleno = round((insumos_normal_valor / custo_total_operacional) * 100.0, 2)
         pct_folha = round((despesas_folha_salarios / custo_total_operacional) * 100.0, 2)
         pct_mei_custo = round((insumos_mei_valor / custo_total_operacional) * 100.0, 2)
         pct_simples_custo = round((insumos_simples_valor / custo_total_operacional) * 100.0, 2)
+        pct_outras = round((outras_despesas_operacionais / custo_total_operacional) * 100.0, 2)
 
         if pct_sem_credito >= 60.0:
             risco = "ALTO_RISCO"
             diagnostico = (
                 f"Forte pressão sobre a margem: {pct_sem_credito}% dos custos operacionais não geram crédito pleno de IBS/CBS "
-                f"(folha CLT: {pct_folha}%, serviços MEI/sem crédito: {pct_mei_custo}%, Simples com crédito restrito: {pct_simples_custo}%). "
+                f"(folha CLT: {pct_folha}%, outras despesas/sem crédito: {pct_outras}%, serviços MEI: {pct_mei_custo}%, Simples com crédito restrito: {pct_simples_custo}%). "
                 "Risco elevado de compressão de margem no novo modelo tributário."
             )
             cor = "rose"
@@ -76,7 +93,7 @@ class CreditAnalyzer:
             risco = "MEDIO_RISCO"
             diagnostico = (
                 f"Atenção moderada: {pct_sem_credito}% dos custos não possuem crédito pleno de IBS/CBS "
-                f"(folha de pessoal e prestadores MEI/Simples Nacional). Apenas {pct_credito_pleno}% das despesas geram crédito amplo do Regime Normal."
+                f"(folha de pessoal e prestadores MEI/Simples Nacional e outras despesas operacionais). Apenas {pct_credito_pleno}% das despesas geram crédito amplo do Regime Normal."
             )
             cor = "amber"
         else:
@@ -93,10 +110,13 @@ class CreditAnalyzer:
             "intensidade_insumos_percentual": pct_credito_pleno,
             "proporcao_folha_pct": pct_folha,
             "proporcao_sem_credito_pct": pct_sem_credito,
+            "proporcao_outras_despesas_pct": pct_outras,
             "insumos_normal_valor": round(insumos_normal_valor, 2),
             "insumos_simples_valor": round(insumos_simples_valor, 2),
             "insumos_mei_valor": round(insumos_mei_valor, 2),
             "folha_valor": round(despesas_folha_salarios, 2),
+            "outras_despesas_valor": round(outras_despesas_operacionais, 2),
+            "total_despesas_balancete": round(custo_total_operacional, 2),
             "custo_total_operacional": round(custo_total_operacional, 2),
             "classificacao_risco": risco,
             "nivel_sensibilidade": risco,

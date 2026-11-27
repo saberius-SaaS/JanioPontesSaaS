@@ -22,6 +22,8 @@ async function salvarDossieContinuo() {
   const b2b = parseFloat(document.getElementById('f-perc-vendas-b2b').value) || 0;
   const simples = parseFloat(document.getElementById('f-perc-fornecedores-simples').value) || 0;
   const mei = parseFloat(document.getElementById('f-perc-fornecedores-mei').value) || 0;
+  const totalBalancete = parseFloat(document.getElementById('f-total-despesas-balancete')?.value) || 0;
+  const outrasDespesas = parseFloat(document.getElementById('f-outras-despesas-sem-credito')?.value) || 0;
 
   const payload = {
     cliente_id: clienteId,
@@ -33,6 +35,8 @@ async function salvarDossieContinuo() {
     faturamento_produtos: 0.0,
     despesas_folha_salarios: folha,
     compras_insumos_com_credito: insumos,
+    total_despesas_balancete: totalBalancete,
+    outras_despesas_operacionais: outrasDespesas,
     aliquota_iss_atual: aliq,
     percentual_b2b: b2b,
     percentual_b2c: Math.max(0, 100 - b2b),

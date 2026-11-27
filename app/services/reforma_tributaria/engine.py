@@ -33,7 +33,9 @@ class ReformaTributariaEngine:
         aliquota_das_atual: float = 10.0,
         aliquota_padrao_reforma: float = 26.50,
         cenario: str = "BASE",
-        origem_b2b: Optional[str] = "ESTIMADO_SEM_A10"
+        origem_b2b: Optional[str] = "ESTIMADO_SEM_A10",
+        outras_despesas_operacionais: float = 0.0,
+        total_despesas_balancete: float = 0.0
     ) -> Dict[str, Any]:
         """
         Executa a apuração tributária de ponta a ponta com rigor matemático e jurídico.
@@ -108,7 +110,9 @@ class ReformaTributariaEngine:
             despesas_insumos_com_credito=compras_insumos_com_credito,
             despesas_folha_salarios=despesas_folha_salarios,
             percentual_compras_simples=percentual_compras_simples,
-            percentual_compras_mei_sem_credito=percentual_compras_mei_sem_credito
+            percentual_compras_mei_sem_credito=percentual_compras_mei_sem_credito,
+            outras_despesas_operacionais=outras_despesas_operacionais,
+            total_despesas_balancete=total_despesas_balancete
         )
 
         ponto_equilibrio = CreditAnalyzer.calcular_ponto_equilibrio(
