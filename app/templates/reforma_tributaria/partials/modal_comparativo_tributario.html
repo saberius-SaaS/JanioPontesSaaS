@@ -56,6 +56,21 @@
             <option value="20">+20% a.a.</option>
           </select>
         </div>
+
+        <!-- Prejuízos Fiscais / Base Negativa de Anos Anteriores (Parte B LALUR) -->
+        <div class="flex items-center gap-1.5 pl-2 border-l border-slate-700/80">
+          <label class="text-amber-400 font-semibold text-[11px] uppercase flex items-center gap-1" title="Saldo na Parte B do LALUR/LACS. Se informado, sobrepõe o balancete de forma permanente.">
+            <i class="fa-solid fa-scale-balanced text-amber-400 text-xs"></i>
+            <span>Prej. Fiscais Ant.:</span>
+          </label>
+          <div class="relative flex items-center">
+            <input type="number" id="input-prejuizo-topo" step="0.01" min="0" class="w-32 bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1 text-xs text-amber-200 font-mono text-right font-bold focus:outline-none focus:border-amber-400" placeholder="0.00" title="Saldo acumulado da Parte B do LALUR/LACS">
+            <button type="button" onclick="salvarPrejuizoManualModal('topo')" class="ml-1.5 px-2 py-1 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-[10px] rounded-md transition-colors flex items-center gap-1 shadow" title="Gravar este valor permanentemente no cliente (sobrepõe balancetes)">
+              <i class="fa-solid fa-floppy-disk text-xs"></i>
+              <span>Fixar</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="flex items-center gap-2">
@@ -206,10 +221,15 @@
             <div class="flex items-center gap-2">
               <i class="fa-solid fa-scale-balanced text-amber-400"></i>
               <h5 class="text-xs font-bold uppercase tracking-wider text-white">Compensação de Prejuízos Fiscais Anteriores (Lei 8.981/95)</h5>
+              <span id="badge-origem-prejuizo" class="text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-600">
+                Balancete
+              </span>
             </div>
-            <span id="badge-status-prejuizo" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-950 text-amber-300 border border-amber-700">
-              Trava dos 30% Ativa
-            </span>
+            <div class="flex items-center gap-2">
+              <span id="badge-status-prejuizo" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-950 text-amber-300 border border-amber-700">
+                Trava dos 30% Ativa
+              </span>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1 text-xs font-mono">
             <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
@@ -314,8 +334,12 @@
                 <span class="text-xs font-bold text-amber-300 block">Prejuízos Fiscais / Base Negativa de Anos Anteriores</span>
                 <span class="text-[10px] text-slate-400">Saldo acumulado na Parte B do LALUR/LACS disponível para compensação até o limite de 30%.</span>
               </div>
-              <div class="w-48">
-                <input type="number" id="tri-prejuizo-anterior" class="w-full bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-xs text-white font-mono text-right" placeholder="0.00">
+              <div class="flex items-center gap-1.5">
+                <input type="number" id="tri-prejuizo-anterior" step="0.01" min="0" oninput="sincronizarInputPrejuizo(this.value, 'sub')" class="w-40 bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-xs text-white font-mono text-right" placeholder="0.00">
+                <button type="button" onclick="salvarPrejuizoManualModal('sub')" class="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-[10px] rounded-md transition-colors flex items-center gap-1 shadow" title="Gravar este valor permanentemente no cliente (sobrepõe balancetes)">
+                  <i class="fa-solid fa-floppy-disk text-xs"></i>
+                  <span>Fixar</span>
+                </button>
               </div>
             </div>
 
@@ -527,16 +551,39 @@ function renderizarResultadosEvolutivos(data) {
   // Prejuízos de anos anteriores no Lucro Real
   const detReal = (qAtual.cenarios && qAtual.cenarios.LUCRO_REAL) ? qAtual.cenarios.LUCRO_REAL.detalhes : {};
   const cardPrej = document.getElementById('card-prejuizo-compensacao');
-  if (detReal && (detReal.prejuizo_acumulado_inicial > 0 || detReal.prejuizo_compensado > 0)) {
-    cardPrej.classList.remove('hidden');
-    document.getElementById('val-prej-inicial').textContent = formatarMoedaBR(detReal.prejuizo_acumulado_inicial);
-    document.getElementById('val-prej-compensado').textContent = `- ${formatarMoedaBR(detReal.prejuizo_compensado)}`;
-    document.getElementById('val-prej-economia').textContent = formatarMoedaBR(detReal.economia_compensacao_prejuizo);
-    document.getElementById('val-prej-remanescente').textContent = formatarMoedaBR(detReal.saldo_prejuizo_remanescente);
-    const inputPrejTri = document.getElementById('tri-prejuizo-anterior');
-    if (inputPrejTri && !inputPrejTri.value) {
-      inputPrejTri.value = detReal.prejuizo_acumulado_inicial;
+  const valorPrejAnterior = base.prejuizo_acumulado_anterior !== undefined ? base.prejuizo_acumulado_anterior : (detReal.prejuizo_acumulado_inicial || 0);
+  const isPrejManual = Boolean(base.prejuizo_acumulado_manual);
+
+  // Sincroniza o campo do topo
+  const inputTopo = document.getElementById('input-prejuizo-topo');
+  if (inputTopo) {
+    inputTopo.value = valorPrejAnterior > 0 ? valorPrejAnterior : '';
+  }
+
+  // Sincroniza o campo das submodalidades
+  const inputPrejTri = document.getElementById('tri-prejuizo-anterior');
+  if (inputPrejTri) {
+    inputPrejTri.value = valorPrejAnterior > 0 ? valorPrejAnterior : '';
+  }
+
+  // Badge de origem no card
+  const badgeOrigem = document.getElementById('badge-origem-prejuizo');
+  if (badgeOrigem) {
+    if (isPrejManual) {
+      badgeOrigem.className = 'text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-950 text-amber-300 border border-amber-600';
+      badgeOrigem.innerHTML = '<i class="fa-solid fa-user-pen mr-1"></i>Sobreposição Manual';
+    } else {
+      badgeOrigem.className = 'text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-600';
+      badgeOrigem.innerHTML = '<i class="fa-solid fa-file-invoice mr-1"></i>Balancete';
     }
+  }
+
+  if (detReal && (detReal.prejuizo_acumulado_inicial > 0 || detReal.prejuizo_compensado > 0 || valorPrejAnterior > 0)) {
+    cardPrej.classList.remove('hidden');
+    document.getElementById('val-prej-inicial').textContent = formatarMoedaBR(detReal.prejuizo_acumulado_inicial || valorPrejAnterior);
+    document.getElementById('val-prej-compensado').textContent = `- ${formatarMoedaBR(detReal.prejuizo_compensado || 0)}`;
+    document.getElementById('val-prej-economia').textContent = formatarMoedaBR(detReal.economia_compensacao_prejuizo || 0);
+    document.getElementById('val-prej-remanescente').textContent = formatarMoedaBR(detReal.saldo_prejuizo_remanescente || valorPrejAnterior);
   } else {
     cardPrej.classList.add('hidden');
   }
@@ -629,4 +676,77 @@ function baixarParecerPdfComparativo() {
   const url = `/api/planejamento-tributario/${clienteId}/parecer-pdf?ano_atual=${anoAtual}&ano_seguinte=${anoSeguinte}&crescimento_pct=${crescimento}`;
   window.open(url, '_blank');
 }
+
+function sincronizarInputPrejuizo(val, origem) {
+  const inputTopo = document.getElementById('input-prejuizo-topo');
+  const inputSub = document.getElementById('tri-prejuizo-anterior');
+  if (origem === 'topo' && inputSub) {
+    inputSub.value = val;
+  } else if (origem === 'sub' && inputTopo) {
+    inputTopo.value = val;
+  }
+}
+
+async function salvarPrejuizoManualModal(origem) {
+  const clienteSelect = document.getElementById('select-cliente');
+  const clienteId = (clienteSelect && clienteSelect.value) ? clienteSelect.value : (window.clienteAtualSelecionado ? window.clienteAtualSelecionado.cliente?.id : null);
+  if (!clienteId) {
+    if (typeof showToast === 'function') {
+      showToast('Atenção', 'Selecione primeiro um cliente para fixar o saldo de prejuízos fiscais.', 'warning');
+    }
+    return;
+  }
+
+  let valorStr = '';
+  if (origem === 'topo') {
+    valorStr = document.getElementById('input-prejuizo-topo')?.value || '0';
+  } else {
+    valorStr = document.getElementById('tri-prejuizo-anterior')?.value || '0';
+  }
+
+  const valor = parseFloat(valorStr);
+  if (isNaN(valor) || valor < 0) {
+    if (typeof showToast === 'function') {
+      showToast('Valor Inválido', 'Informe um valor numérico positivo para o saldo acumulado.', 'warning');
+    }
+    return;
+  }
+
+  const confirmou = await showConfirm(
+    `Deseja fixar o saldo de Prejuízos Fiscais / Base Negativa em ${formatarMoedaBR(valor)}?\n\nEste valor terá prioridade máxima no Lucro Real e sobreporá permanentemente o saldo dos balancetes mesmo após novos processamentos.`,
+    'Fixar Saldo de Prejuízos Fiscais'
+  );
+  if (!confirmou) return;
+
+  try {
+    const resp = await fetch(`/api/planejamento-tributario/${clienteId}/prejuizo-fiscal-manual`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prejuizo_acumulado: valor,
+        origem_ajuste: 'MANUAL_COMPARATIVO_TRIBUTARIO'
+      })
+    });
+
+    const res = await resp.json();
+    if (res.status === 'SUCESSO') {
+      sincronizarInputPrejuizo(valor, 'topo');
+      sincronizarInputPrejuizo(valor, 'sub');
+      if (typeof showToast === 'function') {
+        showToast('Sucesso', 'Saldo de prejuízos fiscais gravado com sucesso! Recalculando cenários...', 'success');
+      }
+      await recalcularComparativoDoisAnos();
+    } else {
+      if (typeof showToast === 'function') {
+        showToast('Erro', res.detail || 'Não foi possível gravar o saldo manual.', 'error');
+      }
+    }
+  } catch (err) {
+    console.error('Erro ao salvar prejuízo manual:', err);
+    if (typeof showToast === 'function') {
+      showToast('Erro', 'Falha na comunicação ao gravar saldo manual.', 'error');
+    }
+  }
+}
 </script>
+

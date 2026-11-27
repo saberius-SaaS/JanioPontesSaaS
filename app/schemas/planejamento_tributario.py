@@ -38,3 +38,10 @@ class SimularComparativoManualInput(BaseModel):
     aliquota_iss: float = 0.05
     aliquota_icms_efetiva: float = 0.04
     prejuizo_acumulado_anterior: float = 0.0
+
+
+class PrejuizoFiscalManualInput(BaseModel):
+    """Payload para gravação e sobreposição manual de Prejuízos Fiscais / Base Negativa de CSLL."""
+    prejuizo_acumulado: float = Field(..., ge=0.0, description="Saldo real apurado na Parte B do LALUR/LACS")
+    origem_ajuste: Optional[str] = "MANUAL_COMPARATIVO"
+
