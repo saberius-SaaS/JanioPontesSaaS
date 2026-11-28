@@ -30,9 +30,7 @@ Após a eliminação de 100% dos monólitos de backend em `app/` (todos os módu
 
 #### 🟡 JavaScript (> 300 linhas)
 
-| Arquivo | Linhas | Domínio | Classificação |
-| :--- | :---: | :---: | :--- |
-| `app/static/js/central/chat.js` | **1.092** | Central (Chat) | 🟡 Médio (Produção ativa / Múltiplas responsabilidades) |
+| `app/static/js/central/chat.js` | **44** | Central (Chat) | 🟢 **100% Modularizado ✅** (1.092 → 44 lin Facade + 4 sub-módulos ≤ 367 lin) |
 | `app/static/js/central/conversations.js` | **803** | Central (Lista lateral) | 🟢 Moderado |
 | `app/static/js/central/main.js` | **570** | Central (Init) | 🟢 Baixo |
 | `app/static/js/central/media.js` | **455** | Central (Mídia) | 🟢 Moderado |
@@ -118,22 +116,26 @@ O `index.html` ficaria como orquestrador (~400 lin) com `{% include %}` para cad
 
 A Central de Atendimento opera com clientes e atendentes reais em tempo real. A refatoração do frontend **não** deve reescrever a arquitetura nem introduzir bundlers pesados, mantendo o padrão Vanilla JS estruturado sob o namespace `window.CentralAtendimento` (CA).
 
-### Fase F1: Modularização de `app/static/js/central/chat.js` (1.092 linhas → $\le 300$ linhas)
+### Fase F1: Modularização de `app/static/js/central/chat.js` (Concluída ✅ — 1.092 → 44 lin Facade + 4 sub-módulos ≤ 367 lin)
 
-O módulo `chat.js` acumula atualmente 6 responsabilidades. Ele será fatiado em 3 sub-módulos especialistas, mantendo `chat.js` como Facade coordenador:
+O módulo `chat.js` foi fatiado com sucesso no padrão Facade coordenador mantendo 100% de compatibilidade retroativa sob `window.CentralAtendimento.chat`:
 
 ```mermaid
 graph TD
-    CA["window.CentralAtendimento"] --> ChatFacade["chat.js (Facade Coordenador ~150 lin)"]
-    ChatFacade --> M1["chat_messages.js (~350 lin)<br/>• renderMessages()<br/>• _isSystemNoise()<br/>• _renderPrivateNoteCard()<br/>• formatMessageText()"]
-    ChatFacade --> M2["chat_composer.js (~380 lin)<br/>• handleSendMessage()<br/>• addFiles() / attachments<br/>• applyWindowExpiredState()<br/>• expandQuickRepliesInInput()"]
-    ChatFacade --> M3["chat_agents.js (~200 lin)<br/>• loadAccountAgents()<br/>• handleAssignAgent()<br/>• handleTransfer()"]
+    CA["window.CentralAtendimento"] --> ChatFacade["chat.js (Facade Coordenador 44 lin)"]
+    ChatFacade --> M1["chat_cards.js (284 lin)<br/>• _renderPrivateNoteCard()<br/>• _renderTransferCard()"]
+    ChatFacade --> M2["chat_messages.js (367 lin)<br/>• loadMessages()<br/>• renderMessages()<br/>• _isSystemNoise()<br/>• formatMessageText()"]
+    ChatFacade --> M3["chat_composer.js (273 lin)<br/>• handleSendMessage()<br/>• addFiles() / stagedFiles<br/>• applyWindowExpiredState()<br/>• expandQuickRepliesInInput()"]
+    ChatFacade --> M4["chat_agents.js (241 lin)<br/>• loadAccountAgents()<br/>• handleAssignAgent()<br/>• handleTransfer()<br/>• handleToggleResolve()<br/>• verificarSincronizacao()<br/>• executarSincronizacaoDireta()"]
 ```
 
-#### Regras de Execução da Fase F1:
-1. **Preservação de API Pública**: Métodos como `CA.chat.loadMessages()`, `CA.chat.handleSendMessage()`, etc., continuam sendo invocados exatamente da mesma forma pelo HTML e pelos outros scripts.
-2. **Inclusão no Template**: Adicionar as tags `<script src="/static/js/central/chat_messages.js?v=...">` em `atendimento.html` respeitando a ordem de dependências antes de `chat.js`.
-3. **Auditoria em Tela**: Testar envio de texto, anexos, notas privadas, transferência de departamento e balões em ambiente controlado antes de validação final.
+#### Métricas Finais da Fase F1:
+- `chat.js`: **44 linhas** (Facade orquestrador)
+- `chat_cards.js`: **284 linhas** (Renderizadores de cards especiais)
+- `chat_messages.js`: **367 linhas** (Timeline e histórico de mensagens)
+- `chat_composer.js`: **273 linhas** (Composer, anexos, limites Meta e envio)
+- `chat_agents.js`: **241 linhas** (Atribuição, transferência, encerramento e sync)
+- `atendimento.html`: Tags `<script>` atualizadas em ordem estrita de dependências com cache-busting.
 
 ---
 
@@ -211,12 +213,12 @@ gantt
     axisFormat  %b
 
     section 🔴 Prioridade Máxima
-    R1 - Extrair JS do index.html da Reforma       :r1, 2026-12-01, 3d
-    R2 - Partials HTML do index.html da Reforma     :r2, after r1, 2d
+    R1 - Extrair JS do index.html da Reforma (Concluído)  :done, r1, 2026-11-26, 1d
+    R2 - Partials HTML do index.html (Concluído)          :done, r2, 2026-11-26, 1d
 
     section 🟡 Frontend Central
-    F1 - Modularizar chat.js                        :f1, after r2, 2d
-    F2 - Modularizar conversations.js               :f2, after f1, 1d
+    F1 - Modularizar chat.js (Concluído)                  :done, f1, 2026-11-28, 1d
+    F2 - Modularizar conversations.js                     :f2, after f1, 1d
 
     section 🟡 Templates HTML
     H1 - base.html (modais + JS)                    :h1, after f2, 1d
