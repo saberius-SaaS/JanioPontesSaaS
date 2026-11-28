@@ -10,54 +10,46 @@
     height: 100% !important;
   }
 
-  /* ═══ SCROLLBAR — LEFT PANEL (COOL TEAL) ═══ */
-  .scroll-left::-webkit-scrollbar { width: 4px; }
-  .scroll-left::-webkit-scrollbar-track { background: transparent; }
-  .scroll-left::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #5eead4 0%, #2dd4bf 100%); border-radius: 8px; }
-  .scroll-left::-webkit-scrollbar-thumb:hover { background: #14b8a6; }
-
-  /* ═══ SCROLLBAR — CENTER PANEL (NEUTRAL) ═══ */
-  .scroll-center::-webkit-scrollbar { width: 4px; }
-  .scroll-center::-webkit-scrollbar-track { background: transparent; }
-  .scroll-center::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
-  .scroll-center::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-
-  /* ═══ SCROLLBAR — RIGHT PANEL (WARM GOLD) ═══ */
-  .scroll-right::-webkit-scrollbar { width: 4px; }
-  .scroll-right::-webkit-scrollbar-track { background: transparent; }
-  .scroll-right::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%); border-radius: 8px; }
-  .scroll-right::-webkit-scrollbar-thumb:hover { background: #d97706; }
-
-  /* ═══ FALLBACK custom-scrollbar (modals etc.) ═══ */
-  .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+  /* ═══ SCROLLBARS — UNIFICADAS COM PADRÃO NEUTRO ═══ */
+  .scroll-left::-webkit-scrollbar,
+  .scroll-center::-webkit-scrollbar,
+  .scroll-right::-webkit-scrollbar,
+  .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+  .scroll-left::-webkit-scrollbar-track,
+  .scroll-center::-webkit-scrollbar-track,
+  .scroll-right::-webkit-scrollbar-track,
   .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-  .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .scroll-left::-webkit-scrollbar-thumb,
+  .scroll-center::-webkit-scrollbar-thumb,
+  .scroll-right::-webkit-scrollbar-thumb,
+  .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+  .scroll-left::-webkit-scrollbar-thumb:hover,
+  .scroll-center::-webkit-scrollbar-thumb:hover,
+  .scroll-right::-webkit-scrollbar-thumb:hover,
   .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-  /* ═══ LEFT SIDEBAR — COOL TEAL CANVAS ═══ */
+  /* ═══ LEFT SIDEBAR — 60% CANVAS NEUTRAL ═══ */
   .sidebar-left {
-    background: linear-gradient(175deg, #f0fdfa 0%, #e6fffa 30%, #f0f9ff 70%, #f8fafc 100%);
-    border-right: 1px solid rgba(94, 234, 212, 0.25);
+    background: #f8fafc;
+    border-right: 1px solid #e2e8f0;
   }
   .sidebar-left-header {
-    background: linear-gradient(135deg, rgba(240,253,250,0.95) 0%, rgba(204,251,241,0.6) 100%);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(94, 234, 212, 0.2);
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
   }
   .sidebar-left-search {
-    background: linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(240,253,250,0.7) 100%);
-    backdrop-filter: blur(8px);
-    border-bottom: 1px solid rgba(94, 234, 212, 0.15);
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
   }
   .sidebar-left .dept-tabs-wrapper {
-    background: linear-gradient(135deg, rgba(204,251,241,0.3) 0%, rgba(240,253,250,0.5) 100%);
-    border-bottom: 1px solid rgba(94, 234, 212, 0.15);
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
   }
 
-  /* ═══ RIGHT SIDEBAR — WARM GOLD CANVAS ═══ */
+  /* ═══ RIGHT SIDEBAR — 60% CANVAS NEUTRAL ═══ */
   .sidebar-right {
-    background: linear-gradient(175deg, #fffbeb 0%, #fef3c7 25%, #fff7ed 60%, #fefce8 100%);
-    border-left: 1px solid rgba(251, 191, 36, 0.2);
+    background: #f8fafc;
+    border-left: 1px solid #e2e8f0;
   }
 
   /* ═══ CENTER — CLEAN NEUTRAL ═══ */
@@ -67,20 +59,21 @@
 
   /* ═══ CONVERSATION CARD — LEFT LIST ═══ */
   .conv-card-enhanced {
-    background: rgba(255, 255, 255, 0.75);
-    backdrop-filter: blur(6px);
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
     border-left: 3px solid transparent;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .conv-card-enhanced:hover {
-    background: rgba(240, 253, 250, 0.85);
-    border-left-color: #2dd4bf;
-    box-shadow: 0 2px 8px rgba(45, 212, 191, 0.08);
+    background: #ffffff;
+    border-left-color: #1d4ed8;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
   .conv-card-enhanced.conv-active {
-    background: rgba(204, 251, 241, 0.45);
-    border-left-color: #0d9488;
-    box-shadow: 0 2px 12px rgba(13, 148, 136, 0.1);
+    background: #ffffff;
+    border-color: #cbd5e1;
+    border-left-color: #1d4ed8;
+    box-shadow: 0 2px 12px rgba(29, 78, 216, 0.12);
   }
 
   /* ═══ DASHBOARD CARD — CENTER ═══ */
@@ -90,16 +83,15 @@
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .dashboard-card-enhanced:hover {
-    border-color: #94a3b8;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    border-color: #1d4ed8;
+    box-shadow: 0 4px 16px rgba(29, 78, 216, 0.08);
     transform: translateY(-1px);
   }
 
   /* ═══ RAIO-X CARD — RIGHT ═══ */
   .raiox-card {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(251, 191, 36, 0.15);
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
   }
 
   /* ═══ BADGE DEPARTAMENTO ACCENT STRIPE ═══ */
@@ -118,38 +110,24 @@
     animation: fadeSlideUp 0.25s ease-out forwards;
   }
 
-  /* ═══ LEFT PANEL ORNAMENT LINE ═══ */
+  /* ═══ ORNAMENT LINES — REMOVIDAS PARA VISUAL CLEAN ═══ */
   .sidebar-left::before {
-    content: '';
-    position: absolute;
-    top: 0; right: 0;
-    width: 2px; height: 100%;
-    background: linear-gradient(180deg, #5eead4 0%, transparent 40%, transparent 60%, #5eead4 100%);
-    opacity: 0.3;
-    pointer-events: none;
+    display: none;
   }
-
-  /* ═══ RIGHT PANEL ORNAMENT LINE ═══ */
   .sidebar-right::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0;
-    width: 2px; height: 100%;
-    background: linear-gradient(180deg, #fbbf24 0%, transparent 40%, transparent 60%, #fbbf24 100%);
-    opacity: 0.25;
-    pointer-events: none;
+    display: none;
   }
 
   /* ═══ STATUS PILL TOGGLE — LEFT PANEL ═══ */
   .status-pill-wrapper {
-    background: linear-gradient(135deg, rgba(204,251,241,0.4) 0%, rgba(255,255,255,0.6) 100%);
-    border: 1px solid rgba(94, 234, 212, 0.2);
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
   }
   .status-pill-active {
-    background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%) !important;
+    background: #1d4ed8 !important;
     color: white !important;
     font-weight: 700 !important;
-    box-shadow: 0 2px 8px rgba(13,148,136,0.25);
+    box-shadow: 0 2px 8px rgba(29, 78, 216, 0.25);
   }
 
   /* ═══ GLOW DOT (header) ═══ */
@@ -270,7 +248,7 @@
           <button id="status-filter-open" class="status-pill-active flex-1 py-1.5 text-xs rounded-lg transition">
             Abertos
           </button>
-          <button id="status-filter-resolved" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-teal-800/70 hover:text-teal-900 hover:bg-white/40 transition">
+          <button id="status-filter-resolved" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/60 transition">
             Resolvidos
           </button>
         </div>
@@ -288,16 +266,16 @@
             type="text" 
             id="search-conversation-input" 
             placeholder="Buscar por nome ou telefone..." 
-            class="w-full pl-8 pr-3 py-1.5 text-xs bg-white/70 border border-teal-200/50 rounded-xl text-slate-800 placeholder-teal-400/60 focus:outline-none focus:border-teal-400 focus:bg-white focus:ring-2 focus:ring-teal-100 transition backdrop-blur-sm"
+            class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 transition"
           />
-          <svg class="w-3.5 h-3.5 text-teal-400/70 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
         </div>
       </div>
 
       <!-- CONTAINER DE LISTA DE CONVERSAS -->
       <div id="conversations-list-container" class="flex-1 overflow-y-auto scroll-left">
-        <div class="p-6 text-center text-teal-500/70 text-xs flex flex-col items-center justify-center h-full">
-          <div class="w-6 h-6 border-2 border-teal-500 border-t-transparent rounded-full animate-spin mb-2"></div>
+        <div class="p-6 text-center text-slate-400 text-xs flex flex-col items-center justify-center h-full">
+          <div class="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2"></div>
           Carregando atendimentos...
         </div>
       </div>
@@ -311,13 +289,13 @@
         <!-- HEADER DO DASHBOARD DA ÁREA COM BUSCA E STATUS -->
         <div class="bg-white border border-slate-200/90 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div class="flex items-center space-x-2.5 min-w-0">
-            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-tr from-teal-600 to-emerald-600 text-white font-bold text-sm flex items-center justify-center shadow-2xs shrink-0">
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-900 text-white font-bold text-sm flex items-center justify-center shadow-2xs shrink-0">
               📊
             </div>
             <div class="min-w-0">
               <h2 id="dashboard-area-title" class="text-xs sm:text-sm font-bold text-slate-800 truncate">Painel Geral — Todos os Departamentos</h2>
             </div>
-            <div id="dashboard-area-count-badge" class="px-2 py-0.5 bg-teal-50 text-teal-700 font-extrabold text-[10.5px] sm:text-xs rounded-lg border border-teal-200 shadow-2xs shrink-0">
+            <div id="dashboard-area-count-badge" class="px-2 py-0.5 bg-blue-50 text-blue-700 font-extrabold text-[10.5px] sm:text-xs rounded-lg border border-blue-200 shadow-2xs shrink-0">
               0 Abertos
             </div>
           </div>
@@ -329,7 +307,7 @@
               <button id="dashboard-status-filter-open" type="button" class="status-pill-active py-1 px-2.5 text-xs rounded-lg transition font-bold shadow-2xs">
                 Abertos
               </button>
-              <button id="dashboard-status-filter-resolved" type="button" class="py-1 px-2.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-teal-900 hover:bg-white/60 transition">
+              <button id="dashboard-status-filter-resolved" type="button" class="py-1 px-2.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/60 transition">
                 Resolvidos
               </button>
             </div>
@@ -340,7 +318,7 @@
                 type="text" 
                 id="dashboard-search-input" 
                 placeholder="Buscar contato por nome ou número..." 
-                class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100 transition shadow-2xs"
+                class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200/90 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100 transition shadow-2xs"
               />
               <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
               <button id="btn-clear-dashboard-search" type="button" class="hidden absolute right-2 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold w-4 h-4 rounded-full bg-slate-200 hover:bg-slate-300 flex items-center justify-center leading-none" title="Limpar busca">&times;</button>
