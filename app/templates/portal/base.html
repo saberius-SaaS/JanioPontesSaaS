@@ -12,6 +12,9 @@
     <meta property="og:description" content="Acesse documentos, guias, certidões e envie solicitações para a contabilidade de forma simples.">
     <meta property="og:type" content="website">
     
+    <!-- Design System Tokens (Regra 60-30-10) -->
+    <link rel="stylesheet" href="/static/css/tokens.css">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -19,7 +22,18 @@
             theme: {
                 extend: {
                     colors: {
-                        'jp-navy': '#1C3051',
+                        'surface-dominant': 'var(--surface-dominant)',
+                        'surface-card': 'var(--surface-card)',
+                        'surface-subtle': 'var(--surface-subtle)',
+                        'content-primary': 'var(--content-primary)',
+                        'content-secondary': 'var(--content-secondary)',
+                        'content-muted': 'var(--content-muted)',
+                        'surface-border': 'var(--surface-border)',
+                        'brand-primary': 'var(--brand-primary)',
+                        'brand-hover': 'var(--brand-hover)',
+                        'brand-accent': 'var(--brand-accent)',
+                        'brand-surface': 'var(--brand-surface)',
+                        'jp-navy': 'var(--jp-navy)',
                         'jp-gold': '#D4AF37',
                     },
                     fontFamily: {
