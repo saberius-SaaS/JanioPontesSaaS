@@ -39,17 +39,17 @@
 <!-- Header -->
 <div id="header-controls" class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
     <div>
-        <h2 class="text-xl font-bold text-jp-navy"><i class="fa-solid fa-chart-gantt text-sky-500 mr-2"></i> Painel de Gestão</h2>
-        <p class="text-sm text-slate-500">Acompanhamento detalhado das obrigações e prazos.</p>
+        <h2 class="text-xl font-bold text-content-primary"><i class="fa-solid fa-chart-gantt text-brand-primary mr-2"></i> Painel de Gestão</h2>
+        <p class="text-sm text-content-secondary">Acompanhamento detalhado das obrigações e prazos.</p>
     </div>
-    <div class="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
-        <select id="tipoFiltro" class="bg-transparent border-none text-xs font-bold text-slate-500 uppercase focus:ring-0 outline-none cursor-pointer py-1.5 px-2" onchange="carregarDados()">
+    <div class="flex items-center bg-surface-card p-1 rounded-xl border border-theme shadow-sm">
+        <select id="tipoFiltro" class="bg-transparent border-none text-xs font-bold text-content-secondary uppercase focus:ring-0 outline-none cursor-pointer py-1.5 px-2" onchange="carregarDados()">
             <option value="mes_ano">Mês/Ano</option>
             <option value="vencimento" selected>Vencimento</option>
         </select>
-        <div class="w-px h-5 bg-slate-200 mx-1"></div>
-        <i class="fa-solid fa-calendar text-slate-400 text-sm ml-2"></i>
-        <select id="filtroMesAno" class="bg-transparent border-none text-sm font-semibold text-slate-700 py-1.5 pr-8 pl-2 focus:ring-0 outline-none cursor-pointer w-36" onchange="carregarDados()">
+        <div class="w-px h-5 bg-surface-border mx-1"></div>
+        <i class="fa-solid fa-calendar text-content-muted text-sm ml-2"></i>
+        <select id="filtroMesAno" class="bg-transparent border-none text-sm font-semibold text-content-primary py-1.5 pr-8 pl-2 focus:ring-0 outline-none cursor-pointer w-36" onchange="carregarDados()">
             <option value="todos">Todos os Períodos</option>
             {% for p in periodos %}
             <option value="{{ p }}" {% if p == mes_atual %}selected{% endif %}>{{ p }}</option>
@@ -59,25 +59,25 @@
 </div>
 
 <!-- Tábua de Utilização e Capacidade Estrutural -->
-<div class="card-premium p-5 mb-6 border-l-4 border-l-indigo-600 bg-gradient-to-r from-white via-indigo-50/20 to-white shadow-sm">
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+<div class="card-theme p-5 mb-6 border-l-4 border-l-brand-primary bg-surface-card shadow-sm">
+    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pb-4 mb-4 border-b border-theme">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-sm shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center text-brand-primary shadow-sm shrink-0">
                 <i class="fa-solid fa-server text-base"></i>
             </div>
             <div>
                 <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-bold text-jp-navy uppercase tracking-wider">Tábua de Utilização & Capacidade Estrutural</h3>
+                    <h3 class="text-sm font-bold text-content-primary uppercase tracking-wider">Tábua de Utilização & Capacidade Estrutural</h3>
                     <span id="badge-status-geral" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Sistema Operante
                     </span>
                 </div>
-                <p class="text-xs text-slate-500">Monitoramento em tempo real de quotas externas, capacidade operacional e volumetria do SaaS.</p>
+                <p class="text-xs text-content-secondary">Monitoramento em tempo real de quotas externas, capacidade operacional e volumetria do SaaS.</p>
             </div>
         </div>
         <div class="flex items-center gap-2 self-end md:self-auto">
-            <span id="telemetria-timestamp" class="text-[11px] font-mono text-slate-400">Atualizado: --:--:--</span>
-            <button onclick="carregarTelemetria()" title="Atualizar Métricas" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+            <span id="telemetria-timestamp" class="text-[11px] font-mono text-content-muted">Atualizado: --:--:--</span>
+            <button onclick="carregarTelemetria()" title="Atualizar Métricas" class="p-1.5 text-content-muted hover:text-brand-primary hover:bg-surface-dominant rounded-lg transition-colors">
                 <i class="fa-solid fa-arrows-rotate text-xs" id="icon-refresh-telemetria"></i>
             </button>
         </div>
@@ -236,26 +236,26 @@
 </div>
 
 <!-- Tabs -->
-<div class="card-premium p-6">
-    <div class="flex flex-wrap gap-2 mb-5 border-b border-slate-200 pb-3" id="tab-container">
-        <button onclick="mudarVisao('cliente')" class="tab-btn active px-4 py-2 rounded-lg text-sm font-bold transition-all bg-sky-50 text-sky-700 border border-sky-100"><i class="fa-solid fa-building mr-1"></i> Por Cliente</button>
-        <button onclick="mudarVisao('tarefa')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-list-check mr-1"></i> Por Tarefa</button>
-        <button onclick="mudarVisao('periodo')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-calendar-day mr-1"></i> Por Período</button>
-        <button onclick="mudarVisao('responsavel')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-user-tie mr-1"></i> Por Responsável</button>
-        <button onclick="mudarVisao('vence_hoje')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-bell mr-1 text-amber-500"></i> Vence Hoje</button>
-        <button onclick="mudarVisao('atrasos')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-triangle-exclamation mr-1 text-red-500"></i> Em Atraso</button>
-        <button onclick="mudarVisao('diario')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-calendar-week mr-1 text-emerald-500"></i> Produtividade Diária</button>
-        <button onclick="mudarVisao('justificativas')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-ticket-simple mr-1 text-indigo-500"></i> Justificativas</button>
+<div class="card-theme p-6">
+    <div class="flex flex-wrap gap-2 mb-5 border-b border-theme pb-3" id="tab-container">
+        <button onclick="mudarVisao('cliente')" class="tab-btn active px-4 py-2 rounded-lg text-sm font-bold transition-all bg-brand-primary/10 text-brand-primary border border-brand-primary/20"><i class="fa-solid fa-building mr-1"></i> Por Cliente</button>
+        <button onclick="mudarVisao('tarefa')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-content-secondary hover:bg-surface-dominant"><i class="fa-solid fa-list-check mr-1"></i> Por Tarefa</button>
+        <button onclick="mudarVisao('periodo')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-content-secondary hover:bg-surface-dominant"><i class="fa-solid fa-calendar-day mr-1"></i> Por Período</button>
+        <button onclick="mudarVisao('responsavel')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-content-secondary hover:bg-surface-dominant"><i class="fa-solid fa-user-tie mr-1"></i> Por Responsável</button>
+        <button onclick="mudarVisao('vence_hoje')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-content-secondary hover:bg-surface-dominant"><i class="fa-solid fa-bell mr-1 text-amber-500"></i> Vence Hoje</button>
+        <button onclick="mudarVisao('atrasos')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-content-secondary hover:bg-surface-dominant"><i class="fa-solid fa-triangle-exclamation mr-1 text-red-500"></i> Em Atraso</button>
+        <button onclick="mudarVisao('diario')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-content-secondary hover:bg-surface-dominant"><i class="fa-solid fa-calendar-week mr-1 text-emerald-500"></i> Produtividade Diária</button>
+        <button onclick="mudarVisao('justificativas')" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-content-secondary hover:bg-surface-dominant"><i class="fa-solid fa-ticket-simple mr-1 text-brand-primary"></i> Justificativas</button>
     </div>
 
     <!-- Search + Controls -->
     <div id="search-controls" class="flex flex-col sm:flex-row items-center gap-3 mb-5">
         <div class="relative flex-1 w-full">
-            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-content-muted text-xs"></i>
             <input type="text" id="buscaGrupo" placeholder="Buscar cliente, tarefa ou responsável..." oninput="filtrarGrupos(this.value)"
-                class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-300 outline-none transition-all">
+                class="w-full pl-9 pr-4 py-2 bg-surface-dominant border border-theme rounded-lg text-sm focus:ring-2 focus:ring-brand-primary focus:border-brand-primary outline-none transition-all text-content-primary">
         </div>
-        <button onclick="toggleTodos()" id="btnToggle" class="shrink-0 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-all">
+        <button onclick="toggleTodos()" id="btnToggle" class="btn-secondary text-xs uppercase tracking-wider">
             <i class="fa-solid fa-arrows-up-down mr-1"></i> Expandir Todos
         </button>
     </div>

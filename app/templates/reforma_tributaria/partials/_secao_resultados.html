@@ -5,101 +5,101 @@
   <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
     
     <!-- Card Enquadramento Setorial -->
-    <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md">
-      <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Enquadramento Setorial</span>
+    <div class="card-theme p-4 bg-surface-card border border-surface-border rounded-2xl shadow-card">
+      <span class="text-[10px] uppercase font-bold text-content-muted tracking-wider block mb-1">Enquadramento Setorial</span>
       <div class="flex items-center gap-2">
-        <span id="res-badge-setor" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-950 text-indigo-300 border border-indigo-800 truncate">
+        <span id="res-badge-setor" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-brand-surface text-brand-primary border border-brand-ring truncate">
           Regra Geral
         </span>
       </div>
-      <div class="mt-2 text-xs text-slate-300" id="res-desc-setor">
+      <div class="mt-2 text-xs text-content-secondary" id="res-desc-setor">
         Sem alíquota diferenciada constitucional.
       </div>
-      <div class="mt-1 text-[11px] text-amber-300 font-mono font-semibold" id="res-red-setor">
+      <div class="mt-1 text-[11px] text-amber-600 font-mono font-semibold" id="res-red-setor">
         Redução: 0%
       </div>
     </div>
 
     <!-- Card Carga Atual -->
-    <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md">
-      <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Carga Tributária Atual</span>
-      <div class="text-xl font-black text-white" id="res-valor-atual">
+    <div class="card-theme p-4 bg-surface-card border border-surface-border rounded-2xl shadow-card">
+      <span class="text-[10px] uppercase font-bold text-content-muted tracking-wider block mb-1">Carga Tributária Atual</span>
+      <div class="text-xl font-black text-content-primary" id="res-valor-atual">
         R$ 0,00
       </div>
-      <div class="mt-2 text-xs text-slate-300">
-        Alíquota Efetiva: <span id="res-aliq-atual" class="font-bold text-amber-300">0,00%</span>
+      <div class="mt-2 text-xs text-content-secondary">
+        Alíquota Efetiva: <span id="res-aliq-atual" class="font-bold text-amber-600">0,00%</span>
       </div>
-      <div class="mt-1 text-[11px] text-slate-400">
+      <div class="mt-1 text-[11px] text-content-muted">
         PIS, COFINS, ICMS, ISS e IPI atuais
       </div>
     </div>
 
     <!-- Card Carga Reforma (2033 ou Ano Selecionado) -->
-    <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md transition-all" id="card-box-reforma">
+    <div class="card-theme p-4 bg-surface-card border border-surface-border rounded-2xl shadow-card transition-all" id="card-box-reforma">
       <div class="flex items-center justify-between mb-1">
-        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block" id="res-titulo-reforma">Nova Carga Tributária</span>
-        <span id="tag-ano-card-reforma" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono font-bold">2033 (Pleno)</span>
+        <span class="text-[10px] uppercase font-bold text-content-muted tracking-wider block" id="res-titulo-reforma">Nova Carga Tributária</span>
+        <span id="tag-ano-card-reforma" class="text-[10px] px-2 py-0.5 rounded-full bg-brand-surface text-brand-primary border border-brand-ring font-mono font-bold">2033 (Pleno)</span>
       </div>
-      <div class="text-xl font-black text-indigo-300" id="res-valor-reforma">
+      <div class="text-xl font-black text-brand-primary" id="res-valor-reforma">
         R$ 0,00
       </div>
-      <div class="mt-2 text-xs text-slate-300" id="res-linha-aliq-reforma">
-        Alíquota Efetiva Líquida: <span id="res-aliq-reforma" class="font-bold text-indigo-400">0,00%</span>
+      <div class="mt-2 text-xs text-content-secondary" id="res-linha-aliq-reforma">
+        Alíquota Efetiva Líquida: <span id="res-aliq-reforma" class="font-bold text-brand-primary">0,00%</span>
       </div>
-      <div class="mt-1 text-[11px] text-slate-400" id="res-desc-reforma">
+      <div class="mt-1 text-[11px] text-content-muted" id="res-desc-reforma">
         IBS + CBS após créditos amplos
       </div>
 
       <!-- Alerta de Saldo Credor / Cash Refund (Art. 156-A CF) -->
-      <div id="box-saldo-credor-alerta" class="hidden mt-2.5 p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-600/60 shadow-inner">
-        <div class="flex items-center gap-1.5 text-emerald-300 text-xs font-bold">
-          <i class="fa-solid fa-hand-holding-dollar text-emerald-400"></i>
+      <div id="box-saldo-credor-alerta" class="hidden mt-2.5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 shadow-inner">
+        <div class="flex items-center gap-1.5 text-emerald-800 text-xs font-bold">
+          <i class="fa-solid fa-hand-holding-dollar text-emerald-600"></i>
           <span>Superávit de Créditos (Cash Refund)</span>
         </div>
-        <div class="text-lg font-black text-emerald-400 mt-0.5" id="res-valor-saldo-credor">
+        <div class="text-lg font-black text-emerald-700 mt-0.5" id="res-valor-saldo-credor">
           R$ 0,00
         </div>
-        <p class="text-[10px] text-emerald-300/90 mt-1 leading-tight">
+        <p class="text-[10px] text-emerald-700/90 mt-1 leading-tight">
           Créditos superam os débitos futuros. Direito a ressarcimento em dinheiro em até 60 dias (PLP 68/2024).
         </p>
       </div>
     </div>
 
     <!-- Card Variação de Custo / Impacto -->
-    <div class="card-premium p-4 bg-slate-900 border border-slate-700 rounded-2xl shadow-md transition-all" id="card-box-impacto">
+    <div class="card-theme p-4 bg-surface-card border border-surface-border rounded-2xl shadow-card transition-all" id="card-box-impacto">
       <div class="flex items-center justify-between mb-1">
-        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block" id="res-titulo-impacto">Impacto Financeiro Anual</span>
-        <span id="tag-ano-card-impacto" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono font-bold">vs. Atual</span>
+        <span class="text-[10px] uppercase font-bold text-content-muted tracking-wider block" id="res-titulo-impacto">Impacto Financeiro Anual</span>
+        <span id="tag-ano-card-impacto" class="text-[10px] px-2 py-0.5 rounded-full bg-surface-subtle text-content-secondary border border-surface-border font-mono font-bold">vs. Atual</span>
       </div>
-      <div class="text-xl font-black" id="res-valor-variacao">
+      <div class="text-xl font-black text-content-primary" id="res-valor-variacao">
         R$ 0,00
       </div>
       <div class="mt-2 text-xs font-semibold" id="res-status-impacto">
         -
       </div>
-      <div class="mt-1 text-[11px] text-slate-400" id="res-percentual-variacao">
+      <div class="mt-1 text-[11px] text-content-muted" id="res-percentual-variacao">
         Variação: 0%
       </div>
     </div>
   </div>
 
   <!-- PAINEL DA PROGRESSIVIDADE DO IMPACTO (2026 - 2033) -->
-  <div class="card-premium p-4 sm:p-5 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg space-y-3">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-800 gap-2">
+  <div class="card-theme p-4 sm:p-5 bg-surface-card border border-surface-border rounded-2xl shadow-card space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-surface-border gap-2">
       <div class="flex items-center gap-2">
-        <i class="fa-solid fa-chart-line text-indigo-400"></i>
+        <i class="fa-solid fa-chart-line text-brand-primary"></i>
         <div>
-          <h4 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">Progressividade do Impacto Tributário (2026 a 2033)</h4>
-          <p class="text-[11px] text-slate-400">Evolução progressiva ano a ano do desembolso e da variação vs. regime atual durante a transição constitucional</p>
+          <h4 class="text-xs sm:text-sm font-bold text-content-primary uppercase tracking-wider">Progressividade do Impacto Tributário (2026 a 2033)</h4>
+          <p class="text-[11px] text-content-secondary">Evolução progressiva ano a ano do desembolso e da variação vs. regime atual durante a transição constitucional</p>
         </div>
       </div>
       <div class="flex items-center gap-2 self-start sm:self-auto">
         <button type="button" 
                 onclick="selecionarAnoTransicao(2033)"
-                class="px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors border border-slate-700">
-          <i class="fa-solid fa-rotate-left mr-1 text-slate-400"></i> Regime Pleno (2033)
+                class="px-2.5 py-1 text-[11px] font-semibold text-content-secondary hover:text-content-primary bg-surface-subtle hover:bg-surface-dominant rounded-lg transition-colors border border-surface-border">
+          <i class="fa-solid fa-rotate-left mr-1 text-content-muted"></i> Regime Pleno (2033)
         </button>
-        <span id="badge-ano-ativo" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-950 text-indigo-300 border border-indigo-700">
+        <span id="badge-ano-ativo" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-brand-surface text-brand-primary border border-brand-ring">
           2033 (Pleno)
         </span>
       </div>
@@ -115,99 +115,99 @@
   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
     <!-- Bloco A: Termômetro Folha vs. Insumos & Ponto de Equilíbrio -->
-    <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+    <div class="card-theme p-6 bg-surface-card border border-surface-border rounded-2xl shadow-card space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-surface-border">
         <div class="flex items-center gap-2">
-          <i class="fa-solid fa-temperature-half text-amber-400"></i>
-          <h4 class="text-sm font-bold text-white uppercase tracking-wider">Termômetro de Sensibilidade (Créditos)</h4>
+          <i class="fa-solid fa-temperature-half text-amber-500"></i>
+          <h4 class="text-sm font-bold text-content-primary uppercase tracking-wider">Termômetro de Sensibilidade (Créditos)</h4>
         </div>
-        <span id="termometro-badge-nivel" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">
+        <span id="termometro-badge-nivel" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-surface-subtle text-content-secondary border border-surface-border">
           -
         </span>
       </div>
 
-      <p class="text-xs text-slate-300 leading-relaxed" id="termometro-explicacao">
+      <p class="text-xs text-content-secondary leading-relaxed" id="termometro-explicacao">
         -
       </p>
 
       <!-- Barra Visual do Termômetro -->
       <div class="space-y-1.5 pt-2">
-        <div class="flex justify-between text-xs font-semibold text-slate-300">
+        <div class="flex justify-between text-xs font-semibold text-content-secondary">
           <span>Intensidade de Insumos Geradores de Crédito:</span>
-          <span id="termometro-perc-insumos" class="text-indigo-400 font-mono">0%</span>
+          <span id="termometro-perc-insumos" class="text-brand-primary font-mono font-bold">0%</span>
         </div>
-        <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden border border-slate-700">
+        <div class="w-full bg-surface-subtle rounded-full h-3 overflow-hidden border border-surface-border">
           <div id="termometro-progress" class="bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 h-3 rounded-full transition-all duration-700" style="width: 0%"></div>
         </div>
       </div>
 
       <!-- Ponto de Equilíbrio (Break-Even) -->
-      <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3.5 space-y-1.5">
-        <div class="flex items-center gap-2 text-xs font-bold text-amber-300">
+      <div class="bg-surface-subtle border border-surface-border rounded-xl p-3.5 space-y-1.5">
+        <div class="flex items-center gap-2 text-xs font-bold text-amber-700">
           <i class="fa-solid fa-scale-balanced"></i>
           <span>Ponto de Equilíbrio de Créditos (Break-Even)</span>
         </div>
-        <p class="text-xs text-slate-300 leading-relaxed" id="break-even-texto">
+        <p class="text-xs text-content-secondary leading-relaxed" id="break-even-texto">
           -
         </p>
       </div>
     </div>
 
     <!-- Bloco B: Decisor Estratégico do Simples Nacional ou Estratégia Lucro -->
-    <div class="card-premium p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+    <div class="card-theme p-6 bg-surface-card border border-surface-border rounded-2xl shadow-card space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-surface-border">
         <div class="flex items-center gap-2">
-          <i class="fa-solid fa-chess-knight text-sky-400"></i>
-          <h4 class="text-sm font-bold text-white uppercase tracking-wider" id="titulo-bloco-estrategia">Arbitragem Estratégica</h4>
+          <i class="fa-solid fa-chess-knight text-brand-primary"></i>
+          <h4 class="text-sm font-bold text-content-primary uppercase tracking-wider" id="titulo-bloco-estrategia">Arbitragem Estratégica</h4>
         </div>
-        <span id="badge-estrategia-recomendada" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">
+        <span id="badge-estrategia-recomendada" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
           Recomendação
         </span>
       </div>
 
       <div id="conteudo-estrategia-simples" class="space-y-3">
-        <p class="text-xs text-slate-300 leading-relaxed" id="decisao-simples-explicacao">
+        <p class="text-xs text-content-secondary leading-relaxed" id="decisao-simples-explicacao">
           -
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
-            <span class="text-[10px] uppercase font-bold text-slate-400 block">Opção A: Simples Tradicional</span>
-            <span class="text-sm font-bold text-white block mt-1" id="simples-custo-tradicional">R$ 0,00</span>
-            <span class="text-[10px] text-slate-400 block mt-0.5">Crédito restrito ao cliente PJ</span>
+          <div class="p-3 rounded-xl bg-surface-subtle border border-surface-border">
+            <span class="text-[10px] uppercase font-bold text-content-muted block">Opção A: Simples Tradicional</span>
+            <span class="text-sm font-bold text-content-primary block mt-1" id="simples-custo-tradicional">R$ 0,00</span>
+            <span class="text-[10px] text-content-muted block mt-0.5">Crédito restrito ao cliente PJ</span>
           </div>
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
-            <span class="text-[10px] uppercase font-bold text-slate-400 block">Opção B: Simples Misto (IBS/CBS fora)</span>
-            <span class="text-sm font-bold text-indigo-300 block mt-1" id="simples-custo-misto">R$ 0,00</span>
-            <span class="text-[10px] text-slate-400 block mt-0.5">Crédito integral para clientes PJ</span>
+          <div class="p-3 rounded-xl bg-surface-subtle border border-surface-border">
+            <span class="text-[10px] uppercase font-bold text-content-muted block">Opção B: Simples Misto (IBS/CBS fora)</span>
+            <span class="text-sm font-bold text-brand-primary block mt-1" id="simples-custo-misto">R$ 0,00</span>
+            <span class="text-[10px] text-content-muted block mt-0.5">Crédito integral para clientes PJ</span>
           </div>
         </div>
 
-        <div class="p-3 rounded-xl bg-indigo-950/40 border border-indigo-800/50 text-xs text-indigo-200 space-y-1.5" id="simples-economia-box">
+        <div class="p-3 rounded-xl bg-brand-surface border border-brand-ring text-xs text-brand-primary space-y-1.5" id="simples-economia-box">
           <div class="flex items-center justify-between">
             <span>Economia tributária direta:</span>
-            <strong class="text-white font-mono text-sm" id="simples-valor-economia">R$ 0,00/ano</strong>
+            <strong class="text-content-primary font-mono text-sm" id="simples-valor-economia">R$ 0,00/ano</strong>
           </div>
-          <div id="simples-nota-b2b" class="text-[11px] text-indigo-300/80 pt-1 border-t border-indigo-800/40 hidden"></div>
+          <div id="simples-nota-b2b" class="text-[11px] text-content-secondary pt-1 border-t border-brand-ring hidden"></div>
         </div>
       </div>
 
       <div id="conteudo-estrategia-lucro" class="hidden space-y-3">
-        <p class="text-xs text-slate-300 leading-relaxed" id="estrategia-lucro-texto">
+        <p class="text-xs text-content-secondary leading-relaxed" id="estrategia-lucro-texto">
           -
         </p>
-        <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs space-y-2">
+        <div class="p-3 rounded-xl bg-surface-subtle border border-surface-border text-xs space-y-2">
           <div class="flex justify-between">
-            <span class="text-slate-400">Total de Créditos Anuais:</span>
-            <span class="text-emerald-400 font-bold" id="lucro-total-creditos">R$ 0,00</span>
+            <span class="text-content-muted">Total de Créditos Anuais:</span>
+            <span class="text-emerald-700 font-bold" id="lucro-total-creditos">R$ 0,00</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-slate-400">Débito Bruto de IBS/CBS:</span>
-            <span class="text-rose-400 font-bold" id="lucro-debito-bruto">R$ 0,00</span>
+            <span class="text-content-muted">Débito Bruto de IBS/CBS:</span>
+            <span class="text-rose-700 font-bold" id="lucro-debito-bruto">R$ 0,00</span>
           </div>
-          <div class="flex justify-between pt-2 border-t border-slate-700">
-            <span class="text-white font-semibold" id="lucro-rotulo-resultado">Imposto Líquido Anual:</span>
-            <span class="text-indigo-300 font-bold" id="lucro-valor-resultado">R$ 0,00</span>
+          <div class="flex justify-between pt-2 border-t border-surface-border">
+            <span class="text-content-primary font-semibold" id="lucro-rotulo-resultado">Imposto Líquido Anual:</span>
+            <span class="text-brand-primary font-bold" id="lucro-valor-resultado">R$ 0,00</span>
           </div>
         </div>
       </div>
@@ -215,21 +215,21 @@
   </div>
 
   <!-- CRONOGRAMA DE TRANSIÇÃO PROGRESSIVA 2026 A 2033 -->
-  <div class="card-premium p-4 sm:p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-800 mb-4 gap-2">
+  <div class="card-theme p-4 sm:p-6 bg-surface-card border border-surface-border rounded-2xl shadow-card">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-surface-border mb-4 gap-2">
       <div class="flex items-center gap-2">
-        <i class="fa-solid fa-timeline text-amber-400"></i>
-        <h4 class="text-sm font-bold text-white uppercase tracking-wider">Cronograma da Curva de Transição Constitucional (2026 - 2033)</h4>
+        <i class="fa-solid fa-timeline text-amber-500"></i>
+        <h4 class="text-sm font-bold text-content-primary uppercase tracking-wider">Cronograma da Curva de Transição Constitucional (2026 - 2033)</h4>
       </div>
-      <span class="text-[11px] text-slate-400 self-start sm:self-auto">
-        <i class="fa-solid fa-gavel text-amber-300 mr-1"></i> Art. 125 a 133 do ADCT (EC 132/2023)
+      <span class="text-[11px] text-content-muted self-start sm:self-auto">
+        <i class="fa-solid fa-gavel text-amber-500 mr-1"></i> Art. 125 a 133 do ADCT (EC 132/2023)
       </span>
     </div>
 
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse text-xs">
         <thead>
-          <tr class="border-b border-slate-700/80 bg-slate-800/50 text-slate-300 font-semibold">
+          <tr class="border-b border-surface-border bg-surface-subtle text-content-secondary font-semibold">
             <th class="py-2.5 px-3">Ano</th>
             <th class="py-2.5 px-3">Marco Legal</th>
             <th class="py-2.5 px-3 font-mono">CBS (%)</th>
@@ -240,7 +240,7 @@
             <th class="py-2.5 px-3 text-right">Impacto (%)</th>
           </tr>
         </thead>
-        <tbody id="tabela-transicao-corpo" class="divide-y divide-slate-800 text-slate-300">
+        <tbody id="tabela-transicao-corpo" class="divide-y border-surface-border text-content-primary">
           <!-- Preenchido via Javascript -->
         </tbody>
       </table>
@@ -248,13 +248,13 @@
   </div>
 
   <!-- MEMORIAL DE CÁLCULO AUDITÁVEL (7 PASSOS TRANSPARENTES) -->
-  <div class="card-premium p-4 sm:p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-800 mb-4 gap-2">
+  <div class="card-theme p-4 sm:p-6 bg-surface-card border border-surface-border rounded-2xl shadow-card">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-surface-border mb-4 gap-2">
       <div class="flex items-center gap-2">
-        <i class="fa-solid fa-clipboard-check text-emerald-400"></i>
-        <h4 class="text-sm font-bold text-white uppercase tracking-wider">Memorial de Cálculo Auditável (Auditoria Transparente)</h4>
+        <i class="fa-solid fa-clipboard-check text-emerald-600"></i>
+        <h4 class="text-sm font-bold text-content-primary uppercase tracking-wider">Memorial de Cálculo Auditável (Auditoria Transparente)</h4>
       </div>
-      <span class="text-[11px] text-emerald-300 bg-emerald-950/60 border border-emerald-800/50 px-2 py-0.5 rounded-full font-mono self-start sm:self-auto">
+      <span class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-mono self-start sm:self-auto">
         Passo a Passo Incontestável
       </span>
     </div>
@@ -265,26 +265,26 @@
   </div>
 
   <!-- BARRA FINAL DE AÇÕES & GOVERNANÇA -->
-  <div class="card-premium p-4 sm:p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+  <div class="card-theme p-4 sm:p-6 bg-surface-card border border-surface-border rounded-2xl shadow-card flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
       <button type="button" 
               onclick="congelarSnapshotParecer()"
               id="btn-congelar-snapshot"
-              class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2">
-        <i class="fa-solid fa-stamp"></i>
+              class="w-full sm:w-auto btn-primary">
+        <i class="fa-solid fa-stamp mr-1.5"></i>
         <span>Congelar Parecer Técnico (Snapshot)</span>
       </button>
 
       <button type="button" 
               onclick="window.print()"
-              class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-sm font-semibold transition-all flex items-center justify-center gap-2">
-        <i class="fa-solid fa-print"></i>
+              class="w-full sm:w-auto btn-secondary">
+        <i class="fa-solid fa-print mr-1.5"></i>
         <span>Imprimir Relatório</span>
       </button>
     </div>
 
-    <div class="text-xs text-slate-400 flex items-center gap-2 text-center sm:text-left justify-center sm:justify-start">
-      <i class="fa-solid fa-shield-halved text-emerald-400 shrink-0"></i>
+    <div class="text-xs text-content-secondary flex items-center gap-2 text-center sm:text-left justify-center sm:justify-start">
+      <i class="fa-solid fa-shield-halved text-emerald-600 shrink-0"></i>
       <span>Parecer elegível para publicação no Portal do Cliente com assinatura técnica do escritório.</span>
     </div>
   </div>

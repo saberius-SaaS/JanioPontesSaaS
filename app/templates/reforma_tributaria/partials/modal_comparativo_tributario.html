@@ -1,35 +1,35 @@
 <!-- Modal Comparativo de Carga Tributária (Planejamento Tributário - Exclusivo ADMIN/MASTER) -->
-<div id="modal-comparativo-planejamento" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-start justify-center p-2 sm:p-4 pt-3 sm:pt-6 overflow-y-auto">
-  <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-6xl w-full h-[93vh] max-h-[93vh] flex flex-col shadow-2xl relative overflow-hidden">
+<div id="modal-comparativo-planejamento" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-md flex items-start justify-center p-2 sm:p-4 pt-3 sm:pt-6 overflow-y-auto">
+  <div class="bg-surface-card border border-surface-border rounded-2xl max-w-6xl w-full h-[93vh] max-h-[93vh] flex flex-col shadow-2xl relative overflow-hidden">
     
     <!-- Header Fixo no Topo -->
-    <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between bg-gradient-to-r from-slate-900 via-slate-850 to-emerald-950/80 shrink-0">
+    <div class="p-4 sm:p-5 border-b border-surface-border flex items-center justify-between bg-surface-dominant/50 shrink-0">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-brand-surface text-brand-primary border border-brand-ring flex items-center justify-center shrink-0">
           <i class="fa-solid fa-scale-balanced text-lg"></i>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h3 class="text-sm sm:text-base font-bold text-white tracking-tight">Comparativo de Carga Tributária (Planejamento & Reforma)</h3>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-600/50 uppercase font-bold">
+            <h3 class="text-sm sm:text-base font-bold text-content-primary tracking-tight">Comparativo de Carga Tributária (Planejamento & Reforma)</h3>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-brand-surface text-brand-primary border border-brand-ring uppercase font-bold">
               <i class="fa-solid fa-lock mr-1"></i>Acesso Restrito ADMIN
             </span>
           </div>
-          <p class="text-xs text-slate-300">Análise simultânea: Ano Atual vs Ano Seguinte Simulado na Reforma Tributária.</p>
+          <p class="text-xs text-content-secondary">Análise simultânea: Ano Atual vs Ano Seguinte Simulado na Reforma Tributária.</p>
         </div>
       </div>
-      <button type="button" onclick="fecharModalComparativoTributario()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors">
+      <button type="button" onclick="fecharModalComparativoTributario()" class="text-content-muted hover:text-red-500 p-2 rounded-lg hover:bg-surface-dominant transition-colors">
         <i class="fa-solid fa-xmark text-lg"></i>
       </button>
     </div>
 
     <!-- Barra de Parâmetros de Simulação dos Dois Anos -->
-    <div class="px-5 py-3 bg-slate-850 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
+    <div class="px-5 py-3 bg-surface-subtle border-b border-surface-border flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
       <div class="flex flex-wrap items-center gap-4">
         <!-- Ano Atual -->
         <div class="flex items-center gap-1.5">
-          <label class="text-slate-400 font-semibold text-[11px] uppercase">Ano Atual:</label>
-          <select id="sel-ano-atual" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-white font-bold focus:outline-none focus:border-emerald-500">
+          <label class="text-content-secondary font-semibold text-[11px] uppercase">Ano Atual:</label>
+          <select id="sel-ano-atual" class="bg-surface-card border border-surface-border rounded-lg px-2.5 py-1 text-content-primary font-bold focus:outline-none focus:border-brand-primary">
             <option value="2026" selected>2026 (Transição Teste)</option>
             <option value="2027">2027 (CBS Plena)</option>
           </select>
@@ -37,8 +37,8 @@
 
         <!-- Ano Seguinte Simulado -->
         <div class="flex items-center gap-1.5">
-          <label class="text-slate-400 font-semibold text-[11px] uppercase">Ano Seguinte:</label>
-          <select id="sel-ano-seguinte" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-emerald-400 font-bold focus:outline-none focus:border-emerald-500">
+          <label class="text-content-secondary font-semibold text-[11px] uppercase">Ano Seguinte:</label>
+          <select id="sel-ano-seguinte" class="bg-surface-card border border-surface-border rounded-lg px-2.5 py-1 text-brand-primary font-bold focus:outline-none focus:border-brand-primary">
             <option value="2027" selected>2027 (CBS Plena / Fim PIS/COF)</option>
             <option value="2028">2028 (CBS Plena)</option>
             <option value="2029">2029 (Início IBS e Redução ISS/ICMS)</option>
@@ -48,8 +48,8 @@
 
         <!-- Projeção de Crescimento -->
         <div class="flex items-center gap-1.5">
-          <label class="text-slate-400 font-semibold text-[11px] uppercase">Crescimento Faturamento:</label>
-          <select id="sel-crescimento-pct" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-amber-300 font-bold focus:outline-none focus:border-emerald-500">
+          <label class="text-content-secondary font-semibold text-[11px] uppercase">Crescimento Faturamento:</label>
+          <select id="sel-crescimento-pct" class="bg-surface-card border border-surface-border rounded-lg px-2.5 py-1 text-amber-700 font-bold focus:outline-none focus:border-brand-primary">
             <option value="0" selected>0% (Estável - Apenas Efeito da Lei)</option>
             <option value="5">+5% a.a.</option>
             <option value="10">+10% a.a.</option>
@@ -124,157 +124,156 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           
           <!-- ==================== QUADRO 1: ANO ATUAL ==================== -->
-          <div class="p-4 rounded-xl bg-slate-850/80 border border-slate-700/80 space-y-3 flex flex-col justify-between">
+          <div class="p-4 rounded-xl bg-surface-card border border-surface-border space-y-3 flex flex-col justify-between shadow-card">
             <div class="space-y-3">
-              <div class="flex items-center justify-between pb-2 border-b border-slate-750">
+              <div class="flex items-center justify-between pb-2 border-b border-surface-border">
                 <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 flex items-center justify-center font-bold text-xs">1</span>
-                  <h4 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                  <span class="w-6 h-6 rounded-lg bg-brand-surface text-brand-primary border border-brand-ring flex items-center justify-center font-bold text-xs">1</span>
+                  <h4 class="text-xs sm:text-sm font-bold text-content-primary uppercase tracking-wider">
                     Quadro 1: Ano Atual (<span id="label-ano-atual-card">2026</span>)
                   </h4>
                 </div>
-                <span id="badge-vencedor-ano-atual" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-600">
+                <span id="badge-vencedor-ano-atual" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                   🏆 Vencedor: -
                 </span>
               </div>
 
               <!-- Tabela Comparativa Ano Atual -->
-              <div class="rounded-xl border border-slate-700/60 overflow-hidden">
+              <div class="rounded-xl border border-surface-border overflow-hidden">
                 <table class="w-full text-left border-collapse text-xs">
-                  <thead class="bg-slate-800 text-[10px] text-slate-400 uppercase tracking-wider border-b border-slate-700">
+                  <thead class="bg-surface-subtle text-[10px] text-content-secondary uppercase tracking-wider border-b border-surface-border">
                     <tr>
                       <th class="p-2.5">Regime</th>
                       <th class="p-2.5 text-right">Alíq. Efetiva</th>
                       <th class="p-2.5 text-right">Carga Anual</th>
                     </tr>
                   </thead>
-                  <tbody id="tbody-ano-atual" class="divide-y divide-slate-800 font-mono text-[11px]">
+                  <tbody id="tbody-ano-atual" class="divide-y border-surface-border font-mono text-[11px] text-content-primary">
                     <!-- Injetado via JS -->
                   </tbody>
                 </table>
               </div>
             </div>
 
-            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] flex justify-between items-center">
-              <span class="text-slate-400">Economia no Ano Atual:</span>
-              <strong id="label-economia-ano-atual" class="text-emerald-400 font-mono">R$ 0,00</strong>
+            <div class="p-2.5 rounded-lg bg-surface-subtle border border-surface-border text-[11px] flex justify-between items-center">
+              <span class="text-content-secondary">Economia no Ano Atual:</span>
+              <strong id="label-economia-ano-atual" class="text-emerald-700 font-mono">R$ 0,00</strong>
             </div>
           </div>
 
           <!-- ==================== QUADRO 2: ANO SEGUINTE SIMULADO ==================== -->
-          <div class="p-4 rounded-xl bg-slate-850/80 border border-emerald-500/40 space-y-3 flex flex-col justify-between shadow-lg shadow-emerald-950/20">
+          <div class="p-4 rounded-xl bg-surface-card border border-brand-ring space-y-3 flex flex-col justify-between shadow-card">
             <div class="space-y-3">
-              <div class="flex items-center justify-between pb-2 border-b border-slate-750">
+              <div class="flex items-center justify-between pb-2 border-b border-surface-border">
                 <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-400/30 flex items-center justify-center font-bold text-xs">2</span>
-                  <h4 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                  <span class="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold text-xs">2</span>
+                  <h4 class="text-xs sm:text-sm font-bold text-content-primary uppercase tracking-wider">
                     Quadro 2: Ano Seguinte (<span id="label-ano-seguinte-card">2027</span>)
                   </h4>
                 </div>
-                <span id="badge-vencedor-ano-seguinte" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-600">
+                <span id="badge-vencedor-ano-seguinte" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                   🏆 Vencedor: -
                 </span>
               </div>
 
               <!-- Tabela Comparativa Ano Seguinte -->
-              <div class="rounded-xl border border-slate-700/60 overflow-hidden">
+              <div class="rounded-xl border border-surface-border overflow-hidden">
                 <table class="w-full text-left border-collapse text-xs">
-                  <thead class="bg-slate-800 text-[10px] text-slate-400 uppercase tracking-wider border-b border-slate-700">
+                  <thead class="bg-surface-subtle text-[10px] text-content-secondary uppercase tracking-wider border-b border-surface-border">
                     <tr>
                       <th class="p-2.5">Regime</th>
                       <th class="p-2.5 text-right">Alíq. Efetiva</th>
                       <th class="p-2.5 text-right">Carga Projetada</th>
                     </tr>
                   </thead>
-                  <tbody id="tbody-ano-seguinte" class="divide-y divide-slate-800 font-mono text-[11px]">
+                  <tbody id="tbody-ano-seguinte" class="divide-y border-surface-border font-mono text-[11px] text-content-primary">
                     <!-- Injetado via JS -->
                   </tbody>
                 </table>
               </div>
             </div>
 
-            <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] flex justify-between items-center">
-              <span class="text-slate-400">Economia no Ano Seguinte:</span>
-              <strong id="label-economia-ano-seguinte" class="text-emerald-400 font-mono">R$ 0,00</strong>
+            <div class="p-2.5 rounded-lg bg-surface-subtle border border-surface-border text-[11px] flex justify-between items-center">
+              <span class="text-content-secondary">Economia no Ano Seguinte:</span>
+              <strong id="label-economia-ano-seguinte" class="text-emerald-700 font-mono">R$ 0,00</strong>
             </div>
           </div>
-
         </div>
 
         <!-- Seção do Fator R (Diagnóstico Estratégico) -->
-        <div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2">
+        <div class="p-4 rounded-xl bg-surface-card border border-surface-border space-y-2 shadow-card">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <i class="fa-solid fa-chart-pie text-indigo-400"></i>
-              <h5 class="text-xs font-bold uppercase tracking-wider text-white">Diagnóstico do Fator R (LC 123/2006)</h5>
+              <i class="fa-solid fa-chart-pie text-brand-primary"></i>
+              <h5 class="text-xs font-bold uppercase tracking-wider text-content-primary">Diagnóstico do Fator R (LC 123/2006)</h5>
             </div>
-            <span id="badge-fator-r" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-indigo-950 text-indigo-300 border border-indigo-700">
+            <span id="badge-fator-r" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-brand-surface text-brand-primary border border-brand-ring">
               Fator R: 0,00%
             </span>
           </div>
-          <p id="fator-r-orientacao" class="text-xs text-slate-300 leading-relaxed">-</p>
+          <p id="fator-r-orientacao" class="text-xs text-content-secondary leading-relaxed">-</p>
         </div>
 
         <!-- Card de Compensação de Prejuízos Fiscais de Anos Anteriores (Trava dos 30% - Lucro Real) -->
-        <div id="card-prejuizo-compensacao" class="hidden p-4 rounded-xl bg-slate-800/40 border border-amber-500/40 space-y-2">
+        <div id="card-prejuizo-compensacao" class="hidden p-4 rounded-xl bg-surface-card border border-amber-300 space-y-2 shadow-card">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <i class="fa-solid fa-scale-balanced text-amber-400"></i>
-              <h5 class="text-xs font-bold uppercase tracking-wider text-white">Compensação de Prejuízos Fiscais Anteriores (Lei 8.981/95)</h5>
-              <span id="badge-origem-prejuizo" class="text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-600">
+              <i class="fa-solid fa-scale-balanced text-amber-600"></i>
+              <h5 class="text-xs font-bold uppercase tracking-wider text-content-primary">Compensação de Prejuízos Fiscais Anteriores (Lei 8.981/95)</h5>
+              <span id="badge-origem-prejuizo" class="text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-surface-subtle text-content-secondary border border-surface-border">
                 Balancete
               </span>
             </div>
             <div class="flex items-center gap-2">
-              <span id="badge-status-prejuizo" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-950 text-amber-300 border border-amber-700">
+              <span id="badge-status-prejuizo" class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
                 Trava dos 30% Ativa
               </span>
             </div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 text-xs font-mono">
-            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
-              <span class="text-[10px] font-sans text-slate-400 block">Lucro Apurado (Antes)</span>
-              <strong id="val-prej-lucro-apurado" class="text-white">R$ 0,00</strong>
+            <div class="p-2 rounded bg-surface-subtle border border-surface-border">
+              <span class="text-[10px] font-sans text-content-muted block">Lucro Apurado (Antes)</span>
+              <strong id="val-prej-lucro-apurado" class="text-content-primary">R$ 0,00</strong>
             </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
-              <span class="text-[10px] font-sans text-slate-400 block">Abatimento Trava 30%</span>
-              <strong id="val-prej-compensado" class="text-emerald-400 font-bold">- R$ 0,00</strong>
+            <div class="p-2 rounded bg-surface-subtle border border-surface-border">
+              <span class="text-[10px] font-sans text-content-muted block">Abatimento Trava 30%</span>
+              <strong id="val-prej-compensado" class="text-emerald-700 font-bold">- R$ 0,00</strong>
             </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-indigo-700/60 bg-indigo-950/20">
-              <span class="text-[10px] font-sans text-indigo-300 block">Base Tributável Final</span>
-              <strong id="val-prej-base-tributavel" class="text-indigo-200 font-bold">R$ 0,00</strong>
+            <div class="p-2 rounded bg-brand-surface border border-brand-ring">
+              <span class="text-[10px] font-sans text-brand-primary block">Base Tributável Final</span>
+              <strong id="val-prej-base-tributavel" class="text-brand-primary font-bold">R$ 0,00</strong>
             </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60">
-              <span class="text-[10px] font-sans text-slate-400 block">Economia Tributária Gerada</span>
-              <strong id="val-prej-economia" class="text-emerald-300 font-bold">R$ 0,00</strong>
+            <div class="p-2 rounded bg-surface-subtle border border-surface-border">
+              <span class="text-[10px] font-sans text-content-muted block">Economia Tributária Gerada</span>
+              <strong id="val-prej-economia" class="text-emerald-700 font-bold">R$ 0,00</strong>
             </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-slate-700/60 col-span-2 sm:col-span-1">
-              <span class="text-[10px] font-sans text-slate-400 block">Saldo Restante Futuro</span>
-              <strong id="val-prej-remanescente" class="text-amber-200 font-bold">R$ 0,00</strong>
+            <div class="p-2 rounded bg-surface-subtle border border-surface-border col-span-2 sm:col-span-1">
+              <span class="text-[10px] font-sans text-content-muted block">Saldo Restante Futuro</span>
+              <strong id="val-prej-remanescente" class="text-amber-800 font-bold">R$ 0,00</strong>
             </div>
           </div>
         </div>
 
         <!-- Seção de Aprofundamento do Lucro Real (Submodalidades) -->
-        <div id="secao-submodalidades-lucro-real" class="hidden p-4 sm:p-5 rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950/40 border border-indigo-500/40 space-y-4">
+        <div id="secao-submodalidades-lucro-real" class="hidden p-4 sm:p-5 rounded-xl bg-surface-card border border-brand-ring space-y-4 shadow-card">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0">
+              <div class="w-9 h-9 rounded-lg bg-brand-surface text-brand-primary border border-brand-ring flex items-center justify-center shrink-0">
                 <i class="fa-solid fa-layer-group text-base"></i>
               </div>
               <div>
-                <h5 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">Refinamento do Lucro Real: Trimestral vs Anual por Estimativa</h5>
-                <p class="text-xs text-slate-300">Análise de oscilações de margem, trimestres com prejuízo e trava dos 30%.</p>
+                <h5 class="text-xs sm:text-sm font-bold text-content-primary uppercase tracking-wider">Refinamento do Lucro Real: Trimestral vs Anual por Estimativa</h5>
+                <p class="text-xs text-content-secondary">Análise de oscilações de margem, trimestres com prejuízo e trava dos 30%.</p>
               </div>
             </div>
           </div>
 
           <!-- Banner de Solicitação Sob Demanda -->
-          <div id="box-solicitar-trimestrais" class="hidden p-3.5 rounded-xl bg-indigo-950/70 border border-indigo-500/50 space-y-2">
-            <p class="text-xs text-indigo-200" id="texto-orientacao-trimestrais">
+          <div id="box-solicitar-trimestrais" class="hidden p-3.5 rounded-xl bg-brand-surface border border-brand-ring space-y-2">
+            <p class="text-xs text-brand-primary" id="texto-orientacao-trimestrais">
               O Lucro Real foi o regime mais vantajoso. Informe os valores dos 4 trimestres para apurar a melhor submodalidade.
             </p>
-            <button type="button" onclick="mostrarFormularioTrimestral()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-2">
+            <button type="button" onclick="mostrarFormularioTrimestral()" class="btn-primary text-xs flex items-center gap-2">
               <i class="fa-solid fa-table-list"></i>
               <span>Preencher / Conferir Trimestres</span>
             </button>
@@ -283,87 +282,87 @@
           <!-- Formulário / Grade de 4 Trimestres -->
           <div id="form-trimestres-container" class="hidden space-y-3 pt-2">
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-              <div class="p-3 bg-slate-900/90 border border-slate-700 rounded-lg space-y-2">
-                <span class="text-[11px] font-bold text-indigo-300 block">1º Trimestre (Jan-Mar)</span>
+              <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
+                <span class="text-[11px] font-bold text-brand-primary block">1º Trimestre (Jan-Mar)</span>
                 <div>
-                  <label class="text-[10px] text-slate-400 block">Receita Bruta</label>
-                  <input type="number" id="tri1-rec" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
+                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <input type="number" id="tri1-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
                 <div>
-                  <label class="text-[10px] text-slate-400 block">Lucro Contábil (ou Prejuízo)</label>
-                  <input type="number" id="tri1-lucro" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
-                </div>
-              </div>
-
-              <div class="p-3 bg-slate-900/90 border border-slate-700 rounded-lg space-y-2">
-                <span class="text-[11px] font-bold text-indigo-300 block">2º Trimestre (Abr-Jun)</span>
-                <div>
-                  <label class="text-[10px] text-slate-400 block">Receita Bruta</label>
-                  <input type="number" id="tri2-rec" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
-                </div>
-                <div>
-                  <label class="text-[10px] text-slate-400 block">Lucro Contábil (ou Prejuízo)</label>
-                  <input type="number" id="tri2-lucro" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
+                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <input type="number" id="tri1-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
               </div>
 
-              <div class="p-3 bg-slate-900/90 border border-slate-700 rounded-lg space-y-2">
-                <span class="text-[11px] font-bold text-indigo-300 block">3º Trimestre (Jul-Set)</span>
+              <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
+                <span class="text-[11px] font-bold text-brand-primary block">2º Trimestre (Abr-Jun)</span>
                 <div>
-                  <label class="text-[10px] text-slate-400 block">Receita Bruta</label>
-                  <input type="number" id="tri3-rec" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
+                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <input type="number" id="tri2-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
                 <div>
-                  <label class="text-[10px] text-slate-400 block">Lucro Contábil (ou Prejuízo)</label>
-                  <input type="number" id="tri3-lucro" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
+                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <input type="number" id="tri2-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
               </div>
 
-              <div class="p-3 bg-slate-900/90 border border-slate-700 rounded-lg space-y-2">
-                <span class="text-[11px] font-bold text-indigo-300 block">4º Trimestre (Out-Dez)</span>
+              <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
+                <span class="text-[11px] font-bold text-brand-primary block">3º Trimestre (Jul-Set)</span>
                 <div>
-                  <label class="text-[10px] text-slate-400 block">Receita Bruta</label>
-                  <input type="number" id="tri4-rec" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
+                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <input type="number" id="tri3-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
                 <div>
-                  <label class="text-[10px] text-slate-400 block">Lucro Contábil (ou Prejuízo)</label>
-                  <input type="number" id="tri4-lucro" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-xs text-white" placeholder="0.00">
+                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <input type="number" id="tri3-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
+                </div>
+              </div>
+
+              <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
+                <span class="text-[11px] font-bold text-brand-primary block">4º Trimestre (Out-Dez)</span>
+                <div>
+                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <input type="number" id="tri4-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
+                </div>
+                <div>
+                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <input type="number" id="tri4-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
               </div>
             </div>
 
             <!-- Campo de Prejuízo Acumulado Anterior no Formulário Trimestral -->
-            <div class="p-3 bg-slate-900/90 border border-slate-700 rounded-lg flex items-center justify-between gap-3">
+            <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg flex items-center justify-between gap-3">
               <div>
-                <span class="text-xs font-bold text-amber-300 block">Prejuízos Fiscais / Base Negativa de Anos Anteriores</span>
-                <span class="text-[10px] text-slate-400">Saldo acumulado na Parte B do LALUR/LACS disponível para compensação até o limite de 30%.</span>
+                <span class="text-xs font-bold text-amber-800 block">Prejuízos Fiscais / Base Negativa de Anos Anteriores</span>
+                <span class="text-[10px] text-content-muted">Saldo acumulado na Parte B do LALUR/LACS disponível para compensação até o limite de 30%.</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <input type="number" id="tri-prejuizo-anterior" step="0.01" min="0" oninput="sincronizarInputPrejuizo(this.value, 'sub')" class="w-40 bg-slate-800 border border-slate-600 rounded px-2.5 py-1 text-xs text-white font-mono text-right" placeholder="0.00">
-                <button type="button" onclick="salvarPrejuizoManualModal('sub')" class="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-[10px] rounded-md transition-colors flex items-center gap-1 shadow" title="Gravar este valor permanentemente no cliente (sobrepõe balancetes)">
+                <input type="number" id="tri-prejuizo-anterior" step="0.01" min="0" oninput="sincronizarInputPrejuizo(this.value, 'sub')" class="w-40 bg-surface-card border border-surface-border rounded px-2.5 py-1 text-xs text-content-primary font-mono text-right focus:outline-none focus:border-brand-primary" placeholder="0.00">
+                <button type="button" onclick="salvarPrejuizoManualModal('sub')" class="px-2 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] rounded-md transition-colors flex items-center gap-1 shadow" title="Gravar este valor permanentemente no cliente (sobrepõe balancetes)">
                   <i class="fa-solid fa-floppy-disk text-xs"></i>
                   <span>Fixar</span>
                 </button>
               </div>
             </div>
 
-            <button type="button" onclick="calcularSubmodalidadesTrimestrais()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center gap-2 shadow-md">
+            <button type="button" onclick="calcularSubmodalidadesTrimestrais()" class="btn-primary text-xs flex items-center gap-2">
               <i class="fa-solid fa-calculator"></i>
               <span>Calcular Decisão: Trimestral vs Estimativa</span>
             </button>
           </div>
 
           <!-- Resultado das Submodalidades -->
-          <div id="resultado-submodalidades" class="hidden p-4 rounded-xl bg-slate-900 border border-indigo-500/50 space-y-2">
+          <div id="resultado-submodalidades" class="hidden p-4 rounded-xl bg-surface-subtle border border-brand-ring space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] uppercase font-bold text-indigo-400">Submodalidade Recomendada</span>
-              <span id="sub-modalidade-nome" class="text-xs font-bold text-white font-mono bg-indigo-950 px-2 py-0.5 rounded border border-indigo-700">-</span>
+              <span class="text-[11px] uppercase font-bold text-brand-primary">Submodalidade Recomendada</span>
+              <span id="sub-modalidade-nome" class="text-xs font-bold text-brand-primary font-mono bg-brand-surface px-2 py-0.5 rounded border border-brand-ring">-</span>
             </div>
-            <p id="sub-modalidade-justificativa" class="text-xs text-slate-300 leading-relaxed">-</p>
-            <div class="pt-2 border-t border-slate-800 flex justify-between text-xs font-mono">
-              <span class="text-slate-400">Total Trimestral: <strong id="sub-total-trimestral" class="text-white">R$ 0,00</strong></span>
-              <span class="text-slate-400">Total Estimativa: <strong id="sub-total-estimativa" class="text-emerald-400">R$ 0,00</strong></span>
-              <span class="text-slate-400">Diferença / Economia: <strong id="sub-diferenca" class="text-amber-300">R$ 0,00</strong></span>
+            <p id="sub-modalidade-justificativa" class="text-xs text-content-secondary leading-relaxed">-</p>
+            <div class="pt-2 border-t border-surface-border flex justify-between text-xs font-mono">
+              <span class="text-content-secondary">Total Trimestral: <strong id="sub-total-trimestral" class="text-content-primary">R$ 0,00</strong></span>
+              <span class="text-content-secondary">Total Estimativa: <strong id="sub-total-estimativa" class="text-emerald-700">R$ 0,00</strong></span>
+              <span class="text-content-secondary">Diferença / Economia: <strong id="sub-diferenca" class="text-amber-800">R$ 0,00</strong></span>
             </div>
           </div>
         </div>
@@ -373,16 +372,16 @@
     </div>
 
     <!-- Footer do Modal -->
-    <div class="p-4 border-t border-slate-800 flex items-center justify-between bg-slate-900/90 shrink-0">
-      <span class="text-[11px] text-slate-400">
-        <i class="fa-solid fa-info-circle mr-1 text-indigo-400"></i> Cálculos balizados pela LC 123/2006, RIR/2018 e EC 132/2023.
+    <div class="p-4 border-t border-surface-border flex items-center justify-between bg-surface-dominant/50 shrink-0">
+      <span class="text-[11px] text-content-muted">
+        <i class="fa-solid fa-info-circle mr-1 text-brand-primary"></i> Cálculos balizados pela LC 123/2006, RIR/2018 e EC 132/2023.
       </span>
       <div class="flex items-center gap-2">
-        <button type="button" onclick="baixarParecerPdfComparativo()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition-all">
-          <i class="fa-solid fa-file-pdf text-rose-300"></i>
+        <button type="button" onclick="baixarParecerPdfComparativo()" class="btn-primary text-xs flex items-center gap-1.5">
+          <i class="fa-solid fa-file-pdf"></i>
           <span>Baixar Parecer Técnico (PDF)</span>
         </button>
-        <button type="button" onclick="fecharModalComparativoTributario()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+        <button type="button" onclick="fecharModalComparativoTributario()" class="btn-secondary text-xs">
           Fechar
         </button>
       </div>
