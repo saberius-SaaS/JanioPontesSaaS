@@ -26,20 +26,20 @@ A proporção áurea de cores garante hierarquia clara, foco cognitivo para o us
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  60% — Superfície & Base Neutra                        │
-│  Fundos gerais, áreas de respiro, sidebars de suporte  │
+│  60% — GRAFITE PROFUNDO (Canvas Dominante & Superfície)│
+│  Fundo geral da aplicação, superfícies, sidebar        │
 ├──────────────────────────────┬─────────────────────────┤
-│  30% — Estrutura & Conteúdo  │  10% — Acento & CTA     │
-│  Cards, bordas, divisores,   │  Botões de ação direta, │
-│  títulos, agrupamentos       │  destaques, foco ativo  │
+│  30% — BRANCO GIZ            │  10% — AZUL SAFIRA      │
+│  Tipografia de alto contraste│  Botões de ação primária│
+│  cards, divisores e bordas   │  badges ativas, foco CTA│
 └──────────────────────────────┴─────────────────────────┘
 ```
 
 | Camada | Proporção | Papel no SaaS | Exemplo Semântico |
 | :--- | :--- | :--- | :--- |
-| **Dominante** | **60%** | Background geral da aplicação, superfícies neutras, áreas de respiro que evitam fadiga visual durante longas jornadas operacionais. | `bg-surface-dominant`<br>(ex: `#F8FAFC` no claro / `#0F172A` no escuro) |
-| **Secundária** | **30%** | Superfícies elevadas (cards, modais, cabeçalhos, sidebars), bordas de separação (`border-surface-subtle`) e tipografia principal e secundária. | `bg-surface-card`<br>`text-content-primary`<br>`border-surface-border` |
-| **Acento (CTA)** | **10%** | Ações primárias ("Salvar", "Transmitir", "Criar Atendimento"), indicadores de status ativo, badges selecionadas e estados de foco. | `bg-brand-primary`<br>`text-brand-accent`<br>`ring-brand-primary` |
+| **Dominante** | **60%** | **Grafite Profundo:** Canvas geral da aplicação, superfícies aveludadas, áreas de respiro que eliminam a fadiga ocular em telas de dados e tabelas. | `bg-surface-dominant` (`#0B0F19`)<br>`bg-surface-card` (`#0F172A`)<br>`bg-surface-subtle` (`#1E293B`) |
+| **Secundária** | **30%** | **Branco Giz:** Tipografia principal de alta nitidez, subtítulos suaves, bordas de delimitação e cards destacados. | `text-content-primary` (`#F8FAFC`)<br>`text-content-secondary` (`#CBD5E1`)<br>`border-surface-border` (`#334155`) |
+| **Acento (CTA)** | **10%** | **Azul Safira:** Botões de ação primária ("Salvar", "Transmitir", "Criar Atendimento"), indicadores ativos e anéis de foco. | `bg-brand-primary` (`#2563EB`)<br>`bg-brand-hover` (`#3B82F6`)<br>`text-brand-accent` (`#60A5FA`) |
 
 ---
 

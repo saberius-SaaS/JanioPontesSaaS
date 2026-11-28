@@ -1,29 +1,29 @@
 {% if clientes %}
     {% for c in clientes %}
-    <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors group cursor-pointer" onclick="abrirPanorama('{{ c.id }}', '{{ c.cliente | escape }}')">
+    <tr class="border-b border-surface-border hover:bg-surface-subtle transition-colors group cursor-pointer" onclick="abrirPanorama('{{ c.id }}', '{{ c.cliente | escape }}')">
         <td class="py-3 px-4 min-w-[250px]">
             <div class="flex items-center">
-                <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs mr-3">
+                <div class="w-8 h-8 rounded-lg bg-brand-surface text-brand-primary flex items-center justify-center font-bold text-xs mr-3">
                     {{ c.cliente[:2] | upper if c.cliente else 'CL' }}
                 </div>
                 <div>
-                    <p class="font-semibold text-slate-800 text-sm">{{ c.cliente }}</p>
+                    <p class="font-semibold text-content-primary text-sm">{{ c.cliente }}</p>
                     {% if c.nome_fantasia %}
-                    <p class="text-[10px] text-slate-400">{{ c.nome_fantasia }}</p>
+                    <p class="text-[10px] text-content-muted">{{ c.nome_fantasia }}</p>
                     {% endif %}
                 </div>
             </div>
         </td>
-        <td class="py-3 px-4 text-sm text-slate-600 whitespace-nowrap">{{ c.cnpj | cnpj }}</td>
+        <td class="py-3 px-4 text-sm text-content-secondary whitespace-nowrap">{{ c.cnpj | cnpj }}</td>
         <td class="py-3 px-4 whitespace-nowrap">
             {% if c.responsavel %}
-            <p class="text-sm text-slate-800">{{ c.responsavel }}</p>
+            <p class="text-sm text-content-primary">{{ c.responsavel }}</p>
             {% endif %}
             {% if c.email %}
-            <p class="text-[10px] text-indigo-500"><i class="fa-regular fa-envelope mr-1"></i>{{ c.email }}</p>
+            <p class="text-[10px] text-brand-primary"><i class="fa-regular fa-envelope mr-1"></i>{{ c.email }}</p>
             {% endif %}
             {% if not c.responsavel and not c.email %}
-            <p class="text-sm text-slate-800">-</p>
+            <p class="text-sm text-content-muted">-</p>
             {% endif %}
         </td>
         <td class="py-3 px-4 whitespace-nowrap">
@@ -31,22 +31,22 @@
                 {% if c.status == 'ATIVO' %}
                 <span class="px-2 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-md tracking-wider">ATIVO</span>
                 {% else %}
-                <span class="px-2 py-1 bg-slate-200 text-slate-600 text-[10px] font-bold rounded-md tracking-wider">{{ c.status }}</span>
+                <span class="px-2 py-1 bg-slate-200 text-content-secondary text-[10px] font-bold rounded-md tracking-wider">{{ c.status }}</span>
                 {% endif %}
                 
                 {% if c.chave_portal_gerada_em %}
-                <span title="Acesso ao Portal Liberado" class="text-indigo-500 bg-indigo-50 w-6 h-6 rounded-md flex items-center justify-center shadow-sm border border-indigo-100/50">
+                <span title="Acesso ao Portal Liberado" class="text-brand-primary bg-brand-surface w-6 h-6 rounded-md flex items-center justify-center shadow-sm border border-brand-ring">
                     <i class="fa-solid fa-key text-[10px]"></i>
                 </span>
                 {% endif %}
 
-                <a href="/portal/preview/{{ c.id }}" target="_blank" onclick="event.stopPropagation();" title="Visualizar Portal do Cliente" class="text-slate-500 bg-slate-100 hover:text-indigo-600 hover:bg-indigo-50 w-6 h-6 rounded-md flex items-center justify-center shadow-sm border border-slate-200/50 transition-colors">
+                <a href="/portal/preview/{{ c.id }}" target="_blank" onclick="event.stopPropagation();" title="Visualizar Portal do Cliente" class="text-content-secondary bg-surface-subtle hover:text-brand-primary hover:bg-brand-surface w-6 h-6 rounded-md flex items-center justify-center shadow-sm border border-surface-border transition-colors">
                     <i class="fa-solid fa-magnifying-glass text-[10px]"></i>
                 </a>
             </div>
         </td>
         <td class="py-3 px-4 text-right whitespace-nowrap">
-            <button onclick="event.stopPropagation(); abrirEdicaoCliente({{ {'id': c.id|string, 'cliente': c.cliente, 'cnpj': c.cnpj, 'responsavel': c.responsavel, 'email': c.email, 'telefone': c.telefone, 'fiscal': c.fiscal, 'contabil': c.contabil, 'pessoal': c.pessoal, 'societario': c.societario, 'email_fiscal': c.email_fiscal, 'email_contabil': c.email_contabil, 'email_pessoal': c.email_pessoal, 'email_societario': c.email_societario, 'email_acesso_sensivel': c.email_acesso_sensivel, 'regras_roteamento': c.regras_roteamento, 'regime': c.regime, 'nivel': c.nivel, 'perfis_ativos': c.perfis_ativos, 'excecoes': c.excecoes, 'status': c.status, 'canal_entrega': c.canal_entrega or 'EMAIL', 'data_entrada': c.data_entrada.strftime('%Y-%m-%d') if c.data_entrada else '', 'chave_portal_gerada_em': c.chave_portal_gerada_em.isoformat() if c.chave_portal_gerada_em else ''} | tojson | forceescape }})" class="text-slate-400 hover:text-indigo-600 transition-colors p-1" title="Editar">
+            <button onclick="event.stopPropagation(); abrirEdicaoCliente({{ {'id': c.id|string, 'cliente': c.cliente, 'cnpj': c.cnpj, 'responsavel': c.responsavel, 'email': c.email, 'telefone': c.telefone, 'fiscal': c.fiscal, 'contabil': c.contabil, 'pessoal': c.pessoal, 'societario': c.societario, 'email_fiscal': c.email_fiscal, 'email_contabil': c.email_contabil, 'email_pessoal': c.email_pessoal, 'email_societario': c.email_societario, 'email_acesso_sensivel': c.email_acesso_sensivel, 'regras_roteamento': c.regras_roteamento, 'regime': c.regime, 'nivel': c.nivel, 'perfis_ativos': c.perfis_ativos, 'excecoes': c.excecoes, 'status': c.status, 'canal_entrega': c.canal_entrega or 'EMAIL', 'data_entrada': c.data_entrada.strftime('%Y-%m-%d') if c.data_entrada else '', 'chave_portal_gerada_em': c.chave_portal_gerada_em.isoformat() if c.chave_portal_gerada_em else ''} | tojson | forceescape }})" class="text-content-muted hover:text-brand-primary transition-colors p-1" title="Editar">
                 <i class="fa-solid fa-pen-to-square"></i>
             </button>
         </td>

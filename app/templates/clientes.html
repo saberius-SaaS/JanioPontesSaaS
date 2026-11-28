@@ -22,8 +22,8 @@
                    class="glass-input w-full pl-10">
         </div>
         
-        <!-- Add Button -->
-        <button onclick="abrirNovoCliente()" class="px-5 py-2.5 bg-jp-navy hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all text-sm w-full md:w-auto flex justify-center items-center">
+        <!-- Add Button (10% - CTA Azul Safira) -->
+        <button onclick="abrirNovoCliente()" class="btn-primary text-sm shadow-md w-full md:w-auto">
             <i class="fa-solid fa-plus mr-2"></i> Novo Cliente
         </button>
     </div>
@@ -52,14 +52,14 @@
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] m-auto">
         
         <!-- Header -->
-        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-slate-50 to-indigo-50/30">
+        <div class="p-5 border-b border-surface-border flex justify-between items-center bg-gradient-to-r from-surface-subtle to-brand-surface/40">
             <div class="flex items-center gap-3">
-                <div id="icone-modal-cliente" class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <div id="icone-modal-cliente" class="w-10 h-10 rounded-xl bg-brand-surface text-brand-primary flex items-center justify-center">
                     <i class="fa-solid fa-building text-lg"></i>
                 </div>
                 <div>
-                    <h3 id="titulo-modal-cliente" class="font-bold text-jp-navy text-lg leading-tight">Cadastrar Cliente</h3>
-                    <p id="subtitulo-modal-cliente" class="text-[11px] text-slate-400 mt-0.5">Preencha os dados abaixo</p>
+                    <h3 id="titulo-modal-cliente" class="font-bold text-content-primary text-lg leading-tight">Cadastrar Cliente</h3>
+                    <p id="subtitulo-modal-cliente" class="text-[11px] text-content-muted mt-0.5">Preencha os dados abaixo</p>
                 </div>
             </div>
             <button onclick="fecharModalCliente()" class="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 transition-all flex items-center justify-center">
@@ -269,7 +269,7 @@
                                     <span id="portal-chave-status" class="block text-[11px] text-slate-500">Nenhuma chave gerada para este cliente.</span>
                                 </div>
                                 <button type="button" id="btn-gerar-chave-portal" onclick="gerarChavePortal()"
-                                        class="px-4 py-2 bg-jp-navy hover:bg-[#15243e] text-white text-xs font-bold rounded-lg shadow transition-all whitespace-nowrap flex items-center gap-1.5 font-sans">
+                                        class="btn-primary text-xs !py-1.5 !px-3 shadow whitespace-nowrap flex items-center gap-1.5 font-sans">
                                     <i class="fa-solid fa-key"></i> Gerar e Enviar
                                 </button>
                             </div>
@@ -300,9 +300,9 @@
                 </div>
                 
                 <!-- Footer Actions -->
-                <div class="flex justify-end gap-3 pt-5 border-t border-slate-100">
-                    <button type="button" onclick="fecharModalCliente()" class="px-5 py-2.5 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors text-sm">Cancelar</button>
-                    <button type="submit" class="px-6 py-2.5 bg-jp-navy hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all text-sm flex items-center gap-2">
+                <div class="flex justify-end gap-3 pt-5 border-t border-surface-border">
+                    <button type="button" onclick="fecharModalCliente()" class="btn-secondary text-sm">Cancelar</button>
+                    <button type="submit" class="btn-primary text-sm shadow-md">
                         <i class="fa-solid fa-check"></i> Salvar Cliente
                     </button>
                 </div>
