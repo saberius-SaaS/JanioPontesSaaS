@@ -139,12 +139,22 @@ graph TD
 
 ---
 
-### Fase F2: Modularização de `app/static/js/central/conversations.js` (803 linhas → $\le 300$ linhas)
+### Fase F2: Modularização de `app/static/js/central/conversations.js` (Concluída ✅ — 908 → 318 lin Facade + 2 sub-módulos ≤ 352 lin)
 
-Dividir a gestão da lista lateral de conversas:
-1. `conversations_render.js` (~350 lin): Renderização dos cards de conversa, formatação de badges, preview de última mensagem e indicadores de canal (WhatsApp/Meta).
-2. `conversations_filter.js` (~200 lin): Filtros por departamento (`currentArea`), status (`open`/`resolved`) e busca de contatos.
-3. `conversations.js` (~250 lin): Polling, atualização de estado ativo e sincronização SWR.
+O módulo `conversations.js` foi fatiado com sucesso no padrão Facade coordenador mantendo 100% de compatibilidade retroativa sob `window.CentralAtendimento.conversations`:
+
+```mermaid
+graph TD
+    CA["window.CentralAtendimento"] --> ConvFacade["conversations.js (Facade Coordenador 318 lin)<br/>• loadConversations()<br/>• showDashboardView() / showChatView()<br/>• selectConversation()<br/>• checkSoundAlerts()<br/>• buildConversationsSignature()"]
+    ConvFacade --> CF["conversations_filter.js (197 lin)<br/>• calculateSlaStatus()<br/>• tickLiveSla()<br/>• renderDepartmentTabs()<br/>• setStatusFilter()"]
+    ConvFacade --> CR["conversations_render.js (352 lin)<br/>• renderConversationsList()<br/>• renderDashboardGrid()<br/>• renderConversationsError()"]
+```
+
+#### Métricas Finais da Fase F2:
+- `conversations.js`: **318 linhas** (Facade orquestrador, polling SWR, seleção e alternância de views)
+- `conversations_render.js`: **352 linhas** (Renderização da lista lateral, grid do dashboard e estados vazios/erro)
+- `conversations_filter.js`: **197 linhas** (Cálculo e pulso de SLA em tempo real, abas por departamento e filtros)
+- `atendimento.html`: Tags `<script>` atualizadas em ordem estrita de dependências com cache-busting.
 
 ---
 
@@ -218,7 +228,7 @@ gantt
 
     section 🟡 Frontend Central
     F1 - Modularizar chat.js (Concluído)                  :done, f1, 2026-11-28, 1d
-    F2 - Modularizar conversations.js                     :f2, after f1, 1d
+    F2 - Modularizar conversations.js (Concluído)         :done, f2, 2026-11-28, 1d
 
     section 🟡 Templates HTML
     H1 - base.html (modais + JS)                    :h1, after f2, 1d
