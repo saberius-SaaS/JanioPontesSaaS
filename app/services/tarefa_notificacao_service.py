@@ -93,7 +93,7 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
     
     corpo = f"""
     <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
-        <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
+        <div style="background: #0F172A; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
             <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
             <p style="margin: 8px 0 0; opacity: 0.8; font-size: 12px; font-weight: bold; text-transform: uppercase;">Notificação de Entrega</p>
         </div>
@@ -103,11 +103,11 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
             <table style="width: 100%; border-collapse: collapse; margin: 0 0 20px;">
                 <tr>
                     <td style="padding: 10px; background: #f1f5f9; border-radius: 8px 0 0 0; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Cliente</td>
-                    <td style="padding: 10px; background: #f1f5f9; border-radius: 0 8px 0 0; font-size: 14px; font-weight: bold; color: #1C3051;">{tarefa.cliente}</td>
+                    <td style="padding: 10px; background: #f1f5f9; border-radius: 0 8px 0 0; font-size: 14px; font-weight: bold; color: #0F172A;">{tarefa.cliente}</td>
                 </tr>
                 <tr>
                     <td style="padding: 10px; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Obrigação</td>
-                    <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #1C3051;">{tarefa.obrigacao}</td>
+                    <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #0F172A;">{tarefa.obrigacao}</td>
                 </tr>
                 <tr>
                     <td style="padding: 10px; background: #f1f5f9; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Competência</td>
@@ -115,7 +115,7 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
                 </tr>
                 <tr>
                     <td style="padding: 10px; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Protocolo</td>
-                    <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #6366f1;">{protocolo}</td>
+                    <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #1D4ED8;">{protocolo}</td>
                 </tr>
                 <tr>
                     <td style="padding: 10px; background: #f1f5f9; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Vencimento Legal</td>
@@ -129,7 +129,7 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
         magic_link = f"https://app.janiopontes.com.br/acesso/{protocolo}"
         corpo += f"""
         <div style="text-align: center; margin: 25px 0;">
-            <p style="margin: 8px 0;"><a href="{magic_link}" style="display: inline-block; background-color: #6366f1; color: white; padding: 14px 28px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">Acessar no Portal do Cliente</a></p>
+            <p style="margin: 8px 0;"><a href="{magic_link}" style="display: inline-block; background-color: #1D4ED8; color: white; padding: 14px 28px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">Acessar no Portal do Cliente</a></p>
             <p style="color: #64748b; font-size: 11px; margin-top: 12px;">O link acima concede acesso seguro aos arquivos desta entrega.</p>
         </div>
         """
@@ -137,9 +137,9 @@ async def enviar_notificacao_entrega(tarefa, protocolo: str, email_destino: str,
     if cliente_tem_portal:
         corpo += f"""
         <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center;">
-            <p style="margin: 0 0 10px; font-size: 15px; font-weight: bold; color: #1C3051;">Seu Portal do Cliente está Ativo!</p>
+            <p style="margin: 0 0 10px; font-size: 15px; font-weight: bold; color: #0F172A;">Seu Portal do Cliente está Ativo!</p>
             <p style="margin: 0 0 20px; font-size: 13px; color: #475569;">Acesse para ver todo o seu histórico de documentos, impostos e guias.</p>
-            <a href="https://app.janiopontes.com.br/portal/login" style="display: inline-block; background-color: #1C3051; color: #ffffff; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 6px; font-size: 13px; letter-spacing: 0.5px;">Acessar Portal</a>
+            <a href="https://app.janiopontes.com.br/portal/login" style="display: inline-block; background-color: #1D4ED8; color: #ffffff; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 6px; font-size: 13px; letter-spacing: 0.5px;">Acessar Portal</a>
             <p style="margin: 20px 0 0; font-size: 12px; color: #64748b;"><strong>Usuário (E-mail):</strong> {email_destino} <br><strong>Chave:</strong> A mesma chave secreta já gerada e enviada anteriormente.</p>
         </div>
         """

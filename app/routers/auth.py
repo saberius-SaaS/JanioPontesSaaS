@@ -52,7 +52,7 @@ def login_page(request: Request):
         <style>
             body {{ font-family: 'Inter', sans-serif; }}
             .gradient-bg {{
-                background: linear-gradient(135deg, #1C3051 0%, #1e3a5f 50%, #312e81 100%);
+                background: linear-gradient(135deg, #0F172A 0%, #1e293b 50%, #0F172A 100%);
             }}
             .glass-card {{
                 background: rgba(255,255,255,0.97);

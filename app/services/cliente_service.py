@@ -141,7 +141,7 @@ async def gerar_e_enviar_chaves_portal(
         corpo_html = f"""
         <div style="font-family: 'Inter', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff;">
             <div style="text-align: center; margin-bottom: 24px; border-bottom: 1px solid #f1f5f9; padding-bottom: 16px;">
-                <h2 style="color: #1C3051; margin: 0; font-size: 22px;">Janio Pontes Contabilidade, Soluções e Negócios Ltda</h2>
+                <h2 style="color: #0F172A; margin: 0; font-size: 22px;">Janio Pontes Contabilidade, Soluções e Negócios Ltda</h2>
                 <p style="color: #64748b; margin: 4px 0 0 0; font-size: 14px;">Portal do Cliente</p>
             </div>
             <div style="color: #334155; font-size: 15px; line-height: 1.6;">
@@ -149,13 +149,13 @@ async def gerar_e_enviar_chaves_portal(
                 <p>Essa e a chave de Acesso ao <strong>Portal do Cliente</strong> vinculada ao seu e-mail ({email}).</p>
 
                 <div style="text-align: center; margin: 32px 0; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 20px;">
-                    <span style="font-family: monospace; font-size: 28px; font-weight: bold; letter-spacing: 2px; color: #1C3051; display: block; margin-bottom: 8px;">{chave_pura}</span>
+                    <span style="font-family: monospace; font-size: 28px; font-weight: bold; letter-spacing: 2px; color: #0F172A; display: block; margin-bottom: 8px;">{chave_pura}</span>
                     <span style="font-size: 13px; color: #64748b;">(Respeite letras maiusculas e o traco)</span>
                 </div>
 
                 <p>Para acessar o portal e consultar seus documentos, guias, impostos e solicitacoes, siga o link abaixo:</p>
                 <div style="text-align: center; margin: 24px 0;">
-                    <a href="https://app.janiopontes.com.br/portal/login" style="display: inline-block; background-color: #1C3051; color: #ffffff; text-decoration: none; padding: 12px 28px; font-weight: 600; border-radius: 6px; font-size: 15px;">Acessar Portal do Cliente</a>
+                    <a href="https://app.janiopontes.com.br/portal/login" style="display: inline-block; background-color: #1D4ED8; color: #ffffff; text-decoration: none; padding: 12px 28px; font-weight: 600; border-radius: 6px; font-size: 15px;">Acessar Portal do Cliente</a>
                 </div>
 
                 <hr style="border: 0; border-top: 1px solid #f1f5f9; margin: 24px 0;">

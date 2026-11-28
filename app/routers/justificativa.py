@@ -214,7 +214,7 @@ async def avaliar_justificativa(
             status_decorado = "APROVADA (Isenta de Penalidade)" if status == "APROVADO" else "REJEITADA"
             corpo_html = f"""
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                <h2 style="color: #1c3051;">Resultado da Avaliação de Justificativa</h2>
+                <h2 style="color: #0F172A;">Resultado da Avaliação de Justificativa</h2>
                 <p>Olá, <strong>{solicitante.nome}</strong>,</p>
                 <p>A sua justificativa para a entrega em atraso da tarefa <strong>{ticket.id_controle_tarefa}</strong> foi analisada.</p>
                 <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">

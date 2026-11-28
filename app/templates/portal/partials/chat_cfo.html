@@ -2,23 +2,23 @@
     .chat-prose { line-height: 1.65; color: #334155; }
     .chat-prose p { margin: 0 0 8px 0; }
     .chat-prose p:last-child { margin-bottom: 0; }
-    .chat-prose strong { color: #1C3051; font-weight: 700; }
+    .chat-prose strong { color: var(--content-primary, #0F172A); font-weight: 700; }
     .chat-prose ul, .chat-prose ol { margin: 8px 0; padding: 0; list-style: none; }
-    .chat-prose li { position: relative; padding: 8px 10px 8px 14px; margin: 6px 0; background: linear-gradient(135deg, #f0f7ff 0%, #f8fafc 100%); border-left: 3px solid #3b82f6; border-radius: 0 8px 8px 0; font-size: 0.8rem; }
+    .chat-prose li { position: relative; padding: 8px 10px 8px 14px; margin: 6px 0; background: linear-gradient(135deg, #f0f7ff 0%, #f8fafc 100%); border-left: 3px solid #1D4ED8; border-radius: 0 8px 8px 0; font-size: 0.8rem; }
     .chat-prose ol { counter-reset: chat-counter; }
     .chat-prose ol li { counter-increment: chat-counter; padding-left: 30px; }
-    .chat-prose ol li::before { content: counter(chat-counter); position: absolute; left: 8px; top: 8px; width: 18px; height: 18px; background: #1C3051; color: #fff; border-radius: 50%; font-size: 0.65rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-    .chat-prose h1, .chat-prose h2, .chat-prose h3, .chat-prose h4 { font-size: 0.85rem; font-weight: 700; color: #1C3051; margin: 10px 0 4px 0; }
-    .chat-prose code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 0.78rem; color: #1C3051; }
+    .chat-prose ol li::before { content: counter(chat-counter); position: absolute; left: 8px; top: 8px; width: 18px; height: 18px; background: var(--surface-sidebar, #0F172A); color: #fff; border-radius: 50%; font-size: 0.65rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .chat-prose h1, .chat-prose h2, .chat-prose h3, .chat-prose h4 { font-size: 0.85rem; font-weight: 700; color: var(--content-primary, #0F172A); margin: 10px 0 4px 0; }
+    .chat-prose code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 0.78rem; color: var(--content-primary, #0F172A); }
     .chat-prose hr { border: none; border-top: 1px solid #e2e8f0; margin: 10px 0; }
     .chat-prose table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.78rem; }
-    .chat-prose table th { background: #f0f7ff; color: #1C3051; font-weight: 700; padding: 6px 8px; border: 1px solid #e2e8f0; text-align: left; }
+    .chat-prose table th { background: #f0f7ff; color: var(--content-primary, #0F172A); font-weight: 700; padding: 6px 8px; border: 1px solid #e2e8f0; text-align: left; }
     .chat-prose table td { padding: 5px 8px; border: 1px solid #e2e8f0; }
     .chat-prose blockquote { margin: 8px 0; padding: 8px 12px; background: #fef3c7; border-left: 3px solid #f59e0b; border-radius: 0 8px 8px 0; font-style: italic; color: #92400e; }
 </style>
 
 <div class="bg-white shadow rounded-lg overflow-hidden flex flex-col h-[500px]">
-    <div class="bg-[#1C3051] p-4 text-white">
+    <div class="bg-surface-sidebar p-4 text-white">
         <h3 class="font-bold flex items-center">
             <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
             Agente NCE Virtual Interativo
@@ -37,8 +37,8 @@
     
     <div class="p-4 bg-white border-t">
         <form id="chat-form" class="flex items-center space-x-2">
-            <input type="text" id="chat-input" required class="flex-1 border-gray-300 rounded-full shadow-sm text-sm focus:ring-[#1C3051] focus:border-[#1C3051] px-4 py-2" placeholder="Ex: Onde posso cortar custos?">
-            <button type="submit" id="chat-submit" class="bg-[#1C3051] text-white p-2 rounded-full hover:bg-opacity-90 transition-colors shadow-sm disabled:opacity-50">
+            <input type="text" id="chat-input" required class="flex-1 border-slate-200 rounded-full shadow-xs text-sm focus:ring-2 focus:ring-brand-primary focus:border-brand-primary px-4 py-2 text-content-primary" placeholder="Ex: Onde posso cortar custos?">
+            <button type="submit" id="chat-submit" class="bg-brand-primary text-white p-2.5 rounded-full hover:bg-brand-hover transition-colors shadow-sm disabled:opacity-50">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
             </button>
         </form>

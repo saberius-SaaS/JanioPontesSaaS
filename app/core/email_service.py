@@ -136,7 +136,7 @@ class EmailService:
 
         prazos_html = ""
         if prazo_etapa or data_limite:
-            prazos_html = "<div style='margin-top: 15px; padding: 12px; background: #f8fafc; border-left: 4px solid #1C3051; border-radius: 4px; font-size: 13px; color: #334155;'>"
+            prazos_html = "<div style='margin-top: 15px; padding: 12px; background: #f8fafc; border-left: 4px solid #0F172A; border-radius: 4px; font-size: 13px; color: #334155;'>"
             if prazo_etapa:
                 prazos_html += f"<p style='margin: 2px 0;'><strong>Prazo da Etapa:</strong> {prazo_etapa}</p>"
             if data_limite:
@@ -147,7 +147,7 @@ class EmailService:
         if link_acesso:
             btn_html = f"""
             <div style="margin-top: 25px; text-align: center;">
-                <a href="{link_acesso}" style="background-color: #1C3051; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
+                <a href="{link_acesso}" style="background-color: #1D4ED8; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
                     Ver Processo no Sistema
                 </a>
             </div>
@@ -155,7 +155,7 @@ class EmailService:
 
         corpo_html = f"""
         <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 650px; margin: 0 auto; background: #f8fafc; padding: 20px;">
-            <div style="background: #1C3051; color: white; padding: 25px 30px; border-radius: 16px 16px 0 0; text-align: center;">
+            <div style="background: #0F172A; color: white; padding: 25px 30px; border-radius: 16px 16px 0 0; text-align: center;">
                 <h1 style="margin: 0; font-size: 16px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
                 <p style="margin: 6px 0 0; opacity: 0.85; font-size: 12px; font-weight: bold; text-transform: uppercase;">{titulo_header}</p>
             </div>

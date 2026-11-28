@@ -62,7 +62,7 @@
 <!-- HEADER COMPACTO E MODERNO -->
 <div class="glass-panel rounded-2xl overflow-hidden p-5 mb-4 flex flex-col md:flex-row justify-between items-center gap-4">
     <div>
-        <h2 class="text-xl md:text-2xl font-black text-jp-navy tracking-tight">Seus Documentos</h2>
+        <h2 class="text-xl md:text-2xl font-black text-content-primary tracking-tight">Seus Documentos</h2>
         <p class="text-slate-500 text-xs md:text-sm">Visualize, leia e baixe suas obrigações rapidamente.</p>
     </div>
     
@@ -117,7 +117,7 @@
                                     <span class="pulse-badge bg-red-500 text-white px-2 py-0.5 rounded-full text-[9px] font-black tracking-widest uppercase shadow-sm">NOVO</span>
                                     {% endif %}
                                 </div>
-                                <h5 class="text-xs font-bold text-jp-navy truncate pr-2 group-hover:text-indigo-600 transition-colors" title="{{ p.obrigacao }}">{{ p.obrigacao }}</h5>
+                                <h5 class="text-xs font-bold text-content-primary truncate pr-2 group-hover:text-brand-primary transition-colors" title="{{ p.obrigacao }}">{{ p.obrigacao }}</h5>
                                 <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider">Ref: {{ p.protocolo }}</p>
 
                                 {% if p.first_url and p.acao != 'COMUNICAR' %}
@@ -172,7 +172,7 @@
             <div class="w-24 h-24 bg-white rounded-full shadow-sm flex items-center justify-center mb-4 border border-slate-100">
                 <i class="fa-solid fa-file-invoice text-4xl text-indigo-200"></i>
             </div>
-            <h3 class="text-lg font-bold text-jp-navy tracking-tight">Área de Visualização</h3>
+            <h3 class="text-lg font-bold text-content-primary tracking-tight">Área de Visualização</h3>
             <p class="text-sm text-slate-500 mt-1 max-w-xs text-center">Selecione um documento na lista ao lado para lê-lo diretamente aqui.</p>
         </div>
 
@@ -226,7 +226,7 @@
                                 </div>
                                 <div class="text-xs text-slate-500 font-medium">
                                     Enviado pela equipe<br>
-                                    <span class="text-jp-navy font-bold text-sm">Jânio Pontes</span>
+                                    <span class="text-content-primary font-bold text-sm">Jânio Pontes</span>
                                 </div>
                             </div>
                             <button onclick="document.getElementById('viewerMessage').classList.add('hidden'); document.getElementById('viewerEmpty').classList.remove('opacity-0', 'pointer-events-none');" 
@@ -245,13 +245,13 @@
                 <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                     <i class="fa-solid fa-eye"></i>
                 </span>
-                <h3 class="text-sm font-bold text-jp-navy truncate" id="viewerTitle">Documento</h3>
+                <h3 class="text-sm font-bold text-content-primary truncate" id="viewerTitle">Documento</h3>
             </div>
             <div class="flex gap-2 shrink-0">
                 <a href="#" id="btnExternal" target="_blank" class="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1.5" title="Abrir em nova aba">
                     <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="hidden sm:inline">Nova Aba</span>
                 </a>
-                <a href="#" id="btnDownload" target="_blank" download class="px-3 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors shadow-sm flex items-center gap-1.5" title="Baixar Arquivo">
+                <a href="#" id="btnDownload" target="_blank" download class="px-3 py-1.5 text-xs font-bold text-white bg-brand-primary hover:bg-brand-hover rounded-lg transition-colors shadow-sm flex items-center gap-1.5" title="Baixar Arquivo">
                     <i class="fa-solid fa-download"></i> <span class="hidden sm:inline">Baixar</span>
                 </a>
             </div>

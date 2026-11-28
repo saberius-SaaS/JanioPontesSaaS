@@ -29,7 +29,7 @@
             <span class="bg-slate-100 text-slate-500 px-2 py-1 rounded text-[10px] font-bold tracking-widest border border-slate-200 uppercase">Solicitação: {{ solicitacao.id_legado }}</span>
             <span class="bg-slate-100 text-slate-500 px-2 py-1 rounded text-[10px] font-bold tracking-widest border border-slate-200 uppercase"><i class="fa-regular fa-clock mr-1"></i>Enviada em {{ solicitacao.data|brasilia }}</span>
         </div>
-        <h2 class="text-xl font-bold text-jp-navy mb-2">Mensagem da Equipe:</h2>
+        <h2 class="text-xl font-bold text-content-primary mb-2">Mensagem da Equipe:</h2>
         <div class="bg-slate-50 p-4 rounded-xl text-slate-700 text-sm whitespace-pre-wrap font-medium border border-slate-100">
             {{ solicitacao.pedido }}
         </div>
@@ -51,7 +51,7 @@
             </div>
             
             <div class="pt-2">
-                <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-all text-sm flex items-center gap-2">
+                <button type="submit" class="btn-primary text-sm flex items-center gap-2">
                     <i class="fa-solid fa-paper-plane"></i> Enviar Resposta
                 </button>
             </div>

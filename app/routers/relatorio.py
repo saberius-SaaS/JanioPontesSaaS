@@ -157,7 +157,7 @@ async def gerar_relatorio_pdf(
     style_title = styles["Title"].clone("header_title")
     style_title.fontSize = 14
     style_title.leading = 18
-    style_title.textColor = colors.HexColor("#1C3051")
+    style_title.textColor = colors.HexColor("#0F172A")
 
     style_sub = styles["Normal"].clone("header_sub")
     style_sub.fontSize = 9
@@ -244,7 +244,7 @@ async def gerar_relatorio_pdf(
     # Estilo da tabela
     table_style = [
         # Header
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1C3051")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, 0), 8),

@@ -174,7 +174,7 @@ async def create_protocolo(
     if email:
         corpo_html = f"""
         <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
-            <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
+            <div style="background: #0F172A; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
                 <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
                 <p style="margin: 8px 0 0; opacity: 0.8; font-size: 12px; font-weight: bold; text-transform: uppercase;">ENVIO DE DOCUMENTOS</p>
             </div>
@@ -184,14 +184,14 @@ async def create_protocolo(
                 <table style="width: 100%; border-collapse: collapse; margin: 0 0 20px;">
                     <tr>
                         <td style="padding: 10px; background: #f1f5f9; border-radius: 8px 0 0 0; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Obrigação / Referência</td>
-                        <td style="padding: 10px; background: #f1f5f9; border-radius: 0 8px 0 0; font-size: 14px; font-weight: bold; color: #1C3051;">{obrigacao}</td>
+                        <td style="padding: 10px; background: #f1f5f9; border-radius: 0 8px 0 0; font-size: 14px; font-weight: bold; color: #0F172A;">{obrigacao}</td>
                     </tr>
                     <tr>
                         <td style="padding: 10px; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Protocolo</td>
-                        <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #6366f1;">{prt_code}</td>
+                        <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #1D4ED8;">{prt_code}</td>
                     </tr>
                 </table>
-                <p style="text-align: center; margin: 30px 0;"><a href='{request.base_url}acesso/{prt_code}' style="display: inline-block; background-color: #6366f1; color: white; padding: 14px 28px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">Acessar no Portal do Cliente</a></p>
+                <p style="text-align: center; margin: 30px 0;"><a href='{request.base_url}acesso/{prt_code}' style="display: inline-block; background-color: #1D4ED8; color: white; padding: 14px 28px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">Acessar no Portal do Cliente</a></p>
                 <div style="margin-top: 30px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px;">
                     <p style="color: #64748b; font-size: 12px; margin: 0; font-weight: bold;">Sistema Gestor de Tarefas - NCE (Núcleo de Consultoria Estratégica)</p>
                     <p style="color: #94a3b8; font-size: 10px; margin: 5px 0 0;">O link acima concede acesso seguro aos arquivos desta entrega.</p>
@@ -235,7 +235,7 @@ async def reenviar_protocolo(
     
     corpo_html = f"""
     <div style="font-family: 'Inter', 'Roboto', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
-        <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
+        <div style="background: #0F172A; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
             <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
             <p style="margin: 8px 0 0; opacity: 0.8; font-size: 12px; font-weight: bold; text-transform: uppercase;">REENVIO DE DOCUMENTOS</p>
         </div>
@@ -245,14 +245,14 @@ async def reenviar_protocolo(
             <table style="width: 100%; border-collapse: collapse; margin: 0 0 20px;">
                 <tr>
                     <td style="padding: 10px; background: #f1f5f9; border-radius: 8px 0 0 0; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Obrigação / Referência</td>
-                    <td style="padding: 10px; background: #f1f5f9; border-radius: 0 8px 0 0; font-size: 14px; font-weight: bold; color: #1C3051;">{protocolo.obrigacao}</td>
+                    <td style="padding: 10px; background: #f1f5f9; border-radius: 0 8px 0 0; font-size: 14px; font-weight: bold; color: #0F172A;">{protocolo.obrigacao}</td>
                 </tr>
                 <tr>
                     <td style="padding: 10px; font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase;">Protocolo Original</td>
-                    <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #6366f1;">{protocolo.protocolo}</td>
+                    <td style="padding: 10px; font-size: 14px; font-weight: bold; color: #1D4ED8;">{protocolo.protocolo}</td>
                 </tr>
             </table>
-            <p style="text-align: center; margin: 30px 0;"><a href='{request.base_url}acesso/{protocolo.protocolo}' style="display: inline-block; background-color: #6366f1; color: white; padding: 14px 28px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">Acessar no Portal do Cliente</a></p>
+            <p style="text-align: center; margin: 30px 0;"><a href='{request.base_url}acesso/{protocolo.protocolo}' style="display: inline-block; background-color: #1D4ED8; color: white; padding: 14px 28px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">Acessar no Portal do Cliente</a></p>
             <div style="margin-top: 30px; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 20px;">
                 <p style="color: #64748b; font-size: 12px; margin: 0; font-weight: bold;">Sistema Gestor de Tarefas - NCE (Núcleo de Consultoria Estratégica)</p>
                 <p style="color: #94a3b8; font-size: 10px; margin: 5px 0 0;">O link acima concede acesso seguro aos arquivos desta entrega.</p>

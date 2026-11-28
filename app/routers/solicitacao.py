@@ -92,7 +92,7 @@ async def create_solicitacao(
         assunto = "Nova Solicitação: Janio Pontes Contabilidade, Soluções e Negócios Ltda"
         corpo = f"""
         <div style="font-family: 'Inter', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
-            <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
+            <div style="background: #0F172A; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
                 <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
                 <p style="margin: 8px 0 0; opacity: 0.8; font-size: 12px; font-weight: bold; text-transform: uppercase;">Nova Solicitação / Mensagem</p>
             </div>
@@ -103,7 +103,7 @@ async def create_solicitacao(
                     <p style="margin: 0; font-size: 14px; color: #1e293b; white-space: pre-wrap;">{pedido}</p>
                 </div>
                 <p style="text-align: center; margin: 30px 0;">
-                    <a href='{request.base_url}s/{id_legado_gerado}' style="display: inline-block; background-color: #6366f1; color: white; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 12px;">Responder Solicitação</a>
+                    <a href='{request.base_url}s/{id_legado_gerado}' style="display: inline-block; background-color: #1D4ED8; color: white; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 8px; text-transform: uppercase; font-size: 12px;">Responder Solicitação</a>
                 </p>
                 <p style="color: #64748b; font-size: 12px;">Responsável: {resp_nome}</p>
             </div>
@@ -141,7 +141,7 @@ async def cobrar_solicitacao(
             assunto = "Lembrete: Solicitação Janio Pontes Contabilidade, Soluções e Negócios Ltda"
             corpo = f"""
             <div style="font-family: 'Inter', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f8fafc; padding: 20px;">
-                <div style="background: #1C3051; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
+                <div style="background: #0F172A; color: white; padding: 30px; border-radius: 16px 16px 0 0; text-align: center;">
                     <h1 style="margin: 0; font-size: 18px; letter-spacing: 1px;">JANIO PONTES CONTABILIDADE, SOLUÇÕES E NEGÓCIOS LTDA</h1>
                     <p style="margin: 8px 0 0; opacity: 0.8; font-size: 12px; font-weight: bold; text-transform: uppercase;">Aviso / Lembrete</p>
                 </div>

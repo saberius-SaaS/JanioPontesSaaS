@@ -6,9 +6,9 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
 
-# Cores institucionais (mesmo padrão do parecer de Reforma Tributária)
-COR_PRIMARIA = colors.HexColor("#1C3051")     # Navy
-COR_DESTAQUE = colors.HexColor("#312E81")     # Indigo Deep
+# Cores institucionais (Design System 60-30-10)
+COR_PRIMARIA = colors.HexColor("#0F172A")     # Grafite Profundo
+COR_DESTAQUE = colors.HexColor("#1D4ED8")     # Azul Safira
 COR_SUAVE = colors.HexColor("#F8FAFC")        # Fundo claro
 COR_BORDA = colors.HexColor("#CBD5E1")        # Cinza de borda
 COR_VERDE = colors.HexColor("#065F46")        # Emerald (economia)
