@@ -25,11 +25,11 @@
         gap: 0.5rem;
     }
     .diag-tab:hover {
-        color: #1C3051;
+        color: var(--content-primary, #0f172a);
         background: rgba(99, 102, 241, 0.04);
     }
     .diag-tab.active {
-        color: #1C3051;
+        color: var(--content-primary, #0f172a);
         background: white;
         border-color: #e2e8f0;
         box-shadow: 0 2px 8px rgba(0,0,0,0.06);
@@ -157,8 +157,8 @@
                 <i class="fa-solid fa-magnifying-glass-chart text-sky-500 text-sm"></i>
             </div>
             <div>
-                <h3 class="font-bold text-jp-navy text-sm leading-tight">Selecione o Cliente</h3>
-                <p class="text-[10px] text-slate-400 mt-0.5">Escolha o cliente e o mês para analisar regras e obrigações geradas.</p>
+                <h3 class="font-bold text-content-primary text-sm leading-tight">Selecione o Cliente</h3>
+                <p class="text-[10px] text-content-muted mt-0.5">Escolha o cliente e o mês para analisar regras e obrigações geradas.</p>
             </div>
         </div>
 
@@ -185,7 +185,7 @@
                 </div>
             </div>
             <div class="md:col-span-2">
-                <button onclick="triggerClientChange()" class="w-full bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm hover:shadow-md transition-all text-xs flex items-center justify-center gap-2">
+                <button onclick="triggerClientChange()" class="btn-primary w-full py-2.5 px-4 text-xs flex items-center justify-center gap-2">
                     <i class="fa-solid fa-play text-[10px]"></i> Analisar
                 </button>
             </div>
@@ -210,8 +210,8 @@
                 <i class="fa-solid fa-layer-group text-teal-500 text-sm"></i>
             </div>
             <div>
-                <h3 class="font-bold text-jp-navy text-sm leading-tight">Selecione o Perfil</h3>
-                <p class="text-[10px] text-slate-400 mt-0.5">Escolha um perfil para ver regras vinculadas e clientes associados.</p>
+                <h3 class="font-bold text-content-primary text-sm leading-tight">Selecione o Perfil</h3>
+                <p class="text-[10px] text-content-muted mt-0.5">Escolha um perfil para ver regras vinculadas e clientes associados.</p>
             </div>
         </div>
         <div class="relative">

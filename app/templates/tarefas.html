@@ -174,8 +174,8 @@
 <!-- MODAL EDICAO AVULSA -->
 <div id="modalEditAvulsa" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden max-h-[90vh] m-auto transform scale-95 transition-transform duration-300" id="modalEditContent">
-        <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-sm"><i class="fa-solid fa-pen text-amber-500 mr-2"></i> Editar Tarefa Avulsa</h3>
+        <div class="p-5 border-b border-surface-border bg-surface-subtle flex justify-between items-center">
+            <h3 class="font-bold text-content-primary uppercase tracking-widest text-sm"><i class="fa-solid fa-pen text-amber-500 mr-2"></i> Editar Tarefa Avulsa</h3>
             <button onclick="fecharModalEditAvulsa()" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark text-xl"></i></button>
         </div>
         <form id="formEditAvulsa" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4" onsubmit="salvarEditAvulsa(event)">
@@ -267,7 +267,7 @@
             <div class="flex justify-between items-start">
                 <div>
                     <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1" id="modalCompetencia">—</p>
-                    <h3 class="font-bold text-jp-navy text-lg" id="modalCliente">—</h3>
+                    <h3 class="font-bold text-content-primary text-lg" id="modalCliente">—</h3>
                     <p class="text-sm text-slate-500 mt-0.5" id="modalObrigacao">—</p>
                 </div>
                 <button onclick="fecharModal()" class="text-slate-400 hover:text-red-500 transition-colors p-1">
@@ -338,11 +338,11 @@
         </div>
 
         <!-- Footer -->
-        <div class="p-5 border-t border-slate-100 bg-slate-50/30 flex justify-between items-center">
-            <button onclick="fecharModal()" class="px-5 py-2 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors text-sm">
+        <div class="p-5 border-t border-surface-border bg-surface-subtle flex justify-between items-center">
+            <button onclick="fecharModal()" class="btn-secondary">
                 Cancelar
             </button>
-            <button id="btnFinalizar" onclick="executarFinalizacao()" class="px-6 py-2.5 bg-jp-navy hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all text-sm flex items-center gap-2">
+            <button id="btnFinalizar" onclick="executarFinalizacao()" class="btn-primary text-sm flex items-center gap-2">
                 <i class="fa-solid fa-check"></i> Confirmar Fechamento
             </button>
         </div>

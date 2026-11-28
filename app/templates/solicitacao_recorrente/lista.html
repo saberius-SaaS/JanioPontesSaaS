@@ -7,16 +7,16 @@
 
 <!-- Header com Busca e Botão Nova Regra -->
 <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-5">
-    <h2 class="text-lg font-extrabold text-jp-navy tracking-tight flex items-center gap-2">
-        <i class="fa-solid fa-calendar-check text-indigo-500"></i> Solicitações Recorrentes
-        <span class="text-xs font-semibold bg-indigo-50 text-indigo-600 px-2.5 py-1 rounded-full border border-indigo-100">{{ regras|length }}</span>
+    <h2 class="text-lg font-extrabold text-content-primary tracking-tight flex items-center gap-2">
+        <i class="fa-solid fa-calendar-check text-brand-primary"></i> Solicitações Recorrentes
+        <span class="text-xs font-semibold badge-brand">{{ regras|length }}</span>
     </h2>
     <div class="flex items-center gap-3">
         <div class="relative">
-            <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-content-muted text-xs"></i>
             <input type="text" id="searchRegras" onkeyup="filtrarRegras()" placeholder="Buscar regra..." class="glass-input pl-8 pr-4 py-2 text-sm w-56">
         </div>
-        <button onclick="document.getElementById('modal-regra').classList.remove('hidden')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-xl transition-colors flex items-center gap-2 text-sm shadow-sm">
+        <button onclick="document.getElementById('modal-regra').classList.remove('hidden')" class="btn-primary flex items-center gap-2 text-sm shadow-sm">
             <i class="fa-solid fa-plus"></i> Nova Regra
         </button>
     </div>
@@ -26,8 +26,8 @@
 
 <!-- Lista de Regras em Cards -->
 <div class="card-premium flex flex-col overflow-hidden">
-    <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/80">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-clipboard-list mr-2 text-indigo-400"></i> Regras Cadastradas</h3>
+    <div class="px-4 py-3 border-b border-surface-border flex justify-between items-center bg-surface-subtle">
+        <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-clipboard-list mr-2 text-brand-primary"></i> Regras Cadastradas</h3>
     </div>
 
     <div id="listaRegras" class="flex-1 p-3 overflow-y-auto bg-slate-50/30 space-y-1.5">
@@ -36,7 +36,7 @@
             <div class="flex-1 min-w-0 flex flex-col md:flex-row md:items-center gap-1 md:gap-4">
                 <div class="flex-1 min-w-0">
                     <div class="flex items-baseline gap-2">
-                        <span class="text-[12px] font-bold text-jp-navy uppercase tracking-wider truncate">{{ regra.cliente_nome }}</span>
+                        <span class="text-[12px] font-bold text-content-primary uppercase tracking-wider truncate">{{ regra.cliente_nome }}</span>
                         <span class="text-slate-300 hidden md:inline">/</span>
                         <span class="text-[11px] text-slate-600 truncate">{{ regra.titulo_template }}</span>
                     </div>
@@ -84,7 +84,7 @@
 
 <!-- Legenda de Variáveis -->
 <div class="card-premium p-5 mt-5">
-    <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px] mb-3"><i class="fa-solid fa-circle-info mr-2 text-indigo-400"></i> Variáveis Dinâmicas Disponíveis</h3>
+    <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px] mb-3"><i class="fa-solid fa-circle-info mr-2 text-brand-primary"></i> Variáveis Dinâmicas Disponíveis</h3>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div class="flex items-start gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100">
             <code class="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded text-xs font-bold whitespace-nowrap">{mes_anterior}</code>
@@ -103,8 +103,8 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200">
         <form action="/gestao/solicitacoes-recorrentes/salvar" method="POST" id="formRegra">
             <!-- Header do Modal -->
-            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/80 rounded-t-2xl">
-                <h3 id="modalTitle" class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-plus mr-2 text-indigo-400"></i> Cadastrar Nova Regra</h3>
+            <div class="px-6 py-4 border-b border-surface-border flex justify-between items-center bg-surface-subtle rounded-t-2xl">
+                <h3 id="modalTitle" class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-plus mr-2 text-brand-primary"></i> Cadastrar Nova Regra</h3>
                 <button type="button" onclick="fecharModal()" class="text-slate-400 hover:text-slate-600 transition-colors p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
 
@@ -167,11 +167,11 @@
                 </div>
 
                 <!-- Botões do Modal -->
-                <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
-                    <button type="button" onclick="fecharModal()" class="bg-white py-2 px-4 border border-slate-200 rounded-xl shadow-sm text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors">
+                <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-surface-border">
+                    <button type="button" onclick="fecharModal()" class="btn-secondary">
                         Cancelar
                     </button>
-                    <button type="submit" class="bg-indigo-600 border border-transparent rounded-xl shadow-sm py-2 px-5 text-sm font-bold text-white hover:bg-indigo-700 transition-colors flex items-center gap-2">
+                    <button type="submit" class="btn-primary flex items-center gap-2">
                         <i class="fa-solid fa-check"></i> Salvar Regra
                     </button>
                 </div>

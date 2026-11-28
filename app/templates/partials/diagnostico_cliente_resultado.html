@@ -103,7 +103,7 @@
         <div class="diag-summary-card">
             <div class="diag-summary-icon bg-sky-50 text-sky-500"><i class="fa-solid fa-scale-balanced"></i></div>
             <div>
-                <div class="diag-summary-value text-jp-navy">{{ total_regras }}</div>
+                <div class="diag-summary-value text-content-primary">{{ total_regras }}</div>
                 <div class="diag-summary-label">Regras Analisadas</div>
             </div>
         </div>
@@ -141,7 +141,7 @@
 
                     <div class="diag-section-header">
                         <div class="icon-wrapper bg-sky-50 text-sky-500"><i class="fa-solid fa-sliders"></i></div>
-                        <h4 class="font-bold text-jp-navy text-xs">Configuração do Cliente</h4>
+                        <h4 class="font-bold text-content-primary text-xs">Configuração do Cliente</h4>
                     </div>
 
                     <!-- Regime -->
@@ -194,7 +194,7 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="w-full bg-jp-navy hover:bg-jp-navy/90 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm hover:shadow-md transition-all text-xs flex items-center justify-center gap-2">
+                    <button type="submit" class="btn-primary w-full py-2.5 px-4 text-xs flex items-center justify-center gap-2">
                         <i class="fa-solid fa-arrow-rotate-right"></i> Salvar e Reanalisar
                     </button>
                 </form>
@@ -212,7 +212,7 @@
                             <div class="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center">
                                 <i class="fa-solid fa-code-fork text-emerald-500 text-xs"></i>
                             </div>
-                            <h4 class="font-bold text-jp-navy text-xs">Diagnóstico das Regras</h4>
+                            <h4 class="font-bold text-content-primary text-xs">Diagnóstico das Regras</h4>
                         </div>
                         <div class="relative">
                             <i class="fa-solid fa-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none"></i>
@@ -266,7 +266,7 @@
                         <div class="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
                             <i class="fa-solid fa-list-check text-amber-500 text-xs"></i>
                         </div>
-                        <h4 class="font-bold text-jp-navy text-xs">Tarefas no Banco <span class="text-slate-400 font-normal">(Ref: {{ mes_ref }})</span></h4>
+                        <h4 class="font-bold text-content-primary text-xs">Tarefas no Banco <span class="text-slate-400 font-normal">(Ref: {{ mes_ref }})</span></h4>
                     </div>
                 </div>
                 {% if tarefas %}

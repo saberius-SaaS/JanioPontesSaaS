@@ -108,7 +108,7 @@
                     <td class="px-4 py-3 font-semibold text-slate-800">
                         {{ v.mes_ano_ref }}
                     </td>
-                    <td class="px-4 py-3 font-medium text-jp-navy">{{ v.cliente_obj.cliente if v.cliente_obj else v.cliente }}</td>
+                    <td class="px-4 py-3 font-medium text-content-primary">{{ v.cliente_obj.cliente if v.cliente_obj else v.cliente }}</td>
                     <td class="px-4 py-3 text-slate-500">{{ v.obrigacao }}</td>
                     <td class="px-4 py-3 text-xs"><span class="bg-indigo-50 text-indigo-600 px-2 py-1 rounded-md">{{ v.protocolo or 'N/A' }}</span></td>
                     <td class="px-4 py-3 text-xs font-bold">
@@ -149,7 +149,7 @@
         <!-- Header -->
         <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
             <div>
-                <h3 class="font-bold text-jp-navy uppercase tracking-widest text-sm" id="modalValTitle">
+                <h3 class="font-bold text-content-primary uppercase tracking-widest text-sm" id="modalValTitle">
                     <i class="fa-solid fa-check-double text-indigo-400 mr-2"></i> Validar Tarefa
                 </h3>
                 <p class="text-xs text-slate-400 mt-1" id="modalValSubtitle">—</p>
@@ -185,7 +185,7 @@
 <div id="modalNotas" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[90vh] m-auto transform scale-95 transition-transform duration-300" id="modalNotasContent">
         <div class="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-sm">
+            <h3 class="font-bold text-content-primary uppercase tracking-widest text-sm">
                 <i class="fa-solid fa-note-sticky text-amber-500 mr-2"></i> Notas da Validação
             </h3>
             <button onclick="fecharModalNotas()" class="text-slate-400 hover:text-red-500 transition-colors p-1">

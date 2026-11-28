@@ -77,7 +77,7 @@
                         <div class="w-6 h-6 rounded-md bg-indigo-100 text-indigo-500 flex items-center justify-center">
                             <i class="fa-solid fa-id-card text-[10px]"></i>
                         </div>
-                        <h4 class="text-xs font-bold text-jp-navy uppercase tracking-widest">Dados Cadastrais</h4>
+                        <h4 class="text-xs font-bold text-content-primary uppercase tracking-widest">Dados Cadastrais</h4>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="col-span-2">
@@ -109,7 +109,7 @@
                         <div class="w-6 h-6 rounded-md bg-cyan-100 text-cyan-500 flex items-center justify-center">
                             <i class="fa-solid fa-sitemap text-[10px]"></i>
                         </div>
-                        <h4 class="text-xs font-bold text-jp-navy uppercase tracking-widest">Departamentos e Roteamento</h4>
+                        <h4 class="text-xs font-bold text-content-primary uppercase tracking-widest">Departamentos e Roteamento</h4>
                     </div>
                     <div class="space-y-3">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-end bg-slate-50/50 p-3 rounded-xl border border-slate-100">
@@ -191,7 +191,7 @@
                         <div class="w-6 h-6 rounded-md bg-amber-100 text-amber-500 flex items-center justify-center">
                             <i class="fa-solid fa-sliders text-[10px]"></i>
                         </div>
-                        <h4 class="text-xs font-bold text-jp-navy uppercase tracking-widest">Configurações</h4>
+                        <h4 class="text-xs font-bold text-content-primary uppercase tracking-widest">Configurações</h4>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
@@ -265,7 +265,7 @@
                         <div class="bg-indigo-50/50 border border-indigo-100/50 rounded-xl p-4 flex flex-col gap-3">
                             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                 <div class="space-y-1">
-                                    <span class="block text-xs font-bold text-jp-navy">Chaves de Acesso Direto</span>
+                                    <span class="block text-xs font-bold text-content-primary">Chaves de Acesso Direto</span>
                                     <span id="portal-chave-status" class="block text-[11px] text-slate-500">Nenhuma chave gerada para este cliente.</span>
                                 </div>
                                 <button type="button" id="btn-gerar-chave-portal" onclick="gerarChavePortal()"
@@ -322,7 +322,7 @@
                     <i class="fa-solid fa-chart-pie text-lg"></i>
                 </div>
                 <div>
-                    <h3 id="titulo-panorama" class="font-bold text-jp-navy text-lg leading-tight">Visão Sistêmica</h3>
+                    <h3 id="titulo-panorama" class="font-bold text-content-primary text-lg leading-tight">Visão Sistêmica</h3>
                     <p class="text-[11px] text-slate-400 mt-0.5">Acompanhamento 360º de ações do cliente</p>
                 </div>
             </div>
@@ -451,7 +451,7 @@ async function carregarDadosPanorama(dias) {
                     </div>
                     <div class="bg-white border border-slate-100 rounded-xl p-4 shadow-sm hover:border-indigo-100 transition-colors">
                         <div class="flex justify-between items-start">
-                            <h4 class="font-bold text-jp-navy text-sm">${ev.titulo}</h4>
+                            <h4 class="font-bold text-content-primary text-sm">${ev.titulo}</h4>
                             <span class="text-[10px] text-slate-500 font-medium whitespace-nowrap ml-2 bg-slate-100 px-2 py-0.5 rounded-full"><i class="fa-regular fa-clock mr-1"></i>${dataFormatada}</span>
                         </div>
                         ${badgesHtml}
@@ -648,7 +648,7 @@ function renderizarRegrasRoteamento() {
             row.className = 'flex items-center justify-between bg-white border border-slate-200 rounded-lg px-3 py-2 shadow-sm';
             row.innerHTML = `
                 <div class="flex-1 min-w-0">
-                    <span class="text-xs font-bold text-jp-navy">${obrigacao}</span>
+                    <span class="text-xs font-bold text-content-primary">${obrigacao}</span>
                     <span class="text-[10px] text-slate-400 mx-2">→</span>
                     <span class="text-xs text-indigo-600 font-medium">${email}</span>
                 </div>

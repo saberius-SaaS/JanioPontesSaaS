@@ -10,7 +10,7 @@
 
 <div class="card-premium flex flex-col overflow-hidden mb-6 border-l-4 border-l-amber-500">
     <div class="p-6 border-b border-slate-100 bg-amber-50/30">
-        <h2 class="font-bold text-jp-navy flex items-center gap-2 text-lg">
+        <h2 class="font-bold text-content-primary flex items-center gap-2 text-lg">
             <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> DOCUMENTO CRÍTICO E RESTRITO A ADMINISTRADORES
         </h2>
         <p class="text-sm text-slate-600 mt-2">
@@ -26,7 +26,7 @@
     
     <!-- Visão Geral -->
     <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+        <h3 class="font-bold text-content-primary border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-rocket text-indigo-500"></i> 1. Visão Geral do Sistema
         </h3>
         <p class="text-sm text-slate-600 mb-3">
@@ -59,7 +59,7 @@
 
     <!-- Tech Stack -->
     <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+        <h3 class="font-bold text-content-primary border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-layer-group text-indigo-500"></i> 2. Tecnologias Utilizadas (Tech Stack)
         </h3>
         <p class="text-sm text-slate-600 mb-3">Tecnologias e arquitetura adotadas para sustentabilidade, manutenção e evolução contínua:</p>
@@ -93,7 +93,7 @@
 
     <!-- Infraestrutura -->
     <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+        <h3 class="font-bold text-content-primary border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-brands fa-google text-indigo-500"></i> 3. Infraestrutura de Produção (GCP)
         </h3>
         <p class="text-sm text-slate-600 mb-3">O sistema está inteiramente hospedado no ecossistema de nuvem corporativo do <strong>Google Cloud Platform (GCP)</strong>:</p>
@@ -108,7 +108,7 @@
         </ul>
 
         <!-- Tabela de Cronjobs -->
-        <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-3 flex items-center gap-2">
+        <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-3 flex items-center gap-2">
             <i class="fa-solid fa-clock text-indigo-500"></i> Cloud Scheduler (Rotinas Automatizadas e Cronjobs Ativos)
         </h4>
         <div class="overflow-x-auto rounded-lg border border-slate-100 mb-2">
@@ -178,7 +178,7 @@
 
     <!-- Acessos e Credenciais -->
     <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+        <h3 class="font-bold text-content-primary border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-key text-indigo-500"></i> 4. Acessos, Credenciais, Co-Propriedade & Regras de Banco
         </h3>
         <p class="text-sm text-slate-600 mb-3">Para garantir a perenidade operacional e eliminar pontos únicos de falha, a gestão de acessos obedece aos seguintes parâmetros:</p>
@@ -209,7 +209,7 @@
 
     <!-- Plano de Backup e Restauração -->
     <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+        <h3 class="font-bold text-content-primary border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-shield-halved text-indigo-500"></i> 5. Plano de Backup e Restauração (Disaster Recovery)
         </h3>
         <p class="text-sm text-slate-600 mb-4">
@@ -219,7 +219,7 @@
         <div class="space-y-4">
             <!-- Core SaaS -->
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-cloud mr-1"></i> Core SaaS & Banco de Dados (Cloud SQL)</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-cloud mr-1"></i> Core SaaS & Banco de Dados (Cloud SQL)</h4>
                 <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
                     <li><strong>Backup Automatizado do Sistema:</strong> Rota interna <code>/scheduler/backup-database</code> (disparada semanalmente via Cloud Scheduler) que exporta tabelas como CSVs compactados em ZIP para <code>gs://jp-saas-backups-producao/core-saas/</code> e remove backups com mais de 30 dias.</li>
                     <li><strong>Ponto de Recuperação (RPO):</strong> Quase nulo, devido ao <strong>Point-in-Time Recovery (PITR)</strong> contínuo habilitado no Cloud SQL (recuperação até o segundo exato).</li>
@@ -233,7 +233,7 @@
 
             <!-- Chatwoot & Typebot -->
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-server mr-1"></i> Instância Chatwoot / Typebot (VM)</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-server mr-1"></i> Instância Chatwoot / Typebot (VM)</h4>
                 <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
                     <li><strong>Backup da VM:</strong> Script agendado <code>/opt/jpsaas/backup.sh</code> (executado via cron diariamente às 02:00h) que realiza o dump do Postgres do Chatwoot e compacta a mídia de <code>/data/storage</code>, enviando para <code>gs://jp-saas-backups-producao/chatwoot-typebot/</code>.</li>
                     <li><strong>Ponto de Recuperação (RPO):</strong> Máximo de 12 a 24 horas (intervalo entre backups da madrugada).</li>
@@ -258,7 +258,7 @@
 
     <!-- Central de Atendimento, SLAs & Horário Oficial -->
     <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+        <h3 class="font-bold text-content-primary border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-headset text-indigo-500"></i> 6. Central de Atendimento Nativa, SLAs & Horário Oficial
         </h3>
         <p class="text-sm text-slate-600 mb-4">
@@ -296,7 +296,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-sitemap text-indigo-500 mr-1"></i> Arquitetura Multi-Conta (1 Número Físico Meta API)</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-sitemap text-indigo-500 mr-1"></i> Arquitetura Multi-Conta (1 Número Físico Meta API)</h4>
                 <p class="text-xs text-slate-600 mb-2">
                     Opera com <strong>1 linha física oficial WhatsApp Cloud API (+553433186219)</strong> vinculada à Conta Principal e roteia as conversas para as 6 contas setorizadas e isoladas no Chatwoot:
                 </p>
@@ -311,7 +311,7 @@
             </div>
 
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-bolt text-indigo-500 mr-1"></i> Injeção de Meta Webhook (Janela 24h)</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-bolt text-indigo-500 mr-1"></i> Injeção de Meta Webhook (Janela 24h)</h4>
                 <p class="text-xs text-slate-600 mb-2">
                     Garante o envio de <strong>Templates Oficiais da Meta</strong> e liberação imediata da caixa de resposta nos departamentos:
                 </p>
@@ -325,7 +325,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-right-left text-indigo-500 mr-1"></i> Atalhos de Transferência & Encerramento</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-right-left text-indigo-500 mr-1"></i> Atalhos de Transferência & Encerramento</h4>
                 <p class="text-xs text-slate-600 mb-2">Atendentes podem transferir conversas instantaneamente digitando atalhos rápidos no chat:</p>
                 <ul class="space-y-1 text-xs text-slate-600 ml-4 list-disc mb-2">
                     <li><code>#f</code> ou <code>#fiscal</code> → Setor Fiscal</li>
@@ -338,7 +338,7 @@
             </div>
 
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-wand-magic-sparkles text-indigo-500 mr-1"></i> IA Nativa & Produtividade da Equipe</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-wand-magic-sparkles text-indigo-500 mr-1"></i> IA Nativa & Produtividade da Equipe</h4>
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>Interface 3 Colunas:</strong> Painel lateral com lista filtrada por perfil/setor (RBAC), chat centralizado com notas privadas e Raio-X do cliente com dados contábeis em tempo real.</li>
                     <li><strong>Respostas Rápidas com RLS:</strong> Tabela <code>respostas_rapidas</code> com isolamento por usuário. Atendentes cadastram e editam atalhos com acionamento por botão rápido (⚡).</li>
@@ -347,7 +347,7 @@
             </div>
 
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-tower-broadcast text-indigo-500 mr-1"></i> Automações & Lifecycle</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-tower-broadcast text-indigo-500 mr-1"></i> Automações & Lifecycle</h4>
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>IA Triage (Triagem Inteligente):</strong> Classificação automática de setor/intenção do cliente via Gemini com whitelist controlável (<code>AI_TRIAGE_ENABLED</code>).</li>
                     <li><strong>Broadcast (Disparos em Massa):</strong> Envio de templates HSM oficiais para múltiplos contatos via serviço dedicado com rate limiting.</li>
@@ -361,7 +361,7 @@
 
     <!-- Portal do Cliente -->
     <div class="card-premium p-6">
-        <h3 class="font-bold text-jp-navy border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
+        <h3 class="font-bold text-content-primary border-b border-slate-100 pb-3 mb-4 text-sm uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-users text-indigo-500"></i> 7. Portal do Cliente (Autosserviço)
         </h3>
         <p class="text-sm text-slate-600 mb-4">
@@ -370,7 +370,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-folder-open text-indigo-500 mr-1"></i> Módulos de Autosserviço</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-folder-open text-indigo-500 mr-1"></i> Módulos de Autosserviço</h4>
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>Documentos:</strong> Download de guias, recibos, declarações e demais documentos protocolados pelo escritório.</li>
                     <li><strong>Financeiro:</strong> Visualização de honorários, boletos e situação financeira.</li>
@@ -380,7 +380,7 @@
                 </ul>
             </div>
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-jp-navy text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-shield-check text-indigo-500 mr-1"></i> Segurança & Isolamento</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-shield-check text-indigo-500 mr-1"></i> Segurança & Isolamento</h4>
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>Autenticação Independente:</strong> Fluxo de login exclusivo para clientes, separado do sistema interno.</li>
                     <li><strong>Row-Level Security (RLS):</strong> Cada cliente acessa exclusivamente seus próprios dados via políticas de RLS no PostgreSQL.</li>

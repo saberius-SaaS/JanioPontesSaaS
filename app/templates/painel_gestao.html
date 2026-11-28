@@ -95,7 +95,7 @@
                     <span id="wpp-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">Estável</span>
                 </div>
                 <div class="flex items-baseline gap-1.5 mb-2">
-                    <span class="text-xl font-extrabold text-jp-navy" id="wpp-disparos-hoje">0</span>
+                    <span class="text-xl font-extrabold text-content-primary" id="wpp-disparos-hoje">0</span>
                     <span class="text-xs text-slate-400">/ <span id="wpp-cota-max">1.000</span> msgs hoje</span>
                 </div>
                 <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden mb-2">
@@ -118,7 +118,7 @@
                     <span id="sla-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">100% SLA</span>
                 </div>
                 <div class="flex items-baseline gap-1.5 mb-2">
-                    <span class="text-xl font-extrabold text-jp-navy" id="central-abertas">0</span>
+                    <span class="text-xl font-extrabold text-content-primary" id="central-abertas">0</span>
                     <span class="text-xs text-slate-400">abertas (<span id="central-resolvidas">0</span> resolvidas)</span>
                 </div>
                 <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden mb-2">
@@ -143,7 +143,7 @@
                     </span>
                 </div>
                 <div class="flex items-baseline gap-1.5 mb-2">
-                    <span class="text-xl font-extrabold text-jp-navy" id="ia-cfo-mes">0</span>
+                    <span class="text-xl font-extrabold text-content-primary" id="ia-cfo-mes">0</span>
                     <span class="text-xs text-slate-400">consultas Chat CFO</span>
                 </div>
                 <div class="text-[11px] text-slate-600 space-y-0.5 mb-2">
@@ -173,7 +173,7 @@
                     <span id="cert-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-100">Seguro</span>
                 </div>
                 <div class="flex items-baseline gap-1.5 mb-2">
-                    <span class="text-xl font-extrabold text-jp-navy" id="banco-clientes-ativos">0</span>
+                    <span class="text-xl font-extrabold text-content-primary" id="banco-clientes-ativos">0</span>
                     <span class="text-xs text-slate-400">clientes ativos</span>
                 </div>
                 <div class="text-[11px] text-slate-600 space-y-0.5 mb-2">
@@ -219,7 +219,7 @@
 <div id="charts-container" class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6 hidden">
     <div class="card-premium flex flex-col overflow-hidden">
         <div class="p-4 border-b border-slate-100 bg-slate-50/80">
-            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[10px]"><i class="fa-solid fa-chart-pie mr-2 text-sky-400"></i> Distribuição por Status</h3>
+            <h3 class="font-bold text-content-primary uppercase tracking-widest text-[10px]"><i class="fa-solid fa-chart-pie mr-2 text-sky-400"></i> Distribuição por Status</h3>
         </div>
         <div class="p-5 flex items-center justify-center" style="min-height:220px;">
             <canvas id="chartDonut" style="max-width:100%;max-height:240px;"></canvas>
@@ -227,7 +227,7 @@
     </div>
     <div class="card-premium flex flex-col overflow-hidden">
         <div class="p-4 border-b border-slate-100 bg-slate-50/80">
-            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[10px]"><i class="fa-solid fa-ranking-star mr-2 text-amber-400"></i> Top 5 — Clientes com Atrasos</h3>
+            <h3 class="font-bold text-content-primary uppercase tracking-widest text-[10px]"><i class="fa-solid fa-ranking-star mr-2 text-amber-400"></i> Top 5 — Clientes com Atrasos</h3>
         </div>
         <div class="p-5 space-y-3" id="topAtrasosContainer">
             <div class="text-center text-slate-400 py-6 text-[10px] uppercase font-bold tracking-widest">Carregando...</div>
@@ -273,7 +273,7 @@
     <div id="modalTarefas" class="fixed inset-0 bg-slate-900/50 hidden z-50 flex items-center justify-center backdrop-blur-sm">
         <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 m-4">
             <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-2xl">
-                <h3 id="modalTarefasTitle" class="text-lg font-bold text-jp-navy"><i class="fa-solid fa-list-check mr-2 text-sky-500"></i> Tarefas Finalizadas</h3>
+                <h3 id="modalTarefasTitle" class="text-lg font-bold text-content-primary"><i class="fa-solid fa-list-check mr-2 text-sky-500"></i> Tarefas Finalizadas</h3>
                 <button onclick="fecharModalTarefas()" class="text-slate-400 hover:text-red-500 transition-colors"><i class="fa-solid fa-xmark text-xl"></i></button>
             </div>
             <div class="p-5 overflow-y-auto" id="modalTarefasContent"></div>
@@ -518,7 +518,7 @@ function renderizarDados(agrupado) {
         <div class="grupo-container bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
             <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors" onclick="toggleGrupo(this)">
                 <div class="flex justify-between items-center">
-                    <h3 class="font-bold text-jp-navy flex items-center gap-2 text-sm">
+                    <h3 class="font-bold text-content-primary flex items-center gap-2 text-sm">
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 transition-transform duration-200 grupo-arrow ${isExpanded ? 'rotate-90' : ''}"></i>
                         ${chave}
                     </h3>

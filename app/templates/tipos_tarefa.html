@@ -8,7 +8,7 @@
 {% block content %}
 <!-- Formulário de Novo Tipo -->
 <div class="card-premium p-6 mb-8">
-    <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px] mb-4"><i class="fa-solid fa-plus-circle mr-2 text-indigo-400"></i> Cadastrar Novo Tipo</h3>
+    <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px] mb-4"><i class="fa-solid fa-plus-circle mr-2 text-brand-primary"></i> Cadastrar Novo Tipo</h3>
     <form action="/tipos-tarefa" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
             <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Nome do Tipo *</label>
@@ -29,7 +29,7 @@
             <input type="text" name="descricao" placeholder="Instrução breve sobre este tipo" class="w-full bg-slate-50 border-0 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 transition-shadow">
         </div>
         <div class="flex items-end">
-            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors flex justify-center items-center h-[40px]">
+            <button type="submit" class="btn-primary w-full flex justify-center items-center h-[40px]">
                 <i class="fa-solid fa-plus mr-2"></i> Cadastrar
             </button>
         </div>
@@ -38,8 +38,8 @@
 
 <!-- Lista de Tipos -->
 <div class="card-premium p-6">
-    <div class="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-tags mr-2 text-indigo-400"></i> Tipos Cadastrados ({{ tipos|length }})</h3>
+    <div class="flex justify-between items-center mb-6 border-b border-surface-border pb-4">
+        <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-tags mr-2 text-brand-primary"></i> Tipos Cadastrados ({{ tipos|length }})</h3>
     </div>
 
     <div class="overflow-x-auto">
@@ -56,7 +56,7 @@
             <tbody class="divide-y divide-slate-100">
                 {% for tipo in tipos %}
                 <tr class="hover:bg-slate-50 transition-colors" id="row-{{ tipo.id }}">
-                    <td class="px-4 py-3 font-bold text-jp-navy">{{ tipo.nome }}</td>
+                    <td class="px-4 py-3 font-bold text-content-primary">{{ tipo.nome }}</td>
                     <td class="px-4 py-3">
                         {% if tipo.departamento %}
                         <span class="bg-indigo-50 text-indigo-600 px-2 py-1 rounded-md text-xs font-bold">{{ tipo.departamento }}</span>
@@ -97,8 +97,8 @@
 <!-- Modal Edição -->
 <div id="modal-editar-tipo" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[90vh] m-auto">
-        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-            <h3 class="font-bold text-jp-navy text-lg"><i class="fa-solid fa-pen mr-2 text-indigo-400"></i> Editar Tipo de Tarefa</h3>
+        <div class="p-5 border-b border-surface-border flex justify-between items-center bg-surface-subtle">
+            <h3 class="font-bold text-content-primary text-lg"><i class="fa-solid fa-pen mr-2 text-brand-primary"></i> Editar Tipo de Tarefa</h3>
             <button onclick="document.getElementById('modal-editar-tipo').classList.add('hidden')" class="text-slate-400 hover:text-red-500 transition-colors">
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
@@ -129,9 +129,9 @@
                     <option value="INATIVO">INATIVO</option>
                 </select>
             </div>
-            <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                <button type="button" onclick="document.getElementById('modal-editar-tipo').classList.add('hidden')" class="px-5 py-2 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors">Cancelar</button>
-                <button type="submit" class="px-6 py-2 bg-jp-navy hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all">Salvar Alterações</button>
+            <div class="flex justify-end gap-3 pt-4 border-t border-surface-border">
+                <button type="button" onclick="document.getElementById('modal-editar-tipo').classList.add('hidden')" class="btn-secondary">Cancelar</button>
+                <button type="submit" class="btn-primary">Salvar Alterações</button>
             </div>
         </form>
     </div>

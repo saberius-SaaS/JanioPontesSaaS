@@ -1,7 +1,7 @@
 {% for c in certificados %}
 <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors group">
     <td class="py-3 px-4">
-        <div class="font-semibold text-jp-navy text-sm">{{ c.cliente.cliente if c.cliente else "Desconhecido" }}</div>
+        <div class="font-semibold text-content-primary text-sm">{{ c.cliente.cliente if c.cliente else "Desconhecido" }}</div>
         {% if c.cliente and c.cliente.cnpj %}
         <div class="text-xs text-slate-400">{{ c.cliente.cnpj }}</div>
         {% endif %}
