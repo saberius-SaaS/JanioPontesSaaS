@@ -69,10 +69,10 @@
   <style>
     /* ═══════════════ VARIÁVEIS GLOBAIS ═══════════════ */
     :root {
-      --jp-navy: #1C3051;
-      --jp-navy-deep: #0f1e33;
-      --jp-accent: #6366f1;
-      --jp-accent-glow: rgba(99, 102, 241, 0.25);
+      --jp-navy: var(--surface-sidebar, #0f172a);
+      --jp-navy-deep: #020617;
+      --jp-accent: var(--brand-primary, #1d4ed8);
+      --jp-accent-glow: var(--brand-ring, rgba(29, 78, 216, 0.25));
       --glass-bg: rgba(255, 255, 255, 0.06);
       --glass-border: rgba(255, 255, 255, 0.08);
       --transition-smooth: cubic-bezier(0.4, 0, 0.2, 1);
@@ -85,9 +85,9 @@
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 
-    /* ═══════════════ SIDEBAR PREMIUM ═══════════════ */
+    /* ═══════════════ SIDEBAR PREMIUM (GRAFITE PROFUNDO 60-30-10) ═══════════════ */
     .sidebar-premium {
-      background: linear-gradient(180deg, var(--jp-navy) 0%, var(--jp-navy-deep) 100%);
+      background: linear-gradient(180deg, var(--surface-sidebar, #0f172a) 0%, var(--jp-navy-deep) 100%);
       position: relative;
       overflow: hidden;
     }
@@ -98,7 +98,7 @@
       left: -50%;
       width: 200%;
       height: 200%;
-      background: radial-gradient(circle at 30% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 50%);
+      background: radial-gradient(circle at 30% 20%, rgba(29, 78, 216, 0.08) 0%, transparent 50%);
       pointer-events: none;
     }
 
@@ -113,16 +113,16 @@
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(90deg, rgba(99,102,241,0.1) 0%, transparent 100%);
+      background: linear-gradient(90deg, rgba(29, 78, 216, 0.1) 0%, transparent 100%);
       opacity: 0;
       transition: opacity 0.25s var(--transition-smooth);
     }
     .nav-btn:hover::before { opacity: 1; }
-    .nav-btn:hover { border-left-color: rgba(129, 140, 248, 0.4); }
+    .nav-btn:hover { border-left-color: rgba(29, 78, 216, 0.4); }
 
     .nav-btn.active {
       background: var(--glass-bg);
-      border-left: 3px solid #818cf8;
+      border-left: 3px solid var(--brand-accent, #2563eb);
       opacity: 1;
     }
     .nav-btn.active::before { opacity: 1; }
@@ -133,8 +133,8 @@
 
     /* ═══════════════ AVATAR INICIAIS ═══════════════ */
     .avatar-initials {
-      background: linear-gradient(135deg, #6366f1 0%, #0ea5e9 100%);
-      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3), inset 0 1px 2px rgba(255,255,255,0.15);
+      background: linear-gradient(135deg, var(--brand-primary, #1d4ed8) 0%, #0ea5e9 100%);
+      box-shadow: 0 0 0 2px var(--brand-ring, rgba(29, 78, 216, 0.25)), inset 0 1px 2px rgba(255,255,255,0.15);
       text-shadow: 0 1px 2px rgba(0,0,0,0.2);
     }
 
@@ -181,9 +181,9 @@
       100% { background-position: -200% 0; }
     }
 
-    /* ═══════════════ HERO GRADIENT ═══════════════ */
+    /* ═══════════════ HERO GRADIENT (GRAFITE PROFUNDO 60-30-10) ═══════════════ */
     .hero-gradient {
-      background: linear-gradient(135deg, var(--jp-navy) 0%, #1e3a5f 40%, #312e81 100%);
+      background: linear-gradient(135deg, var(--surface-sidebar, #0f172a) 0%, #1e293b 40%, var(--brand-active, #172554) 100%);
       position: relative;
       overflow: hidden;
     }
@@ -194,7 +194,7 @@
       right: -10%;
       width: 300px;
       height: 300px;
-      background: radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(29, 78, 216, 0.15) 0%, transparent 70%);
       pointer-events: none;
     }
     .hero-gradient::after {
@@ -204,7 +204,7 @@
       left: 20%;
       width: 200px;
       height: 200px;
-      background: radial-gradient(circle, rgba(139,92,246,0.1) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(29, 78, 216, 0.1) 0%, transparent 70%);
       pointer-events: none;
     }
 
@@ -582,7 +582,7 @@
       <div class="hero-gradient rounded-2xl p-8 text-white shadow-lg mb-6 flex justify-between items-center relative z-10">
         <div class="flex flex-col gap-1">
           <h1 class="text-2xl md:text-3xl font-extrabold mb-2 tracking-tight">{% block hero_title %}Portal Janio Pontes SaaS{% endblock %}</h1>
-          <p class="text-indigo-200/80 text-sm">{% block hero_subtitle %}Ambiente personalizado, intuitivo e seguro. Bom trabalho!{% endblock %}</p>
+          <p class="text-blue-200/80 text-sm">{% block hero_subtitle %}Ambiente personalizado, intuitivo e seguro. Bom trabalho!{% endblock %}</p>
         </div>
         <div class="relative z-10">
             <img src="/static/logo.jpg" class="border-2 border-white/20 p-1 bg-white/5 h-20 w-auto object-contain drop-shadow-xl rounded-sm" alt="Jânio Pontes Logo">
@@ -594,39 +594,39 @@
       
       <!-- Controle de Filtros da Dashboard -->
       <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-5 mt-2">
-        <h2 class="text-lg font-extrabold text-jp-navy tracking-tight flex items-center gap-2">
-            <i class="fa-solid fa-chart-pie text-indigo-500"></i> Visão Geral: {% if periodo_selecionado == 'todos' %}Todos os Períodos{% else %}{{ periodo_selecionado }}{% endif %}
+        <h2 class="text-lg font-extrabold text-content-primary tracking-tight flex items-center gap-2">
+            <i class="fa-solid fa-chart-pie text-brand-primary"></i> Visão Geral: {% if periodo_selecionado == 'todos' %}Todos os Períodos{% else %}{{ periodo_selecionado }}{% endif %}
         </h2>
         <form action="/" method="GET" id="filterForm" class="flex flex-col sm:flex-row items-center gap-3">
             <input aria-label="hidden" type="hidden" name="periodo" id="periodoInput" value="{{ periodo_selecionado }}">
             <input aria-label="hidden" type="hidden" name="tipo_pesquisa" id="tipoPesquisaInput" value="{{ tipo_pesquisa_selecionado }}">
             
             <!-- Seletor Tipo de Pesquisa (Mês/Ano ou Vencimento) -->
-            <div class="flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
-                <select id="tipoPesquisa" onchange="document.getElementById('tipoPesquisaInput').value=this.value; document.getElementById('filterForm').submit();" class="bg-transparent border-none text-xs font-bold text-slate-500 uppercase focus:ring-0 outline-none cursor-pointer py-1.5 px-2">
+            <div class="flex items-center bg-surface-card p-1 rounded-xl border border-surface-border shadow-sm">
+                <select id="tipoPesquisa" onchange="document.getElementById('tipoPesquisaInput').value=this.value; document.getElementById('filterForm').submit();" class="bg-transparent border-none text-xs font-bold text-content-secondary uppercase focus:ring-0 outline-none cursor-pointer py-1.5 px-2">
                     <option value="mes_ano" {{ 'selected' if tipo_pesquisa_selecionado == 'mes_ano' else '' }}>Mês/Ano</option>
                     <option value="vencimento" {{ 'selected' if tipo_pesquisa_selecionado == 'vencimento' else '' }}>Vencimento</option>
                 </select>
             </div>
 
             <!-- Seletor de Período -->
-            <div class="flex bg-white rounded-xl p-1 border border-slate-200 shadow-sm">
+            <div class="flex bg-surface-card rounded-xl p-1 border border-surface-border shadow-sm">
                 {% for p in periodos %}
-                <button type="button" onclick="document.getElementById('periodoInput').value='{{ p }}'; document.getElementById('filterForm').submit();" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors {{ 'bg-indigo-50 text-indigo-700' if p == periodo_selecionado else 'text-slate-500 hover:bg-slate-50 hover:text-slate-700' }}">
+                <button type="button" onclick="document.getElementById('periodoInput').value='{{ p }}'; document.getElementById('filterForm').submit();" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors {{ 'bg-brand-surface text-brand-primary' if p == periodo_selecionado else 'text-content-secondary hover:bg-surface-subtle hover:text-content-primary' }}">
                     {{ p }}
                 </button>
                 {% endfor %}
-                <button type="button" onclick="document.getElementById('periodoInput').value='todos'; document.getElementById('filterForm').submit();" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ml-1 {{ 'bg-indigo-50 text-indigo-700' if periodo_selecionado == 'todos' else 'text-slate-500 hover:bg-slate-50 hover:text-slate-700' }}">
+                <button type="button" onclick="document.getElementById('periodoInput').value='todos'; document.getElementById('filterForm').submit();" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ml-1 {{ 'bg-brand-surface text-brand-primary' if periodo_selecionado == 'todos' else 'text-content-secondary hover:bg-surface-subtle hover:text-content-primary' }}">
                     Todos
                 </button>
             </div>
             
             <!-- Seletor de Departamento -->
-            <div class="flex items-center gap-2 bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
-                <div class="bg-slate-50 text-slate-500 rounded-lg px-2 py-1.5 text-xs font-bold uppercase tracking-wider flex items-center gap-1 border border-slate-100">
+            <div class="flex items-center gap-2 bg-surface-card p-1 rounded-xl border border-surface-border shadow-sm">
+                <div class="bg-surface-subtle text-content-secondary rounded-lg px-2 py-1.5 text-xs font-bold uppercase tracking-wider flex items-center gap-1 border border-surface-border">
                     <i class="fa-solid fa-filter"></i> Dept
                 </div>
-                <select name="departamento" id="departamento" onchange="document.getElementById('filterForm').submit();" class="bg-transparent border-none text-sm text-slate-700 font-semibold py-1 px-1 min-w-[180px] focus:ring-0 cursor-pointer outline-none">
+                <select name="departamento" id="departamento" onchange="document.getElementById('filterForm').submit();" class="bg-transparent border-none text-sm text-content-primary font-semibold py-1 px-1 min-w-[180px] focus:ring-0 cursor-pointer outline-none">
                     <option value="TODOS" {% if departamento_selecionado == 'TODOS' %}selected{% endif %}>🟢 Todos (Global)</option>
                     {% for depto in departamentos %}
                     <option value="{{ depto }}" {% if departamento_selecionado == depto %}selected{% endif %}>🔹 {{ depto }}</option>
@@ -640,18 +640,18 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
         <div class="card-premium p-6">
           <div class="flex justify-between items-center mb-4">
-            <h3 class="text-slate-500 font-semibold text-xs uppercase tracking-wider">Obrigações Pendentes</h3>
+            <h3 class="text-content-secondary font-semibold text-xs uppercase tracking-wider">Obrigações Pendentes</h3>
             <div class="bg-orange-100 text-orange-500 p-2.5 rounded-xl"><i class="fa-solid fa-clock"></i></div>
           </div>
-          <p class="text-3xl font-extrabold text-slate-800 kpi-value">{{ pendentes }}</p>
+          <p class="text-3xl font-extrabold text-content-primary kpi-value">{{ pendentes }}</p>
         </div>
 
         <div class="card-premium p-6">
           <div class="flex justify-between items-center mb-4">
-            <h3 class="text-slate-500 font-semibold text-xs uppercase tracking-wider">Entregas Realizadas</h3>
+            <h3 class="text-content-secondary font-semibold text-xs uppercase tracking-wider">Entregas Realizadas</h3>
             <div class="bg-emerald-100 text-emerald-500 p-2.5 rounded-xl"><i class="fa-solid fa-check"></i></div>
           </div>
-          <p class="text-3xl font-extrabold text-slate-800 kpi-value">{{ entregues }}</p>
+          <p class="text-3xl font-extrabold text-content-primary kpi-value">{{ entregues }}</p>
         </div>
 
         <div class="card-premium p-6 border-l-4 border-l-red-500">
@@ -659,9 +659,9 @@
             <h3 class="text-red-500 font-semibold text-xs uppercase tracking-wider">Risco Legal (Atrasos)</h3>
             <div class="bg-red-50 text-red-500 p-2.5 rounded-xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
           </div>
-          <p class="text-3xl font-extrabold text-slate-800 kpi-value">{{ atrasadas }}</p>
+          <p class="text-3xl font-extrabold text-content-primary kpi-value">{{ atrasadas }}</p>
           {% if atrasadas_legal is defined %}
-          <p class="text-[10px] text-slate-400 mt-1 font-medium">{% if atrasadas_legal > 0 %}{{ atrasadas_legal }} atraso legal{% else %}atraso interno{% endif %}</p>
+          <p class="text-[10px] text-content-muted mt-1 font-medium">{% if atrasadas_legal > 0 %}{{ atrasadas_legal }} atraso legal{% else %}atraso interno{% endif %}</p>
           {% endif %}
         </div>
 
@@ -670,34 +670,34 @@
       <!-- Gráficos -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
         <div class="card-premium flex flex-col overflow-hidden">
-          <div class="p-4 border-b border-slate-100 bg-slate-50/80">
-            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[10px]"><i class="fa-solid fa-layer-group mr-2 text-indigo-400"></i> Desempenho Setorial (Mês)</h3>
+          <div class="p-4 border-b border-surface-border bg-surface-subtle/80">
+            <h3 class="font-bold text-content-primary uppercase tracking-widest text-[10px]"><i class="fa-solid fa-layer-group mr-2 text-brand-primary"></i> Desempenho Setorial (Mês)</h3>
           </div>
           <div class="p-5 space-y-4">
             {% for setor in desempenho_setorial %}
             <div>
-              <div class="flex justify-between text-[10px] font-bold text-slate-600 mb-1 tracking-wider uppercase">
+              <div class="flex justify-between text-[10px] font-bold text-content-secondary mb-1 tracking-wider uppercase">
                 <span>{{ setor.departamento }}</span>
-                <span class="text-slate-500">{{ setor.entregues }}/{{ setor.total }} <span class="text-indigo-500">({{ setor.percentual }}%)</span></span>
+                <span class="text-content-muted">{{ setor.entregues }}/{{ setor.total }} <span class="text-brand-primary">({{ setor.percentual }}%)</span></span>
               </div>
-              <div class="h-2.5 w-full bg-indigo-100 rounded-full overflow-hidden">
-                <div class="h-full bg-indigo-500 transition-all duration-1000 ease-out flex items-center justify-end pr-1 text-[8px] text-white font-bold" style="width: {{ setor.percentual }}%">{% if setor.percentual >= 15 %}{{ setor.percentual }}%{% endif %}</div>
+              <div class="h-2.5 w-full bg-blue-100 rounded-full overflow-hidden">
+                <div class="h-full bg-brand-primary transition-all duration-1000 ease-out flex items-center justify-end pr-1 text-[8px] text-white font-bold" style="width: {{ setor.percentual }}%">{% if setor.percentual >= 15 %}{{ setor.percentual }}%{% endif %}</div>
               </div>
             </div>
             {% else %}
-            <div class="text-center text-slate-400 py-6 text-[10px] uppercase font-bold tracking-widest">Sem movimentação registrada no período.</div>
+            <div class="text-center text-content-muted py-6 text-[10px] uppercase font-bold tracking-widest">Sem movimentação registrada no período.</div>
             {% endfor %}
           </div>
         </div>
         <div class="card-premium flex flex-col overflow-hidden">
-          <div class="p-4 border-b border-slate-100 bg-slate-50/80">
-            <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[10px]"><i class="fa-solid fa-chart-pie mr-2 text-indigo-400"></i> Desempenho Setorial: Gráfico</h3>
+          <div class="p-4 border-b border-surface-border bg-surface-subtle/80">
+            <h3 class="font-bold text-content-primary uppercase tracking-widest text-[10px]"><i class="fa-solid fa-chart-pie mr-2 text-brand-primary"></i> Desempenho Setorial: Gráfico</h3>
           </div>
           <div class="p-5 flex items-center justify-center" style="min-height: 260px;">
             {% if desempenho_setorial %}
             <canvas id="chartSetorial" style="max-width: 100%; max-height: 280px;"></canvas>
             {% else %}
-            <div class="text-center text-slate-400 py-6 text-[10px] uppercase font-bold tracking-widest">Sem dados para gerar o gráfico.</div>
+            <div class="text-center text-content-muted py-6 text-[10px] uppercase font-bold tracking-widest">Sem dados para gerar o gráfico.</div>
             {% endif %}
           </div>
         </div>
@@ -714,7 +714,7 @@
             const dataTotais = [{% for s in desempenho_setorial %}{{ s.total }}{% if not loop.last %}, {% endif %}{% endfor %}];
 
             const palette = [
-              '#6366f1', '#06b6d4', '#f59e0b', '#10b981', '#ef4444',
+              '#1d4ed8', '#06b6d4', '#f59e0b', '#10b981', '#ef4444',
               '#0ea5e9', '#ec4899', '#14b8a6', '#f97316', '#3b82f6'
             ];
 
