@@ -140,10 +140,11 @@
 
     /* ═══════════════ CARDS PREMIUM ═══════════════ */
     .card-premium {
-      background: white;
-      border: 1px solid #e2e8f0;
+      background: var(--surface-card);
+      border: 1px solid var(--surface-border);
       border-radius: 16px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.02);
+      box-shadow: var(--shadow-card);
+      color: var(--content-primary);
       transition: all 0.3s var(--transition-smooth);
       position: relative;
       overflow: hidden;
@@ -155,14 +156,14 @@
       left: -100%;
       width: 60%;
       height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
       transition: left 0.6s var(--transition-smooth);
       pointer-events: none;
     }
     .card-premium:hover {
-      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08), 0 8px 10px -6px rgba(0,0,0,0.04);
+      box-shadow: var(--shadow-hover);
       transform: translateY(-2px);
-      border-color: #c7d2fe;
+      border-color: var(--brand-ring);
     }
     .card-premium:hover::after { left: 120%; }
 
@@ -209,17 +210,20 @@
 
     /* ═══════════════ INPUT PREMIUM ═══════════════ */
     .glass-input {
-      background: rgba(255, 255, 255, 0.95);
-      border: 1px solid #e2e8f0;
+      background: var(--surface-subtle);
+      border: 1px solid var(--surface-border);
+      color: var(--content-primary);
       border-radius: 10px;
       padding: 0.5rem 0.75rem;
       transition: all 0.25s var(--transition-smooth);
-      backdrop-filter: blur(4px);
     }
     .glass-input:focus {
       outline: none;
-      border-color: var(--jp-accent);
-      box-shadow: 0 0 0 3px var(--jp-accent-glow);
+      border-color: var(--brand-accent);
+      box-shadow: 0 0 0 3px var(--brand-ring);
+    }
+    .glass-input::placeholder {
+      color: var(--content-muted);
     }
 
     /* ═══════════════ TRANSIÇÕES DE PÁGINA ═══════════════ */
@@ -523,7 +527,7 @@
   </aside>
 
   <!-- ==================== MAIN CONTENT ==================== -->
-  <main class="flex-1 flex flex-col h-screen h-[100dvh] min-h-0 overflow-hidden bg-slate-50 relative">
+  <main class="flex-1 flex flex-col h-screen h-[100dvh] min-h-0 overflow-hidden bg-surface-dominant text-content-primary relative">
 
     {% if user and user.is_impersonating %}
     <div class="bg-amber-500 text-white px-4 py-2 text-center text-sm font-bold shadow-md z-50 shrink-0 w-full flex justify-center items-center gap-4">
@@ -534,15 +538,15 @@
 
     {% if request.url.path != '/atendimento' %}
     <!-- Topbar -->
-    <header class="h-14 bg-white/80 backdrop-blur-md shadow-sm border-b border-slate-200/60 flex items-center justify-between px-6 z-10 w-full shrink-0">
+    <header class="h-14 bg-surface-card/90 backdrop-blur-md shadow-sm border-b border-surface-border flex items-center justify-between px-6 z-10 w-full shrink-0">
       <div class="flex items-center gap-3">
-        <button onclick="toggleSidebar()" class="btn-hamburger items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-jp-navy transition" style="display:none;">
+        <button onclick="toggleSidebar()" class="btn-hamburger items-center justify-center w-9 h-9 rounded-lg text-content-secondary hover:bg-surface-subtle hover:text-content-primary transition" style="display:none;">
           <i class="fa-solid fa-bars text-lg"></i>
         </button>
-        <h2 id="pageTitle" class="text-lg font-bold text-slate-800 tracking-tight">{% block page_title %}Dashboard{% endblock %}</h2>
+        <h2 id="pageTitle" class="text-lg font-bold text-content-primary tracking-tight">{% block page_title %}Dashboard{% endblock %}</h2>
       </div>
       <div class="flex items-center space-x-4">
-        <button class="text-slate-400 hover:text-indigo-500 transition-colors relative">
+        <button class="text-content-muted hover:text-brand-accent transition-colors relative">
           <i class="fa-regular fa-bell text-lg"></i>
           <span class="absolute -top-1 -right-1 flex h-3 w-3">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>

@@ -13,17 +13,17 @@
         <input type="text" id="searchInputTarefas" placeholder="Pesquisar cliente, obrigação, competência..." class="w-full bg-white border border-slate-200 rounded-lg pl-9 pr-4 py-2 text-sm focus:ring-2 focus:ring-indigo-500 shadow-sm transition-shadow" onkeyup="buscarTarefasBackEnd(this.value)">
     </div>
     
-    <!-- Botão Criar Tarefa -->
-    <button onclick="document.getElementById('formAvulsaContainer').classList.toggle('hidden')" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all text-sm whitespace-nowrap flex items-center">
+    <!-- Botão Criar Tarefa (10% - CTA Azul Safira) -->
+    <button onclick="document.getElementById('formAvulsaContainer').classList.toggle('hidden')" class="btn-primary text-sm shadow-md whitespace-nowrap flex items-center">
         <i class="fa-solid fa-plus-circle mr-2"></i> Criar Tarefa Avulsa
     </button>
 </div>
 
 <!-- Formulário de Tarefa Avulsa (Escondido por padrão) -->
-<div id="formAvulsaContainer" class="card-premium p-6 mb-6 hidden border-l-4 border-l-indigo-500 transition-all">
+<div id="formAvulsaContainer" class="card-theme p-6 mb-6 hidden border-l-4 border-l-brand-primary transition-all">
     <div class="flex justify-between items-center mb-4">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-bolt mr-2 text-indigo-400"></i> Nova Tarefa Rápida</h3>
-        <button onclick="document.getElementById('formAvulsaContainer').classList.add('hidden')" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
+        <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-bolt mr-2 text-brand-primary"></i> Nova Tarefa Rápida</h3>
+        <button onclick="document.getElementById('formAvulsaContainer').classList.add('hidden')" class="text-content-muted hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <form id="formAvulsa" action="/tarefas" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
         <div class="md:col-span-2">
@@ -81,36 +81,36 @@
             </select>
         </div>
         <div class="md:col-span-4 flex justify-end mt-2">
-            <button type="submit" id="btnSalvarAvulsa" class="px-8 bg-jp-navy hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg transition-colors flex justify-center items-center h-[40px] shadow-sm">
+            <button type="submit" id="btnSalvarAvulsa" class="btn-primary text-sm shadow-sm h-[40px] px-8">
                 <i class="fa-solid fa-check mr-2"></i> Confirmar Criação
             </button>
         </div>
     </form>
 </div>
 
-<div class="card-premium flex flex-col overflow-hidden">
-    <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/80">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-layer-group mr-2 text-indigo-400"></i> Fila de Trabalho</h3>
-        <span id="contadorTarefas" class="text-xs font-semibold bg-indigo-50 text-indigo-600 px-2.5 py-1 rounded-full border border-indigo-100">{{ tarefas|length }} registros</span>
+<div class="card-theme flex flex-col overflow-hidden">
+    <div class="px-4 py-3 border-b border-surface-border flex justify-between items-center bg-surface-subtle">
+        <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-layer-group mr-2 text-brand-primary"></i> Fila de Trabalho</h3>
+        <span id="contadorTarefas" class="badge-brand text-xs">{{ tarefas|length }} registros</span>
     </div>
 
-    <div class="flex-1 p-3 overflow-y-auto bg-slate-50/30 space-y-2" id="tabelaTarefas">
+    <div class="flex-1 p-3 overflow-y-auto bg-surface-dominant/50 space-y-2" id="tabelaTarefas">
         {% for t in tarefas %}
         {% set acao = (t.acao or 'ENVIAR')|upper %}
-        <div class="task-card flex items-center justify-between p-2.5 bg-white border border-slate-100 rounded-lg shadow-sm hover:shadow hover:bg-slate-50 transition group cursor-pointer border-l-4 {% if t.status == 'ATRASADO' %}border-l-red-500{% elif 'COMUNICAR' in acao %}border-l-indigo-500{% elif 'ARQUIVAR' in acao %}border-l-slate-400{% elif 'AUDITAR' in acao %}border-l-amber-400{% else %}border-l-emerald-500{% endif %}"
+        <div class="task-card flex items-center justify-between p-2.5 bg-surface-card border border-surface-border rounded-lg shadow-sm hover:shadow hover:bg-surface-subtle transition group cursor-pointer border-l-4 {% if t.status == 'ATRASADO' %}border-l-red-500{% elif 'COMUNICAR' in acao %}border-l-brand-accent{% elif 'ARQUIVAR' in acao %}border-l-slate-400{% elif 'AUDITAR' in acao %}border-l-amber-400{% else %}border-l-emerald-500{% endif %}"
              id="row-{{ t.id }}"
              onclick="abrirModal('{{ t.id }}', '{{ t.cliente | string | replace('\'', '\\\'') }}', '{{ t.obrigacao | string | replace('\'', '\\\'') }}', '{{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}', '{{ t.acao or 'ENVIAR' }}', '{{ t.departamento | string | replace('\'', '\\\'') }}', '{{ t.mes_ano }}', '{{ t.precisa_revisao_flag }}', '{{ (t.notas_validacao or '') | string | replace('\'', '\\\'') }}', '{{ t.exige_comprovante_flag or 'N' }}')">
             
             <div class="flex-1 min-w-0 flex items-center justify-between gap-4">
                 <!-- Info Principal: Cliente -->
                 <div class="min-w-0 flex items-center shrink">
-                    <span class="text-[11px] font-bold text-jp-navy uppercase tracking-wider truncate" title="{{ t.cliente_obj.cliente if t.cliente_obj else t.cliente }}">{{ t.cliente_obj.cliente if t.cliente_obj else t.cliente }}</span>
+                    <span class="text-[11px] font-bold text-content-primary uppercase tracking-wider truncate" title="{{ t.cliente_obj.cliente if t.cliente_obj else t.cliente }}">{{ t.cliente_obj.cliente if t.cliente_obj else t.cliente }}</span>
                 </div>
                 
                 <!-- Info Secundária: Tags e Metadados -->
                 <div class="flex items-center justify-end gap-1.5 md:gap-2 flex-shrink-0">
                     <!-- Nome da Tarefa -->
-                    <span class="text-[10px] font-bold text-slate-700 uppercase tracking-widest truncate max-w-[120px] md:max-w-xs" title="{{ t.obrigacao }}"><i class="fa-solid fa-thumbtack mr-1 text-slate-400"></i>{{ t.obrigacao }}</span>
+                    <span class="text-[10px] font-bold text-content-secondary uppercase tracking-widest truncate max-w-[120px] md:max-w-xs" title="{{ t.obrigacao }}"><i class="fa-solid fa-thumbtack mr-1 text-content-muted"></i>{{ t.obrigacao }}</span>
                     
                     <!-- Data Vencto Interno -->
                     <span class="bg-slate-50 text-slate-500 px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-widest border border-slate-200 uppercase"><i class="fa-regular fa-calendar mr-1"></i>{{ t.vencimento.strftime('%d/%m/%Y') if t.vencimento else '-' }}</span>

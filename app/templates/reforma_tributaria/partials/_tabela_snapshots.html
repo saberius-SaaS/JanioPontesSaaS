@@ -1,17 +1,17 @@
 <!-- ==================== TABELA DE SNAPSHOTS / DIAGNÓSTICOS HISTÓRICOS ==================== -->
-<div class="card-premium p-4 sm:p-6 bg-slate-900/90 border border-slate-700/60 rounded-2xl shadow-lg">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-800 mb-4 gap-1">
+<div class="card-theme p-4 sm:p-6 bg-surface-card border border-surface-border rounded-2xl shadow-card">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-surface-border mb-4 gap-1">
     <div class="flex items-center gap-2">
       <i class="fa-solid fa-box-archive text-amber-400"></i>
-      <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Histórico de Pareceres e Snapshots Homologados</h3>
+      <h3 class="text-sm font-bold uppercase tracking-wider text-content-primary">Histórico de Pareceres e Snapshots Homologados</h3>
     </div>
-    <span class="text-xs text-slate-400">Versões imutáveis com rastreabilidade</span>
+    <span class="text-xs text-content-muted">Versões imutáveis com rastreabilidade</span>
   </div>
 
   <div class="overflow-x-auto">
     <table class="w-full text-left border-collapse text-xs">
       <thead>
-        <tr class="border-b border-slate-700/80 bg-slate-800/50 text-slate-300 font-semibold">
+        <tr class="border-b border-surface-border bg-surface-subtle text-content-secondary font-semibold">
           <th class="py-2.5 px-3">Data / Hora</th>
           <th class="py-2.5 px-3">Cliente</th>
           <th class="py-2.5 px-3">Título / Versão</th>
@@ -21,24 +21,24 @@
           <th class="py-2.5 px-3 text-right">Ações</th>
         </tr>
       </thead>
-      <tbody id="tabela-snapshots-corpo" class="divide-y divide-slate-800 text-slate-300">
+      <tbody id="tabela-snapshots-corpo" class="divide-y divide-surface-border text-content-secondary">
         {% for snap in snapshots_recentes %}
-        <tr class="hover:bg-slate-800/40 transition-colors">
-          <td class="py-3 px-3 font-mono text-[11px] text-slate-400">{{ snap.criado_em|brasilia if snap.criado_em else '-' }}</td>
-          <td class="py-3 px-3 font-semibold text-white">{{ snap.cliente.cliente if snap.cliente else (snap.cliente_id or '-') }}</td>
-          <td class="py-3 px-3">{{ snap.titulo }} <span class="text-[10px] text-slate-500 font-mono">v{{ snap.versao }}</span></td>
+        <tr class="hover:bg-surface-subtle transition-colors">
+          <td class="py-3 px-3 font-mono text-[11px] text-content-muted">{{ snap.criado_em|brasilia if snap.criado_em else '-' }}</td>
+          <td class="py-3 px-3 font-semibold text-content-primary">{{ snap.cliente.cliente if snap.cliente else (snap.cliente_id or '-') }}</td>
+          <td class="py-3 px-3">{{ snap.titulo }} <span class="text-[10px] text-content-muted font-mono">v{{ snap.versao }}</span></td>
           <td class="py-3 px-3">
             {% set res = snap.resultado_consolidado if (snap.resultado_consolidado is mapping) else {} %}
             {% set c_atual = res.get('carga_atual_anual', 0) or 0 %}
             {% set c_nova = res.get('carga_nova_anual', 0) or 0 %}
-            <span class="text-slate-300">R$ {{ '{:,.2f}'.format(c_atual).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
-            <i class="fa-solid fa-arrow-right text-[10px] text-slate-500 mx-1"></i>
-            <span class="text-indigo-400 font-semibold">R$ {{ '{:,.2f}'.format(c_nova).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
+            <span class="text-content-secondary">R$ {{ '{:,.2f}'.format(c_atual).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
+            <i class="fa-solid fa-arrow-right text-[10px] text-content-muted mx-1"></i>
+            <span class="text-brand-accent font-semibold">R$ {{ '{:,.2f}'.format(c_nova).replace(',', 'X').replace('.', ',').replace('X', '.') }}</span>
           </td>
           <td class="py-3 px-3">
             <button type="button" 
                     onclick="togglePortalCliente('{{ snap.id }}')"
-                    class="px-2 py-0.5 rounded text-[11px] font-semibold border transition-all {% if snap.liberado_portal_cliente %}bg-emerald-950/60 text-emerald-300 border-emerald-800{% else %}bg-slate-800 text-slate-400 border-slate-700{% endif %}">
+                    class="px-2 py-0.5 rounded text-[11px] font-semibold border transition-all {% if snap.liberado_portal_cliente %}bg-emerald-950/60 text-emerald-300 border-emerald-800{% else %}bg-surface-subtle text-content-muted border-surface-border{% endif %}">
               {% if snap.liberado_portal_cliente %}<i class="fa-solid fa-eye mr-1"></i> Liberado{% else %}<i class="fa-solid fa-eye-slash mr-1"></i> Privado{% endif %}
             </button>
           </td>
@@ -58,7 +58,7 @@
           <td class="py-3 px-3 text-right">
             <div class="inline-flex items-center gap-1.5 justify-end">
               <a href="/reforma-tributaria/simulacao/{{ snap.id }}/pdf" target="_blank"
-                 class="p-1.5 rounded-lg bg-indigo-900/40 hover:bg-indigo-800 text-indigo-300 hover:text-white transition-colors" title="Baixar Parecer em PDF">
+                 class="p-1.5 rounded-lg bg-brand-surface text-brand-primary hover:bg-brand-primary hover:text-white transition-colors" title="Baixar Parecer em PDF">
                 <i class="fa-solid fa-file-pdf"></i>
               </a>
               {% if not snap.homologado_por %}
@@ -74,7 +74,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="7" class="py-6 text-center text-xs text-slate-500 italic">
+          <td colspan="7" class="py-6 text-center text-xs text-content-muted italic">
             Nenhum parecer técnico ou snapshot congelado até o momento. Selecione um cliente e execute uma simulação.
           </td>
         </tr>
