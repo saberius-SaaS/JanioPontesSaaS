@@ -3,11 +3,11 @@
 {% endif %}
 
 {% for u in usuarios %}
-<tr class="hover:bg-slate-50 transition-colors">
-    <td class="px-4 py-3 font-medium text-slate-800">{{ u.nome }}</td>
-    <td class="px-4 py-3">{{ u.email }}</td>
+<tr class="hover:bg-surface-subtle transition-colors">
+    <td class="px-4 py-3 font-medium text-content-primary">{{ u.nome }}</td>
+    <td class="px-4 py-3 text-content-secondary">{{ u.email }}</td>
     <td class="px-4 py-3">
-        <span class="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase {% if u.nivel == 'ADMIN' or u.nivel == 'MASTER' %}bg-teal-100 text-teal-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+        <span class="px-2.5 py-1 text-[10px] font-bold rounded-full uppercase {% if u.nivel == 'ADMIN' or u.nivel == 'MASTER' %}bg-brand-surface text-brand-primary border border-brand-ring{% else %}bg-surface-subtle text-content-secondary border border-surface-border{% endif %}">
             {{ u.nivel }}
         </span>
     </td>
@@ -18,23 +18,23 @@
                 Online
             </span>
         {% else %}
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold rounded-full bg-slate-100 text-slate-400 border border-slate-200">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold rounded-full bg-surface-subtle text-content-muted border border-surface-border">
                 <i class="fa-solid fa-circle text-[6px]"></i> Offline
             </span>
         {% endif %}
     </td>
-    <td class="px-4 py-3 text-slate-500 font-semibold">{{ map_hoje.get(u.email, 0) if map_hoje else 0 }}m</td>
-    <td class="px-4 py-3 text-slate-500 font-semibold">{{ ((map_mes.get(u.email, 0) if map_mes else 0) / 60)|round(1) }}h</td>
+    <td class="px-4 py-3 text-content-secondary font-semibold">{{ map_hoje.get(u.email, 0) if map_hoje else 0 }}m</td>
+    <td class="px-4 py-3 text-content-secondary font-semibold">{{ ((map_mes.get(u.email, 0) if map_mes else 0) / 60)|round(1) }}h</td>
     <td class="px-4 py-3">
         {% if u.ativo %}
-            <span class="text-emerald-500 text-xs font-bold uppercase"><i class="fa-solid fa-circle text-[8px] mr-1"></i> Ativo</span>
+            <span class="text-emerald-600 text-xs font-bold uppercase"><i class="fa-solid fa-circle text-[8px] mr-1"></i> Ativo</span>
         {% else %}
-            <span class="text-red-500 text-xs font-bold uppercase"><i class="fa-solid fa-circle text-[8px] mr-1"></i> Inativo</span>
+            <span class="text-red-600 text-xs font-bold uppercase"><i class="fa-solid fa-circle text-[8px] mr-1"></i> Inativo</span>
         {% endif %}
     </td>
     <td class="px-4 py-3 text-right space-x-2">
         <a href="/usuarios/{{ u.id }}/impersonar" title="Visualizar sistema como {{ u.nome }}" class="text-amber-500 hover:text-amber-700 transition-colors"><i class="fa-solid fa-mask"></i></a>
-        <button onclick="abrirEdicaoUsuario('{{ u.id }}', '{{ u.nome }}', '{{ u.email }}', '{{ u.nivel }}', '{{ u.ativo }}')" class="text-indigo-500 hover:text-indigo-700 transition-colors"><i class="fa-solid fa-pen-to-square"></i></button>
+        <button onclick="abrirEdicaoUsuario('{{ u.id }}', '{{ u.nome }}', '{{ u.email }}', '{{ u.nivel }}', '{{ u.ativo }}')" class="text-brand-primary hover:text-brand-hover transition-colors"><i class="fa-solid fa-pen-to-square"></i></button>
     </td>
 </tr>
 {% else %}

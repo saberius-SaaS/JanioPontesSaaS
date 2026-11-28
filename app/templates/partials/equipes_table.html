@@ -1,22 +1,22 @@
 {% for eq in equipes %}
-<tr class="hover:bg-slate-50 transition-colors group">
+<tr class="hover:bg-surface-dominant/80 transition-colors group">
     <td class="px-4 py-3">
-        <span class="px-2 py-1 bg-slate-100 text-slate-600 font-bold text-[10px] rounded uppercase tracking-wider">{{ eq.departamento }}</span>
+        <span class="badge-neutral font-bold text-[10px] rounded uppercase tracking-wider">{{ eq.departamento }}</span>
     </td>
-    <td class="px-4 py-3 font-semibold text-jp-navy">{{ eq.nome }}</td>
+    <td class="px-4 py-3 font-semibold text-content-primary">{{ eq.nome }}</td>
     <td class="px-4 py-3">
         <div class="flex flex-wrap gap-2 items-center">
             {% for membro in eq.membros %}
-            <div class="flex items-center gap-1 bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full text-xs font-medium border border-indigo-100">
+            <div class="flex items-center gap-1 badge-brand px-2 py-0.5 rounded-full text-xs font-medium">
                 <span>{{ membro.usuario.nome }}</span>
-                <button hx-delete="/equipes/{{ eq.id }}/membros/{{ membro.usuario_id }}" hx-target="#equipes-tbody" class="text-indigo-400 hover:text-red-500 transition-colors">
+                <button hx-delete="/equipes/{{ eq.id }}/membros/{{ membro.usuario_id }}" hx-target="#equipes-tbody" class="text-brand-primary hover:text-red-500 transition-colors">
                     <i class="fa-solid fa-xmark text-[10px]"></i>
                 </button>
             </div>
             {% endfor %}
             
             <form hx-post="/equipes/{{ eq.id }}/membros" hx-target="#equipes-tbody" class="flex items-center gap-1 ml-2">
-                <select aria-label="Selecionar Usuário" name="usuario_id" class="text-xs border-slate-200 rounded p-1 py-0.5 focus:ring-indigo-500" required>
+                <select aria-label="Selecionar Usuário" name="usuario_id" class="text-xs border-theme bg-surface-card text-content-primary rounded p-1 py-0.5 focus:ring-brand-primary" required>
                     <option value="">+ Adicionar Membro</option>
                     {% for u in usuarios %}
                     <option value="{{ u.id }}">{{ u.nome }}</option>
@@ -27,7 +27,7 @@
         </div>
     </td>
     <td class="px-4 py-3 text-right">
-        <button hx-delete="/equipes/{{ eq.id }}" hx-target="#equipes-tbody" hx-confirm="Tem certeza que deseja excluir esta equipe inteira?" class="text-slate-400 hover:text-red-600 transition-colors p-1" title="Excluir Equipe">
+        <button hx-delete="/equipes/{{ eq.id }}" hx-target="#equipes-tbody" hx-confirm="Tem certeza que deseja excluir esta equipe inteira?" class="text-content-muted hover:text-red-600 transition-colors p-1" title="Excluir Equipe">
             <i class="fa-regular fa-trash-can"></i>
         </button>
     </td>

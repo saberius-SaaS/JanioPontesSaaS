@@ -6,17 +6,17 @@
 {% block hero_subtitle %}Gerencie os operadores do sistema e seus respectivos níveis de permissão.{% endblock %}
 
 {% block content %}
-<div class="card-premium p-6">
-    <div class="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-users-gear mr-2 text-indigo-400"></i> Lista de Usuários</h3>
-        <button onclick="abrirNovoUsuario()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow transition-all">
-            + Novo Usuário
+<div class="card-theme p-6">
+    <div class="flex justify-between items-center mb-6 border-b border-surface-border pb-4">
+        <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-users-gear mr-2 text-brand-primary"></i> Lista de Usuários</h3>
+        <button onclick="abrirNovoUsuario()" class="btn-primary text-xs shadow">
+            <i class="fa-solid fa-plus mr-1"></i> Novo Usuário
         </button>
     </div>
 
     <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm text-slate-600">
-            <thead class="bg-slate-50 text-xs uppercase font-semibold text-slate-500">
+        <table class="w-full text-left text-sm text-content-secondary">
+            <thead class="bg-surface-subtle text-xs uppercase font-semibold text-content-secondary border-b border-surface-border">
                 <tr>
                     <th class="px-4 py-3 rounded-tl-lg">Nome</th>
                     <th class="px-4 py-3">Email</th>
@@ -28,7 +28,7 @@
                     <th class="px-4 py-3 text-right rounded-tr-lg">Ações</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100" id="usuarios-tbody">
+            <tbody class="divide-y divide-surface-border" id="usuarios-tbody">
                 {% include "partials/usuarios_table.html" %}
             </tbody>
         </table>
@@ -38,9 +38,9 @@
 <!-- Modal Novo/Editar Usuário -->
 <div id="modal-usuario" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden max-h-[90vh] m-auto flex flex-col">
-        <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-            <h3 id="titulo-modal-usuario" class="font-bold text-jp-navy text-lg"><i class="fa-solid fa-user-plus mr-2 text-indigo-400"></i> Cadastrar Usuário</h3>
-            <button onclick="document.getElementById('modal-usuario').classList.add('hidden')" class="text-slate-400 hover:text-red-500 transition-colors">
+        <div class="p-5 border-b border-surface-border flex justify-between items-center bg-surface-subtle">
+            <h3 id="titulo-modal-usuario" class="font-bold text-content-primary text-lg"><i class="fa-solid fa-user-plus mr-2 text-brand-primary"></i> Cadastrar Usuário</h3>
+            <button onclick="document.getElementById('modal-usuario').classList.add('hidden')" class="text-content-muted hover:text-red-500 transition-colors">
                 <i class="fa-solid fa-xmark text-xl"></i>
             </button>
         </div>
@@ -76,9 +76,9 @@
                     </div>
                 </div>
                 
-                <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                    <button type="button" onclick="document.getElementById('modal-usuario').classList.add('hidden')" class="px-5 py-2 text-slate-500 font-medium hover:bg-slate-100 rounded-xl transition-colors">Cancelar</button>
-                    <button type="submit" class="px-6 py-2 bg-jp-navy hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all">Salvar Usuário</button>
+                <div class="flex justify-end gap-3 pt-4 border-t border-surface-border">
+                    <button type="button" onclick="document.getElementById('modal-usuario').classList.add('hidden')" class="btn-secondary text-sm">Cancelar</button>
+                    <button type="submit" class="btn-primary text-sm shadow-md">Salvar Usuário</button>
                 </div>
             </form>
         </div>
