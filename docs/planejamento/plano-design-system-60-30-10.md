@@ -26,20 +26,20 @@ A proporção áurea de cores garante hierarquia clara, foco cognitivo para o us
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  60% — GRAFITE PROFUNDO (Canvas Dominante & Superfície)│
-│  Fundo geral da aplicação, superfícies, sidebar        │
+│  60% — BRANCO GIZ (Canvas Dominante & Superfície)      │
+│  Fundo geral da aplicação, áreas de respiro, leitura   │
 ├──────────────────────────────┬─────────────────────────┤
-│  30% — BRANCO GIZ            │  10% — AZUL SAFIRA      │
-│  Tipografia de alto contraste│  Botões de ação primária│
-│  cards, divisores e bordas   │  badges ativas, foco CTA│
+│  30% — GRAFITE PROFUNDO      │  10% — AZUL SAFIRA      │
+│  Tipografia de alta nitidez, │  Botões de ação primária│
+│  sidebar, cards e bordas     │  badges ativas, foco CTA│
 └──────────────────────────────┴─────────────────────────┘
 ```
 
-| Camada | Proporção | Papel no SaaS | Exemplo Semântico |
+| Camada | Proporção | Papel no SaaS Contábil | Exemplo Semântico |
 | :--- | :--- | :--- | :--- |
-| **Dominante** | **60%** | **Grafite Profundo:** Canvas geral da aplicação, superfícies aveludadas, áreas de respiro que eliminam a fadiga ocular em telas de dados e tabelas. | `bg-surface-dominant` (`#0B0F19`)<br>`bg-surface-card` (`#0F172A`)<br>`bg-surface-subtle` (`#1E293B`) |
-| **Secundária** | **30%** | **Branco Giz:** Tipografia principal de alta nitidez, subtítulos suaves, bordas de delimitação e cards destacados. | `text-content-primary` (`#F8FAFC`)<br>`text-content-secondary` (`#CBD5E1`)<br>`border-surface-border` (`#334155`) |
-| **Acento (CTA)** | **10%** | **Azul Safira:** Botões de ação primária ("Salvar", "Transmitir", "Criar Atendimento"), indicadores ativos e anéis de foco. | `bg-brand-primary` (`#2563EB`)<br>`bg-brand-hover` (`#3B82F6`)<br>`text-brand-accent` (`#60A5FA`) |
+| **Dominante** | **60%** | **Branco Giz (Off-white):** Canvas geral e superfícies limpas (`#F8FAFC` / `#FFFFFF`). Evita o efeito "flashbang" na alternância com PDFs e portais da Receita Federal/Sefaz. | `bg-surface-dominant` (`#F8FAFC`)<br>`bg-surface-card` (`#FFFFFF`)<br>`bg-surface-subtle` (`#F1F5F9`) |
+| **Secundária** | **30%** | **Grafite Profundo:** Sidebar executiva, tipografia de alto contraste para leitura rápida de números miúdos e bordas estruturais de separação. | `text-content-primary` (`#0F172A`)<br>`text-content-secondary` (`#475569`)<br>`border-surface-border` (`#E2E8F0`)<br>`surface-sidebar` (`#0F172A`) |
+| **Acento (CTA)** | **10%** | **Azul Safira:** Botões de ação prioritária ("Salvar", "Transmitir", "Criar Tarefa"), badges de status ativo e anéis de foco. | `bg-brand-primary` (`#1D4ED8`)<br>`bg-brand-hover` (`#1E40AF`)<br>`text-brand-accent` (`#2563EB`) |
 
 ---
 

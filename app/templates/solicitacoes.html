@@ -6,9 +6,9 @@
 {% block hero_subtitle %}Gerencie os pedidos de documentos e acompanhe o retorno dos clientes em tempo real.{% endblock %}
 
 {% block content %}
-<div class="card-premium p-6 mb-8">
+<div class="card-theme p-6 mb-8">
     <div class="flex justify-between items-center mb-6">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-plus mr-2 text-indigo-400"></i> Nova Solicitação</h3>
+        <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-plus mr-2 text-brand-primary"></i> Nova Solicitação</h3>
     </div>
     <form action="/solicitacoes" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div class="md:col-span-1">
@@ -25,20 +25,20 @@
             <input type="text" name="pedido" required placeholder="Ex: Extrato bancário de Maio/2026" class="w-full bg-slate-50 border-0 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 transition-shadow">
         </div>
         <div class="md:col-span-1 flex items-end">
-            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors flex justify-center items-center h-[40px]">
+            <button type="submit" class="btn-primary text-sm shadow-md w-full h-[40px] flex items-center justify-center">
                 <i class="fa-solid fa-paper-plane mr-2"></i> Solicitar
             </button>
         </div>
     </form>
 </div>
 
-<div class="card-premium flex flex-col overflow-hidden">
-    <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50/80">
-        <h3 class="font-bold text-jp-navy uppercase tracking-widest text-[11px]"><i class="fa-solid fa-clipboard-list mr-2 text-indigo-400"></i> Fila de Solicitações</h3>
-        <span class="text-xs font-semibold bg-indigo-50 text-indigo-600 px-2.5 py-1 rounded-full border border-indigo-100">{{ solicitacoes|length }}</span>
+<div class="card-theme flex flex-col overflow-hidden">
+    <div class="px-4 py-3 border-b border-surface-border flex justify-between items-center bg-surface-subtle">
+        <h3 class="font-bold text-content-primary uppercase tracking-widest text-[11px]"><i class="fa-solid fa-clipboard-list mr-2 text-brand-primary"></i> Fila de Solicitações</h3>
+        <span class="badge-brand text-xs">{{ solicitacoes|length }}</span>
     </div>
 
-    <div class="flex-1 p-3 overflow-y-auto bg-slate-50/30 space-y-4">
+    <div class="flex-1 p-3 overflow-y-auto bg-surface-dominant/40 space-y-4">
         
         <!-- PENDENTES -->
         <div>
@@ -46,12 +46,12 @@
             <div class="space-y-1.5">
                 {% set pendentes = solicitacoes | rejectattr('status', 'equalto', 'ENTREGUE') | list %}
                 {% for s in pendentes %}
-                <div class="task-card flex items-center justify-between p-2.5 bg-white border border-slate-100 rounded-lg shadow-sm hover:shadow hover:bg-slate-50 transition group border-l-4 border-l-amber-400">
+                <div class="task-card flex items-center justify-between p-2.5 bg-surface-card border border-surface-border rounded-lg shadow-sm hover:shadow hover:bg-surface-subtle transition group border-l-4 border-l-amber-400">
                     <div class="flex-1 min-w-0 flex flex-col md:flex-row md:items-center gap-1 md:gap-4">
                         <div class="flex-1 min-w-0 flex items-baseline">
-                            <span class="text-[11px] font-bold text-jp-navy uppercase tracking-wider truncate max-w-[35%]">{{ s.cliente_obj.cliente if s.cliente_obj else s.cliente }}</span>
-                            <span class="text-slate-300 mx-2 hidden md:inline">/</span>
-                            <span class="text-[11px] text-slate-600 truncate flex-1">{{ s.pedido }}</span>
+                            <span class="text-[11px] font-bold text-content-primary uppercase tracking-wider truncate max-w-[35%]">{{ s.cliente_obj.cliente if s.cliente_obj else s.cliente }}</span>
+                            <span class="text-content-muted mx-2 hidden md:inline">/</span>
+                            <span class="text-[11px] text-content-secondary truncate flex-1">{{ s.pedido }}</span>
                         </div>
                         <div class="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest hidden lg:inline-flex"><i class="fa-solid fa-user-shield mr-1"></i>{{ (s.responsavel or 'N/A').split(' ')[0] }}</span>

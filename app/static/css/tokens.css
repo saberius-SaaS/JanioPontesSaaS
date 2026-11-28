@@ -2,54 +2,56 @@
  * ══════════════════════════════════════════════════════════════════════════════
  * Janio Pontes SaaS - Design System Tokens (Regra 60-30-10)
  * ══════════════════════════════════════════════════════════════════════════════
- * Paleta Oficial:
- * • 60% - Grafite Profundo (Canvas dominante, superfícies estruturais, background)
- * • 30% - Branco Giz (Tipografia principal e secundária, cards destacados, bordas)
+ * Paleta Oficial Padrão (Ergonomia Contábil & Legibilidade):
+ * • 60% - Branco Giz (Canvas dominante, áreas de respiro, superfícies limpas)
+ * • 30% - Grafite Profundo (Tipografia de alto contraste, sidebar, bordas e cards)
  * • 10% - Azul Safira (Ações primárias / CTA, acentos e estados de foco)
+ * 
+ * Modo Escuro disponível via atributo [data-theme="dark"] ou classe .theme-dark
  * ══════════════════════════════════════════════════════════════════════════════
  */
 
 :root {
-  /* ═══════════ 60% - GRAFITE PROFUNDO (CANVAS DOMINANTE & SUPERFÍCIES) ═══════════ */
-  --surface-dominant: #0b0f19;        /* Fundo geral da aplicação (Grafite Profundo) */
-  --surface-card: #0f172a;            /* Containers, cards e painéis */
-  --surface-subtle: #1e293b;          /* Fundo de inputs, cabeçalhos de tabela e áreas de apoio */
-  --surface-overlay: rgba(0, 0, 0, 0.7); /* Overlay escuro translúcido para modais e gavetas */
-  --surface-sidebar: #070a11;         /* Sidebar executiva sólida */
-  --surface-sidebar-hover: #1e293b;   /* Item de navegação no hover */
-  --surface-sidebar-active: #334155;  /* Item de navegação selecionado */
-  --surface-border: #334155;          /* Bordas de separação estrutural */
-  --surface-border-subtle: #1e293b;   /* Linhas internas de tabelas e divisores discretos */
+  /* ═══════════ 60% - BRANCO GIZ (CANVAS DOMINANTE & SUPERFÍCIES LIMPAS) ═══════════ */
+  --surface-dominant: #f8fafc;        /* Fundo geral da aplicação (Branco Giz / Off-white) */
+  --surface-card: #ffffff;            /* Fundo de cards, modais e containers */
+  --surface-subtle: #f1f5f9;          /* Fundo suave para cabeçalhos de tabela, inputs e apoios */
+  --surface-overlay: rgba(15, 23, 42, 0.45); /* Overlay translúcido de modais */
+  --surface-border: #e2e8f0;          /* Bordas de separação de cards e divisores */
+  --surface-border-subtle: #f1f5f9;   /* Bordas internas e linhas de grade finas */
+  --surface-sidebar: #0f172a;         /* Sidebar executiva ancorada em Grafite Profundo */
+  --surface-sidebar-hover: #1e293b;   /* Item de menu no hover */
+  --surface-sidebar-active: #334155;  /* Item de menu selecionado */
 
-  /* ═══════════ 30% - BRANCO GIZ (TIPOGRAFIA, BORDAS NÍTIDAS & CONTRASTE) ═══════════ */
-  --content-primary: #f8fafc;         /* Branco Giz puro para títulos, dados e textos principais */
-  --content-secondary: #cbd5e1;       /* Branco Giz suave para subtítulos e labels */
-  --content-muted: #94a3b8;           /* Branco Giz fosco para metadados, placeholders e ícones inativos */
-  --surface-contrast: #ffffff;        /* Destaque em branco puro quando necessário */
+  /* ═══════════ 30% - GRAFITE PROFUNDO (TIPOGRAFIA, ESTRUTURA & CONTRASTE) ═══════════ */
+  --content-primary: #0f172a;         /* Grafite Profundo para textos principais, títulos e dados */
+  --content-secondary: #475569;       /* Grafite intermediário para subtítulos e labels */
+  --content-muted: #94a3b8;           /* Grafite suave para metadados, placeholders e ícones inativos */
+  --surface-contrast: #0f172a;        /* Elemento de alto contraste */
 
   /* ═══════════ 10% - AZUL SAFIRA (AÇÕES PRIMÁRIAS / CALL TO ACTION & FOCO) ═══════════ */
-  --brand-primary: #2563eb;           /* Azul Safira vibrante para botões primários e links */
-  --brand-hover: #3b82f6;             /* Azul Safira iluminado no hover */
-  --brand-active: #1d4ed8;            /* Azul Safira escurecido ao clicar */
-  --brand-accent: #60a5fa;            /* Azul Safira de alto brilho para anéis de foco e badges */
-  --brand-surface: rgba(37, 99, 235, 0.16); /* Tint safira translúcido para badges e seleções */
-  --brand-ring: rgba(59, 130, 246, 0.4); /* Anel de foco para acessibilidade */
+  --brand-primary: #1d4ed8;           /* Azul Safira oficial para botões e CTAs primários */
+  --brand-hover: #1e40af;             /* Azul Safira no estado hover */
+  --brand-active: #172554;            /* Azul Safira no clique/pressionado */
+  --brand-accent: #2563eb;            /* Azul Safira vibrante para foco e destaques */
+  --brand-surface: #eff6ff;           /* Tint safira translúcido para badges e seleções ativas */
+  --brand-ring: rgba(29, 78, 216, 0.25); /* Anel de foco para acessibilidade */
 
   /* ═══════════ STATUS & FEEDBACK SEMÂNTICO ═══════════ */
   --status-success: #10b981;
-  --status-success-bg: rgba(16, 185, 129, 0.15);
+  --status-success-bg: #ecfdf5;
   --status-warning: #f59e0b;
-  --status-warning-bg: rgba(245, 158, 11, 0.15);
+  --status-warning-bg: #fffbeb;
   --status-danger: #ef4444;
-  --status-danger-bg: rgba(239, 68, 68, 0.15);
+  --status-danger-bg: #fef2f2;
   --status-info: #0284c7;
-  --status-info-bg: rgba(2, 132, 199, 0.15);
+  --status-info-bg: #f0f9ff;
 
   /* ═══════════ ELEVAÇÃO & SOMBRAS ════════════ */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
-  --shadow-hover: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
-  --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+  --shadow-hover: 0 8px 20px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -4px rgba(15, 23, 42, 0.03);
+  --shadow-modal: 0 20px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
 
   /* ═══════════ CURVATURA & TRANSIÇÃO ════════════ */
   --radius-sm: 8px;
@@ -59,41 +61,42 @@
   --transition-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Legado para retrocompatibilidade */
-  --jp-navy: #0b0f19;
-  --jp-navy-deep: #05070c;
-  --jp-accent: #2563eb;
-  --jp-accent-glow: rgba(37, 99, 235, 0.3);
-}
-
-/* ═══════════ TEMA CLARO OPCIONAL (INVERSÃO SOB DEMANDA) ═══════════ */
-[data-theme="light"], .theme-light {
-  /* 60% - Branco Giz como dominante */
-  --surface-dominant: #f8fafc;
-  --surface-card: #ffffff;
-  --surface-subtle: #f1f5f9;
-  --surface-overlay: rgba(15, 23, 42, 0.45);
-
-  /* 30% - Grafite Profundo para leitura e estrutura */
-  --content-primary: #0f172a;
-  --content-secondary: #475569;
-  --content-muted: #94a3b8;
-  --surface-border: #e2e8f0;
-  --surface-border-subtle: #f1f5f9;
-  --surface-sidebar: #0f172a;
-  --surface-sidebar-hover: #1e293b;
-  --surface-sidebar-active: #334155;
-
-  /* 10% - Azul Safira */
-  --brand-primary: #1d4ed8;
-  --brand-hover: #1e40af;
-  --brand-active: #172554;
-  --brand-accent: #2563eb;
-  --brand-surface: #eff6ff;
-  --brand-ring: rgba(29, 78, 216, 0.25);
-
   --jp-navy: #0f172a;
   --jp-navy-deep: #020617;
   --jp-accent: #1d4ed8;
+  --jp-accent-glow: rgba(29, 78, 216, 0.25);
+}
+
+/* ═══════════ TEMA ESCURO (INVERSÃO ERGONÔMICA 60-30-10) ═══════════ */
+[data-theme="dark"], .theme-dark {
+  /* 60% - Grafite Profundo como dominante no modo escuro */
+  --surface-dominant: #0b0f19;
+  --surface-card: #0f172a;
+  --surface-subtle: #1e293b;
+  --surface-overlay: rgba(0, 0, 0, 0.7);
+  --surface-border: #334155;
+  --surface-border-subtle: #1e293b;
+  --surface-sidebar: #070a11;
+  --surface-sidebar-hover: #1e293b;
+  --surface-sidebar-active: #334155;
+
+  /* 30% - Branco Giz para leitura nítida sobre o grafite */
+  --content-primary: #f8fafc;
+  --content-secondary: #cbd5e1;
+  --content-muted: #64748b;
+  --surface-contrast: #ffffff;
+
+  /* 10% - Azul Safira luminoso */
+  --brand-primary: #3b82f6;
+  --brand-hover: #2563eb;
+  --brand-active: #1d4ed8;
+  --brand-accent: #60a5fa;
+  --brand-surface: rgba(59, 130, 246, 0.14);
+  --brand-ring: rgba(59, 130, 246, 0.35);
+
+  --jp-navy: #0b0f19;
+  --jp-navy-deep: #05070c;
+  --jp-accent: #3b82f6;
 }
 
 /* ═══════════ COMPONENTES UTILITÁRIOS 60-30-10 ═══════════ */
@@ -130,13 +133,13 @@
   outline-offset: 2px;
 }
 
-/* Botão Secundário (30% - Superfície com Borda e Tipografia Branco Giz) */
+/* Botão Secundário (30% - Superfície com Borda e Tipografia Grafite) */
 .btn-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: var(--surface-subtle);
+  background-color: var(--surface-card);
   color: var(--content-primary) !important;
   font-weight: 600;
   font-size: 0.875rem;
@@ -149,8 +152,8 @@
   text-decoration: none;
 }
 .btn-secondary:hover {
-  background-color: var(--surface-card);
-  border-color: var(--brand-accent);
+  background-color: var(--surface-subtle);
+  border-color: var(--content-muted);
   color: var(--content-primary) !important;
 }
 
@@ -160,7 +163,7 @@
   align-items: center;
   gap: 0.35rem;
   background-color: var(--brand-surface);
-  color: var(--brand-accent);
+  color: var(--brand-primary);
   border: 1px solid var(--brand-ring);
   border-radius: var(--radius-full);
   font-weight: 700;

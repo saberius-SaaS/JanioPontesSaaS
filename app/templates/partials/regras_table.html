@@ -1,31 +1,31 @@
 {% if obrigacoes %}
     {% for o in obrigacoes %}
-    <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors group">
+    <tr class="border-b border-surface-border hover:bg-surface-subtle transition-colors group">
         <td class="py-3 px-4">
             <div class="flex items-center">
-                <div class="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center font-bold text-xs mr-3">
+                <div class="w-8 h-8 rounded-lg bg-brand-surface text-brand-primary flex items-center justify-center font-bold text-xs mr-3">
                     <i class="fa-solid fa-file-invoice"></i>
                 </div>
                 <div>
-                    <p class="font-semibold text-slate-800 text-sm">{{ o.obrigacao }}</p>
+                    <p class="font-semibold text-content-primary text-sm">{{ o.obrigacao }}</p>
                     {% if o.regime %}
-                    <p class="text-[10px] text-slate-400">Regime: {{ o.regime }}</p>
+                    <p class="text-[10px] text-content-muted">Regime: {{ o.regime }}</p>
                     {% endif %}
                 </div>
             </div>
         </td>
         <td class="py-3 px-4">
             <div class="flex items-center gap-2">
-                <span class="px-2 py-1 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-md tracking-wider">{{ o.departamento or 'GERAL' }}</span>
+                <span class="px-2 py-1 bg-surface-subtle text-content-secondary border border-surface-border text-[10px] font-bold rounded-md tracking-wider">{{ o.departamento or 'GERAL' }}</span>
                 {% if o.status == 'INATIVO' %}
                 <span class="px-2 py-1 bg-red-100 text-red-600 text-[10px] font-bold rounded-md tracking-wider">INATIVO</span>
                 {% endif %}
             </div>
         </td>
-        <td class="py-3 px-4 text-sm text-slate-600 font-bold">
+        <td class="py-3 px-4 text-sm text-content-primary font-bold">
             {{ o.dia or '-' }}
         </td>
-        <td class="py-3 px-4 text-sm text-slate-600">
+        <td class="py-3 px-4 text-sm text-content-secondary">
             <div class="flex items-center gap-1.5">
                 <span>{{ o.acao or '-' }}</span>
                 {% if o.exige_comprovante %}
@@ -36,7 +36,7 @@
             </div>
         </td>
         <td class="py-3 px-4 text-right">
-            <button onclick='abrirEdicaoObrigacao(JSON.parse(`{{ {"id": o.id|string, "obrigacao": o.obrigacao, "dia": o.dia, "departamento": o.departamento, "regime": o.regime, "acao": o.acao, "meses": o.meses, "tipos": o.tipos, "desloca": o.desloca, "vencimento_legal": o.vencimento_legal, "antecipa_fds": o.antecipa_fds, "grupo_regra": o.grupo_regra, "revisao": o.revisao, "status": o.status, "exige_comprovante": o.exige_comprovante} | tojson | safe }}`))' class="text-slate-400 hover:text-indigo-600 transition-colors p-1" title="Editar">
+            <button onclick='abrirEdicaoObrigacao(JSON.parse(`{{ {"id": o.id|string, "obrigacao": o.obrigacao, "dia": o.dia, "departamento": o.departamento, "regime": o.regime, "acao": o.acao, "meses": o.meses, "tipos": o.tipos, "desloca": o.desloca, "vencimento_legal": o.vencimento_legal, "antecipa_fds": o.antecipa_fds, "grupo_regra": o.grupo_regra, "revisao": o.revisao, "status": o.status, "exige_comprovante": o.exige_comprovante} | tojson | safe }}`))' class="text-content-muted hover:text-brand-primary transition-colors p-1" title="Editar">
                 <i class="fa-solid fa-pen-to-square"></i>
             </button>
         </td>
