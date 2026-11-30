@@ -19,17 +19,23 @@ def formatar_relatorio_sanitizacao(admin_nome: str, detalhes: Dict[str, Any]) ->
     trava_status = "Ativa na Conta Principal (Typebot bloqueado)" if detalhes.get("bot_travado") else "Sem alteração"
     ia_status = "Resetada (sessão liberada)" if detalhes.get("ia_resetada") else "Sem sessão ativa"
     phone = detalhes.get("phone") or "Não identificado"
+    msgs_sinc = detalhes.get("sincronizadas", 0)
+    janela_reativada = detalhes.get("janela_reativada", False)
+    sinc_status = f"{msgs_sinc} mensagem(ns) repassada(s) da Linha Oficial" if msgs_sinc > 0 else "Totalmente sincronizado"
+    janela_status = "🟢 Reativada via Meta Webhook" if janela_reativada else "🟢 Confirmada Ativa"
 
     return (
         f"🤖 **Sanitização Concluída pelo Administrador {admin_nome}**\n\n"
         f"• **Status:** Normalizado para Aberto (`open`)\n"
+        f"• **Janela 24h Meta:** {janela_status}\n"
+        f"• **Sincronização:** {sinc_status}\n"
         f"• **Trava Anti-Bot:** {trava_status}\n"
         f"• **Estado da IA:** {ia_status}\n"
-        f"• **Cache Departamental:** Limpo e atualizado\n"
+        f"• **Cache Departamental:** Vinculado ao setor e atualizado\n"
         f"• **Telefone:** `{phone}`\n"
         f"• **Atendente:** {atendente}\n"
         f"• **Data/Hora:** {data_hora_br}\n\n"
-        f"_A conversa foi higienizada e está liberada para continuidade normal do atendimento humano._"
+        f"_A conversa foi higienizada, a janela Meta foi curada e o canal está liberado para o atendimento humano._"
     )
 
 

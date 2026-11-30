@@ -14,6 +14,7 @@ from app.core.chatwoot_service import (
 from app.services.central_atendimento.lifecycle import lifecycle_service
 from app.services.central_atendimento.ai_triage_service import ai_triage_service
 from .audit import injetar_nota_auditoria
+from .healing import curar_e_sincronizar_janela
 
 logger = logging.getLogger(__name__)
 
@@ -115,19 +116,31 @@ class ConversationSanitizer:
             except Exception as e:
                 logger.warning(f"[SANITIZER] Falha ao alterar status da conversa #{conversation_id} para 'open': {e}")
 
-        # 8. Extrair atendente atual
-        meta_assignee = conversation.get("meta", {}).get("assignee", {}) if isinstance(conversation, dict) else {}
+        # 8. Extrair atendente e nome do cliente
+        meta = conversation.get("meta", {}) if isinstance(conversation, dict) else {}
+        meta_assignee = meta.get("assignee", {}) if isinstance(meta, dict) else {}
         assignee_data = conversation.get("assignee") or meta_assignee or {}
         atendente_nome = assignee_data.get("name") if isinstance(assignee_data, dict) else None
+        client_name = meta.get("sender", {}).get("name") if isinstance(meta, dict) else None
 
-        # 9. Injetar Nota Privada de Auditoria
+        # 9. Auto-Cura de Janela 24h e Sincronização Ativa de Mensagens Retidas
+        healing_res = await curar_e_sincronizar_janela(
+            account_id=account_id,
+            conversation_id=conversation_id,
+            phone_number=phone_number,
+            client_name=client_name
+        )
+
+        # 10. Injetar Nota Privada de Auditoria
         detalhes = {
             "phone": phone_number,
             "bot_travado": bot_travado,
             "ia_resetada": ia_resetada,
             "atendente": atendente_nome,
             "account_id": account_id,
-            "conversation_id": conversation_id
+            "conversation_id": conversation_id,
+            "sincronizadas": healing_res.get("sincronizadas", 0),
+            "janela_reativada": healing_res.get("janela_reativada", False)
         }
         await injetar_nota_auditoria(
             account_id=account_id,
@@ -146,7 +159,9 @@ class ConversationSanitizer:
             "phone": phone_number,
             "bot_travado": bot_travado,
             "ia_resetada": ia_resetada,
-            "atendente": atendente_nome
+            "atendente": atendente_nome,
+            "sincronizadas": healing_res.get("sincronizadas", 0),
+            "janela_reativada": healing_res.get("janela_reativada", False)
         }
 
     async def sanitizar_por_telefone(
@@ -258,6 +273,12 @@ class ConversationSanitizer:
                             if cid:
                                 await chatwoot_service.toggle_conversation_status(cid, "open", account_id=acc_id)
                                 await chatwoot_service.add_conversation_labels(cid, ["sistema", "proativo"], account_id=acc_id)
+                                healing_tel = await curar_e_sincronizar_janela(
+                                    account_id=acc_id,
+                                    conversation_id=cid,
+                                    phone_number=phone_formatted,
+                                    client_name=f"Cliente {digits[-4:]}"
+                                )
                                 await injetar_nota_auditoria(
                                     account_id=acc_id,
                                     conversation_id=cid,
@@ -267,7 +288,9 @@ class ConversationSanitizer:
                                         "bot_travado": bot_travado,
                                         "ia_resetada": ia_resetada,
                                         "conversation_id": cid,
-                                        "account_id": acc_id
+                                        "account_id": acc_id,
+                                        "sincronizadas": healing_tel.get("sincronizadas", 0),
+                                        "janela_reativada": healing_tel.get("janela_reativada", False)
                                     }
                                 )
                                 conversas_afetadas.append({"account_id": acc_id, "conversation_id": cid})

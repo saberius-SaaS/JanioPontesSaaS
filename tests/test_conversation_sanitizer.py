@@ -171,7 +171,10 @@ def test_conversation_sanitizer_fluxo_completo():
              patch("app.services.central_atendimento.sanitizer.core.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle_status, \
              patch("app.services.central_atendimento.sanitizer.core.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_travar_bot, \
              patch("app.services.central_atendimento.sanitizer.core.injetar_nota_auditoria", new_callable=AsyncMock) as mock_injetar_audit, \
+             patch("app.services.central_atendimento.sanitizer.core.curar_e_sincronizar_janela", new_callable=AsyncMock) as mock_healing, \
              patch("app.services.central_atendimento.sanitizer.core.ai_triage_service") as mock_triage:
+
+            mock_healing.return_value = {"sincronizadas": 0, "janela_reativada": False}
 
             mock_req.return_value = fake_conv
             mock_travar_bot.return_value = True
@@ -298,7 +301,10 @@ def test_conversation_sanitizer_por_telefone_fluxo():
              patch("app.services.central_atendimento.sanitizer.core.chatwoot_service.toggle_conversation_status", new_callable=AsyncMock) as mock_toggle_status, \
              patch("app.services.central_atendimento.sanitizer.core.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as mock_travar_bot, \
              patch("app.services.central_atendimento.sanitizer.core.injetar_nota_auditoria", new_callable=AsyncMock) as mock_injetar_audit, \
+             patch("app.services.central_atendimento.sanitizer.core.curar_e_sincronizar_janela", new_callable=AsyncMock) as mock_healing, \
              patch("app.services.central_atendimento.sanitizer.core.ai_triage_service") as mock_triage:
+
+            mock_healing.return_value = {"sincronizadas": 0, "janela_reativada": False}
 
             # Retorno condicional do _request
             def _fake_request(*args, **kwargs):
@@ -356,6 +362,81 @@ def test_command_service_sanitizar_por_telefone_acionamento():
                 admin_nome="Janio Pontes",
                 target_area="PESSOAL"
             )
+
+    asyncio.run(_run())
+
+
+# -------------------------------------------------------------------------
+# 5. Testes do Módulo de Auto-Cura e Sincronização (Healing)
+# -------------------------------------------------------------------------
+
+def test_curar_e_sincronizar_janela_com_mensagens_retidas():
+    """Valida injeção de mensagens retidas na Conta 1 para o setor via Meta Webhook."""
+    from app.services.central_atendimento.sanitizer.healing import curar_e_sincronizar_janela
+
+    async def _run():
+        with patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.get_conversation_messages", new_callable=AsyncMock) as mock_msgs, \
+             patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.find_conversation_by_phone", new_callable=AsyncMock) as mock_find, \
+             patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+             patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.registrar_ativo_departamento") as mock_reg:
+
+            # Conta setorial (Conta 3) não tem a mensagem "ok"
+            mock_msgs.side_effect = [
+                # Mensagens do setor
+                [{"id": 1, "message_type": 1, "content": "Olá cliente", "created_at": 1000}],
+                # Mensagens da Conta 1 (possui resposta do cliente "ok")
+                [
+                    {"id": 2, "message_type": 0, "content": "ok", "created_at": 2000, "private": False}
+                ]
+            ]
+            mock_find.return_value = 111
+            mock_inject.return_value = True
+
+            res = await curar_e_sincronizar_janela(
+                account_id=3,
+                conversation_id=328,
+                phone_number="+5534991462647",
+                client_name="Dr Ricardo"
+            )
+
+            assert res["sincronizadas"] == 1
+            assert res["janela_reativada"] is True
+            mock_inject.assert_called_once()
+            mock_reg.assert_called()
+
+    asyncio.run(_run())
+
+
+def test_curar_e_sincronizar_janela_reativacao_sintetica_quando_fechada():
+    """Valida re-engajamento sintético quando setor não possui mensagens pendentes mas janela está fechada."""
+    from app.services.central_atendimento.sanitizer.healing import curar_e_sincronizar_janela
+
+    async def _run():
+        with patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.get_conversation_messages", new_callable=AsyncMock) as mock_msgs, \
+             patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.find_conversation_by_phone", new_callable=AsyncMock) as mock_find, \
+             patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.inject_incoming_whatsapp_message", new_callable=AsyncMock) as mock_inject, \
+             patch("app.services.central_atendimento.sanitizer.healing.chatwoot_service.registrar_ativo_departamento") as mock_reg:
+
+            # Setor com apenas mensagens do atendente (sem cliente -> can_reply False)
+            mock_msgs.side_effect = [
+                [{"id": 10, "message_type": 1, "content": "Template enviado", "created_at": 1000}],
+                []  # Conta 1 sem novas
+            ]
+            mock_find.return_value = None
+            mock_inject.return_value = True
+
+            res = await curar_e_sincronizar_janela(
+                account_id=3,
+                conversation_id=328,
+                phone_number="+5534991462647"
+            )
+
+            assert res["sincronizadas"] == 0
+            assert res["janela_reativada"] is True
+            mock_inject.assert_called_once()
+            call_kwargs = mock_inject.call_args[1]
+            assert "Atendimento sincronizado" in call_kwargs["content"]
+            mock_reg.assert_called()
 
     asyncio.run(_run())
 
