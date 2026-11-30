@@ -257,39 +257,41 @@ def _calcular_can_reply_conversa(conv_dict: Optional[dict] = None, messages: Opt
         if not messages:
             return bool(conv_dict.get("can_reply", False)) if conv_dict else False
 
+        has_incoming = False
         last_incoming_ts = 0
-        last_incoming_idx = -1
 
-        for idx, msg in enumerate(messages):
+        for msg in messages:
             if not isinstance(msg, dict):
                 continue
             if _is_incoming_message(msg):
+                has_incoming = True
                 ts = _parse_timestamp(msg.get("created_at"))
-                if ts >= last_incoming_ts:
+                if ts > last_incoming_ts:
                     last_incoming_ts = ts
-                    last_incoming_idx = idx
 
         # Se nenhuma mensagem do cliente foi encontrada no histórico:
-        if last_incoming_idx == -1:
+        if not has_incoming:
             return False
 
         # Se a última mensagem do cliente foi há mais de 24 horas:
         if last_incoming_ts > 0 and (now_ts - last_incoming_ts) > 86400:
             return False
 
-        # Verifica se posteriormente à resposta do cliente houve erro 131047
-        for msg in messages[last_incoming_idx + 1:]:
+        # Verifica se posteriormente à resposta do cliente (ordem cronológica real por timestamp) houve erro 131047
+        for msg in messages:
             if not isinstance(msg, dict):
                 continue
             if _is_outgoing_message(msg):
-                m_status = str(msg.get("status") or "").lower()
-                c_attrs = msg.get("content_attributes") or {}
-                ext_err = str(c_attrs.get("external_error") or "").lower()
+                m_ts = _parse_timestamp(msg.get("created_at"))
+                if m_ts > last_incoming_ts:
+                    m_status = str(msg.get("status") or "").lower()
+                    c_attrs = msg.get("content_attributes") or {}
+                    ext_err = str(c_attrs.get("external_error") or "").lower()
 
-                if msg.get("private") or c_attrs.get("is_template_log"):
-                    continue
-                if m_status == "failed" and ("131047" in ext_err or "re-engagement" in ext_err):
-                    return False
+                    if msg.get("private") or c_attrs.get("is_template_log"):
+                        continue
+                    if m_status == "failed" and ("131047" in ext_err or "re-engagement" in ext_err):
+                        return False
 
         return True
 
