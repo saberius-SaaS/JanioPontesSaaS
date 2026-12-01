@@ -58,14 +58,14 @@
         </div>
 
         <!-- Prejuízos Fiscais / Base Negativa de Anos Anteriores (Parte B LALUR) -->
-        <div class="flex items-center gap-1.5 pl-2 border-l border-slate-700/80">
-          <label class="text-amber-400 font-semibold text-[11px] uppercase flex items-center gap-1" title="Saldo na Parte B do LALUR/LACS. Se informado, sobrepõe o balancete de forma permanente.">
-            <i class="fa-solid fa-scale-balanced text-amber-400 text-xs"></i>
+        <div class="flex items-center gap-1.5 pl-2 border-l border-surface-border">
+          <label class="text-amber-800 font-semibold text-[11px] uppercase flex items-center gap-1" title="Saldo na Parte B do LALUR/LACS. Se informado, sobrepõe o balancete de forma permanente.">
+            <i class="fa-solid fa-scale-balanced text-amber-700 text-xs"></i>
             <span>Prej. Fiscais Ant.:</span>
           </label>
           <div class="relative flex items-center">
-            <input type="number" id="input-prejuizo-topo" step="0.01" min="0" class="w-32 bg-slate-900 border border-amber-500/60 rounded-lg px-2.5 py-1 text-xs text-amber-200 font-mono text-right font-bold focus:outline-none focus:border-amber-400" placeholder="0.00" title="Saldo acumulado da Parte B do LALUR/LACS">
-            <button type="button" onclick="salvarPrejuizoManualModal('topo')" class="ml-1.5 px-2 py-1 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-[10px] rounded-md transition-colors flex items-center gap-1 shadow" title="Gravar este valor permanentemente no cliente (sobrepõe balancetes)">
+            <input type="number" id="input-prejuizo-topo" step="0.01" min="0" class="w-32 bg-surface-card border border-amber-500/70 rounded-lg px-2.5 py-1 text-xs text-content-primary font-mono text-right font-bold focus:outline-none focus:border-amber-600" placeholder="0.00" title="Saldo acumulado da Parte B do LALUR/LACS">
+            <button type="button" onclick="salvarPrejuizoManualModal('topo')" class="ml-1.5 px-2 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] rounded-md transition-colors flex items-center gap-1 shadow" title="Gravar este valor permanentemente no cliente (sobrepõe balancetes)">
               <i class="fa-solid fa-floppy-disk text-xs"></i>
               <span>Fixar</span>
             </button>
@@ -87,21 +87,21 @@
     </div>
 
     <!-- Conteúdo Scrollável -->
-    <div class="p-5 space-y-5 overflow-y-auto text-xs text-slate-200 flex-1">
+    <div class="p-5 space-y-5 overflow-y-auto text-xs text-content-primary flex-1">
       
       <!-- Estado Carregando -->
       <div id="comp-trib-loading" class="py-16 flex flex-col items-center justify-center space-y-3">
-        <i class="fa-solid fa-circle-notch fa-spin text-3xl text-emerald-400"></i>
-        <span class="text-slate-400 font-medium">Processando apuração tributária comparativa nos dois anos...</span>
+        <i class="fa-solid fa-circle-notch fa-spin text-3xl text-emerald-600"></i>
+        <span class="text-content-secondary font-medium">Processando apuração tributária comparativa nos dois anos...</span>
       </div>
 
       <!-- Estado Sem Dados -->
-      <div id="comp-trib-sem-dados" class="hidden p-6 text-center space-y-3 bg-slate-800/40 border border-slate-700/60 rounded-xl my-auto">
-        <div class="w-12 h-12 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto">
+      <div id="comp-trib-sem-dados" class="hidden p-6 text-center space-y-3 bg-surface-subtle border border-surface-border rounded-xl my-auto">
+        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
           <i class="fa-solid fa-file-invoice text-xl"></i>
         </div>
-        <h4 class="text-sm font-bold text-white">Nenhum dado financeiro coletado para este cliente</h4>
-        <p class="text-xs text-slate-400 max-w-md mx-auto" id="comp-trib-sem-dados-msg">
+        <h4 class="text-sm font-bold text-content-primary">Nenhum dado financeiro coletado para este cliente</h4>
+        <p class="text-xs text-content-secondary max-w-md mx-auto" id="comp-trib-sem-dados-msg">
           Poste o balancete na Central de Relatórios para que o sistema extraia receita, folha e custos automaticamente.
         </p>
       </div>
@@ -115,8 +115,8 @@
             <!-- Injetado via JS -->
           </div>
           <div class="space-y-1">
-            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Parecer de Transição Tributária (CFO Virtual)</span>
-            <p id="comp-diagnostico-transicao" class="text-xs sm:text-sm font-bold text-white leading-relaxed">-</p>
+            <span id="banner-transicao-subtitulo" class="text-[10px] uppercase font-bold tracking-wider text-content-secondary">Parecer de Transição Tributária (CFO Virtual)</span>
+            <p id="comp-diagnostico-transicao" class="text-xs sm:text-sm font-bold text-content-primary leading-relaxed">-</p>
           </div>
         </div>
 
@@ -148,7 +148,7 @@
                       <th class="p-2.5 text-right">Carga Anual</th>
                     </tr>
                   </thead>
-                  <tbody id="tbody-ano-atual" class="divide-y border-surface-border font-mono text-[11px] text-content-primary">
+                  <tbody id="tbody-ano-atual" class="divide-y divide-surface-border font-mono text-[11px] text-content-primary">
                     <!-- Injetado via JS -->
                   </tbody>
                 </table>
@@ -186,7 +186,7 @@
                       <th class="p-2.5 text-right">Carga Projetada</th>
                     </tr>
                   </thead>
-                  <tbody id="tbody-ano-seguinte" class="divide-y border-surface-border font-mono text-[11px] text-content-primary">
+                  <tbody id="tbody-ano-seguinte" class="divide-y divide-surface-border font-mono text-[11px] text-content-primary">
                     <!-- Injetado via JS -->
                   </tbody>
                 </table>
@@ -232,11 +232,11 @@
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 text-xs font-mono">
             <div class="p-2 rounded bg-surface-subtle border border-surface-border">
-              <span class="text-[10px] font-sans text-content-muted block">Lucro Apurado (Antes)</span>
+              <span class="text-[10px] font-sans text-content-secondary block">Lucro Apurado (Antes)</span>
               <strong id="val-prej-lucro-apurado" class="text-content-primary">R$ 0,00</strong>
             </div>
             <div class="p-2 rounded bg-surface-subtle border border-surface-border">
-              <span class="text-[10px] font-sans text-content-muted block">Abatimento Trava 30%</span>
+              <span class="text-[10px] font-sans text-content-secondary block">Abatimento Trava 30%</span>
               <strong id="val-prej-compensado" class="text-emerald-700 font-bold">- R$ 0,00</strong>
             </div>
             <div class="p-2 rounded bg-brand-surface border border-brand-ring">
@@ -244,11 +244,11 @@
               <strong id="val-prej-base-tributavel" class="text-brand-primary font-bold">R$ 0,00</strong>
             </div>
             <div class="p-2 rounded bg-surface-subtle border border-surface-border">
-              <span class="text-[10px] font-sans text-content-muted block">Economia Tributária Gerada</span>
+              <span class="text-[10px] font-sans text-content-secondary block">Economia Tributária Gerada</span>
               <strong id="val-prej-economia" class="text-emerald-700 font-bold">R$ 0,00</strong>
             </div>
             <div class="p-2 rounded bg-surface-subtle border border-surface-border col-span-2 sm:col-span-1">
-              <span class="text-[10px] font-sans text-content-muted block">Saldo Restante Futuro</span>
+              <span class="text-[10px] font-sans text-content-secondary block">Saldo Restante Futuro</span>
               <strong id="val-prej-remanescente" class="text-amber-800 font-bold">R$ 0,00</strong>
             </div>
           </div>
@@ -285,11 +285,11 @@
               <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
                 <span class="text-[11px] font-bold text-brand-primary block">1º Trimestre (Jan-Mar)</span>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <label class="text-[10px] text-content-secondary block">Receita Bruta</label>
                   <input type="number" id="tri1-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <label class="text-[10px] text-content-secondary block">Lucro Contábil (ou Prejuízo)</label>
                   <input type="number" id="tri1-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
               </div>
@@ -297,11 +297,11 @@
               <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
                 <span class="text-[11px] font-bold text-brand-primary block">2º Trimestre (Abr-Jun)</span>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <label class="text-[10px] text-content-secondary block">Receita Bruta</label>
                   <input type="number" id="tri2-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <label class="text-[10px] text-content-secondary block">Lucro Contábil (ou Prejuízo)</label>
                   <input type="number" id="tri2-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
               </div>
@@ -309,11 +309,11 @@
               <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
                 <span class="text-[11px] font-bold text-brand-primary block">3º Trimestre (Jul-Set)</span>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <label class="text-[10px] text-content-secondary block">Receita Bruta</label>
                   <input type="number" id="tri3-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <label class="text-[10px] text-content-secondary block">Lucro Contábil (ou Prejuízo)</label>
                   <input type="number" id="tri3-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
               </div>
@@ -321,11 +321,11 @@
               <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg space-y-2">
                 <span class="text-[11px] font-bold text-brand-primary block">4º Trimestre (Out-Dez)</span>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Receita Bruta</label>
+                  <label class="text-[10px] text-content-secondary block">Receita Bruta</label>
                   <input type="number" id="tri4-rec" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
                 <div>
-                  <label class="text-[10px] text-content-muted block">Lucro Contábil (ou Prejuízo)</label>
+                  <label class="text-[10px] text-content-secondary block">Lucro Contábil (ou Prejuízo)</label>
                   <input type="number" id="tri4-lucro" class="w-full bg-surface-card border border-surface-border rounded px-2 py-1 text-xs text-content-primary focus:outline-none focus:border-brand-primary" placeholder="0.00">
                 </div>
               </div>
@@ -335,7 +335,7 @@
             <div class="p-3 bg-surface-subtle border border-surface-border rounded-lg flex items-center justify-between gap-3">
               <div>
                 <span class="text-xs font-bold text-amber-800 block">Prejuízos Fiscais / Base Negativa de Anos Anteriores</span>
-                <span class="text-[10px] text-content-muted">Saldo acumulado na Parte B do LALUR/LACS disponível para compensação até o limite de 30%.</span>
+                <span class="text-[10px] text-content-secondary">Saldo acumulado na Parte B do LALUR/LACS disponível para compensação até o limite de 30%.</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <input type="number" id="tri-prejuizo-anterior" step="0.01" min="0" oninput="sincronizarInputPrejuizo(this.value, 'sub')" class="w-40 bg-surface-card border border-surface-border rounded px-2.5 py-1 text-xs text-content-primary font-mono text-right focus:outline-none focus:border-brand-primary" placeholder="0.00">
@@ -373,7 +373,7 @@
 
     <!-- Footer do Modal -->
     <div class="p-4 border-t border-surface-border flex items-center justify-between bg-surface-dominant/50 shrink-0">
-      <span class="text-[11px] text-content-muted">
+      <span class="text-[11px] text-content-secondary">
         <i class="fa-solid fa-info-circle mr-1 text-brand-primary"></i> Cálculos balizados pela LC 123/2006, RIR/2018 e EC 132/2023.
       </span>
       <div class="flex items-center gap-2">
@@ -493,15 +493,15 @@ function renderizarTabelaQuadro(tbodyId, cenarios, regimeVencedor) {
     const isVencedor = regimeVencedor && regimeVencedor.includes(reg.key.replace('_', ' '));
 
     if (isVencedor) {
-      tr.className = 'bg-emerald-950/40 text-emerald-300 font-bold border-l-2 border-emerald-400';
+      tr.className = 'bg-emerald-50 text-emerald-900 font-bold border-l-4 border-emerald-600';
     } else {
-      tr.className = 'hover:bg-slate-800/40 text-slate-300';
+      tr.className = 'hover:bg-surface-subtle text-content-primary';
     }
 
     tr.innerHTML = `
       <td class="p-2.5">
         <div class="flex items-center gap-1.5 font-sans">
-          ${isVencedor ? '<i class="fa-solid fa-trophy text-amber-400 text-xs"></i>' : ''}
+          ${isVencedor ? '<i class="fa-solid fa-trophy text-amber-500 text-xs"></i>' : ''}
           <span>${reg.nome}</span>
         </div>
       </td>
@@ -525,16 +525,19 @@ function renderizarResultadosEvolutivos(data) {
   // Banner de Transição / Ponto de Inflexão
   const banner = document.getElementById('banner-transicao-regimes');
   const iconDiv = document.getElementById('icon-transicao');
+  const subtituloBanner = document.getElementById('banner-transicao-subtitulo');
   document.getElementById('comp-diagnostico-transicao').textContent = evol.diagnostico_transicao;
 
   if (evol.houve_virada_regime) {
-    banner.className = 'p-4 rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-950/60 to-slate-900 shadow-sm flex items-start gap-3.5';
-    iconDiv.className = 'w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 text-xl font-bold';
+    banner.className = 'p-4 rounded-xl border border-amber-300 bg-amber-50 shadow-sm flex items-start gap-3.5';
+    iconDiv.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-300 flex items-center justify-center shrink-0 text-xl font-bold';
     iconDiv.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+    if (subtituloBanner) subtituloBanner.className = 'text-[10px] uppercase font-bold tracking-wider text-amber-800';
   } else {
-    banner.className = 'p-4 rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 to-slate-900 shadow-sm flex items-start gap-3.5';
-    iconDiv.className = 'w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 text-xl font-bold';
+    banner.className = 'p-4 rounded-xl border border-emerald-300 bg-emerald-50 shadow-sm flex items-start gap-3.5';
+    iconDiv.className = 'w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 border border-emerald-300 flex items-center justify-center shrink-0 text-xl font-bold';
     iconDiv.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+    if (subtituloBanner) subtituloBanner.className = 'text-[10px] uppercase font-bold tracking-wider text-emerald-800';
   }
 
   // Quadro 1: Ano Atual
@@ -573,10 +576,10 @@ function renderizarResultadosEvolutivos(data) {
   const badgeOrigem = document.getElementById('badge-origem-prejuizo');
   if (badgeOrigem) {
     if (isPrejManual) {
-      badgeOrigem.className = 'text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-950 text-amber-300 border border-amber-600';
+      badgeOrigem.className = 'text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-300';
       badgeOrigem.innerHTML = '<i class="fa-solid fa-user-pen mr-1"></i>Sobreposição Manual';
     } else {
-      badgeOrigem.className = 'text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-600';
+      badgeOrigem.className = 'text-[9px] font-mono px-2 py-0.5 rounded-full font-bold bg-surface-subtle text-content-secondary border border-surface-border';
       badgeOrigem.innerHTML = '<i class="fa-solid fa-file-invoice mr-1"></i>Balancete';
     }
   }

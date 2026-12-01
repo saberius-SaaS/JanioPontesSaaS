@@ -78,9 +78,9 @@ When auto-applying an agent, inform the user:
 | Step | Check | If Unchecked |
 |------|-------|--------------|
 | 1 | Did I identify the correct agent for this domain? | → STOP. Analyze request domain first. |
-| 2 | Did I READ the agent's `.md` file (or recall its rules)? | → STOP. Open `.agents/agent/{agent}.md` |
-| 3 | Did I announce `🤖 Applying knowledge of @[agent]...`? | → STOP. Add announcement before response. |
-| 4 | Did I load required skills from agent's frontmatter? | → STOP. Check `skills:` field and read them. |
+| 2 | Do I need to read `.agents/agent/{agent}.md`? | → Read on demand for UI/design or unfamiliar domain; skip for direct Python/test tasks. |
+| 3 | Did I announce `🤖 Applying knowledge of @[agent]...`? | → Add announcement before code/design response. |
+| 4 | Did I load required skills (only if needed)? | → Check `when_to_use` / `SKILL.md` selectively. |
 
 **Failure Conditions:**
 
@@ -120,18 +120,8 @@ When user's prompt is NOT in English:
 - **Performance**: Measure first. Adhere to current Core Web Vitals standards.
 - **Infra/Safety**: 5-Phase Deployment. Verify secrets security.
 
-### 🛑 Atuação Direta na Solução & Fluxo de Deploy Direto pelo Usuário (P0 Mandatory)
-
-**A IA possui autorização expressa para atuar diretamente com ferramentas e terminal para diagnósticos, inspeções e soluções de problemas.**
-- **Exceção Estrita (Testes e Deploy)**: A execução de baterias de testes (`pytest`) e o deploy para produção (`deploy.ps1`) permanecem sob execução exclusiva do usuário no terminal local.
-- **Protocolo de Pausa Obrigatória**: Ao finalizar a escrita ou refatoração, a IA **DEVE PAUSAR O TURNO** emitindo:
-  `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]`
-- **Fluxo Oficial do Usuário (`.\deploy.ps1`)**:
-  - O usuário roda diretamente `.\deploy.ps1` no terminal local.
-  - O script executa a bateria de testes automatizados (`pytest tests/`). Se falhar, aborta com segurança.
-  - Se os testes passarem, o script realiza o `git add .`, `git commit`, `git push` e o deploy no Cloud Run automaticamente.
-  - Não é necessário rodar testes individuais ou comandos manuais de Git antes do deploy.
-- **Retomada Exclusiva**: A IA só retoma o fluxo após a confirmação do deploy bem-sucedido (ou colagem de log de erro caso algum teste falhe).
+### 🛑 Atuação Direta & Deploy (P0)
+Seguir estritamente as diretrizes de `.agents/AGENTS.md` (fonte única: atuação direta em diagnósticos, pausa com `⏸️ [CHECKPOINT: AGUARDANDO EXECUÇÃO LOCAL]` e validação/deploy via `.\deploy.ps1`).
 
 
 
@@ -145,9 +135,8 @@ When user's prompt is NOT in English:
 
 ### 🗺️ System Map & Memory Read
 
-> 🔴 **MANDATORY:** At session start, you MUST read:
-> 1. `.agents/ARCHITECTURE.md` to understand Agents, Skills, and Scripts.
-> 2. `.agents/memory/MEMORY.md` to load persistent project conventions, user preferences, and decisions.
+> 🔴 **MANDATORY:** At session start, read `.agents/memory/MEMORY.md` (which indexes `SESSION_RULES.md` and on-demand docs).
+> Read `.agents/ARCHITECTURE.md` **on demand** only when selecting an unfamiliar agent/skill.
 
 **Path Awareness (Note: the project directory name is `.agents` plural):**
 
@@ -201,9 +190,9 @@ When user's prompt is NOT in English:
 
 **Protocol:**
 
-1. **Never Assume:** If even 1% is unclear, ASK.
-2. **Handle Spec-heavy Requests:** When user gives a list (Answers 1, 2, 3...), do NOT skip the gate. Instead, ask about **Trade-offs** or **Edge Cases** (e.g., "LocalStorage confirmed, but should we handle data clearing or versioning?") before starting.
-3. **Wait:** Do NOT invoke subagents or write code until the user clears the Gate.
+1. **Never Assume:** If scope/intent is unclear, ASK.
+2. **Approved Plans / Direct Scopes:** Skip the Socratic Gate and `{task-slug}.md` when the task executes an already-documented plan (e.g. `docs/planejamento/`) or has an unambiguous single-scope instruction.
+3. **Wait:** When unclear, do NOT invoke subagents or write code until the user clears the Gate.
 4. **Reference:** Full protocol in `@[skills/brainstorming]`.
 
 ### 🏁 Final Checklist Protocol

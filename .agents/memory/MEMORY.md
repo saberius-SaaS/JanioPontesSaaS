@@ -11,6 +11,7 @@
 - [central] Serviços e Routers modulares da Central (`app/services/central_atendimento` e `app/routers/central_atendimento`).
 - [central-metrics] Analytics, SLA 5 min e RBAC da Central (`/atendimento/metricas`).
 - [deploy] **Fluxo Oficial Direto (`.\deploy.ps1`)**: Ao atingir o checkpoint, o usuário simplesmente roda `.\deploy.ps1`. O próprio script valida a bateria de testes automatizados (`pytest tests/`), aborta se houver erro, ou faz o `git add .`, `git commit`, `git push` e o deploy no Cloud Run automaticamente.
+- [infra] **Infraestrutura, Cloud Run, VM e Cronjobs (Sob Demanda)** → infra-producao.md
 - [central-ia] **Central de Atendimento com IA Nativa (Produção Ativa)**: Arquitetura 100% no SaaS, CRM Ativo, Roteamento Multi-Conta, Meta Webhook Injection, Briefing VIP e Despedida Cordial Anti-Vácuo → docs/planejamento/planejamento-central-ia.md
 - [central-timezone] **Fuso Horário Padrão Local (BRT / America/Sao_Paulo) & Expediente Oficial**: Todos os horários da central (expediente, notas, logs, SLA) DEVEM obrigatoriamente usar `app.core.timezone` (`agora_br`, `para_brasilia`, UTC-3). Expediente oficial: **Segunda a Sexta, das 08:00 às 12:00 e das 13:00 às 17:00** (intervalo de almoço das 12:00 às 13:00).
 - [testes-sync] **Proibição de Testes Assíncronos (`async def`)**: Todo teste DEVE ser síncrono `def test_...()` chamando corrotinas com `asyncio.run()`.
