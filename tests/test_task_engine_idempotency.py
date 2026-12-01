@@ -19,7 +19,8 @@ def test_task_engine_idempotency(db):
         cnpj="11.222.333/0001-99",
         regime="SIMPLES",
         perfis_ativos="GLOBAL",
-        status="ATIVO"
+        status="ATIVO",
+        data_entrada=datetime.date(2026, 11, 1),
     )
     db.add(cliente)
     

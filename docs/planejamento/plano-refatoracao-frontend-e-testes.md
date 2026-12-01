@@ -42,7 +42,7 @@ Após a eliminação de 100% dos monólitos de backend em `app/` (todos os módu
 
 | Arquivo | Linhas | Foco |
 | :--- | :---: | :--- |
-| `tests/test_central_atendimento.py` | **1.281** | Central de Atendimento |
+| `tests/test_central_atendimento.py` | **0 (Modularizado ✅)** | Central de Atendimento → `tests/central/` (6 arquivos ≤ 355 lin) |
 | `tests/test_reforma_tributaria_relatorios.py` | **931** | Relatórios da Reforma |
 | `tests/test_ai_triage_service.py` | **862** | IA de Triagem |
 | `tests/test_mei_core.py` | **625** | Motor MEI |
@@ -193,14 +193,16 @@ Estes templates não possuem a mesma urgência do `index.html` da Reforma, mas d
 
 Os testes automatizados não impactam o runtime de produção e já estão em conformidade com o P0 (100% isolados, sem chamadas HTTP externas e $\le 500$ms por teste). A divisão deve ocorrer **organicamente** sob demanda de desenvolvimento:
 
-### 5.1 Fatiamento Proposto para `tests/test_central_atendimento.py` (1.281 linhas)
+### 5.1 Fatiamento de `tests/test_central_atendimento.py` (Concluída ✅ — 1.490 → 6 arquivos em `tests/central/` ≤ 355 lin)
 
-| Novo Arquivo de Teste | Foco de Cobertura | Linhas Estimadas |
-| :--- | :--- | :---: |
-| `tests/central/test_central_chat_messages.py` | Envio de mensagens, templates HSM, anexos e notas privadas | ~350 lin |
-| `tests/central/test_central_assignment.py` | Atribuição de atendentes, transferências e filtros departamentais | ~300 lin |
-| `tests/central/test_central_webhooks_router.py` | Roteamento de webhooks e injeção Meta | ~300 lin |
-| `tests/central/test_central_raiox_metrics.py` | Integração do Raio-X e indicadores de SLA | ~300 lin |
+| Arquivo de Teste | Foco de Cobertura | Linhas | Testes |
+| :--- | :--- | :---: | :---: |
+| `tests/central/conftest.py` | Fixture autouse `setup_dummy_user` | **39** | - |
+| `tests/central/test_central_conversations.py` | Listagem, deduplicação, permissões de pasta e limpeza | **355** | 7 |
+| `tests/central/test_central_messages_and_attachments.py` | Envio/anexos, áudio, cache, paginação e timeout | **342** | 9 |
+| `tests/central/test_central_meta_window_and_templates.py` | Janela 24h Meta, fallback credenciais e templates HSM | **321** | 9 |
+| `tests/central/test_central_status_and_formatting.py` | Encerramento/status Chatwoot, cabeçalho atendente e relay | **309** | 8 |
+| `tests/central/test_central_quick_replies_and_broadcast.py` | Respostas rápidas e disparo múltiplo | **112** | 4 |
 
 ### 5.2 Demais Testes (> 500 linhas) — Fatiamento Sob Demanda
 
@@ -236,7 +238,7 @@ gantt
     H3 - Demais templates (sob demanda)             :h3, after h2, 5d
 
     section ⚪ Testes (orgânico)
-    T1 - test_central_atendimento.py                :t1, after f1, 1d
+    T1 - test_central_atendimento.py (Concluído)         :done, t1, after f1, 1d
     T2 - Demais testes (sob demanda)                :t2, after t1, 3d
 ```
 
