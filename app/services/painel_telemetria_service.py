@@ -87,14 +87,14 @@ async def obter_telemetria_recursos(db: Session, current_user: models.Usuario) -
 
     try:
         contas_permitidas = _obter_contas_permitidas_usuario(current_user, db)
-        # Timeout curto de 2.5s para evitar impacto de latência no painel
+        # Timeout de 10s para acomodar chamadas paralelas às contas do Chatwoot
         resumo_chatwoot = await asyncio.wait_for(
             calcular_resumo_operacional(
                 contas_permitidas=contas_permitidas,
                 periodo="hoje",
                 user_is_admin=True
             ),
-            timeout=2.5
+            timeout=10.0
         )
         if resumo_chatwoot and "kpis" in resumo_chatwoot:
             k = resumo_chatwoot["kpis"]

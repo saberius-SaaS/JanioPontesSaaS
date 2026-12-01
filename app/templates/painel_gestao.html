@@ -1006,11 +1006,16 @@ async function carregarTelemetria() {
             
             const slaBadge = document.getElementById('sla-badge');
             if (slaBadge) {
-                slaBadge.textContent = `${data.central.taxa_cumprimento_sla}% SLA`;
-                if (data.central.taxa_cumprimento_sla < 90) {
-                    slaBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+                if (data.central.status_conexao === 'STANDBY') {
+                    slaBadge.textContent = 'Indisponível';
+                    slaBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200';
                 } else {
-                    slaBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100';
+                    slaBadge.textContent = `${data.central.taxa_cumprimento_sla}% SLA`;
+                    if (data.central.taxa_cumprimento_sla < 90) {
+                        slaBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+                    } else {
+                        slaBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100';
+                    }
                 }
             }
         }
