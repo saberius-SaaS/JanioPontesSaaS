@@ -169,16 +169,16 @@ Estes templates não possuem a mesma urgência do `index.html` da Reforma, mas d
 | `base.html` (980 lin) | **980** | Extrair modais globais (`showConfirm`, `showAlert`, `showToast`) e blocos JS de inicialização para partials `_modals.html` e `_scripts_base.js`. |
 | `painel_gestao.html` (979 lin) | **979** | Fatiar gráficos Chart.js e tabelas de KPI em partials por seção. Extrair JS inline para `painel_gestao.js`. |
 
-### 4.2 Prioridade Média (500–800 linhas)
+### 4.2 Prioridade Média (500–800 linhas) — Concluída ✅
 
-| Template | Linhas | Estratégia |
+| Template | Linhas (Antes → Depois) | Status / Estratégia Aplicada |
 | :--- | :---: | :--- |
-| `tarefas.html` | **794** | Partials para formulário de criação, kanban e lista de tarefas. JS inline → `tarefas.js`. |
-| `portal/analise_financeira.html` | **745** | Partials por seção de análise. JS de gráficos → arquivo externo. |
-| `clientes.html` | **701** | Partials para listagem, modal de edição e filtros. |
-| `comunicacoes/detalhe.html` | **533** | Partial para editor e histórico. |
-| `comunicacoes/index.html` | **525** | Partial para tabela e filtros. |
-| `portal/dashboard.html` | **522** | Partials por widget de dashboard. |
+| `tarefas.html` | 836 → **358** | ✅ JS inline extraído para `app/static/js/tarefas.js` (480 lin). |
+| `portal/analise_financeira.html` | 803 → **464** | ✅ JS de gráficos extraído para `app/static/js/portal/analise_financeira.js` (347 lin). |
+| `clientes.html` | 740 → **358** | ✅ JS inline extraído para `app/static/js/clientes.js` (380 lin). |
+| `comunicacoes/detalhe.html` | 579 → **419** | ✅ JS inline extraído para `app/static/js/comunicacoes/detalhe.js` (165 lin). |
+| `comunicacoes/index.html` | 573 → **525** | ✅ JS inline extraído para `app/static/js/comunicacoes/index.js` (49 lin). |
+| `portal/dashboard.html` | 578 → **327** | ✅ JS inline extraído para `app/static/js/portal/dashboard.js` (251 lin). |
 
 ### 4.3 Monitorar (< 500 linhas, limítrofe)
 
