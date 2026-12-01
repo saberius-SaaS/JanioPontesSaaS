@@ -20,7 +20,7 @@ def processar_workflow_fallback(db: Session, tarefa: models.Tarefa):
     processar_workflow(db, tarefa)
 
 
-def obter_dados_revisoes(db: Session, current_user: models.Usuario) -> Dict[str, Any]:
+def obter_dados_revisoes(db: Session, current_user: models.Usuario, q: str = "") -> Dict[str, Any]:
     """Recupera a lista de revisões pendentes e as últimas 30 tarefas validadas para o painel de auditoria."""
     revisoes_query = db.query(models.Tarefa, models.Protocolo.link_arquivo).outerjoin(
         models.Protocolo,
@@ -45,7 +45,7 @@ def obter_dados_revisoes(db: Session, current_user: models.Usuario) -> Dict[str,
         revisoes.append(t)
         
     # Buscar as últimas 30 tarefas validadas (Aprovadas ou Rejeitadas)
-    validadas_raw = db.query(
+    validadas_query = db.query(
         models.Protocolo,
         models.RegraObrigacao.revisao,
         models.Tarefa.mes_ano.label('t_mes_ano'),
@@ -66,7 +66,13 @@ def obter_dados_revisoes(db: Session, current_user: models.Usuario) -> Dict[str,
         models.Protocolo.tenant_id == current_user.tenant_id,
         models.RegraObrigacao.revisao == 'S',
         models.Protocolo.status_envio.in_(['ENVIADO', 'REJEITADO'])
-    ).order_by(models.Protocolo.data.desc()).limit(30).all()
+    )
+
+    if q and q.strip():
+        termo = f"%{q.strip()}%"
+        validadas_query = validadas_query.filter(models.Protocolo.cliente.ilike(termo))
+
+    validadas_raw = validadas_query.order_by(models.Protocolo.data.desc()).limit(30).all()
 
     validadas = []
     for p, rev, t_mes, h_mes, t_notas, h_notas in validadas_raw:

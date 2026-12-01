@@ -63,7 +63,8 @@ async def simular_roteamento(
 
 @router.get("/revisoes", response_class=HTMLResponse)
 async def list_revisoes(
-    request: Request, 
+    request: Request,
+    q: str = "",
     db: Session = Depends(get_db), 
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -71,13 +72,14 @@ async def list_revisoes(
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         return RedirectResponse(url="/", status_code=303)
         
-    dados = obter_dados_revisoes(db, current_user)
+    dados = obter_dados_revisoes(db, current_user, q=q)
     
     return templates.TemplateResponse(request=request, name="revisoes.html", context={
         "request": request,
         "user": current_user,
         "revisoes": dados["revisoes"],
         "validadas": dados["validadas"],
+        "q": q,
         "chatwoot_token": getattr(request.state, "chatwoot_token", ""),
         "chatwoot_base_url": getattr(request.state, "chatwoot_base_url", "")
     })
