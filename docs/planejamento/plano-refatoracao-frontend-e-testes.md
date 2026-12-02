@@ -1,8 +1,34 @@
 # 📐 Plano de Refatoração Modular: Frontend, Templates & Suítes de Testes
 
-> **Status:** Planejado para Execução Futura (Não Bloqueante)  
+> **Status:** Em Andamento (Fases R1, R2, F1, F2, 4.2 e `painel_gestao.html` Concluídas)  
 > **Diretriz Máxima:** Zero disrupção na operação ativa em produção, preservação total de namespaces e contratos, isolamento de testes (< 500ms).  
-> **Última Auditoria:** 2026-11-26
+> **Última Atualização:** 2026-12-01
+
+---
+
+## 📋 Painel Rápido: O Que Ainda Falta Refatorar
+
+### 🔴 Templates HTML (> 500 linhas) — Pendentes
+| Arquivo | Linhas Atuais | Prioridade | Próxima Ação |
+| :--- | :---: | :---: | :--- |
+| `app/templates/base.html` | **980** | 🟡 Alta | Extrair modais globais (`showConfirm`, `showAlert`, `showToast`) para `_modals.html` e JS para `_scripts_base.js`. |
+| `app/templates/comunicacoes/index.html` | **525** | 🟢 Opcional | JS já extraído (`index.js`); opcionalmente extrair partial de tabela/modal para ficar < 500 lin. |
+
+### ⚪ Suítes de Testes (> 500 linhas) — Sob Demanda
+| Arquivo | Linhas | Estratégia |
+| :--- | :---: | :--- |
+| `tests/test_reforma_tributaria_relatorios.py` | **931** | Separar checklist, upload/ingestão e geração de PDF. |
+| `tests/test_ai_triage_service.py` | **862** | Separar por regra de triagem (keywords, roteamento, prioridade). |
+| `tests/test_mei_core.py` | **625** | Separar por domínio (cálculo DAS, obrigações, alertas). |
+| `tests/test_reforma_tributaria_router.py` | **513** | Separar rotas de simulação, snapshot e parâmetros. |
+| `tests/test_reforma_tributaria_engine.py` | **506** | Separar cálculos de créditos, progressividade e enquadramento. |
+
+### ✅ Já Concluídos
+- **Reforma Tributária (`reforma_tributaria/index.html`)**: 3.181 → 123 lin + 7 partials + 9 JS.
+- **Central de Atendimento (`chat.js` e `conversations.js`)**: modularizados no padrão Facade.
+- **Testes da Central (`test_central_atendimento.py`)**: 1.490 → 6 arquivos em `tests/central/`.
+- **Grupo 4.2 (Prioridade Média — 6/6)**: `tarefas.html`, `portal/analise_financeira.html`, `clientes.html`, `comunicacoes/detalhe.html`, `comunicacoes/index.html`, `portal/dashboard.html`.
+- **Grupo 4.1 (`painel_gestao.html`)**: 1.068 → 308 lin + `painel_gestao.js` (759 lin).
 
 ---
 
@@ -167,7 +193,7 @@ Estes templates não possuem a mesma urgência do `index.html` da Reforma, mas d
 | Template | Linhas | Estratégia |
 | :--- | :---: | :--- |
 | `base.html` (980 lin) | **980** | Extrair modais globais (`showConfirm`, `showAlert`, `showToast`) e blocos JS de inicialização para partials `_modals.html` e `_scripts_base.js`. |
-| `painel_gestao.html` (979 lin) | **979** | Fatiar gráficos Chart.js e tabelas de KPI em partials por seção. Extrair JS inline para `painel_gestao.js`. |
+| `painel_gestao.html` (1.068 → **308** lin) | ✅ **Concluído** | JS inline extraído para `app/static/js/painel_gestao.js` (759 lin). |
 
 ### 4.2 Prioridade Média (500–800 linhas) — Concluída ✅
 

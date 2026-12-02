@@ -195,6 +195,11 @@ if (fi) fi.addEventListener('change', function() {
         const r = new FileReader();
         r.onload = e => { im.src = e.target.result; p.classList.remove('hidden'); };
         r.readAsDataURL(this.files[0]);
+    } else {
+        p.classList.add('hidden');
+        im.src = '';
+    }
+});
 // Feedback visual baseado no retorno da requisição
 document.addEventListener('DOMContentLoaded', function() {
     const params = new URLSearchParams(window.location.search);
