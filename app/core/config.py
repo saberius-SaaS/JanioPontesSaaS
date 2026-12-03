@@ -78,6 +78,11 @@ class Settings:
     EXPEDIENTE_TARDE_FIM: str = os.getenv("EXPEDIENTE_TARDE_FIM", "17:00")
     ADMIN_PHONES_RAW: str = os.getenv("ADMIN_PHONES", "+5534999721001,+5534999301703")
 
+    # Omie API
+    OMIE_APP_KEY: str = os.getenv("OMIE_APP_KEY", "").strip()
+    OMIE_APP_SECRET: str = os.getenv("OMIE_APP_SECRET", "").strip()
+    OMIE_WEBHOOK_TOKEN: str = os.getenv("OMIE_WEBHOOK_TOKEN", "").strip()
+
     @property
     def ADMIN_PHONES_LIST(self) -> list[str]:
         if not self.ADMIN_PHONES_RAW:
