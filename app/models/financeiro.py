@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 
-from app.database import Base
+from app.models.base import Base
 from app.core.timezone import agora_br
 
 
@@ -81,3 +81,17 @@ class OmieWebhookLog(Base):
     processado = Column(Boolean, nullable=False, default=False)
     erro = Column(Text, nullable=True)
     recebido_em = Column(DateTime(timezone=True), default=agora_br, nullable=False)
+
+
+class OmieSyncLog(Base):
+    __tablename__ = "omie_sync_logs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    tipo_sync = Column(String(64), nullable=False, index=True)
+    status = Column(String(32), nullable=False, index=True)
+    vinculados = Column(Integer, nullable=False, default=0)
+    ignorados = Column(Integer, nullable=False, default=0)
+    erro_detalhe = Column(Text, nullable=True)
+    executado_por = Column(String(128), nullable=False, default="sistema")
+    executado_em = Column(DateTime(timezone=True), default=agora_br, nullable=False)

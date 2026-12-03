@@ -126,6 +126,9 @@ app.include_router(reforma_tributaria.router, tags=["Reforma Tributária"])
 app.include_router(gestao_mei.router, tags=["Gestão MEI"])
 app.include_router(planejamento_tributario.router)
 
+from app.routers import omie_webhook
+app.include_router(omie_webhook.router)
+
 # Reexportações Facade para 100% de Retrocompatibilidade
 templates = home.templates
 health_check = home.health_check
