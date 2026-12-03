@@ -354,5 +354,15 @@ def _run_schema_migrations(log):
         except Exception as e:
             log.warning(f"[SCHEMA] Erro ao criar índice uq_tarefas_ativas_pendentes: {e}")
 
+        # Tabelas do Módulo Financeiro (Omie + Gerencial)
+        try:
+            from app.models.base import Base
+            import app.models.financeiro  # noqa: F401
+            import app.models.financeiro_gerencial  # noqa: F401
+            Base.metadata.create_all(bind=engine, checkfirst=True)
+            log.info("[SCHEMA] Tabelas do Módulo Financeiro verificadas/criadas com sucesso.")
+        except Exception as e:
+            log.warning(f"[SCHEMA] Erro ao verificar/criar tabelas do Módulo Financeiro: {e}")
+
     except Exception as e:
         log.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")

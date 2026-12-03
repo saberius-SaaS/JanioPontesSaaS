@@ -1,0 +1,68 @@
+"""Modelos SQLAlchemy da camada gerencial (Contas Bancárias, Plano de Contas, De-Para Omie e Movimentações)."""
+import uuid
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+
+from app.core.timezone import agora_br
+from app.models.base import Base
+
+
+class FinanceiroContaBancaria(Base):
+    __tablename__ = "financeiro_contas_bancarias"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    nome = Column(String(120), nullable=False)
+    banco_codigo = Column(String(16), nullable=True)
+    agencia = Column(String(20), nullable=True)
+    conta = Column(String(32), nullable=True)
+    tipo = Column(String(24), nullable=False, default="corrente")
+    saldo_inicial = Column(Numeric(14, 2), nullable=False, default=0)
+    ativa = Column(Boolean, nullable=False, default=True)
+    atualizado_em = Column(DateTime(timezone=True), default=agora_br, onupdate=agora_br, nullable=False)
+
+
+class FinanceiroPlanoConta(Base):
+    __tablename__ = "financeiro_plano_contas"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    codigo = Column(String(32), nullable=False, index=True)
+    nome = Column(String(150), nullable=False)
+    tipo = Column(String(24), nullable=False, index=True)  # receita, deducao, custo, despesa, imposto, resultado
+    natureza = Column(String(16), nullable=False, default="devedora")  # credora | devedora
+    conta_pai_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="SET NULL"), nullable=True)
+    aceita_lancamento = Column(Boolean, nullable=False, default=True)
+    ativa = Column(Boolean, nullable=False, default=True)
+    atualizado_em = Column(DateTime(timezone=True), default=agora_br, onupdate=agora_br, nullable=False)
+
+
+class FinanceiroDeParaOmie(Base):
+    __tablename__ = "financeiro_depara_omie"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    codigo_categoria_omie = Column(String(64), nullable=False, index=True)
+    nome_categoria_omie = Column(String(150), nullable=True)
+    plano_conta_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="CASCADE"), nullable=False)
+    atualizado_em = Column(DateTime(timezone=True), default=agora_br, onupdate=agora_br, nullable=False)
+
+
+class FinanceiroMovimentacao(Base):
+    __tablename__ = "financeiro_movimentacoes"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    conta_bancaria_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_contas_bancarias.id", ondelete="CASCADE"), nullable=False, index=True)
+    plano_conta_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="SET NULL"), nullable=True, index=True)
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="SET NULL"), nullable=True)
+    titulo_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_titulos.id", ondelete="SET NULL"), nullable=True)
+    origem = Column(String(24), nullable=False, default="manual", index=True)  # omie, ofx, manual, transferencia
+    tipo = Column(String(16), nullable=False, index=True)  # entrada | saida
+    valor = Column(Numeric(14, 2), nullable=False)
+    data_competencia = Column(Date, nullable=False, index=True)
+    data_caixa = Column(Date, nullable=True, index=True)
+    descricao = Column(Text, nullable=False)
+    conciliado = Column(Boolean, nullable=False, default=False)
+    criado_por = Column(String(128), nullable=False, default="sistema")
+    criado_em = Column(DateTime(timezone=True), default=agora_br, nullable=False)

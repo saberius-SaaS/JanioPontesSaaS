@@ -85,6 +85,9 @@
   * **Fluxo de Caixa** (consolidado e por conta bancária, realizado vs. previsto).
   * **Inadimplência & Aging de Recebíveis**.
   * **Rentabilidade por Cliente / Contrato**.
+* **Integração Bancária (Itaú e CEF):**
+  * **Curto Prazo (Imediato):** Importador de extratos **OFX/CSV** (Itaú e CEF) alimentando `financeiro_movimentacoes` com conciliação e classificação no Plano de Contas.
+  * **Médio Prazo (API Direta Itaú):** Integração via **Itaú Developers (mTLS)** para consulta automática de extrato/saldo e webhooks de Pix em tempo real.
 
 ## 6. Hardening de Segurança (Pré-Fase 1)
 1. **Gestão de Segredos:** Confirmar `credentials.json` no `.gitignore` (fora do Git/imagem) e armazenar `OMIE_APP_KEY`, `OMIE_APP_SECRET` e `OMIE_WEBHOOK_TOKEN` exclusivamente em variáveis de ambiente / Secret Manager.
