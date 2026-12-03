@@ -9,14 +9,32 @@
             <h1 class="text-2xl font-bold text-slate-900">Painel Financeiro (Admin)</h1>
             <p class="text-sm text-slate-500 mt-1">Gestão integrada à Omie, contas bancárias, DRE e auditoria.</p>
         </div>
-        <button
-            id="btnSyncClientes"
-            onclick="sincronizarClientesOmie()"
-            class="inline-flex items-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg shadow-sm transition cursor-pointer"
-        >
-            <i class="fa-solid fa-rotate"></i>
-            <span>Sincronizar Clientes Omie</span>
-        </button>
+        <div class="flex flex-wrap gap-2">
+            <button
+                id="btnSyncClientes"
+                onclick="executarSyncOmie('/api/financeiro/omie/sincronizar-clientes', 'btnSyncClientes', 'Clientes')"
+                class="inline-flex items-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg shadow-sm transition cursor-pointer"
+            >
+                <i class="fa-solid fa-users"></i>
+                <span>Sincronizar Clientes</span>
+            </button>
+            <button
+                id="btnSyncContratos"
+                onclick="executarSyncOmie('/api/financeiro/omie/sincronizar-contratos', 'btnSyncContratos', 'Contratos')"
+                class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg shadow-sm transition cursor-pointer"
+            >
+                <i class="fa-solid fa-file-signature"></i>
+                <span>Sincronizar Contratos</span>
+            </button>
+            <button
+                id="btnSyncTitulos"
+                onclick="executarSyncOmie('/api/financeiro/omie/sincronizar-titulos', 'btnSyncTitulos', 'Títulos')"
+                class="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium rounded-lg shadow-sm transition cursor-pointer"
+            >
+                <i class="fa-solid fa-receipt"></i>
+                <span>Sincronizar Títulos</span>
+            </button>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -92,18 +110,18 @@
 </div>
 
 <script>
-async function sincronizarClientesOmie() {
-    const btn = document.getElementById('btnSyncClientes');
+async function executarSyncOmie(url, btnId, label) {
+    const btn = document.getElementById(btnId);
     btn.disabled = true;
     btn.classList.add('opacity-60');
     try {
-        const resp = await fetch('/api/financeiro/omie/sincronizar-clientes', { method: 'POST' });
+        const resp = await fetch(url, { method: 'POST' });
         const data = await resp.json();
         if (!resp.ok) {
-            showToast('Erro na Sincronização', data.detail || 'Falha ao sincronizar com a Omie.', 'error');
+            showToast(`Erro (${label})`, data.detail || 'Falha ao sincronizar com a Omie.', 'error');
             return;
         }
-        showToast('Sincronização Concluída', `${data.vinculados} vinculados, ${data.ignorados} ignorados.`, 'success');
+        showToast(`${label} Sincronizados`, `${data.vinculados} vinculados, ${data.ignorados} ignorados.`, 'success');
         setTimeout(() => window.location.reload(), 1200);
     } catch (err) {
         showToast('Erro de Conexão', err.message, 'error');

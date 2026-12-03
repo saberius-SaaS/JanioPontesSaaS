@@ -17,6 +17,7 @@ from app.models.financeiro import (
 )
 from app.services.omie.client import OmieAPIError
 from app.services.omie.sync_service import OmieSyncService
+from app.services.omie.sync_contratos_titulos import OmieContratosTitulosSync
 
 router = APIRouter(tags=["Financeiro Admin"])
 templates = Jinja2Templates(directory="app/templates")
@@ -103,6 +104,42 @@ async def sincronizar_clientes_omie(
     service = OmieSyncService()
     try:
         resultado = await service.vincular_clientes_por_documento(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            executado_por=current_user.email,
+        )
+        return {"status": "ok", **resultado}
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/sincronizar-contratos")
+async def sincronizar_contratos_omie(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Dispara sincronização de contratos de serviço da Omie."""
+    service = OmieContratosTitulosSync()
+    try:
+        resultado = await service.sincronizar_contratos(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            executado_por=current_user.email,
+        )
+        return {"status": "ok", **resultado}
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/sincronizar-titulos")
+async def sincronizar_titulos_omie(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Dispara sincronização de contas a receber (títulos) da Omie."""
+    service = OmieContratosTitulosSync()
+    try:
+        resultado = await service.sincronizar_titulos(
             db=db,
             tenant_id=current_user.tenant_id,
             executado_por=current_user.email,
