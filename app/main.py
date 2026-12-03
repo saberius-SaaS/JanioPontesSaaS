@@ -129,6 +129,9 @@ app.include_router(planejamento_tributario.router)
 from app.routers import omie_webhook
 app.include_router(omie_webhook.router)
 
+from app.routers import financeiro_admin
+app.include_router(financeiro_admin.router)
+
 # Reexportações Facade para 100% de Retrocompatibilidade
 templates = home.templates
 health_check = home.health_check

@@ -72,12 +72,26 @@
 
 ---
 
-## 5. Hardening de Segurança (Pré-Fase 1)
+## 5. Camada Gerencial Própria (Bancos, Plano de Contas, DRE e Relatórios)
+* **Acesso Estrito:** Todo o módulo financeiro gerencial é restrito exclusivamente a usuários **ADMIN**.
+* **Múltiplas Contas Bancárias (`financeiro_contas_bancarias` e `financeiro_movimentacoes`):**
+  * Gestão de saldos e movimentações de todas as contas do escritório (além da Omie).
+  * Entradas por sincronização Omie, importação de extratos (**OFX/CSV**) e lançamentos/transferências manuais.
+* **Plano de Contas Gerencial & De-Para (`financeiro_plano_contas` e `financeiro_depara_omie`):**
+  * Estrutura hierárquica própria (Receitas, Deduções, Custos, Despesas, Impostos, Resultado), independente da estrutura da Omie.
+  * Mapeamento automático das categorias da Omie para o Plano de Contas do SaaS.
+* **Relatórios Gerenciais:**
+  * **DRE Gerencial** (competência e caixa, mensal/anual/comparativa).
+  * **Fluxo de Caixa** (consolidado e por conta bancária, realizado vs. previsto).
+  * **Inadimplência & Aging de Recebíveis**.
+  * **Rentabilidade por Cliente / Contrato**.
+
+## 6. Hardening de Segurança (Pré-Fase 1)
 1. **Gestão de Segredos:** Confirmar `credentials.json` no `.gitignore` (fora do Git/imagem) e armazenar `OMIE_APP_KEY`, `OMIE_APP_SECRET` e `OMIE_WEBHOOK_TOKEN` exclusivamente em variáveis de ambiente / Secret Manager.
 2. **Security Headers HTTP:** Adicionar middleware no FastAPI para `Strict-Transport-Security` (HSTS), `X-Frame-Options: DENY` e `X-Content-Type-Options: nosniff`.
 3. **Blindagem das Tabelas e Webhooks:** Todas as tabelas `financeiro_*` e `omie_*` devem nascer com `tenant_id` + RLS ativo; o endpoint `/api/webhooks/omie` deve validar token/assinatura antes de processar eventos.
 
-## 6. Próximos Passos Imediatos
+## 7. Próximos Passos Imediatos
 1. Obter `OMIE_APP_KEY` e `OMIE_APP_SECRET` (e definir URL pública para o Webhook na Omie).
 2. Validar o mapeamento de CNPJ/CPF entre a base atual de `clientes` no SaaS e a base da Omie.
 3. Iniciar a **Fase 1** criando a migration das tabelas espelho e o `OmieClient`.
