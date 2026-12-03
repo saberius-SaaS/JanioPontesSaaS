@@ -30,6 +30,12 @@ if (-not (Test-Path $SSD_DIR)) {
 Push-Location $SSD_DIR
 try {
     git pull origin main --rebase
+    if (-not (Test-Path ".\venv\Scripts\activate.ps1")) {
+        Write-Host "`nCriando venv no SSD local (primeira execucao)..." -ForegroundColor Yellow
+        python -m venv venv
+        .\venv\Scripts\pip install --upgrade pip
+        .\venv\Scripts\pip install -r requirements.txt
+    }
     Write-Host "`n[3/3] Executando deploy.ps1 no SSD local..." -ForegroundColor Yellow
     .\deploy.ps1
 } finally {
