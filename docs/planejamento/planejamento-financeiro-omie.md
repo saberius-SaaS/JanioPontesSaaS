@@ -98,3 +98,15 @@
 1. Obter `OMIE_APP_KEY` e `OMIE_APP_SECRET` (e definir URL pública para o Webhook na Omie).
 2. Validar o mapeamento de CNPJ/CPF entre a base atual de `clientes` no SaaS e a base da Omie.
 3. Iniciar a **Fase 1** criando a migration das tabelas espelho e o `OmieClient`.
+
+---
+
+## 8. Progresso Atual (Sessão 03/12/2026)
+* [x] **Segurança & Credenciais:** `OMIE_APP_KEY` e `OMIE_APP_SECRET` configurados no `.env` e `deploy.ps1`; headers HTTP e `.gitignore` validados.
+* [x] **OmieClient:** `app/services/omie/client.py` implementado e testado.
+* [x] **Modelos Espelho & Gerenciais:** `app/models/financeiro.py` e `app/models/financeiro_gerencial.py` criados com auto-criação em `app/core/schema_migrations.py`.
+* [x] **Sincronização Omie:** Clientes (`sync_service.py`), Contratos e Títulos (`sync_contratos_titulos.py`) com auditoria `OmieSyncLog`.
+* [x] **Webhook Receiver:** `POST /api/webhooks/omie` (`app/routers/omie_webhook.py`).
+* [x] **Painel Financeiro Admin:** `/financeiro` (`app/routers/financeiro_admin.py` + `app/templates/financeiro_admin.html`) restrito a `ADMIN`/`MASTER` e adicionado ao menu lateral.
+* [x] **API Gerencial:** Contas Bancárias, Plano de Contas e Motor de DRE (`/api/financeiro/gerencial/*` em `app/routers/financeiro_gerencial.py`).
+* [ ] **Próxima Sessão:** Sync de NFS-e, Importador OFX/CSV (Itaú + CEF) e abas de Bancos/Plano de Contas/DRE na interface do `/financeiro`.
