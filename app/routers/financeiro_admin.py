@@ -1,5 +1,6 @@
 """Router do Painel Financeiro Gerencial (acesso estrito a ADMINs)."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+import logging
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
@@ -7,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.api.deps import require_admin
-from app.database import get_db
+from app.database import SessionLocal, get_db
+
+log = logging.getLogger(__name__)
 from app.models.financeiro import (
     FinanceiroContrato,
     FinanceiroTitulo,
@@ -169,22 +172,37 @@ async def sincronizar_nfse_omie(
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+async def _executar_sync_titulos_bg(tenant_id, executado_por: str) -> None:
+    db_bg = SessionLocal()
+    db_bg.info["bypass_rls"] = True
+    try:
+        service = OmieContratosTitulosSync()
+        await service.sincronizar_titulos(
+            db=db_bg,
+            tenant_id=tenant_id,
+            executado_por=executado_por,
+        )
+    except Exception as exc:
+        log.error(f"[OMIE] Falha na sincronização de títulos em background: {exc}")
+    finally:
+        db_bg.close()
+
+
 @router.post("/api/financeiro/omie/sincronizar-titulos")
 async def sincronizar_titulos_omie(
-    db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
     current_user: models.Usuario = Depends(require_admin),
 ):
-    """Dispara sincronização de contas a receber (títulos) da Omie."""
-    service = OmieContratosTitulosSync()
-    try:
-        resultado = await service.sincronizar_titulos(
-            db=db,
-            tenant_id=current_user.tenant_id,
-            executado_por=current_user.email,
-        )
-        return {"status": "ok", **resultado}
-    except OmieAPIError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+    """Dispara sincronização de contas a receber (títulos) da Omie em segundo plano."""
+    background_tasks.add_task(
+        _executar_sync_titulos_bg,
+        current_user.tenant_id,
+        current_user.email,
+    )
+    return {
+        "status": "em_andamento",
+        "mensagem": "Sincronização de títulos iniciada em segundo plano. Acompanhe na Auditoria de Sincronizações.",
+    }
 
 
 @router.post("/api/financeiro/omie/sincronizar-nfse")

@@ -360,6 +360,10 @@ def _run_schema_migrations(log):
             import app.models.financeiro  # noqa: F401
             import app.models.financeiro_gerencial  # noqa: F401
             Base.metadata.create_all(bind=engine, checkfirst=True)
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE financeiro_plano_contas ADD COLUMN IF NOT EXISTS tradutor VARCHAR(32);"))
+                conn.execute(text("ALTER TABLE financeiro_plano_contas ADD COLUMN IF NOT EXISTS acumulador VARCHAR(32);"))
+                conn.commit()
             log.info("[SCHEMA] Tabelas do Módulo Financeiro verificadas/criadas com sucesso.")
         except Exception as e:
             log.warning(f"[SCHEMA] Erro ao verificar/criar tabelas do Módulo Financeiro: {e}")

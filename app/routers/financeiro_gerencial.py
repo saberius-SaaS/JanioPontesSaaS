@@ -20,6 +20,7 @@ from app.models.financeiro_gerencial import (
     FinanceiroPlanoConta,
 )
 from app.services.financeiro.ofx_importer import importar_ofx_para_conta
+from app.services.financeiro.plano_contas_importer import importar_plano_contas
 
 router = APIRouter(prefix="/api/financeiro/gerencial", tags=["Financeiro Gerencial"])
 
@@ -33,13 +34,36 @@ class ContaBancariaCreate(BaseModel):
     saldo_inicial: Decimal = Decimal("0.00")
 
 
+class ContaBancariaUpdate(BaseModel):
+    nome: str
+    banco_codigo: Optional[str] = None
+    agencia: Optional[str] = None
+    conta: Optional[str] = None
+    tipo: str = "corrente"
+    saldo_inicial: Decimal = Decimal("0.00")
+    ativa: bool = True
+
+
 class PlanoContaCreate(BaseModel):
     codigo: str
+    tradutor: Optional[str] = None
     nome: str
     tipo: str  # receita, deducao, custo, despesa, imposto, resultado
     natureza: str = "devedora"
+    acumulador: Optional[str] = None
     conta_pai_id: Optional[UUID] = None
     aceita_lancamento: bool = True
+
+
+class PlanoContaUpdate(BaseModel):
+    codigo: str
+    tradutor: Optional[str] = None
+    nome: str
+    tipo: str
+    natureza: str = "devedora"
+    acumulador: Optional[str] = None
+    aceita_lancamento: bool = True
+    ativa: bool = True
 
 
 @router.get("/contas-bancarias")
@@ -91,6 +115,35 @@ def criar_conta_bancaria(
     return {"id": str(conta.id), "nome": conta.nome}
 
 
+@router.put("/contas-bancarias/{conta_id}")
+def atualizar_conta_bancaria(
+    conta_id: UUID,
+    payload: ContaBancariaUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    conta = (
+        db.query(FinanceiroContaBancaria)
+        .filter(
+            FinanceiroContaBancaria.id == conta_id,
+            FinanceiroContaBancaria.tenant_id == current_user.tenant_id,
+        )
+        .first()
+    )
+    if not conta:
+        raise HTTPException(status_code=404, detail="Conta bancária não encontrada.")
+    conta.nome = payload.nome.strip()
+    conta.banco_codigo = payload.banco_codigo
+    conta.agencia = payload.agencia
+    conta.conta = payload.conta
+    conta.tipo = payload.tipo
+    conta.saldo_inicial = payload.saldo_inicial
+    conta.ativa = payload.ativa
+    conta.atualizado_em = agora_br()
+    db.commit()
+    return {"id": str(conta.id), "nome": conta.nome}
+
+
 @router.get("/plano-contas")
 def listar_plano_contas(
     db: Session = Depends(get_db),
@@ -106,9 +159,11 @@ def listar_plano_contas(
         {
             "id": str(c.id),
             "codigo": c.codigo,
+            "tradutor": c.tradutor,
             "nome": c.nome,
             "tipo": c.tipo,
             "natureza": c.natureza,
+            "acumulador": c.acumulador,
             "aceita_lancamento": c.aceita_lancamento,
             "ativa": c.ativa,
         }
@@ -127,9 +182,11 @@ def criar_plano_conta(
     conta = FinanceiroPlanoConta(
         tenant_id=current_user.tenant_id,
         codigo=payload.codigo.strip(),
+        tradutor=payload.tradutor.strip() if payload.tradutor else None,
         nome=payload.nome.strip(),
         tipo=payload.tipo,
         natureza=payload.natureza,
+        acumulador=payload.acumulador.strip() if payload.acumulador else None,
         conta_pai_id=payload.conta_pai_id,
         aceita_lancamento=payload.aceita_lancamento,
         ativa=True,
@@ -139,6 +196,57 @@ def criar_plano_conta(
     db.commit()
     db.refresh(conta)
     return {"id": str(conta.id), "codigo": conta.codigo, "nome": conta.nome}
+
+
+@router.put("/plano-contas/{conta_id}")
+def atualizar_plano_conta(
+    conta_id: UUID,
+    payload: PlanoContaUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    if payload.tipo not in ("receita", "deducao", "custo", "despesa", "imposto", "resultado"):
+        raise HTTPException(status_code=400, detail="Tipo de conta inválido.")
+    conta = (
+        db.query(FinanceiroPlanoConta)
+        .filter(
+            FinanceiroPlanoConta.id == conta_id,
+            FinanceiroPlanoConta.tenant_id == current_user.tenant_id,
+        )
+        .first()
+    )
+    if not conta:
+        raise HTTPException(status_code=404, detail="Conta do plano não encontrada.")
+    conta.codigo = payload.codigo.strip()
+    conta.tradutor = payload.tradutor.strip() if payload.tradutor else None
+    conta.nome = payload.nome.strip()
+    conta.tipo = payload.tipo
+    conta.natureza = payload.natureza
+    conta.acumulador = payload.acumulador.strip() if payload.acumulador else None
+    conta.aceita_lancamento = payload.aceita_lancamento
+    conta.ativa = payload.ativa
+    conta.atualizado_em = agora_br()
+    db.commit()
+    return {"id": str(conta.id), "codigo": conta.codigo, "nome": conta.nome}
+
+
+@router.post("/plano-contas/importar")
+async def importar_plano_contas_arquivo(
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    conteudo = await arquivo.read()
+    try:
+        resumo = importar_plano_contas(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            conteudo=conteudo,
+            filename=arquivo.filename or "plano.csv",
+        )
+        return {"status": "ok", **resumo}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/dre")

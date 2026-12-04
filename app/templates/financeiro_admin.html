@@ -144,8 +144,12 @@
     <section id="panel-bancos" class="tab-panel hidden">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-                <h2 class="text-base font-semibold text-slate-800 mb-4">Nova Conta Bancária</h2>
+                <div class="flex items-center justify-between mb-4">
+                    <h2 id="cb-form-titulo" class="text-base font-semibold text-slate-800">Nova Conta Bancária</h2>
+                    <button id="cb-btn-cancelar" type="button" onclick="cancelarEdicaoConta()" class="hidden text-xs text-slate-500 hover:text-slate-700 cursor-pointer">Cancelar</button>
+                </div>
                 <form onsubmit="salvarContaBancaria(event)" class="space-y-3">
+                    <input id="cb-id" type="hidden">
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Nome da Conta *</label>
                         <input id="cb-nome" type="text" required placeholder="Ex: Itaú PJ Principal" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500">
@@ -179,7 +183,11 @@
                             <input id="cb-saldo" type="number" step="0.01" value="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
                         </div>
                     </div>
-                    <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                    <label class="flex items-center gap-2 text-xs text-slate-600">
+                        <input id="cb-ativa" type="checkbox" checked class="rounded border-slate-300">
+                        Conta ativa
+                    </label>
+                    <button id="cb-btn-submit" type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
                         Cadastrar Conta
                     </button>
                 </form>
@@ -200,45 +208,68 @@
     <!-- ABA 3: Plano de Contas -->
     <section id="panel-plano" class="tab-panel hidden">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-                <h2 class="text-base font-semibold text-slate-800 mb-4">Nova Conta Gerencial</h2>
-                <form onsubmit="salvarPlanoConta(event)" class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Código *</label>
-                        <input id="pc-codigo" type="text" required placeholder="Ex: 1.1.01" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Nome *</label>
-                        <input id="pc-nome" type="text" required placeholder="Ex: Honorários Mensais" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Tipo *</label>
-                            <select id="pc-tipo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
-                                <option value="receita">Receita</option>
-                                <option value="deducao">Dedução</option>
-                                <option value="custo">Custo</option>
-                                <option value="despesa">Despesa</option>
-                                <option value="imposto">Imposto</option>
-                                <option value="resultado">Resultado</option>
-                            </select>
+            <div class="space-y-6">
+                <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                    <h2 class="text-base font-semibold text-slate-800 mb-4">Nova Conta Gerencial</h2>
+                    <form onsubmit="salvarPlanoConta(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Código *</label>
+                                <input id="pc-codigo" type="text" required placeholder="Ex: 1.1.01" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Tradutor</label>
+                                <input id="pc-tradutor" type="text" placeholder="Ex: 101" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Natureza</label>
-                            <select id="pc-natureza" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
-                                <option value="credora">Credora</option>
-                                <option value="devedora">Devedora</option>
-                            </select>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Descrição *</label>
+                            <input id="pc-nome" type="text" required placeholder="Ex: Honorários Mensais" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
                         </div>
-                    </div>
-                    <label class="flex items-center gap-2 text-xs text-slate-600 pt-1">
-                        <input id="pc-lancamento" type="checkbox" checked class="rounded border-slate-300">
-                        Aceita lançamento direto
-                    </label>
-                    <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
-                        Cadastrar no Plano
-                    </button>
-                </form>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Grupo DRE *</label>
+                                <select id="pc-tipo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                    <option value="receita">Receita</option>
+                                    <option value="deducao">Dedução</option>
+                                    <option value="custo">Custo</option>
+                                    <option value="despesa">Despesa</option>
+                                    <option value="imposto">Imposto</option>
+                                    <option value="resultado">Resultado</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Natureza</label>
+                                <select id="pc-natureza" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                    <option value="credora">Credora (C)</option>
+                                    <option value="devedora">Devedora (D)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Acumulador</label>
+                                <input id="pc-acumulador" type="text" placeholder="Ex: 1.1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-slate-600 pt-1">
+                            <input id="pc-lancamento" type="checkbox" checked class="rounded border-slate-300">
+                            Conta Analítica (aceita lançamento direto)
+                        </label>
+                        <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                            Cadastrar no Plano
+                        </button>
+                    </form>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                    <h2 class="text-base font-semibold text-slate-800 mb-2">Importar Plano (CSV / XLSX)</h2>
+                    <p class="text-xs text-slate-500 mb-3">Colunas esperadas: <code class="bg-slate-100 px-1 rounded">codigo</code>, <code class="bg-slate-100 px-1 rounded">tradutor</code>, <code class="bg-slate-100 px-1 rounded">descricao</code>, <code class="bg-slate-100 px-1 rounded">tipo</code> (Sintética/Analítica), <code class="bg-slate-100 px-1 rounded">natureza</code> (D/C), <code class="bg-slate-100 px-1 rounded">acumulador</code>.</p>
+                    <form onsubmit="importarPlanoContas(event)" class="space-y-3">
+                        <input id="pc-arquivo" type="file" accept=".csv,.txt,.xlsx" required class="w-full text-xs text-slate-600">
+                        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                            Importar Planilha
+                        </button>
+                    </form>
+                </div>
             </div>
 
             <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -372,15 +403,29 @@ function abrirAba(nome) {
     }
 }
 
+async function lerJsonSeguro(resp) {
+    const texto = await resp.text();
+    try {
+        return JSON.parse(texto);
+    } catch (_) {
+        return { detail: `Resposta inesperada do servidor (HTTP ${resp.status}).` };
+    }
+}
+
 async function executarSyncOmie(url, btnId, label) {
     const btn = document.getElementById(btnId);
     btn.disabled = true;
     btn.classList.add('opacity-60');
     try {
         const resp = await fetch(url, { method: 'POST' });
-        const data = await resp.json();
+        const data = await lerJsonSeguro(resp);
         if (!resp.ok) {
             showToast(`Erro (${label})`, data.detail || 'Falha ao sincronizar com a Omie.', 'error');
+            return;
+        }
+        if (data.status === 'em_andamento') {
+            showToast(`${label} em Andamento`, data.mensagem || 'Sincronização iniciada em segundo plano.', 'info');
+            setTimeout(() => window.location.reload(), 4000);
             return;
         }
         showToast(`${label} Sincronizados`, `${data.vinculados} vinculados, ${data.ignorados} ignorados.`, 'success');
@@ -393,23 +438,29 @@ async function executarSyncOmie(url, btnId, label) {
     }
 }
 
+let contasBancariasCache = [];
+
 async function carregarContasBancarias() {
     const container = document.getElementById('lista-contas-bancarias');
     try {
         const resp = await fetch('/api/financeiro/gerencial/contas-bancarias');
         const dados = await resp.json();
         if (!resp.ok) throw new Error(dados.detail || 'Erro ao carregar contas');
+        contasBancariasCache = dados;
         if (!dados.length) {
             container.innerHTML = '<div class="px-5 py-8 text-center text-sm text-slate-400">Nenhuma conta bancária cadastrada.</div>';
             return;
         }
         container.innerHTML = dados.map(c => `
-            <div class="px-5 py-3 flex items-center justify-between text-sm">
+            <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
                 <div>
-                    <p class="font-medium text-slate-800">${c.nome}</p>
+                    <p class="font-medium text-slate-800">${c.nome} ${c.ativa ? '' : '<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded ml-1">Inativa</span>'}</p>
                     <p class="text-xs text-slate-400">Banco ${c.banco_codigo || '-'} | Ag ${c.agencia || '-'} | Cc ${c.conta || '-'} (${c.tipo})</p>
                 </div>
-                <span class="font-semibold text-slate-700">R$ ${Number(c.saldo_inicial).toFixed(2)}</span>
+                <div class="flex items-center gap-3 shrink-0">
+                    <span class="font-semibold text-slate-700">R$ ${Number(c.saldo_inicial).toFixed(2)}</span>
+                    <button onclick="editarContaBancaria('${c.id}')" class="text-xs px-2.5 py-1 rounded border border-slate-200 text-sky-700 hover:bg-sky-50 cursor-pointer">Editar</button>
+                </div>
             </div>
         `).join('');
     } catch (err) {
@@ -417,8 +468,33 @@ async function carregarContasBancarias() {
     }
 }
 
+function editarContaBancaria(id) {
+    const c = contasBancariasCache.find(item => item.id === id);
+    if (!c) return;
+    document.getElementById('cb-id').value = c.id;
+    document.getElementById('cb-nome').value = c.nome || '';
+    document.getElementById('cb-banco').value = c.banco_codigo || '';
+    document.getElementById('cb-agencia').value = c.agencia || '';
+    document.getElementById('cb-conta').value = c.conta || '';
+    document.getElementById('cb-tipo').value = c.tipo || 'corrente';
+    document.getElementById('cb-saldo').value = Number(c.saldo_inicial || 0).toFixed(2);
+    document.getElementById('cb-ativa').checked = !!c.ativa;
+    document.getElementById('cb-form-titulo').textContent = 'Editar Conta Bancária';
+    document.getElementById('cb-btn-submit').textContent = 'Salvar Alterações';
+    document.getElementById('cb-btn-cancelar').classList.remove('hidden');
+}
+
+function cancelarEdicaoConta() {
+    document.getElementById('cb-id').value = '';
+    document.getElementById('cb-form-titulo').textContent = 'Nova Conta Bancária';
+    document.getElementById('cb-btn-submit').textContent = 'Cadastrar Conta';
+    document.getElementById('cb-btn-cancelar').classList.add('hidden');
+    document.getElementById('cb-nome').closest('form').reset();
+}
+
 async function salvarContaBancaria(e) {
     e.preventDefault();
+    const id = document.getElementById('cb-id').value;
     const payload = {
         nome: document.getElementById('cb-nome').value,
         banco_codigo: document.getElementById('cb-banco').value || null,
@@ -426,17 +502,19 @@ async function salvarContaBancaria(e) {
         conta: document.getElementById('cb-conta').value || null,
         tipo: document.getElementById('cb-tipo').value,
         saldo_inicial: Number(document.getElementById('cb-saldo').value || 0),
+        ativa: document.getElementById('cb-ativa').checked,
     };
     try {
-        const resp = await fetch('/api/financeiro/gerencial/contas-bancarias', {
-            method: 'POST',
+        const url = id ? `/api/financeiro/gerencial/contas-bancarias/${id}` : '/api/financeiro/gerencial/contas-bancarias';
+        const resp = await fetch(url, {
+            method: id ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
         const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao cadastrar');
-        showToast('Sucesso', `Conta "${data.nome}" cadastrada.`, 'success');
-        e.target.reset();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao salvar');
+        showToast('Sucesso', id ? `Conta "${data.nome}" atualizada.` : `Conta "${data.nome}" cadastrada.`, 'success');
+        cancelarEdicaoConta();
         carregarContasBancarias();
     } catch (err) {
         showToast('Erro', err.message, 'error');
@@ -454,12 +532,18 @@ async function carregarPlanoContas() {
             return;
         }
         container.innerHTML = dados.map(c => `
-            <div class="px-5 py-3 flex items-center justify-between text-sm">
+            <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
                 <div>
-                    <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-700 mr-2">${c.codigo}</span>
+                    <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-700 mr-1.5">${c.codigo}</span>
+                    ${c.tradutor ? `<span class="font-mono text-[11px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded mr-1.5">#${c.tradutor}</span>` : ''}
                     <span class="font-medium text-slate-800">${c.nome}</span>
+                    ${c.acumulador ? `<span class="text-[11px] text-slate-400 ml-2">Pai: ${c.acumulador}</span>` : ''}
                 </div>
-                <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-sky-50 text-sky-700">${c.tipo}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded ${c.aceita_lancamento ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${c.aceita_lancamento ? 'Analítica' : 'Sintética'}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${c.natureza === 'credora' ? 'C' : 'D'}</span>
+                    <span class="text-[11px] uppercase font-semibold px-2 py-0.5 rounded bg-sky-50 text-sky-700">${c.tipo}</span>
+                </div>
             </div>
         `).join('');
     } catch (err) {
@@ -471,9 +555,11 @@ async function salvarPlanoConta(e) {
     e.preventDefault();
     const payload = {
         codigo: document.getElementById('pc-codigo').value,
+        tradutor: document.getElementById('pc-tradutor').value || null,
         nome: document.getElementById('pc-nome').value,
         tipo: document.getElementById('pc-tipo').value,
         natureza: document.getElementById('pc-natureza').value,
+        acumulador: document.getElementById('pc-acumulador').value || null,
         aceita_lancamento: document.getElementById('pc-lancamento').checked,
     };
     try {
@@ -489,6 +575,27 @@ async function salvarPlanoConta(e) {
         carregarPlanoContas();
     } catch (err) {
         showToast('Erro', err.message, 'error');
+    }
+}
+
+async function importarPlanoContas(e) {
+    e.preventDefault();
+    const arquivo = document.getElementById('pc-arquivo').files[0];
+    if (!arquivo) return;
+    const formData = new FormData();
+    formData.append('arquivo', arquivo);
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/plano-contas/importar', {
+            method: 'POST',
+            body: formData,
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao importar plano');
+        showToast('Plano Importado', `${data.criadas} criadas, ${data.atualizadas} atualizadas.`, 'success');
+        e.target.reset();
+        carregarPlanoContas();
+    } catch (err) {
+        showToast('Erro na Importação', err.message, 'error');
     }
 }
 

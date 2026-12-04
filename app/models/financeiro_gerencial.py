@@ -28,9 +28,11 @@ class FinanceiroPlanoConta(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
     codigo = Column(String(32), nullable=False, index=True)
+    tradutor = Column(String(32), nullable=True, index=True)
     nome = Column(String(150), nullable=False)
     tipo = Column(String(24), nullable=False, index=True)  # receita, deducao, custo, despesa, imposto, resultado
     natureza = Column(String(16), nullable=False, default="devedora")  # credora | devedora
+    acumulador = Column(String(32), nullable=True, index=True)
     conta_pai_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="SET NULL"), nullable=True)
     aceita_lancamento = Column(Boolean, nullable=False, default=True)
     ativa = Column(Boolean, nullable=False, default=True)
