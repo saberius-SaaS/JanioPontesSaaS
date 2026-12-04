@@ -18,6 +18,7 @@ from app.models.financeiro import (
 from app.services.omie.client import OmieAPIError
 from app.services.omie.sync_service import OmieSyncService
 from app.services.omie.sync_contratos_titulos import OmieContratosTitulosSync
+from app.services.omie.sync_nfse import OmieNFSeSync
 
 router = APIRouter(tags=["Financeiro Admin"])
 templates = Jinja2Templates(directory="app/templates")
@@ -114,6 +115,24 @@ async def sincronizar_clientes_omie(
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+@router.post("/api/financeiro/omie/sincronizar-nfse")
+async def sincronizar_nfse_omie(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Dispara sincronização de NFS-e emitidas na Omie."""
+    service = OmieNFSeSync()
+    try:
+        resultado = await service.sincronizar_nfse(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            executado_por=current_user.email,
+        )
+        return {"status": "ok", **resultado}
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
 @router.post("/api/financeiro/omie/sincronizar-contratos")
 async def sincronizar_contratos_omie(
     db: Session = Depends(get_db),
@@ -132,6 +151,24 @@ async def sincronizar_contratos_omie(
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+@router.post("/api/financeiro/omie/sincronizar-nfse")
+async def sincronizar_nfse_omie(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Dispara sincronização de NFS-e emitidas na Omie."""
+    service = OmieNFSeSync()
+    try:
+        resultado = await service.sincronizar_nfse(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            executado_por=current_user.email,
+        )
+        return {"status": "ok", **resultado}
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
 @router.post("/api/financeiro/omie/sincronizar-titulos")
 async def sincronizar_titulos_omie(
     db: Session = Depends(get_db),
@@ -141,6 +178,24 @@ async def sincronizar_titulos_omie(
     service = OmieContratosTitulosSync()
     try:
         resultado = await service.sincronizar_titulos(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            executado_por=current_user.email,
+        )
+        return {"status": "ok", **resultado}
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/sincronizar-nfse")
+async def sincronizar_nfse_omie(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Dispara sincronização de NFS-e emitidas na Omie."""
+    service = OmieNFSeSync()
+    try:
+        resultado = await service.sincronizar_nfse(
             db=db,
             tenant_id=current_user.tenant_id,
             executado_por=current_user.email,

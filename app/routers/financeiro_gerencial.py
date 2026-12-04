@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ from app.models.financeiro_gerencial import (
     FinanceiroMovimentacao,
     FinanceiroPlanoConta,
 )
+from app.services.financeiro.ofx_importer import importar_ofx_para_conta
 
 router = APIRouter(prefix="/api/financeiro/gerencial", tags=["Financeiro Gerencial"])
 
@@ -182,3 +183,116 @@ def gerar_dre(
         "grupos": totais,
         "resultado_liquido": round(resultado_liquido, 2),
     }
+
+
+class MovimentacaoCreate(BaseModel):
+    conta_bancaria_id: UUID
+    plano_conta_id: Optional[UUID] = None
+    tipo: str  # entrada | saida
+    valor: Decimal
+    data_competencia: date
+    data_caixa: Optional[date] = None
+    descricao: str
+
+
+class ClassificarMovimentacao(BaseModel):
+    plano_conta_id: UUID
+
+
+@router.get("/movimentacoes")
+def listar_movimentacoes(
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    movs = (
+        db.query(FinanceiroMovimentacao)
+        .filter(FinanceiroMovimentacao.tenant_id == current_user.tenant_id)
+        .order_by(FinanceiroMovimentacao.data_competencia.desc(), FinanceiroMovimentacao.criado_em.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": str(m.id),
+            "conta_bancaria_id": str(m.conta_bancaria_id),
+            "plano_conta_id": str(m.plano_conta_id) if m.plano_conta_id else None,
+            "origem": m.origem,
+            "tipo": m.tipo,
+            "valor": float(m.valor or 0),
+            "data_competencia": m.data_competencia.isoformat(),
+            "descricao": m.descricao,
+            "conciliado": m.conciliado,
+        }
+        for m in movs
+    ]
+
+
+@router.post("/movimentacoes")
+def criar_movimentacao(
+    payload: MovimentacaoCreate,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    if payload.tipo not in ("entrada", "saida"):
+        raise HTTPException(status_code=400, detail="Tipo deve ser 'entrada' ou 'saida'.")
+    mov = FinanceiroMovimentacao(
+        tenant_id=current_user.tenant_id,
+        conta_bancaria_id=payload.conta_bancaria_id,
+        plano_conta_id=payload.plano_conta_id,
+        origem="manual",
+        tipo=payload.tipo,
+        valor=abs(payload.valor),
+        data_competencia=payload.data_competencia,
+        data_caixa=payload.data_caixa or payload.data_competencia,
+        descricao=payload.descricao.strip(),
+        conciliado=True,
+        criado_por=current_user.email,
+        criado_em=agora_br(),
+    )
+    db.add(mov)
+    db.commit()
+    db.refresh(mov)
+    return {"id": str(mov.id), "descricao": mov.descricao}
+
+
+@router.patch("/movimentacoes/{mov_id}/classificar")
+def classificar_movimentacao(
+    mov_id: UUID,
+    payload: ClassificarMovimentacao,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    mov = (
+        db.query(FinanceiroMovimentacao)
+        .filter(
+            FinanceiroMovimentacao.id == mov_id,
+            FinanceiroMovimentacao.tenant_id == current_user.tenant_id,
+        )
+        .first()
+    )
+    if not mov:
+        raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
+    mov.plano_conta_id = payload.plano_conta_id
+    db.commit()
+    return {"status": "ok"}
+
+
+@router.post("/importar-ofx")
+async def importar_extrato_ofx_gerencial(
+    conta_bancaria_id: UUID = Form(...),
+    plano_conta_id: Optional[UUID] = Form(default=None),
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    conteudo = await arquivo.read()
+    total = importar_ofx_para_conta(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        conta_bancaria_id=conta_bancaria_id,
+        conteudo_bytes=conteudo,
+        criado_por=current_user.email,
+        plano_conta_id=plano_conta_id,
+    )
+    return {"status": "ok", "importadas": total}

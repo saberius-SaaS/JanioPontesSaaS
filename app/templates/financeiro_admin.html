@@ -36,6 +36,14 @@
                 <i class="fa-solid fa-receipt"></i>
                 <span>Sincronizar Títulos</span>
             </button>
+            <button
+                id="btnSyncNfse"
+                onclick="executarSyncOmie('/api/financeiro/omie/sincronizar-nfse', 'btnSyncNfse', 'NFS-e')"
+                class="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium rounded-lg shadow-sm transition cursor-pointer"
+            >
+                <i class="fa-solid fa-file-invoice"></i>
+                <span>Sincronizar NFS-e</span>
+            </button>
         </div>
     </div>
 
@@ -49,6 +57,9 @@
         </button>
         <button onclick="abrirAba('plano')" id="tab-plano" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
             <i class="fa-solid fa-sitemap mr-1.5"></i>Plano de Contas
+        </button>
+        <button onclick="abrirAba('movimentacoes')" id="tab-movimentacoes" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+            <i class="fa-solid fa-money-bill-transfer mr-1.5"></i>Movimentações &amp; OFX
         </button>
         <button onclick="abrirAba('dre')" id="tab-dre" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
             <i class="fa-solid fa-chart-pie mr-1.5"></i>DRE Gerencial
@@ -242,7 +253,76 @@
         </div>
     </section>
 
-    <!-- ABA 4: DRE Gerencial -->
+    <!-- ABA 4: Movimentações & Importador OFX -->
+    <section id="panel-movimentacoes" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <h2 class="text-base font-semibold text-slate-800 mb-4">Lançamento Manual</h2>
+                <form onsubmit="salvarMovimentacao(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária *</label>
+                        <select id="mov-conta" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas</label>
+                        <select id="mov-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Tipo *</label>
+                            <select id="mov-tipo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                <option value="entrada">Entrada</option>
+                                <option value="saida">Saída</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Valor (R$) *</label>
+                            <input id="mov-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Data *</label>
+                        <input id="mov-data" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Descrição *</label>
+                        <input id="mov-desc" type="text" required placeholder="Ex: Recebimento cliente X" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                        Registrar Lançamento
+                    </button>
+                </form>
+
+                <hr class="my-5 border-slate-200">
+                <h2 class="text-base font-semibold text-slate-800 mb-3">Importar Extrato OFX (Itaú / CEF)</h2>
+                <form onsubmit="importarOfx(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária *</label>
+                        <select id="ofx-conta" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Arquivo .OFX *</label>
+                        <input id="ofx-arquivo" type="file" accept=".ofx,.OFX" required class="w-full text-xs text-slate-600">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                        Importar Extrato OFX
+                    </button>
+                </form>
+            </div>
+
+            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-slate-800">Movimentações Recentes</h2>
+                    <button onclick="carregarMovimentacoes()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                </div>
+                <div id="lista-movimentacoes" class="divide-y divide-slate-100">
+                    <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando...</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ABA 5: DRE Gerencial -->
     <section id="panel-dre" class="tab-panel hidden">
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
             <form onsubmit="consultarDre(event)" class="flex flex-wrap items-end gap-4">
@@ -286,6 +366,10 @@ function abrirAba(nome) {
 
     if (nome === 'bancos') carregarContasBancarias();
     if (nome === 'plano') carregarPlanoContas();
+    if (nome === 'movimentacoes') {
+        carregarSelectsMovimentacoes();
+        carregarMovimentacoes();
+    }
 }
 
 async function executarSyncOmie(url, btnId, label) {
@@ -405,6 +489,94 @@ async function salvarPlanoConta(e) {
         carregarPlanoContas();
     } catch (err) {
         showToast('Erro', err.message, 'error');
+    }
+}
+
+async function carregarSelectsMovimentacoes() {
+    const [respContas, respPlanos] = await Promise.all([
+        fetch('/api/financeiro/gerencial/contas-bancarias'),
+        fetch('/api/financeiro/gerencial/plano-contas'),
+    ]);
+    const contas = respContas.ok ? await respContas.json() : [];
+    const planos = respPlanos.ok ? await respPlanos.json() : [];
+    const optsContas = contas.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+    document.getElementById('mov-conta').innerHTML = optsContas || '<option value="">Cadastre uma conta primeiro</option>';
+    document.getElementById('ofx-conta').innerHTML = optsContas || '<option value="">Cadastre uma conta primeiro</option>';
+    document.getElementById('mov-plano').innerHTML = '<option value="">Sem classificação</option>' + planos.map(p => `<option value="${p.id}">${p.codigo} - ${p.nome}</option>`).join('');
+}
+
+async function carregarMovimentacoes() {
+    const container = document.getElementById('lista-movimentacoes');
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/movimentacoes');
+        const dados = await resp.json();
+        if (!resp.ok) throw new Error(dados.detail || 'Erro ao carregar movimentações');
+        if (!dados.length) {
+            container.innerHTML = '<div class="px-5 py-8 text-center text-sm text-slate-400">Nenhuma movimentação registrada.</div>';
+            return;
+        }
+        container.innerHTML = dados.map(m => `
+            <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
+                <div>
+                    <p class="font-medium text-slate-800">${m.descricao}</p>
+                    <p class="text-xs text-slate-400">${m.data_competencia} · origem: ${m.origem.toUpperCase()}</p>
+                </div>
+                <span class="font-semibold shrink-0 ${m.tipo === 'entrada' ? 'text-emerald-600' : 'text-rose-600'}">
+                    ${m.tipo === 'entrada' ? '+' : '-'} R$ ${Number(m.valor).toFixed(2)}
+                </span>
+            </div>
+        `).join('');
+    } catch (err) {
+        container.innerHTML = `<div class="px-5 py-6 text-center text-sm text-rose-600">${err.message}</div>`;
+    }
+}
+
+async function salvarMovimentacao(e) {
+    e.preventDefault();
+    const plano = document.getElementById('mov-plano').value || null;
+    const payload = {
+        conta_bancaria_id: document.getElementById('mov-conta').value,
+        plano_conta_id: plano,
+        tipo: document.getElementById('mov-tipo').value,
+        valor: Number(document.getElementById('mov-valor').value),
+        data_competencia: document.getElementById('mov-data').value,
+        descricao: document.getElementById('mov-desc').value,
+    };
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/movimentacoes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao registrar lançamento');
+        showToast('Sucesso', 'Movimentação registrada.', 'success');
+        e.target.reset();
+        carregarMovimentacoes();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
+async function importarOfx(e) {
+    e.preventDefault();
+    const arquivo = document.getElementById('ofx-arquivo').files[0];
+    if (!arquivo) return;
+    const formData = new FormData();
+    formData.append('conta_bancaria_id', document.getElementById('ofx-conta').value);
+    formData.append('arquivo', arquivo);
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/importar-ofx', {
+            method: 'POST',
+            body: formData,
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao importar OFX');
+        showToast('OFX Importado', `${data.importadas} movimentações importadas.`, 'success');
+        e.target.reset();
+        carregarMovimentacoes();
+    } catch (err) {
+        showToast('Erro OFX', err.message, 'error');
     }
 }
 
