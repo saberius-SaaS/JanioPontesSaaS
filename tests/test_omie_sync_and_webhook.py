@@ -16,9 +16,9 @@ def test_vincular_clientes_por_documento_cria_vinculo():
     tenant_id = uuid.uuid4()
     cliente_id = uuid.uuid4()
 
-    cliente_mock = MagicMock()
+    cliente_mock = MagicMock(spec=["id", "cnpj"])
     cliente_mock.id = cliente_id
-    cliente_mock.cnpj_cpf = "12.345.678/0001-99"
+    cliente_mock.cnpj = "12.345.678/0001-99"
 
     db_mock = MagicMock()
     db_mock.query.return_value.filter.return_value.all.return_value = [cliente_mock]

@@ -84,6 +84,7 @@ async def painel_financeiro(
         request=request,
         name="financeiro_admin.html",
         context={
+            "user": current_user,
             "current_user": current_user,
             "total_vinculos": total_vinculos,
             "contratos_ativos": contratos_ativos,

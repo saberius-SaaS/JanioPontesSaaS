@@ -3,7 +3,24 @@ import asyncio
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.routers.financeiro_admin import sincronizar_clientes_omie
+from app.routers.financeiro_admin import painel_financeiro, sincronizar_clientes_omie
+
+
+def test_painel_financeiro_passa_user_para_template():
+    admin_mock = MagicMock()
+    admin_mock.tenant_id = uuid.uuid4()
+    admin_mock.email = "admin@janiopontes.com.br"
+    db_mock = MagicMock()
+    db_mock.query.return_value.filter.return_value.scalar.return_value = 0
+    db_mock.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = []
+    db_mock.query.return_value.order_by.return_value.limit.return_value.all.return_value = []
+    request_mock = MagicMock()
+
+    with patch("app.routers.financeiro_admin.templates.TemplateResponse") as mock_resp:
+        asyncio.run(painel_financeiro(request=request_mock, db=db_mock, current_user=admin_mock))
+
+    context = mock_resp.call_args.kwargs["context"]
+    assert context["user"] is admin_mock
 
 
 def test_sincronizar_clientes_omie_chama_service_com_admin():

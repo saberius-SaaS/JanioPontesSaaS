@@ -38,11 +38,13 @@ class OmieSyncService:
 
         try:
             clientes_locais = db.query(Cliente).filter(Cliente.tenant_id == tenant_id).all()
-            mapa_local = {
-                normalizar_documento(c.cnpj_cpf): c
-                for c in clientes_locais
-                if normalizar_documento(getattr(c, "cnpj_cpf", None))
-            }
+            mapa_local = {}
+            for c in clientes_locais:
+                doc_local = normalizar_documento(
+                    getattr(c, "cnpj", None) or getattr(c, "cnpj_cpf", None)
+                )
+                if doc_local:
+                    mapa_local[doc_local] = c
 
             while True:
                 resp = await self.client.listar_clientes(pagina=pagina, registros_por_pagina=50)
