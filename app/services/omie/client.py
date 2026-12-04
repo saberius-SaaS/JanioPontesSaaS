@@ -1,6 +1,7 @@
 """Cliente HTTP assíncrono para a API JSON-RPC da Omie."""
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Dict, Optional
 import httpx
 
@@ -45,11 +46,20 @@ class OmieClient:
             "app_secret": self.app_secret,
             "param": [param or {}],
         }
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(url, json=payload)
-        except httpx.HTTPError as exc:
-            raise OmieAPIError(f"Falha de comunicação com a Omie: {exc}") from exc
+        for tentativa in range(3):
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    response = await client.post(url, json=payload)
+            except httpx.HTTPError as exc:
+                if tentativa < 2:
+                    await asyncio.sleep(1.5 * (tentativa + 1))
+                    continue
+                raise OmieAPIError(f"Falha de comunicação com a Omie: {exc}") from exc
+
+            if response.status_code == 429 and tentativa < 2:
+                await asyncio.sleep(2.0 * (tentativa + 1))
+                continue
+            break
 
         try:
             data = response.json()

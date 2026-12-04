@@ -59,10 +59,17 @@ class OmieContratosTitulosSync:
         vinculados = 0
         ignorados = 0
         mapa_clientes = self._mapa_vinculos(db, tenant_id)
+        contratos_existentes = {
+            c.codigo_contrato_omie: c
+            for c in db.query(FinanceiroContrato)
+            .filter(FinanceiroContrato.tenant_id == tenant_id)
+            .all()
+            if getattr(c, "codigo_contrato_omie", None)
+        }
 
         try:
             while True:
-                resp = await self.client.listar_contratos(pagina=pagina, registros_por_pagina=50)
+                resp = await self.client.listar_contratos(pagina=pagina, registros_por_pagina=500)
                 contratos = resp.get("contratoCadastro") or []
                 if not contratos:
                     break
@@ -81,14 +88,7 @@ class OmieContratosTitulosSync:
                     status_local = "ativo" if status_omie in ("10", "ATIVO", "") else "suspenso"
                     valor_mensal = Decimal(str(cab.get("nValTotMes") or 0))
 
-                    existente = (
-                        db.query(FinanceiroContrato)
-                        .filter(
-                            FinanceiroContrato.tenant_id == tenant_id,
-                            FinanceiroContrato.codigo_contrato_omie == codigo_contrato,
-                        )
-                        .first()
-                    )
+                    existente = contratos_existentes.get(codigo_contrato)
                     if existente:
                         existente.cliente_id = cliente_id
                         existente.numero_contrato = str(cab.get("cNumCtr") or "")
@@ -99,20 +99,20 @@ class OmieContratosTitulosSync:
                         existente.vigencia_fim = _parse_data_omie(cab.get("dVigFinal"))
                         existente.atualizado_em = agora_br()
                     else:
-                        db.add(
-                            FinanceiroContrato(
-                                tenant_id=tenant_id,
-                                cliente_id=cliente_id,
-                                codigo_contrato_omie=codigo_contrato,
-                                numero_contrato=str(cab.get("cNumCtr") or ""),
-                                valor_mensal=valor_mensal,
-                                dia_vencimento=cab.get("nDiaFat"),
-                                status=status_local,
-                                vigencia_inicio=_parse_data_omie(cab.get("dVigInicial")),
-                                vigencia_fim=_parse_data_omie(cab.get("dVigFinal")),
-                                atualizado_em=agora_br(),
-                            )
+                        novo = FinanceiroContrato(
+                            tenant_id=tenant_id,
+                            cliente_id=cliente_id,
+                            codigo_contrato_omie=codigo_contrato,
+                            numero_contrato=str(cab.get("cNumCtr") or ""),
+                            valor_mensal=valor_mensal,
+                            dia_vencimento=cab.get("nDiaFat"),
+                            status=status_local,
+                            vigencia_inicio=_parse_data_omie(cab.get("dVigInicial")),
+                            vigencia_fim=_parse_data_omie(cab.get("dVigFinal")),
+                            atualizado_em=agora_br(),
                         )
+                        db.add(novo)
+                        contratos_existentes[codigo_contrato] = novo
                     vinculados += 1
 
                 total_paginas = int(resp.get("total_de_paginas") or 1)
@@ -160,10 +160,17 @@ class OmieContratosTitulosSync:
         vinculados = 0
         ignorados = 0
         mapa_clientes = self._mapa_vinculos(db, tenant_id)
+        titulos_existentes = {
+            t.codigo_lancamento_omie: t
+            for t in db.query(FinanceiroTitulo)
+            .filter(FinanceiroTitulo.tenant_id == tenant_id)
+            .all()
+            if getattr(t, "codigo_lancamento_omie", None)
+        }
 
         try:
             while True:
-                resp = await self.client.listar_contas_receber(pagina=pagina, registros_por_pagina=50)
+                resp = await self.client.listar_contas_receber(pagina=pagina, registros_por_pagina=500)
                 titulos = resp.get("conta_receber_cadastro") or []
                 if not titulos:
                     break
@@ -182,14 +189,7 @@ class OmieContratosTitulosSync:
                     valor = Decimal(str(item.get("valor_documento") or 0))
                     data_pag = _parse_data_omie(item.get("data_pagamento"))
 
-                    existente = (
-                        db.query(FinanceiroTitulo)
-                        .filter(
-                            FinanceiroTitulo.tenant_id == tenant_id,
-                            FinanceiroTitulo.codigo_lancamento_omie == codigo_lanc,
-                        )
-                        .first()
-                    )
+                    existente = titulos_existentes.get(codigo_lanc)
                     if existente:
                         existente.cliente_id = cliente_id
                         existente.numero_documento = str(item.get("numero_documento") or "")
@@ -200,20 +200,20 @@ class OmieContratosTitulosSync:
                         existente.codigo_barras = item.get("codigo_barras_ficha_compensacao")
                         existente.atualizado_em = agora_br()
                     else:
-                        db.add(
-                            FinanceiroTitulo(
-                                tenant_id=tenant_id,
-                                cliente_id=cliente_id,
-                                codigo_lancamento_omie=codigo_lanc,
-                                numero_documento=str(item.get("numero_documento") or ""),
-                                valor=valor,
-                                data_vencimento=data_venc,
-                                data_pagamento=data_pag,
-                                status=status_local,
-                                codigo_barras=item.get("codigo_barras_ficha_compensacao"),
-                                atualizado_em=agora_br(),
-                            )
+                        novo_t = FinanceiroTitulo(
+                            tenant_id=tenant_id,
+                            cliente_id=cliente_id,
+                            codigo_lancamento_omie=codigo_lanc,
+                            numero_documento=str(item.get("numero_documento") or ""),
+                            valor=valor,
+                            data_vencimento=data_venc,
+                            data_pagamento=data_pag,
+                            status=status_local,
+                            codigo_barras=item.get("codigo_barras_ficha_compensacao"),
+                            atualizado_em=agora_br(),
                         )
+                        db.add(novo_t)
+                        titulos_existentes[codigo_lanc] = novo_t
                     vinculados += 1
 
                 total_paginas = int(resp.get("total_de_paginas") or 1)
