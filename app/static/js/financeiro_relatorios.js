@@ -130,7 +130,7 @@ async function consultarFluxoCaixa(e) {
         const t = d.totais || {};
         const rowsHtml = (d.dias || []).map(dia => `
             <tr class="border-b border-slate-100 text-xs">
-                <td class="py-2 pr-3 font-medium text-slate-700">${dia.data}</td>
+                <td class="py-2 pr-3 font-medium text-slate-700">${formatarDataBR(dia.data)}</td>
                 <td class="py-2 pr-3 text-right text-emerald-600">+${Number(dia.realizado_entradas).toFixed(2)}</td>
                 <td class="py-2 pr-3 text-right text-rose-600">-${Number(dia.realizado_saidas).toFixed(2)}</td>
                 <td class="py-2 pr-3 text-right text-sky-700">+${Number(dia.previsto_entradas).toFixed(2)}</td>
@@ -169,7 +169,7 @@ async function consultarAging() {
             <tr class="border-b border-slate-100 text-xs">
                 <td class="py-2 pr-3 font-medium text-slate-800">${i.parte_nome}</td>
                 <td class="py-2 pr-3 text-slate-500">${i.numero_documento}</td>
-                <td class="py-2 pr-3 text-slate-600">${i.data_vencimento}</td>
+                <td class="py-2 pr-3 text-slate-600">${formatarDataBR(i.data_vencimento)}</td>
                 <td class="py-2 pr-3 text-rose-600 font-semibold">${i.dias_atraso}d</td>
                 <td class="py-2 text-right font-bold text-slate-800">R$ ${Number(i.valor).toFixed(2)}</td>
             </tr>

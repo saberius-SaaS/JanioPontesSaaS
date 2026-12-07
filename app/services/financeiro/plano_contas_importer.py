@@ -58,7 +58,7 @@ def _parse_aceita_lancamento(valor: str) -> bool:
 
 def _inferir_grupo_dre(natureza: str, descricao: str, grupo_explicito: str = "") -> str:
     g = _norm_header(grupo_explicito)
-    if g in ("receita", "deducao", "custo", "despesa", "imposto", "resultado"):
+    if g in ("receita", "deducao", "custo", "despesa", "imposto", "resultado", "ativo", "passivo", "patrimonio", "transferencia"):
         return g
     desc = _norm_header(descricao)
     if any(k in desc for k in ("imposto", "tributo", "iss", "pis", "cofins", "irpj", "csll", "simples nacional")):

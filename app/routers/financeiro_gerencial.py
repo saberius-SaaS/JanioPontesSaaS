@@ -171,13 +171,27 @@ def listar_plano_contas(
     ]
 
 
+TIPOS_PLANO_CONTAS_VALIDOS = (
+    "receita",
+    "deducao",
+    "custo",
+    "despesa",
+    "imposto",
+    "resultado",
+    "ativo",
+    "passivo",
+    "patrimonio",
+    "transferencia",
+)
+
+
 @router.post("/plano-contas")
 def criar_plano_conta(
     payload: PlanoContaCreate,
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
 ):
-    if payload.tipo not in ("receita", "deducao", "custo", "despesa", "imposto", "resultado"):
+    if payload.tipo not in TIPOS_PLANO_CONTAS_VALIDOS:
         raise HTTPException(status_code=400, detail="Tipo de conta inválido.")
     conta = FinanceiroPlanoConta(
         tenant_id=current_user.tenant_id,
@@ -205,7 +219,7 @@ def atualizar_plano_conta(
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
 ):
-    if payload.tipo not in ("receita", "deducao", "custo", "despesa", "imposto", "resultado"):
+    if payload.tipo not in TIPOS_PLANO_CONTAS_VALIDOS:
         raise HTTPException(status_code=400, detail="Tipo de conta inválido.")
     conta = (
         db.query(FinanceiroPlanoConta)

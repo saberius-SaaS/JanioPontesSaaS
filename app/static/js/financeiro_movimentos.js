@@ -75,7 +75,7 @@ async function carregarMovimentacoes() {
                         <div class="min-w-0">
                             <p class="font-medium text-slate-800 truncate">${m.descricao}</p>
                             <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-slate-400">
-                                <span>${m.data_competencia}</span>
+                                <span>${formatarDataBR(m.data_competencia)}</span>
                                 <span>·</span>
                                 <span class="text-slate-600 font-medium">${m.conta_nome}</span>
                                 <span>·</span>

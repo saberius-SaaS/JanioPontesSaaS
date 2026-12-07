@@ -70,8 +70,8 @@ async function carregarTitulosGerenciais() {
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-2.5">${natBadge} <span class="font-medium text-slate-800 ml-1">${t.parte_nome}</span><div class="text-[11px] text-slate-400">${t.descricao || t.origem.toUpperCase()}</div></td>
                     <td class="px-4 py-2.5 text-xs text-slate-600">${t.numero_documento}${t.plano_label ? `<div class="text-[10px] text-emerald-700">${t.plano_label}</div>` : ''}</td>
-                    <td class="px-4 py-2.5 text-xs text-slate-600">${t.data_vencimento || '-'}</td>
-                    <td class="px-4 py-2.5 text-xs text-slate-600">${t.data_pagamento || '-'}</td>
+                    <td class="px-4 py-2.5 text-xs text-slate-600">${formatarDataBR(t.data_vencimento)}</td>
+                    <td class="px-4 py-2.5 text-xs text-slate-600">${formatarDataBR(t.data_pagamento)}</td>
                     <td class="px-4 py-2.5 text-right font-semibold ${t.natureza === 'pagar' ? 'text-rose-600' : 'text-emerald-700'}">R$ ${Number(t.valor).toFixed(2)}</td>
                     <td class="px-4 py-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${stClass}">${t.status}</span></td>
                     <td class="px-4 py-2.5 text-center">${btnBaixa}</td>
@@ -215,7 +215,7 @@ async function gerarCobrancaContrato(contratoId, diaVenc) {
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.detail || 'Erro ao gerar título');
-        showToast('Cobrança Gerada', `Título criado com vencimento ${venc}.`, 'success');
+        showToast('Cobrança Gerada', `Título criado com vencimento ${formatarDataBR(venc)}.`, 'success');
     } catch (err) {
         showToast('Erro', err.message, 'error');
     }
@@ -234,7 +234,7 @@ async function abrirModalConciliar(movId, movTipo) {
         sel.innerHTML = '<option value="">Nenhum título em aberto encontrado</option>';
         return;
     }
-    sel.innerHTML = data.itens.map(t => `<option value="${t.id}">${t.data_vencimento} · ${t.parte_nome} · R$ ${Number(t.valor).toFixed(2)}</option>`).join('');
+    sel.innerHTML = data.itens.map(t => `<option value="${t.id}">${formatarDataBR(t.data_vencimento)} · ${t.parte_nome} · R$ ${Number(t.valor).toFixed(2)}</option>`).join('');
 }
 
 function fecharModalConciliar() {
