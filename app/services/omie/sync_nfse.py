@@ -16,9 +16,10 @@ from app.services.omie.sync_service import variantes_documento
 def _parse_data(valor: Optional[str]) -> Optional[date]:
     if not valor:
         return None
+    parte = str(valor).strip()[:10]
     for fmt in ("%d/%m/%Y", "%Y-%m-%d"):
         try:
-            return datetime.strptime(str(valor).strip(), fmt).date()
+            return datetime.strptime(parte, fmt).date()
         except ValueError:
             continue
     return None
@@ -113,12 +114,30 @@ class OmieNFSeSync:
                         ignorados += 1
                         continue
 
+                    emissao = item.get("Emissao") or item.get("emissao") or {}
+                    links = item.get("Links") or item.get("links") or {}
                     numero_nfse = str(cab.get("nNumeroNFSe") or cab.get("numero_nfse") or "").strip()
                     rps = str(cab.get("nNumRPS") or cab.get("rps") or "").strip() or None
                     valor = Decimal(str(cab.get("nValorNFSe") or cab.get("valor") or 0))
-                    data_emissao = _parse_data(cab.get("dDtEmissao") or cab.get("data_emissao"))
+                    data_emissao = _parse_data(
+                        cab.get("dDtEmissao")
+                        or cab.get("dDtEmiss")
+                        or cab.get("cDataEmissao")
+                        or cab.get("dDataEmissao")
+                        or cab.get("data_emissao")
+                        or emissao.get("cDataEmissao")
+                        or emissao.get("dDtEmissao")
+                        or item.get("dDtEmissao")
+                    )
                     status_local = _mapear_status_nfse(cab.get("cStatusNFSe") or cab.get("status"))
-                    url_pdf = cab.get("cLinkDanfe") or cab.get("url_pdf") or item.get("cLinkDanfe")
+                    url_pdf = (
+                        cab.get("cLinkDanfe")
+                        or cab.get("cLinkNfse")
+                        or links.get("cLinkDanfe")
+                        or links.get("cLinkNfse")
+                        or cab.get("url_pdf")
+                        or item.get("cLinkDanfe")
+                    )
                     url_xml = cab.get("cLinkXml") or cab.get("url_xml") or item.get("cLinkXml")
 
                     existente = (

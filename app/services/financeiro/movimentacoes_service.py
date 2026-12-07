@@ -214,12 +214,13 @@ def remover_duplicadas_movimentacoes(
     movs = q.order_by(FinanceiroMovimentacao.criado_em.asc()).all()
     grupos: Dict[tuple, List[FinanceiroMovimentacao]] = {}
     for m in movs:
+        desc_norm = " ".join((m.descricao or "").split()).lower()
         chave = (
             m.conta_bancaria_id,
             m.data_competencia,
             m.tipo,
-            Decimal(str(m.valor or 0)),
-            (m.descricao or "").strip().lower(),
+            Decimal(str(m.valor or 0)).quantize(Decimal("0.01")),
+            desc_norm,
         )
         grupos.setdefault(chave, []).append(m)
 
