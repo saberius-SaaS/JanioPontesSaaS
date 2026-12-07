@@ -196,3 +196,49 @@ def classificar_movimentacoes_em_lote(
         m.conciliado = True
     db.commit()
     return len(movs)
+
+
+def remover_duplicadas_movimentacoes(
+    db: Session,
+    tenant_id: UUID,
+    conta_bancaria_id: Optional[UUID] = None,
+) -> int:
+    """Remove movimentações duplicadas mantendo 1 registro (priorizando classificado/mais antigo)."""
+    q = db.query(FinanceiroMovimentacao).filter(
+        FinanceiroMovimentacao.tenant_id == tenant_id,
+        FinanceiroMovimentacao.afeta_resultado.is_(True),
+    )
+    if conta_bancaria_id:
+        q = q.filter(FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id)
+
+    movs = q.order_by(FinanceiroMovimentacao.criado_em.asc()).all()
+    grupos: Dict[tuple, List[FinanceiroMovimentacao]] = {}
+    for m in movs:
+        chave = (
+            m.conta_bancaria_id,
+            m.data_competencia,
+            m.tipo,
+            Decimal(str(m.valor or 0)),
+            (m.descricao or "").strip().lower(),
+        )
+        grupos.setdefault(chave, []).append(m)
+
+    removidas = 0
+    for lista in grupos.values():
+        if len(lista) <= 1:
+            continue
+        # Mantém prioritariamente quem já está classificado/conciliado, senão o mais antigo
+        lista_ordenada = sorted(
+            lista,
+            key=lambda x: (
+                0 if (x.plano_conta_id or x.conciliado) else 1,
+                x.criado_em,
+            ),
+        )
+        for dup in lista_ordenada[1:]:
+            db.delete(dup)
+            removidas += 1
+
+    if removidas > 0:
+        db.commit()
+    return removidas

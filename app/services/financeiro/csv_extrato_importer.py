@@ -198,11 +198,42 @@ def importar_csv_extrato_para_conta(
                 existentes.add(val)
 
     regras = [] if plano_conta_id else carregar_regras_ativas(db=db, tenant_id=tenant_id)
+    datas = [t["data"] for t in transacoes]
+    existentes_assinaturas: dict[tuple, int] = {}
+    if datas:
+        movs_periodo = (
+            db.query(
+                FinanceiroMovimentacao.data_competencia,
+                FinanceiroMovimentacao.tipo,
+                FinanceiroMovimentacao.valor,
+                FinanceiroMovimentacao.descricao,
+            )
+            .filter(
+                FinanceiroMovimentacao.tenant_id == tenant_id,
+                FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id,
+                FinanceiroMovimentacao.data_competencia >= min(datas),
+                FinanceiroMovimentacao.data_competencia <= max(datas),
+            )
+            .all()
+        )
+        for m_row in movs_periodo:
+            if hasattr(m_row, "data_competencia") or (isinstance(m_row, (tuple, list)) and len(m_row) >= 4):
+                d_val = m_row[0] if isinstance(m_row, (tuple, list)) else m_row.data_competencia
+                t_val = m_row[1] if isinstance(m_row, (tuple, list)) else m_row.tipo
+                v_val = m_row[2] if isinstance(m_row, (tuple, list)) else m_row.valor
+                desc_val = m_row[3] if isinstance(m_row, (tuple, list)) else m_row.descricao
+                if d_val and t_val and v_val is not None:
+                    sig = (d_val, str(t_val), Decimal(str(v_val)), str(desc_val or "").strip().lower())
+                    existentes_assinaturas[sig] = existentes_assinaturas.get(sig, 0) + 1
+
+    ocorrencias_arquivo: dict[tuple, int] = {}
     importadas = 0
     duplicadas = 0
     for item in transacoes:
         ext_id = item["identificador_externo"]
-        if ext_id in existentes:
+        sig = (item["data"], item["tipo"], item["valor"], item["descricao"].strip().lower())
+        ocorrencias_arquivo[sig] = ocorrencias_arquivo.get(sig, 0) + 1
+        if ext_id in existentes or ocorrencias_arquivo[sig] <= existentes_assinaturas.get(sig, 0):
             duplicadas += 1
             continue
         existentes.add(ext_id)

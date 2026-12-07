@@ -725,7 +725,10 @@
                 <div class="px-5 py-4 border-b border-slate-200 space-y-3">
                     <div class="flex items-center justify-between">
                         <h2 class="text-base font-semibold text-slate-800">Extrato &amp; Movimentações Bancárias</h2>
-                        <button onclick="carregarMovimentacoes()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                        <div class="flex items-center gap-3">
+                            <button onclick="limparMovimentacoesDuplicadas()" class="text-xs text-rose-600 hover:underline cursor-pointer">Limpar Duplicadas</button>
+                            <button onclick="carregarMovimentacoes()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                        </div>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
                         <select id="filtro-mov-conta" onchange="carregarMovimentacoes()" class="col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>

@@ -23,6 +23,7 @@ from app.services.financeiro.movimentacoes_service import (
     calcular_saldos_contas,
     classificar_movimentacoes_em_lote,
     criar_transferencia_entre_contas,
+    remover_duplicadas_movimentacoes,
 )
 from app.services.financeiro.ofx_importer import importar_ofx_detalhado
 
@@ -187,6 +188,21 @@ async def sincronizar_movimentos_omie(
     }
 
 
+@router.post("/movimentacoes/limpar-duplicadas")
+def limpar_duplicadas(
+    conta_bancaria_id: Optional[UUID] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Remove movimentações duplicadas mantendo 1 registro por assinatura."""
+    removidas = remover_duplicadas_movimentacoes(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        conta_bancaria_id=conta_bancaria_id,
+    )
+    return {"status": "ok", "removidas": removidas}
+
+
 @router.post("/movimentacoes/classificar-lote")
 def classificar_em_lote(
     payload: ClassificarLotePayload,
@@ -275,3 +291,18 @@ async def sincronizar_movimentos_omie(
         "status": "em_andamento",
         "mensagem": "Sincronização de movimentos Omie iniciada em segundo plano. Acompanhe na Auditoria.",
     }
+
+
+@router.post("/movimentacoes/limpar-duplicadas")
+def limpar_duplicadas(
+    conta_bancaria_id: Optional[UUID] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Remove movimentações duplicadas mantendo 1 registro por assinatura."""
+    removidas = remover_duplicadas_movimentacoes(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        conta_bancaria_id=conta_bancaria_id,
+    )
+    return {"status": "ok", "removidas": removidas}

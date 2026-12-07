@@ -183,3 +183,24 @@ function alternarSelecaoMovs(masterCheckbox) {
         cb.checked = masterCheckbox.checked;
     });
 }
+
+async function limparMovimentacoesDuplicadas() {
+    const ok = await showConfirm(
+        'Deseja remover movimentações duplicadas (mesma conta, data, tipo, valor e descrição), mantendo apenas 1 registro de cada?',
+        'Limpar Duplicadas'
+    );
+    if (!ok) return;
+
+    const conta = document.getElementById('filtro-mov-conta')?.value || '';
+    const qs = conta ? `?conta_bancaria_id=${conta}` : '';
+    try {
+        const resp = await fetch(`/api/financeiro/gerencial/movimentacoes/limpar-duplicadas${qs}`, { method: 'POST' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao limpar duplicadas');
+        showToast('Limpeza Concluída', `${data.removidas} movimentações duplicadas removidas.`, 'success');
+        carregarMovimentacoes();
+        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
