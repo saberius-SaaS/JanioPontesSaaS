@@ -92,6 +92,7 @@ async function salvarTituloGerencial(e) {
         fornecedor_nome: document.getElementById('tit-fornecedor').value || null,
         plano_conta_id: document.getElementById('tit-plano').value || null,
         numero_documento: document.getElementById('tit-doc').value || null,
+        quantidade_parcelas: Number(document.getElementById('tit-parcelas')?.value || 1),
         valor: Number(document.getElementById('tit-valor').value),
         data_vencimento: document.getElementById('tit-venc').value,
         descricao: document.getElementById('tit-desc').value,

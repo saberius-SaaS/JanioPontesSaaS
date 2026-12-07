@@ -144,6 +144,9 @@ app.include_router(financeiro_titulos.router)
 from app.routers import financeiro_relatorios
 app.include_router(financeiro_relatorios.router)
 
+from app.routers import financeiro_regras
+app.include_router(financeiro_regras.router)
+
 from app.routers import financeiro_consultas
 app.include_router(financeiro_consultas.router)
 

@@ -11,6 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.core.timezone import agora_br
 from app.models.financeiro_gerencial import FinanceiroMovimentacao
+from app.services.financeiro.regras_classificacao_service import (
+    carregar_regras_ativas,
+    encontrar_plano_por_regra,
+)
 
 
 def parse_transacoes_ofx(conteudo_bytes: bytes) -> List[Dict]:
@@ -95,6 +99,7 @@ def importar_ofx_detalhado(
             if isinstance(val, str) and val:
                 existentes.add(val)
 
+    regras = [] if plano_conta_id else carregar_regras_ativas(db=db, tenant_id=tenant_id)
     importadas = 0
     duplicadas = 0
     for item in transacoes:
@@ -103,11 +108,14 @@ def importar_ofx_detalhado(
             duplicadas += 1
             continue
         existentes.add(ext_id)
+        plano_resolvido = plano_conta_id or encontrar_plano_por_regra(
+            regras, item["descricao"], item["tipo"]
+        )
         db.add(
             FinanceiroMovimentacao(
                 tenant_id=tenant_id,
                 conta_bancaria_id=conta_bancaria_id,
-                plano_conta_id=plano_conta_id,
+                plano_conta_id=plano_resolvido,
                 origem="ofx",
                 tipo=item["tipo"],
                 valor=item["valor"],
@@ -116,7 +124,7 @@ def importar_ofx_detalhado(
                 descricao=item["descricao"],
                 identificador_externo=ext_id,
                 afeta_resultado=True,
-                conciliado=bool(plano_conta_id),
+                conciliado=bool(plano_resolvido),
                 criado_por=criado_por,
                 criado_em=agora_br(),
             )

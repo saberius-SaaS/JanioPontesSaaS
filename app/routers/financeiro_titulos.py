@@ -1,6 +1,7 @@
 """Router de Contas a Receber/Pagar, Contratos Próprios e Conciliação Bancária."""
 from __future__ import annotations
 
+import calendar
 from datetime import date
 from decimal import Decimal
 from typing import Optional
@@ -35,6 +36,7 @@ class TituloCreate(BaseModel):
     numero_documento: Optional[str] = None
     descricao: str
     parcela: Optional[str] = None
+    quantidade_parcelas: int = 1
     valor: Decimal
     data_vencimento: date
 
@@ -101,26 +103,41 @@ def criar_titulo(
     if payload.natureza == "pagar" and not payload.fornecedor_nome and not payload.cliente_id:
         raise HTTPException(status_code=400, detail="Informe o fornecedor/beneficiário para Contas a Pagar.")
 
-    titulo = FinanceiroTitulo(
-        tenant_id=current_user.tenant_id,
-        natureza=payload.natureza,
-        origem=payload.origem,
-        cliente_id=payload.cliente_id,
-        fornecedor_nome=payload.fornecedor_nome.strip() if payload.fornecedor_nome else None,
-        plano_conta_id=payload.plano_conta_id,
-        conta_bancaria_id=payload.conta_bancaria_id,
-        numero_documento=payload.numero_documento,
-        descricao=payload.descricao.strip(),
-        parcela=payload.parcela,
-        valor=abs(payload.valor),
-        data_vencimento=payload.data_vencimento,
-        status="aberto",
-        atualizado_em=agora_br(),
-    )
-    db.add(titulo)
+    qtd = max(1, min(60, int(payload.quantidade_parcelas or 1)))
+    primeiro_id = None
+    status_inicial = "aberto"
+    for i in range(qtd):
+        mes_total = (payload.data_vencimento.month - 1) + i
+        ano = payload.data_vencimento.year + (mes_total // 12)
+        mes = (mes_total % 12) + 1
+        ultimo_dia = calendar.monthrange(ano, mes)[1]
+        venc_i = date(ano, mes, min(payload.data_vencimento.day, ultimo_dia))
+        parcela_str = f"{i + 1}/{qtd}" if qtd > 1 else payload.parcela
+        desc_i = f"{payload.descricao.strip()} ({i + 1}/{qtd})" if qtd > 1 else payload.descricao.strip()
+
+        titulo = FinanceiroTitulo(
+            tenant_id=current_user.tenant_id,
+            natureza=payload.natureza,
+            origem=payload.origem,
+            cliente_id=payload.cliente_id,
+            fornecedor_nome=payload.fornecedor_nome.strip() if payload.fornecedor_nome else None,
+            plano_conta_id=payload.plano_conta_id,
+            conta_bancaria_id=payload.conta_bancaria_id,
+            numero_documento=payload.numero_documento,
+            descricao=desc_i,
+            parcela=parcela_str,
+            valor=abs(payload.valor),
+            data_vencimento=venc_i,
+            status=status_inicial,
+            atualizado_em=agora_br(),
+        )
+        db.add(titulo)
+        if i == 0:
+            db.flush()
+            primeiro_id = titulo.id
+
     db.commit()
-    db.refresh(titulo)
-    return {"id": str(titulo.id), "status": titulo.status}
+    return {"id": str(primeiro_id), "status": status_inicial, "parcelas_criadas": qtd}
 
 
 @router.post("/titulos/{titulo_id}/baixar")

@@ -1,6 +1,6 @@
 """Modelos SQLAlchemy da camada gerencial (Contas Bancárias, Plano de Contas, De-Para Omie e Movimentações)."""
 import uuid
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.core.timezone import agora_br
@@ -71,3 +71,17 @@ class FinanceiroMovimentacao(Base):
     conciliado = Column(Boolean, nullable=False, default=False)
     criado_por = Column(String(128), nullable=False, default="sistema")
     criado_em = Column(DateTime(timezone=True), default=agora_br, nullable=False)
+
+
+class FinanceiroRegraClassificacao(Base):
+    __tablename__ = "financeiro_regras_classificacao"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    nome = Column(String(120), nullable=True)
+    texto_contem = Column(String(180), nullable=False)
+    tipo_movimento = Column(String(16), nullable=True)  # entrada | saida | None (ambos)
+    plano_conta_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="CASCADE"), nullable=False)
+    prioridade = Column(Integer, nullable=False, default=100)
+    ativa = Column(Boolean, nullable=False, default=True)
+    atualizado_em = Column(DateTime(timezone=True), default=agora_br, onupdate=agora_br, nullable=False)

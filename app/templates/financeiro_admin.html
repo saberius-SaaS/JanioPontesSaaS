@@ -246,9 +246,15 @@
                             <input id="tit-venc" type="date" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
                         </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Nº Documento</label>
-                        <input id="tit-doc" type="text" placeholder="NF / Boleto / Fatura" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Nº Documento</label>
+                            <input id="tit-doc" type="text" placeholder="NF / Boleto / Fatura" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Parcelas</label>
+                            <input id="tit-parcelas" type="number" min="1" max="60" value="1" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Descrição *</label>
@@ -568,13 +574,52 @@
                 </div>
             </div>
 
-            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                    <h2 class="text-base font-semibold text-slate-800">Estrutura do Plano de Contas</h2>
-                    <button onclick="carregarPlanoContas()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+            <div class="lg:col-span-2 space-y-6">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <h2 class="text-base font-semibold text-slate-800">Estrutura do Plano de Contas</h2>
+                        <button onclick="carregarPlanoContas()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                    </div>
+                    <div id="lista-plano-contas" class="divide-y divide-slate-100">
+                        <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando...</div>
+                    </div>
                 </div>
-                <div id="lista-plano-contas" class="divide-y divide-slate-100">
-                    <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando...</div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-800">Regras de Classificação Automática (Extratos)</h2>
+                            <p class="text-xs text-slate-400">Classifica automaticamente fornecedores recorrentes e tarifas ao importar OFX/CSV.</p>
+                        </div>
+                        <button onclick="aplicarRegrasEmPendentes()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg cursor-pointer">
+                            Aplicar nos Pendentes
+                        </button>
+                    </div>
+                    <form onsubmit="salvarRegraClassificacao(event)" class="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Descrição contém *</label>
+                            <input id="regra-texto" type="text" required placeholder="Ex: CEMIG, TARIFA, VIVO" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Tipo</label>
+                            <select id="regra-tipo" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="">Ambos</option>
+                                <option value="saida">Saída</option>
+                                <option value="entrada">Entrada</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Conta *</label>
+                            <select id="regra-plano" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <input id="regra-prioridade" type="number" value="100" min="1" title="Prioridade" class="w-16 px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <button type="submit" class="flex-1 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium rounded-lg cursor-pointer">Salvar</button>
+                        </div>
+                    </form>
+                    <div id="lista-regras-classif" class="divide-y divide-slate-100">
+                        <div class="px-5 py-6 text-center text-sm text-slate-400">Carregando regras...</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -834,6 +879,7 @@
 <script src="/static/js/financeiro_titulos.js"></script>
 <script src="/static/js/financeiro_relatorios.js"></script>
 <script src="/static/js/financeiro_omie_vinculos.js"></script>
+<script src="/static/js/financeiro_regras.js"></script>
 <script>
 function abrirAba(nome) {
     document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
@@ -852,7 +898,7 @@ function abrirAba(nome) {
     if (nome === 'contratos') { carregarSelectsTitulosContratos().then(() => carregarContratosGerenciais()); }
     if (nome === 'nfse') { carregarClientesFiltro().then(() => carregarNfseConsulta()); }
     if (nome === 'bancos') carregarContasBancarias();
-    if (nome === 'plano') carregarPlanoContas();
+    if (nome === 'plano') { carregarPlanoContas(); carregarRegrasClassificacao(); }
     if (nome === 'movimentacoes') {
         carregarSelectsMovimentacoes();
         carregarMovimentacoes();
