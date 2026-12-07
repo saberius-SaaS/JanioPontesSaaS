@@ -161,22 +161,37 @@ def vincular_omie_manual(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+async def _executar_sync_nfse_bg(tenant_id, executado_por: str) -> None:
+    db_bg = SessionLocal()
+    db_bg.info["bypass_rls"] = True
+    try:
+        service = OmieNFSeSync()
+        await service.sincronizar_nfse(
+            db=db_bg,
+            tenant_id=tenant_id,
+            executado_por=executado_por,
+        )
+    except Exception as exc:
+        log.error(f"[OMIE] Falha na sincronização de NFS-e em background: {exc}")
+    finally:
+        db_bg.close()
+
+
 @router.post("/api/financeiro/omie/sincronizar-nfse")
 async def sincronizar_nfse_omie(
-    db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
     current_user: models.Usuario = Depends(require_admin),
 ):
-    """Dispara sincronização de NFS-e emitidas na Omie."""
-    service = OmieNFSeSync()
-    try:
-        resultado = await service.sincronizar_nfse(
-            db=db,
-            tenant_id=current_user.tenant_id,
-            executado_por=current_user.email,
-        )
-        return {"status": "ok", **resultado}
-    except OmieAPIError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+    """Dispara sincronização de NFS-e emitidas na Omie em segundo plano."""
+    background_tasks.add_task(
+        _executar_sync_nfse_bg,
+        current_user.tenant_id,
+        current_user.email,
+    )
+    return {
+        "status": "em_andamento",
+        "mensagem": "Sincronização de NFS-e iniciada em segundo plano. Acompanhe na Auditoria de Sincronizações.",
+    }
 
 
 class VincularManualPayload(BaseModel):
@@ -277,22 +292,37 @@ def vincular_omie_manual(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+async def _executar_sync_nfse_bg(tenant_id, executado_por: str) -> None:
+    db_bg = SessionLocal()
+    db_bg.info["bypass_rls"] = True
+    try:
+        service = OmieNFSeSync()
+        await service.sincronizar_nfse(
+            db=db_bg,
+            tenant_id=tenant_id,
+            executado_por=executado_por,
+        )
+    except Exception as exc:
+        log.error(f"[OMIE] Falha na sincronização de NFS-e em background: {exc}")
+    finally:
+        db_bg.close()
+
+
 @router.post("/api/financeiro/omie/sincronizar-nfse")
 async def sincronizar_nfse_omie(
-    db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
     current_user: models.Usuario = Depends(require_admin),
 ):
-    """Dispara sincronização de NFS-e emitidas na Omie."""
-    service = OmieNFSeSync()
-    try:
-        resultado = await service.sincronizar_nfse(
-            db=db,
-            tenant_id=current_user.tenant_id,
-            executado_por=current_user.email,
-        )
-        return {"status": "ok", **resultado}
-    except OmieAPIError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+    """Dispara sincronização de NFS-e emitidas na Omie em segundo plano."""
+    background_tasks.add_task(
+        _executar_sync_nfse_bg,
+        current_user.tenant_id,
+        current_user.email,
+    )
+    return {
+        "status": "em_andamento",
+        "mensagem": "Sincronização de NFS-e iniciada em segundo plano. Acompanhe na Auditoria de Sincronizações.",
+    }
 
 
 class VincularManualPayload(BaseModel):
@@ -368,22 +398,37 @@ async def sincronizar_titulos_omie(
     }
 
 
+async def _executar_sync_nfse_bg(tenant_id, executado_por: str) -> None:
+    db_bg = SessionLocal()
+    db_bg.info["bypass_rls"] = True
+    try:
+        service = OmieNFSeSync()
+        await service.sincronizar_nfse(
+            db=db_bg,
+            tenant_id=tenant_id,
+            executado_por=executado_por,
+        )
+    except Exception as exc:
+        log.error(f"[OMIE] Falha na sincronização de NFS-e em background: {exc}")
+    finally:
+        db_bg.close()
+
+
 @router.post("/api/financeiro/omie/sincronizar-nfse")
 async def sincronizar_nfse_omie(
-    db: Session = Depends(get_db),
+    background_tasks: BackgroundTasks,
     current_user: models.Usuario = Depends(require_admin),
 ):
-    """Dispara sincronização de NFS-e emitidas na Omie."""
-    service = OmieNFSeSync()
-    try:
-        resultado = await service.sincronizar_nfse(
-            db=db,
-            tenant_id=current_user.tenant_id,
-            executado_por=current_user.email,
-        )
-        return {"status": "ok", **resultado}
-    except OmieAPIError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+    """Dispara sincronização de NFS-e emitidas na Omie em segundo plano."""
+    background_tasks.add_task(
+        _executar_sync_nfse_bg,
+        current_user.tenant_id,
+        current_user.email,
+    )
+    return {
+        "status": "em_andamento",
+        "mensagem": "Sincronização de NFS-e iniciada em segundo plano. Acompanhe na Auditoria de Sincronizações.",
+    }
 
 
 class VincularManualPayload(BaseModel):
