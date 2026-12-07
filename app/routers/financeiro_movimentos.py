@@ -23,6 +23,7 @@ from app.services.financeiro.movimentacoes_service import (
     calcular_saldos_contas,
     classificar_movimentacoes_em_lote,
     criar_transferencia_entre_contas,
+    excluir_movimentacoes_em_lote,
     remover_duplicadas_movimentacoes,
 )
 from app.services.financeiro.ofx_importer import importar_ofx_detalhado
@@ -203,6 +204,25 @@ def limpar_duplicadas(
     return {"status": "ok", "removidas": removidas}
 
 
+class ExcluirLotePayload(BaseModel):
+    movimentacao_ids: List[UUID]
+
+
+@router.post("/movimentacoes/excluir-lote")
+def excluir_em_lote(
+    payload: ExcluirLotePayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Exclui movimentações selecionadas em lote."""
+    excluidas = excluir_movimentacoes_em_lote(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        movimentacao_ids=payload.movimentacao_ids,
+    )
+    return {"status": "ok", "excluidas": excluidas}
+
+
 @router.post("/movimentacoes/classificar-lote")
 def classificar_em_lote(
     payload: ClassificarLotePayload,
@@ -306,3 +326,22 @@ def limpar_duplicadas(
         conta_bancaria_id=conta_bancaria_id,
     )
     return {"status": "ok", "removidas": removidas}
+
+
+class ExcluirLotePayload(BaseModel):
+    movimentacao_ids: List[UUID]
+
+
+@router.post("/movimentacoes/excluir-lote")
+def excluir_em_lote(
+    payload: ExcluirLotePayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Exclui movimentações selecionadas em lote."""
+    excluidas = excluir_movimentacoes_em_lote(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        movimentacao_ids=payload.movimentacao_ids,
+    )
+    return {"status": "ok", "excluidas": excluidas}

@@ -18,7 +18,7 @@ async function carregarSelectsMovimentacoes() {
     const elFiltroConta = document.getElementById('filtro-mov-conta');
 
     if (elMovConta) elMovConta.innerHTML = optsContas || emptyOpt;
-    if (elOfxConta) elOfxConta.innerHTML = optsContas || emptyOpt;
+    if (elOfxConta) elOfxConta.innerHTML = '<option value="">Selecione a conta bancária...</option>' + optsContas;
     if (elTrfOrig) elTrfOrig.innerHTML = optsContas || emptyOpt;
     if (elTrfDest) elTrfDest.innerHTML = optsContas || emptyOpt;
     if (elFiltroConta) elFiltroConta.innerHTML = '<option value="">Todas as contas</option>' + optsContas;
@@ -178,6 +178,34 @@ async function classificarSelecionadas() {
     }
 }
 
+async function excluirSelecionadas() {
+    const ids = Array.from(document.querySelectorAll('.mov-check:checked')).map(el => el.value);
+    if (!ids.length) {
+        showToast('Atenção', 'Marque ao menos uma movimentação para excluir.', 'warning');
+        return;
+    }
+    const ok = await showConfirm(
+        `Deseja excluir permanentemente ${ids.length} movimentação(ões) selecionada(s)?`,
+        'Excluir Movimentações'
+    );
+    if (!ok) return;
+
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/movimentacoes/excluir-lote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ movimentacao_ids: ids }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao excluir movimentações');
+        showToast('Excluídas', `${data.excluidas} movimentação(ões) removida(s).`, 'success');
+        carregarMovimentacoes();
+        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
 function alternarSelecaoMovs(masterCheckbox) {
     document.querySelectorAll('.mov-check:not(:disabled)').forEach(cb => {
         cb.checked = masterCheckbox.checked;
@@ -198,6 +226,34 @@ async function limparMovimentacoesDuplicadas() {
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.detail || 'Erro ao limpar duplicadas');
         showToast('Limpeza Concluída', `${data.removidas} movimentações duplicadas removidas.`, 'success');
+        carregarMovimentacoes();
+        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
+async function excluirSelecionadas() {
+    const ids = Array.from(document.querySelectorAll('.mov-check:checked')).map(el => el.value);
+    if (!ids.length) {
+        showToast('Atenção', 'Marque ao menos uma movimentação para excluir.', 'warning');
+        return;
+    }
+    const ok = await showConfirm(
+        `Deseja excluir permanentemente ${ids.length} movimentação(ões) selecionada(s)?`,
+        'Excluir Movimentações'
+    );
+    if (!ok) return;
+
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/movimentacoes/excluir-lote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ movimentacao_ids: ids }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao excluir movimentações');
+        showToast('Excluídas', `${data.excluidas} movimentação(ões) removida(s).`, 'success');
         carregarMovimentacoes();
         if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
     } catch (err) {

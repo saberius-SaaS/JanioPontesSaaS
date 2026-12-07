@@ -243,3 +243,26 @@ def remover_duplicadas_movimentacoes(
     if removidas > 0:
         db.commit()
     return removidas
+
+
+def excluir_movimentacoes_em_lote(
+    db: Session,
+    tenant_id: UUID,
+    movimentacao_ids: List[UUID],
+) -> int:
+    """Exclui movimentações selecionadas (útil para limpar importação na conta errada)."""
+    if not movimentacao_ids:
+        return 0
+    movs = (
+        db.query(FinanceiroMovimentacao)
+        .filter(
+            FinanceiroMovimentacao.tenant_id == tenant_id,
+            FinanceiroMovimentacao.id.in_(movimentacao_ids),
+        )
+        .all()
+    )
+    for m in movs:
+        db.delete(m)
+    if movs:
+        db.commit()
+    return len(movs)
