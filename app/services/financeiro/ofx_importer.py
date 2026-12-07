@@ -1,6 +1,7 @@
 """Importador de extratos bancários OFX (Itaú, CEF e padrão bancário) para FinanceiroMovimentacao."""
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import date
 from decimal import Decimal
@@ -22,6 +23,7 @@ def parse_transacoes_ofx(conteudo_bytes: bytes) -> List[Dict]:
         dt_match = re.search(r"<DTPOSTED>(\d{8})", trn, re.IGNORECASE)
         val_match = re.search(r"<TRNAMT>([\-\d\.,]+)", trn, re.IGNORECASE)
         memo_match = re.search(r"<(?:MEMO|NAME)>([^<\r\n]+)", trn, re.IGNORECASE)
+        fitid_match = re.search(r"<FITID>([^<\r\n]+)", trn, re.IGNORECASE)
 
         if not (dt_match and val_match):
             continue
@@ -44,29 +46,63 @@ def parse_transacoes_ofx(conteudo_bytes: bytes) -> List[Dict]:
         descricao = (
             memo_match.group(1).strip() if memo_match else "Movimentação bancária (OFX)"
         )
+        tipo_mov = "entrada" if valor_bruto > 0 else "saida"
+        valor_abs = abs(valor_bruto)
+        fitid = fitid_match.group(1).strip() if fitid_match else ""
+        if fitid:
+            identificador = f"ofx:{fitid[:100]}"
+        else:
+            raw_key = f"{data_mov.isoformat()}|{tipo_mov}|{valor_abs}|{descricao[:200]}"
+            identificador = f"ofx:{hashlib.sha256(raw_key.encode('utf-8')).hexdigest()[:32]}"
+
         transacoes.append(
             {
                 "data": data_mov,
-                "tipo": "entrada" if valor_bruto > 0 else "saida",
-                "valor": abs(valor_bruto),
+                "tipo": tipo_mov,
+                "valor": valor_abs,
                 "descricao": descricao[:500],
+                "identificador_externo": identificador,
             }
         )
 
     return transacoes
 
 
-def importar_ofx_para_conta(
+def importar_ofx_detalhado(
     db: Session,
     tenant_id: UUID,
     conta_bancaria_id: UUID,
     conteudo_bytes: bytes,
     criado_por: str,
     plano_conta_id: Optional[UUID] = None,
-) -> int:
-    """Importa transações OFX para `financeiro_movimentacoes` e retorna total importado."""
+) -> Dict[str, int]:
+    """Importa transações OFX com deduplicação por FITID/hash e retorna contagem."""
     transacoes = parse_transacoes_ofx(conteudo_bytes)
+    ids_candidatos = [t["identificador_externo"] for t in transacoes if t.get("identificador_externo")]
+    existentes: set[str] = set()
+    if ids_candidatos:
+        rows = (
+            db.query(FinanceiroMovimentacao.identificador_externo)
+            .filter(
+                FinanceiroMovimentacao.tenant_id == tenant_id,
+                FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id,
+                FinanceiroMovimentacao.identificador_externo.in_(ids_candidatos),
+            )
+            .all()
+        )
+        for row in rows:
+            val = row[0] if isinstance(row, (tuple, list)) else getattr(row, "identificador_externo", None)
+            if isinstance(val, str) and val:
+                existentes.add(val)
+
+    importadas = 0
+    duplicadas = 0
     for item in transacoes:
+        ext_id = item["identificador_externo"]
+        if ext_id in existentes:
+            duplicadas += 1
+            continue
+        existentes.add(ext_id)
         db.add(
             FinanceiroMovimentacao(
                 tenant_id=tenant_id,
@@ -78,10 +114,33 @@ def importar_ofx_para_conta(
                 data_competencia=item["data"],
                 data_caixa=item["data"],
                 descricao=item["descricao"],
-                conciliado=True,
+                identificador_externo=ext_id,
+                afeta_resultado=True,
+                conciliado=bool(plano_conta_id),
                 criado_por=criado_por,
                 criado_em=agora_br(),
             )
         )
+        importadas += 1
     db.commit()
-    return len(transacoes)
+    return {"importadas": importadas, "duplicadas": duplicadas}
+
+
+def importar_ofx_para_conta(
+    db: Session,
+    tenant_id: UUID,
+    conta_bancaria_id: UUID,
+    conteudo_bytes: bytes,
+    criado_por: str,
+    plano_conta_id: Optional[UUID] = None,
+) -> int:
+    """Importa transações OFX para `financeiro_movimentacoes` e retorna total importado."""
+    res = importar_ofx_detalhado(
+        db=db,
+        tenant_id=tenant_id,
+        conta_bancaria_id=conta_bancaria_id,
+        conteudo_bytes=conteudo_bytes,
+        criado_por=criado_por,
+        plano_conta_id=plano_conta_id,
+    )
+    return res["importadas"]

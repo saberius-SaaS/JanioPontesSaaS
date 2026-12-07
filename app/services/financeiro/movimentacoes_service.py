@@ -1,0 +1,198 @@
+"""Serviço gerencial de movimentações bancárias: saldos por conta, transferências e classificação em lote."""
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from decimal import Decimal
+from typing import Dict, List, Optional
+from uuid import UUID
+from sqlalchemy import case, func
+from sqlalchemy.orm import Session
+
+from app.core.timezone import agora_br
+from app.models.financeiro_gerencial import (
+    FinanceiroContaBancaria,
+    FinanceiroMovimentacao,
+)
+
+
+def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
+    """Retorna contas bancárias com total de entradas, saídas, saldo atual e pendentes de classificação."""
+    contas = (
+        db.query(FinanceiroContaBancaria)
+        .filter(FinanceiroContaBancaria.tenant_id == tenant_id)
+        .order_by(FinanceiroContaBancaria.nome.asc())
+        .all()
+    )
+    agregados = (
+        db.query(
+            FinanceiroMovimentacao.conta_bancaria_id,
+            func.coalesce(
+                func.sum(
+                    case(
+                        (FinanceiroMovimentacao.tipo == "entrada", FinanceiroMovimentacao.valor),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("entradas"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (FinanceiroMovimentacao.tipo == "saida", FinanceiroMovimentacao.valor),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("saidas"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            (FinanceiroMovimentacao.afeta_resultado.is_(True))
+                            & (FinanceiroMovimentacao.plano_conta_id.is_(None)),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("pendentes"),
+        )
+        .filter(FinanceiroMovimentacao.tenant_id == tenant_id)
+        .group_by(FinanceiroMovimentacao.conta_bancaria_id)
+        .all()
+    )
+    mapa = {
+        row.conta_bancaria_id: {
+            "entradas": float(row.entradas or 0),
+            "saidas": float(row.saidas or 0),
+            "pendentes": int(row.pendentes or 0),
+        }
+        for row in agregados
+    }
+
+    resultado: List[Dict] = []
+    for c in contas:
+        agg = mapa.get(c.id, {"entradas": 0.0, "saidas": 0.0, "pendentes": 0})
+        saldo_inicial = float(c.saldo_inicial or 0)
+        saldo_atual = round(saldo_inicial + agg["entradas"] - agg["saidas"], 2)
+        resultado.append(
+            {
+                "id": str(c.id),
+                "nome": c.nome,
+                "banco_codigo": c.banco_codigo,
+                "agencia": c.agencia,
+                "conta": c.conta,
+                "tipo": c.tipo,
+                "saldo_inicial": saldo_inicial,
+                "total_entradas": round(agg["entradas"], 2),
+                "total_saidas": round(agg["saidas"], 2),
+                "saldo_atual": saldo_atual,
+                "pendentes_classificacao": agg["pendentes"],
+                "ativa": c.ativa,
+            }
+        )
+    return resultado
+
+
+def criar_transferencia_entre_contas(
+    db: Session,
+    tenant_id: UUID,
+    conta_origem_id: UUID,
+    conta_destino_id: UUID,
+    valor: Decimal,
+    data_mov: date,
+    descricao: str,
+    criado_por: str,
+) -> Dict:
+    """Registra transferência pareada (saída na origem + entrada no destino) sem impactar a DRE."""
+    if conta_origem_id == conta_destino_id:
+        raise ValueError("Conta de origem e conta de destino devem ser diferentes.")
+    valor_abs = abs(Decimal(valor))
+    if valor_abs <= Decimal("0"):
+        raise ValueError("Valor da transferência deve ser maior que zero.")
+
+    contas = (
+        db.query(FinanceiroContaBancaria)
+        .filter(
+            FinanceiroContaBancaria.tenant_id == tenant_id,
+            FinanceiroContaBancaria.id.in_([conta_origem_id, conta_destino_id]),
+        )
+        .all()
+    )
+    if len(contas) < 2:
+        raise ValueError("Conta bancária de origem ou destino não encontrada.")
+
+    mapa_nomes = {c.id: c.nome for c in contas}
+    grupo_id = uuid.uuid4()
+    desc_limpa = (descricao or "").strip() or (
+        f"Transferência {mapa_nomes.get(conta_origem_id)} -> {mapa_nomes.get(conta_destino_id)}"
+    )
+    agora = agora_br()
+
+    mov_saida = FinanceiroMovimentacao(
+        tenant_id=tenant_id,
+        conta_bancaria_id=conta_origem_id,
+        plano_conta_id=None,
+        origem="transferencia",
+        tipo="saida",
+        valor=valor_abs,
+        data_competencia=data_mov,
+        data_caixa=data_mov,
+        descricao=f"[Repasse -> {mapa_nomes.get(conta_destino_id)}] {desc_limpa}"[:500],
+        transferencia_grupo_id=grupo_id,
+        afeta_resultado=False,
+        conciliado=True,
+        criado_por=criado_por,
+        criado_em=agora,
+    )
+    mov_entrada = FinanceiroMovimentacao(
+        tenant_id=tenant_id,
+        conta_bancaria_id=conta_destino_id,
+        plano_conta_id=None,
+        origem="transferencia",
+        tipo="entrada",
+        valor=valor_abs,
+        data_competencia=data_mov,
+        data_caixa=data_mov,
+        descricao=f"[Repasse <- {mapa_nomes.get(conta_origem_id)}] {desc_limpa}"[:500],
+        transferencia_grupo_id=grupo_id,
+        afeta_resultado=False,
+        conciliado=True,
+        criado_por=criado_por,
+        criado_em=agora,
+    )
+    db.add(mov_saida)
+    db.add(mov_entrada)
+    db.commit()
+    return {
+        "transferencia_grupo_id": str(grupo_id),
+        "valor": float(valor_abs),
+        "origem": mapa_nomes.get(conta_origem_id),
+        "destino": mapa_nomes.get(conta_destino_id),
+    }
+
+
+def classificar_movimentacoes_em_lote(
+    db: Session,
+    tenant_id: UUID,
+    movimentacao_ids: List[UUID],
+    plano_conta_id: UUID,
+) -> int:
+    """Classifica múltiplas movimentações no Plano de Contas e marca como conciliadas."""
+    if not movimentacao_ids:
+        return 0
+    movs = (
+        db.query(FinanceiroMovimentacao)
+        .filter(
+            FinanceiroMovimentacao.tenant_id == tenant_id,
+            FinanceiroMovimentacao.id.in_(movimentacao_ids),
+        )
+        .all()
+    )
+    for m in movs:
+        m.plano_conta_id = plano_conta_id
+        m.conciliado = True
+    db.commit()
+    return len(movs)

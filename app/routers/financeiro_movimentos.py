@@ -1,0 +1,206 @@
+"""Router de Movimentos Bancários: Saldos por Conta, Extrato Filtrado, Transferências e Importação OFX/CSV."""
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from typing import List, Optional
+from uuid import UUID
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app import models
+from app.api.deps import require_admin
+from app.database import get_db
+from app.models.financeiro_gerencial import (
+    FinanceiroContaBancaria,
+    FinanceiroMovimentacao,
+    FinanceiroPlanoConta,
+)
+from app.services.financeiro.csv_extrato_importer import importar_csv_extrato_para_conta
+from app.services.financeiro.movimentacoes_service import (
+    calcular_saldos_contas,
+    classificar_movimentacoes_em_lote,
+    criar_transferencia_entre_contas,
+)
+from app.services.financeiro.ofx_importer import importar_ofx_detalhado
+
+router = APIRouter(prefix="/api/financeiro/gerencial", tags=["Financeiro Movimentos"])
+
+
+class TransferenciaCreate(BaseModel):
+    conta_origem_id: UUID
+    conta_destino_id: UUID
+    valor: Decimal
+    data_movimentacao: date
+    descricao: str = ""
+
+
+class ClassificarLotePayload(BaseModel):
+    movimentacao_ids: List[UUID]
+    plano_conta_id: UUID
+
+
+@router.get("/contas-bancarias/resumo")
+def resumo_contas_bancarias(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Retorna contas bancárias com saldo atual calculado e pendências de classificação."""
+    return calcular_saldos_contas(db=db, tenant_id=current_user.tenant_id)
+
+
+@router.get("/movimentacoes/extrato")
+def listar_extrato_movimentacoes(
+    conta_bancaria_id: Optional[UUID] = Query(default=None),
+    data_inicio: Optional[date] = Query(default=None),
+    data_fim: Optional[date] = Query(default=None),
+    tipo: Optional[str] = Query(default=None),
+    origem: Optional[str] = Query(default=None),
+    apenas_pendentes: bool = Query(default=False),
+    busca: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Retorna extrato bancário filtrado com nome da conta e classificação no Plano de Contas."""
+    q = (
+        db.query(
+            FinanceiroMovimentacao,
+            FinanceiroContaBancaria.nome.label("conta_nome"),
+            FinanceiroPlanoConta.codigo.label("plano_codigo"),
+            FinanceiroPlanoConta.nome.label("plano_nome"),
+        )
+        .join(
+            FinanceiroContaBancaria,
+            FinanceiroMovimentacao.conta_bancaria_id == FinanceiroContaBancaria.id,
+        )
+        .outerjoin(
+            FinanceiroPlanoConta,
+            FinanceiroMovimentacao.plano_conta_id == FinanceiroPlanoConta.id,
+        )
+        .filter(FinanceiroMovimentacao.tenant_id == current_user.tenant_id)
+    )
+    if conta_bancaria_id:
+        q = q.filter(FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id)
+    if data_inicio:
+        q = q.filter(FinanceiroMovimentacao.data_competencia >= data_inicio)
+    if data_fim:
+        q = q.filter(FinanceiroMovimentacao.data_competencia <= data_fim)
+    if tipo in ("entrada", "saida"):
+        q = q.filter(FinanceiroMovimentacao.tipo == tipo)
+    if origem:
+        q = q.filter(FinanceiroMovimentacao.origem == origem)
+    if apenas_pendentes:
+        q = q.filter(
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
+            FinanceiroMovimentacao.plano_conta_id.is_(None),
+        )
+    if busca and busca.strip():
+        q = q.filter(FinanceiroMovimentacao.descricao.ilike(f"%{busca.strip()}%"))
+
+    rows = (
+        q.order_by(
+            FinanceiroMovimentacao.data_competencia.desc(),
+            FinanceiroMovimentacao.criado_em.desc(),
+        )
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": str(m.id),
+            "conta_bancaria_id": str(m.conta_bancaria_id),
+            "conta_nome": conta_nome,
+            "plano_conta_id": str(m.plano_conta_id) if m.plano_conta_id else None,
+            "plano_codigo": plano_codigo,
+            "plano_nome": plano_nome,
+            "origem": m.origem,
+            "tipo": m.tipo,
+            "valor": float(m.valor or 0),
+            "data_competencia": m.data_competencia.isoformat(),
+            "descricao": m.descricao,
+            "afeta_resultado": bool(m.afeta_resultado),
+            "transferencia_grupo_id": str(m.transferencia_grupo_id) if m.transferencia_grupo_id else None,
+            "conciliado": bool(m.conciliado),
+        }
+        for m, conta_nome, plano_codigo, plano_nome in rows
+    ]
+
+
+@router.post("/transferencias")
+def registrar_transferencia(
+    payload: TransferenciaCreate,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Registra transferência entre contas bancárias (ex.: Repasse PIX Omie -> Itaú)."""
+    try:
+        res = criar_transferencia_entre_contas(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            conta_origem_id=payload.conta_origem_id,
+            conta_destino_id=payload.conta_destino_id,
+            valor=payload.valor,
+            data_mov=payload.data_movimentacao,
+            descricao=payload.descricao,
+            criado_por=current_user.email,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/movimentacoes/classificar-lote")
+def classificar_em_lote(
+    payload: ClassificarLotePayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Classifica múltiplas movimentações no Plano de Contas."""
+    atualizadas = classificar_movimentacoes_em_lote(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        movimentacao_ids=payload.movimentacao_ids,
+        plano_conta_id=payload.plano_conta_id,
+    )
+    return {"status": "ok", "atualizadas": atualizadas}
+
+
+@router.post("/importar-extrato")
+async def importar_extrato_bancario(
+    conta_bancaria_id: UUID = Form(...),
+    plano_conta_id: Optional[UUID] = Form(default=None),
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Importa extrato bancário OFX, CSV ou XLSX (Itaú / CEF) com deduplicação."""
+    conteudo = await arquivo.read()
+    nome = (arquivo.filename or "").lower()
+    try:
+        if nome.endswith(".ofx"):
+            res = importar_ofx_detalhado(
+                db=db,
+                tenant_id=current_user.tenant_id,
+                conta_bancaria_id=conta_bancaria_id,
+                conteudo_bytes=conteudo,
+                criado_por=current_user.email,
+                plano_conta_id=plano_conta_id,
+            )
+        elif nome.endswith((".csv", ".txt", ".xlsx")):
+            res = importar_csv_extrato_para_conta(
+                db=db,
+                tenant_id=current_user.tenant_id,
+                conta_bancaria_id=conta_bancaria_id,
+                conteudo_bytes=conteudo,
+                filename=arquivo.filename or "extrato.csv",
+                criado_por=current_user.email,
+                plano_conta_id=plano_conta_id,
+            )
+        else:
+            raise HTTPException(status_code=400, detail="Formato não suportado. Envie .ofx, .csv, .txt ou .xlsx.")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return {"status": "ok", **res}

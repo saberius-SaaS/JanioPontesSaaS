@@ -52,6 +52,12 @@
         <button onclick="abrirAba('visao')" id="tab-visao" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-sky-600 text-sky-700 cursor-pointer">
             <i class="fa-solid fa-gauge mr-1.5"></i>Visão Geral &amp; Omie
         </button>
+        <button onclick="abrirAba('titulos')" id="tab-titulos" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+            <i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Títulos &amp; Clientes
+        </button>
+        <button onclick="abrirAba('nfse')" id="tab-nfse" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+            <i class="fa-solid fa-print mr-1.5"></i>Notas Fiscais (NFS-e)
+        </button>
         <button onclick="abrirAba('bancos')" id="tab-bancos" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
             <i class="fa-solid fa-building-columns mr-1.5"></i>Contas Bancárias
         </button>
@@ -137,6 +143,105 @@
                     {% endfor %}
                 </div>
             </div>
+        </div>
+    </section>
+
+    <!-- ABA: Títulos & Clientes -->
+    <section id="panel-titulos" class="tab-panel hidden">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-4 flex flex-wrap items-end gap-3">
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Buscar (Cliente, CNPJ ou Nº Doc)</label>
+                <input id="flt-tit-q" type="text" placeholder="Digite para filtrar..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+            </div>
+            <div class="min-w-[220px]">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Cliente Vinculado</label>
+                <select id="flt-tit-cliente" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"><option value="">Todos os clientes</option></select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+                <select id="flt-tit-status" class="px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    <option value="todos">Todos</option>
+                    <option value="em_aberto">Em Aberto + Vencidos</option>
+                    <option value="aberto">Somente Abertos</option>
+                    <option value="vencido">Somente Vencidos</option>
+                    <option value="pago">Pagos</option>
+                </select>
+            </div>
+            <button onclick="carregarTitulosConsulta()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg cursor-pointer">Consultar</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-xs uppercase font-semibold text-slate-400">Total Em Aberto / Vencido</p>
+                <p id="res-tit-aberto" class="text-xl font-bold text-amber-600 mt-1">R$ 0,00</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-xs uppercase font-semibold text-slate-400">Total Pago</p>
+                <p id="res-tit-pago" class="text-xl font-bold text-emerald-600 mt-1">R$ 0,00</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p class="text-xs uppercase font-semibold text-slate-400">Títulos Listados</p>
+                <p id="res-tit-qtd" class="text-xl font-bold text-slate-800 mt-1">0</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Cliente</th>
+                        <th class="px-4 py-3 text-left">Documento</th>
+                        <th class="px-4 py-3 text-left">Vencimento</th>
+                        <th class="px-4 py-3 text-left">Pagamento</th>
+                        <th class="px-4 py-3 text-right">Valor</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-titulos" class="divide-y divide-slate-100">
+                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Clique em Consultar para carregar.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ABA: Notas Fiscais (NFS-e) -->
+    <section id="panel-nfse" class="tab-panel hidden">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-4 flex flex-wrap items-end gap-3">
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Buscar (Cliente, CNPJ ou Nº NFS-e)</label>
+                <input id="flt-nf-q" type="text" placeholder="Digite para filtrar..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+            </div>
+            <div class="min-w-[220px]">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Cliente Vinculado</label>
+                <select id="flt-nf-cliente" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"><option value="">Todos os clientes</option></select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+                <select id="flt-nf-status" class="px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    <option value="todos">Todas</option>
+                    <option value="emitida">Emitidas</option>
+                    <option value="cancelada">Canceladas</option>
+                </select>
+            </div>
+            <button onclick="carregarNfseConsulta()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg cursor-pointer">Consultar</button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Nº NFS-e / RPS</th>
+                        <th class="px-4 py-3 text-left">Cliente</th>
+                        <th class="px-4 py-3 text-left">Emissão</th>
+                        <th class="px-4 py-3 text-right">Valor</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Impressão</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-nfse" class="divide-y divide-slate-100">
+                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Clique em Consultar para carregar.</td></tr>
+                </tbody>
+            </table>
         </div>
     </section>
 
@@ -325,26 +430,84 @@
                 </form>
 
                 <hr class="my-5 border-slate-200">
-                <h2 class="text-base font-semibold text-slate-800 mb-3">Importar Extrato OFX (Itaú / CEF)</h2>
-                <form onsubmit="importarOfx(event)" class="space-y-3">
+                <h2 class="text-base font-semibold text-slate-800 mb-3">Importar Extrato (OFX / CSV / XLSX)</h2>
+                <form onsubmit="importarExtrato(event)" class="space-y-3">
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária *</label>
                         <select id="ofx-conta" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Arquivo .OFX *</label>
-                        <input id="ofx-arquivo" type="file" accept=".ofx,.OFX" required class="w-full text-xs text-slate-600">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Arquivo (.OFX, .CSV, .XLSX) *</label>
+                        <input id="ofx-arquivo" type="file" accept=".ofx,.OFX,.csv,.CSV,.txt,.xlsx,.XLSX" required class="w-full text-xs text-slate-600">
                     </div>
                     <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
-                        Importar Extrato OFX
+                        Importar Extrato
+                    </button>
+                </form>
+
+                <hr class="my-5 border-slate-200">
+                <h2 class="text-base font-semibold text-slate-800 mb-3">Transferência entre Contas (PIX / Repasse)</h2>
+                <form onsubmit="registrarTransferencia(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Conta Origem *</label>
+                        <select id="trf-origem" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Conta Destino *</label>
+                        <select id="trf-destino" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Valor (R$) *</label>
+                            <input id="trf-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Data *</label>
+                            <input id="trf-data" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Descrição</label>
+                        <input id="trf-desc" type="text" placeholder="Ex: Repasse PIX Omie -> Itaú" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                        Registrar Transferência
                     </button>
                 </form>
             </div>
 
-            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                    <h2 class="text-base font-semibold text-slate-800">Movimentações Recentes</h2>
-                    <button onclick="carregarMovimentacoes()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div class="px-5 py-4 border-b border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-semibold text-slate-800">Extrato &amp; Movimentações Bancárias</h2>
+                        <button onclick="carregarMovimentacoes()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                        <select id="filtro-mov-conta" onchange="carregarMovimentacoes()" class="col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
+                        <input id="filtro-mov-inicio" type="date" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        <input id="filtro-mov-fim" type="date" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        <select id="filtro-mov-tipo" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                            <option value="">Entradas/Saídas</option>
+                            <option value="entrada">Entradas</option>
+                            <option value="saida">Saídas</option>
+                        </select>
+                        <input id="filtro-mov-busca" type="text" placeholder="Buscar..." onkeyup="if(event.key==='Enter') carregarMovimentacoes()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                            <input id="filtro-mov-pendentes" type="checkbox" onchange="carregarMovimentacoes()" class="rounded border-slate-300">
+                            Somente sem classificação
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <label class="flex items-center gap-1 text-xs text-slate-500 cursor-pointer">
+                                <input type="checkbox" onchange="alternarSelecaoMovs(this)" class="rounded border-slate-300"> Todas
+                            </label>
+                            <select id="lote-plano" class="px-2.5 py-1 text-xs border border-slate-300 rounded-lg max-w-[200px]"></select>
+                            <button onclick="classificarSelecionadas()" class="px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-lg cursor-pointer">
+                                Classificar Lote
+                            </button>
+                        </div>
+                    </div>
                 </div>
                 <div id="lista-movimentacoes" class="divide-y divide-slate-100">
                     <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando...</div>
@@ -395,6 +558,8 @@ function abrirAba(nome) {
     activeBtn.classList.add('border-sky-600', 'text-sky-700');
     activeBtn.classList.remove('border-transparent', 'text-slate-500');
 
+    if (nome === 'titulos') { carregarClientesFiltro().then(() => carregarTitulosConsulta()); }
+    if (nome === 'nfse') { carregarClientesFiltro().then(() => carregarNfseConsulta()); }
     if (nome === 'bancos') carregarContasBancarias();
     if (nome === 'plano') carregarPlanoContas();
     if (nome === 'movimentacoes') {
@@ -438,12 +603,96 @@ async function executarSyncOmie(url, btnId, label) {
     }
 }
 
+let clientesFiltroCarregados = false;
+async function carregarClientesFiltro() {
+    if (clientesFiltroCarregados) return;
+    try {
+        const resp = await fetch('/api/financeiro/consultas/clientes-vinculados?limit=500');
+        const dados = await lerJsonSeguro(resp);
+        if (!resp.ok || !Array.isArray(dados)) return;
+        const opts = '<option value="">Todos os clientes</option>' + dados.map(c => `<option value="${c.cliente_id}">${c.cliente_nome} (${c.cnpj || '-'})</option>`).join('');
+        document.getElementById('flt-tit-cliente').innerHTML = opts;
+        document.getElementById('flt-nf-cliente').innerHTML = opts;
+        clientesFiltroCarregados = true;
+    } catch (_) {}
+}
+
+async function carregarTitulosConsulta() {
+    const tbody = document.getElementById('tbody-titulos');
+    const q = document.getElementById('flt-tit-q').value;
+    const cli = document.getElementById('flt-tit-cliente').value;
+    const st = document.getElementById('flt-tit-status').value;
+    const params = new URLSearchParams({ status: st });
+    if (q) params.set('q', q);
+    if (cli) params.set('cliente_id', cli);
+    try {
+        const resp = await fetch(`/api/financeiro/consultas/titulos?${params.toString()}`);
+        const data = await lerJsonSeguro(resp);
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao consultar títulos');
+        document.getElementById('res-tit-aberto').textContent = `R$ ${Number(data.resumo.total_em_aberto).toFixed(2)}`;
+        document.getElementById('res-tit-pago').textContent = `R$ ${Number(data.resumo.total_pago).toFixed(2)}`;
+        document.getElementById('res-tit-qtd').textContent = data.resumo.quantidade;
+        if (!data.itens.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Nenhum título encontrado para os filtros informados.</td></tr>';
+            return;
+        }
+        const badge = s => s === 'pago' ? 'bg-emerald-100 text-emerald-700' : (s === 'vencido' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700');
+        tbody.innerHTML = data.itens.map(t => `
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3"><div class="font-medium text-slate-800">${t.cliente_nome}</div><div class="text-xs text-slate-400">${t.cnpj}</div></td>
+                <td class="px-4 py-3 text-slate-600">${t.numero_documento}</td>
+                <td class="px-4 py-3 text-slate-600">${t.data_vencimento || '-'}</td>
+                <td class="px-4 py-3 text-slate-600">${t.data_pagamento || '-'}</td>
+                <td class="px-4 py-3 text-right font-semibold text-slate-800">R$ ${Number(t.valor).toFixed(2)}</td>
+                <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${badge(t.status)}">${t.status}</span></td>
+            </tr>
+        `).join('');
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-600">${err.message}</td></tr>`;
+    }
+}
+
+async function carregarNfseConsulta() {
+    const tbody = document.getElementById('tbody-nfse');
+    const q = document.getElementById('flt-nf-q').value;
+    const cli = document.getElementById('flt-nf-cliente').value;
+    const st = document.getElementById('flt-nf-status').value;
+    const params = new URLSearchParams({ status: st });
+    if (q) params.set('q', q);
+    if (cli) params.set('cliente_id', cli);
+    try {
+        const resp = await fetch(`/api/financeiro/consultas/nfse?${params.toString()}`);
+        const dados = await lerJsonSeguro(resp);
+        if (!resp.ok) throw new Error(dados.detail || 'Erro ao consultar NFS-e');
+        if (!dados.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Nenhuma NFS-e encontrada.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = dados.map(n => `
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3"><div class="font-medium text-slate-800">NFS-e ${n.numero_nfse}</div><div class="text-xs text-slate-400">RPS ${n.rps}</div></td>
+                <td class="px-4 py-3"><div class="font-medium text-slate-800">${n.cliente_nome}</div><div class="text-xs text-slate-400">${n.cnpj}</div></td>
+                <td class="px-4 py-3 text-slate-600">${n.data_emissao || '-'}</td>
+                <td class="px-4 py-3 text-right font-semibold text-slate-800">R$ ${Number(n.valor).toFixed(2)}</td>
+                <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${n.status === 'emitida' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${n.status}</span></td>
+                <td class="px-4 py-3 text-right">
+                    <a href="/api/financeiro/consultas/nfse/${n.id}/imprimir" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-medium rounded-lg no-underline">
+                        <i class="fa-solid fa-print"></i> Imprimir
+                    </a>
+                </td>
+            </tr>
+        `).join('');
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-600">${err.message}</td></tr>`;
+    }
+}
+
 let contasBancariasCache = [];
 
 async function carregarContasBancarias() {
     const container = document.getElementById('lista-contas-bancarias');
     try {
-        const resp = await fetch('/api/financeiro/gerencial/contas-bancarias');
+        const resp = await fetch('/api/financeiro/gerencial/contas-bancarias/resumo');
         const dados = await resp.json();
         if (!resp.ok) throw new Error(dados.detail || 'Erro ao carregar contas');
         contasBancariasCache = dados;
@@ -452,13 +701,21 @@ async function carregarContasBancarias() {
             return;
         }
         container.innerHTML = dados.map(c => `
-            <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
+            <div class="px-5 py-3.5 flex items-center justify-between gap-3 text-sm">
                 <div>
-                    <p class="font-medium text-slate-800">${c.nome} ${c.ativa ? '' : '<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded ml-1">Inativa</span>'}</p>
+                    <p class="font-medium text-slate-800">
+                        ${c.nome}
+                        ${c.ativa ? '' : '<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded ml-1">Inativa</span>'}
+                        ${c.pendentes_classificacao > 0 ? `<span class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded ml-1">${c.pendentes_classificacao} pendentes</span>` : ''}
+                    </p>
                     <p class="text-xs text-slate-400">Banco ${c.banco_codigo || '-'} | Ag ${c.agencia || '-'} | Cc ${c.conta || '-'} (${c.tipo})</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Inicial: R$ ${Number(c.saldo_inicial).toFixed(2)} · Entradas: <span class="text-emerald-600">+R$ ${Number(c.total_entradas).toFixed(2)}</span> · Saídas: <span class="text-rose-600">-R$ ${Number(c.total_saidas).toFixed(2)}</span></p>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
-                    <span class="font-semibold text-slate-700">R$ ${Number(c.saldo_inicial).toFixed(2)}</span>
+                    <div class="text-right">
+                        <span class="block text-[10px] uppercase tracking-wider text-slate-400">Saldo Atual</span>
+                        <span class="font-bold ${Number(c.saldo_atual) >= 0 ? 'text-slate-800' : 'text-rose-600'}">R$ ${Number(c.saldo_atual).toFixed(2)}</span>
+                    </div>
                     <button onclick="editarContaBancaria('${c.id}')" class="text-xs px-2.5 py-1 rounded border border-slate-200 text-sky-700 hover:bg-sky-50 cursor-pointer">Editar</button>
                 </div>
             </div>
@@ -599,45 +856,9 @@ async function importarPlanoContas(e) {
     }
 }
 
-async function carregarSelectsMovimentacoes() {
-    const [respContas, respPlanos] = await Promise.all([
-        fetch('/api/financeiro/gerencial/contas-bancarias'),
-        fetch('/api/financeiro/gerencial/plano-contas'),
-    ]);
-    const contas = respContas.ok ? await respContas.json() : [];
-    const planos = respPlanos.ok ? await respPlanos.json() : [];
-    const optsContas = contas.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
-    document.getElementById('mov-conta').innerHTML = optsContas || '<option value="">Cadastre uma conta primeiro</option>';
-    document.getElementById('ofx-conta').innerHTML = optsContas || '<option value="">Cadastre uma conta primeiro</option>';
-    document.getElementById('mov-plano').innerHTML = '<option value="">Sem classificação</option>' + planos.map(p => `<option value="${p.id}">${p.codigo} - ${p.nome}</option>`).join('');
-}
-
-async function carregarMovimentacoes() {
-    const container = document.getElementById('lista-movimentacoes');
-    try {
-        const resp = await fetch('/api/financeiro/gerencial/movimentacoes');
-        const dados = await resp.json();
-        if (!resp.ok) throw new Error(dados.detail || 'Erro ao carregar movimentações');
-        if (!dados.length) {
-            container.innerHTML = '<div class="px-5 py-8 text-center text-sm text-slate-400">Nenhuma movimentação registrada.</div>';
-            return;
-        }
-        container.innerHTML = dados.map(m => `
-            <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
-                <div>
-                    <p class="font-medium text-slate-800">${m.descricao}</p>
-                    <p class="text-xs text-slate-400">${m.data_competencia} · origem: ${m.origem.toUpperCase()}</p>
-                </div>
-                <span class="font-semibold shrink-0 ${m.tipo === 'entrada' ? 'text-emerald-600' : 'text-rose-600'}">
-                    ${m.tipo === 'entrada' ? '+' : '-'} R$ ${Number(m.valor).toFixed(2)}
-                </span>
-            </div>
-        `).join('');
-    } catch (err) {
-        container.innerHTML = `<div class="px-5 py-6 text-center text-sm text-rose-600">${err.message}</div>`;
-    }
-}
-
+</script>
+<script src="/static/js/financeiro_movimentos.js"></script>
+<script>
 async function salvarMovimentacao(e) {
     e.preventDefault();
     const plano = document.getElementById('mov-plano').value || null;
@@ -660,30 +881,9 @@ async function salvarMovimentacao(e) {
         showToast('Sucesso', 'Movimentação registrada.', 'success');
         e.target.reset();
         carregarMovimentacoes();
+        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
     } catch (err) {
         showToast('Erro', err.message, 'error');
-    }
-}
-
-async function importarOfx(e) {
-    e.preventDefault();
-    const arquivo = document.getElementById('ofx-arquivo').files[0];
-    if (!arquivo) return;
-    const formData = new FormData();
-    formData.append('conta_bancaria_id', document.getElementById('ofx-conta').value);
-    formData.append('arquivo', arquivo);
-    try {
-        const resp = await fetch('/api/financeiro/gerencial/importar-ofx', {
-            method: 'POST',
-            body: formData,
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao importar OFX');
-        showToast('OFX Importado', `${data.importadas} movimentações importadas.`, 'success');
-        e.target.reset();
-        carregarMovimentacoes();
-    } catch (err) {
-        showToast('Erro OFX', err.message, 'error');
     }
 }
 
@@ -698,7 +898,11 @@ async function consultarDre(e) {
         const d = await resp.json();
         if (!resp.ok) throw new Error(d.detail || 'Erro ao gerar DRE');
         const g = d.grupos || {};
+        const alertaPend = (d.nao_classificadas || 0) > 0
+            ? `<div class="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">Atenção: existem <strong>${d.nao_classificadas}</strong> movimentações sem classificação no período que não entram no resultado até serem classificadas.</div>`
+            : '';
         box.innerHTML = `
+            ${alertaPend}
             <div class="space-y-2 text-sm">
                 <div class="flex justify-between py-1 border-b border-slate-100"><span>Receitas</span><span class="font-semibold text-emerald-600">R$ ${(g.receita || 0).toFixed(2)}</span></div>
                 <div class="flex justify-between py-1 border-b border-slate-100"><span>(-) Deduções</span><span class="text-rose-600">R$ ${(g.deducao || 0).toFixed(2)}</span></div>

@@ -363,6 +363,9 @@ def _run_schema_migrations(log):
             with engine.connect() as conn:
                 conn.execute(text("ALTER TABLE financeiro_plano_contas ADD COLUMN IF NOT EXISTS tradutor VARCHAR(32);"))
                 conn.execute(text("ALTER TABLE financeiro_plano_contas ADD COLUMN IF NOT EXISTS acumulador VARCHAR(32);"))
+                conn.execute(text("ALTER TABLE financeiro_movimentacoes ADD COLUMN IF NOT EXISTS identificador_externo VARCHAR(128);"))
+                conn.execute(text("ALTER TABLE financeiro_movimentacoes ADD COLUMN IF NOT EXISTS transferencia_grupo_id UUID;"))
+                conn.execute(text("ALTER TABLE financeiro_movimentacoes ADD COLUMN IF NOT EXISTS afeta_resultado BOOLEAN NOT NULL DEFAULT TRUE;"))
                 conn.commit()
             log.info("[SCHEMA] Tabelas do Módulo Financeiro verificadas/criadas com sucesso.")
         except Exception as e:

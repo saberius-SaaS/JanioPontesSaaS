@@ -1,4 +1,6 @@
-# Planejamento: Módulo Financeiro Integrado à Omie
+# Planejamento: Conector Omie (Módulo Financeiro)
+
+> **Nota de Alinhamento (07/12/2026):** O planejamento mestre do sistema financeiro completo (multi-banco Itaú/CEF/Omie, Contas a Pagar/Receber, Contratos, Plano de Contas e Relatórios Gerenciais) foi consolidado em [`docs/planejamento/planejamento-financeiro.md`](planejamento-financeiro.md). Este documento permanece como referência técnica específica da integração/conector **Omie**.
 
 ## 1. Visão Geral e Premissas
 

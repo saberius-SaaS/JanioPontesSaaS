@@ -271,11 +271,24 @@ def gerar_dre(
         .join(FinanceiroPlanoConta, FinanceiroMovimentacao.plano_conta_id == FinanceiroPlanoConta.id)
         .filter(
             FinanceiroMovimentacao.tenant_id == current_user.tenant_id,
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
             campo_data >= data_inicio,
             campo_data <= data_fim,
         )
         .group_by(FinanceiroPlanoConta.tipo)
         .all()
+    )
+    nao_classificadas = (
+        db.query(func.count(FinanceiroMovimentacao.id))
+        .filter(
+            FinanceiroMovimentacao.tenant_id == current_user.tenant_id,
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
+            FinanceiroMovimentacao.plano_conta_id.is_(None),
+            campo_data >= data_inicio,
+            campo_data <= data_fim,
+        )
+        .scalar()
+        or 0
     )
     totais = {r.tipo: float(r.total or 0) for r in rows}
     receita = totais.get("receita", 0.0)
@@ -290,6 +303,7 @@ def gerar_dre(
         "periodo": {"inicio": data_inicio.isoformat(), "fim": data_fim.isoformat()},
         "grupos": totais,
         "resultado_liquido": round(resultado_liquido, 2),
+        "nao_classificadas": int(nao_classificadas),
     }
 
 
