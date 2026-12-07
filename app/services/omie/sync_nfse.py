@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.timezone import agora_br
 from app.models.financeiro import FinanceiroNFSe, OmieClienteVinculo, OmieSyncLog
 from app.services.omie.client import OmieClient
+from app.services.omie.sync_service import variantes_documento
 
 
 def _parse_data(valor: Optional[str]) -> Optional[date]:
@@ -36,13 +37,20 @@ class OmieNFSeSync:
     def __init__(self, client: Optional[OmieClient] = None):
         self.client = client or OmieClient()
 
-    def _mapa_vinculos(self, db: Session, tenant_id: UUID) -> Dict[str, UUID]:
+    def _mapa_vinculos(self, db: Session, tenant_id: UUID) -> tuple[Dict[str, UUID], Dict[str, UUID]]:
         vinculos = (
             db.query(OmieClienteVinculo)
             .filter(OmieClienteVinculo.tenant_id == tenant_id)
             .all()
         )
-        return {v.codigo_cliente_omie: v.cliente_id for v in vinculos}
+        por_codigo: Dict[str, UUID] = {}
+        por_doc: Dict[str, UUID] = {}
+        for v in vinculos:
+            if v.codigo_cliente_omie:
+                por_codigo[str(v.codigo_cliente_omie).strip()] = v.cliente_id
+            for dv in variantes_documento(getattr(v, "cnpj_cpf", None)):
+                por_doc.setdefault(dv, v.cliente_id)
+        return por_codigo, por_doc
 
     async def sincronizar_nfse(
         self,
@@ -53,7 +61,7 @@ class OmieNFSeSync:
         pagina = 1
         vinculados = 0
         ignorados = 0
-        mapa_clientes = self._mapa_vinculos(db, tenant_id)
+        mapa_clientes, mapa_docs = self._mapa_vinculos(db, tenant_id)
 
         try:
             while True:
@@ -64,9 +72,42 @@ class OmieNFSeSync:
 
                 for item in notas:
                     cab = item.get("Cabecalho") or item.get("cabecalho") or item
-                    codigo_nfse = str(cab.get("nCodNF") or cab.get("codigo_nfse_omie") or "").strip()
-                    codigo_cli = str(cab.get("nCodCli") or cab.get("codigo_cliente") or "").strip()
+                    dest = (
+                        item.get("Destinatario")
+                        or item.get("destinatario")
+                        or item.get("Tomador")
+                        or item.get("tomador")
+                        or {}
+                    )
+                    codigo_nfse = str(
+                        cab.get("nCodNF")
+                        or cab.get("nCodNFSe")
+                        or cab.get("codigo_nfse_omie")
+                        or item.get("nCodNF")
+                        or ""
+                    ).strip()
+                    codigo_cli = str(
+                        cab.get("nCodCli")
+                        or cab.get("nCodigoCliente")
+                        or cab.get("codigo_cliente")
+                        or dest.get("nCodCli")
+                        or dest.get("nCodigoCliente")
+                        or dest.get("codigo_cliente")
+                        or item.get("nCodCli")
+                        or ""
+                    ).strip()
                     cliente_id = mapa_clientes.get(codigo_cli)
+                    if not cliente_id:
+                        doc_dest = (
+                            dest.get("cCNPJCPF")
+                            or dest.get("cCNPJ")
+                            or dest.get("cnpj_cpf")
+                            or cab.get("cCNPJDest")
+                        )
+                        for dv in variantes_documento(doc_dest):
+                            cliente_id = mapa_docs.get(dv)
+                            if cliente_id:
+                                break
 
                     if not codigo_nfse or not cliente_id:
                         ignorados += 1
