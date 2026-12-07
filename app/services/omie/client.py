@@ -102,3 +102,17 @@ class OmieClient:
             "ListarNFSEs",
             {"nPagina": pagina, "nRegPorPagina": registros_por_pagina},
         )
+
+    async def listar_movimentos(
+        self,
+        pagina: int = 1,
+        registros_por_pagina: int = 50,
+        data_inicio: Optional[str] = None,
+        data_fim: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {"nPagina": pagina, "nRegPorPagina": registros_por_pagina}
+        if data_inicio:
+            payload["dDtPagInicial"] = data_inicio
+        if data_fim:
+            payload["dDtPagFinal"] = data_fim
+        return await self.call("financas/mf/", "ListarMovimentos", payload)

@@ -1,0 +1,65 @@
+"""Testes unitários síncronos e mockados para sincronização de movimentos da conta Omie."""
+import asyncio
+import uuid
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+from app.services.omie.sync_movimentos import OmieMovimentosSync
+
+
+def test_sincronizar_movimentos_omie_deduplica_e_aplica_regras():
+    tenant_id = uuid.uuid4()
+    conta_omie = SimpleNamespace(id=uuid.uuid4(), nome="Conta Omie Cobrança")
+    plano_tarifa = uuid.uuid4()
+    regra = SimpleNamespace(texto_contem="TARIFA", tipo_movimento="saida", plano_conta_id=plano_tarifa)
+
+    db_mock = MagicMock()
+    db_mock.query.return_value.filter.return_value.first.return_value = conta_omie
+    db_mock.query.return_value.filter.return_value.order_by.return_value.all.return_value = [regra]
+    db_mock.query.return_value.filter.return_value.all.side_effect = [
+        [],  # DeParaOmie
+        [("omie:9001",)],  # Já existente
+    ]
+
+    omie_client = MagicMock()
+    omie_client.listar_movimentos = AsyncMock(
+        return_value={
+            "nTotPaginas": 1,
+            "movimentos": [
+                {
+                    "detalhes": {
+                        "nCodMovCC": 9001,
+                        "cNatureza": "C",
+                        "nValorMovCC": 1500.00,
+                        "dDtPagamento": "05/12/2026",
+                        "cObs": "Recebimento já importado",
+                    }
+                },
+                {
+                    "detalhes": {
+                        "nCodMovCC": 9002,
+                        "cNatureza": "D",
+                        "nValorMovCC": 12.50,
+                        "dDtPagamento": "06/12/2026",
+                        "cObs": "TARIFA BOLETO OMIE",
+                    }
+                },
+            ],
+        }
+    )
+
+    service = OmieMovimentosSync(client=omie_client)
+    res = asyncio.run(
+        service.sincronizar_movimentos(
+            db=db_mock, tenant_id=tenant_id, executado_por="admin@teste.com"
+        )
+    )
+
+    assert res == {"vinculados": 1, "ignorados": 1}
+    mov_criado = db_mock.add.call_args_list[0].args[0]
+    assert mov_criado.origem == "omie"
+    assert mov_criado.tipo == "saida"
+    assert mov_criado.valor == Decimal("12.5")
+    assert mov_criado.plano_conta_id == plano_tarifa
+    assert mov_criado.conciliado is True

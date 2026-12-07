@@ -44,6 +44,14 @@
                 <i class="fa-solid fa-file-invoice"></i>
                 <span>Sincronizar NFS-e</span>
             </button>
+            <button
+                id="btnSyncMovimentos"
+                onclick="executarSyncOmie('/api/financeiro/gerencial/omie/sincronizar-movimentos', 'btnSyncMovimentos', 'Movimentos Omie')"
+                class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg shadow-sm transition cursor-pointer"
+            >
+                <i class="fa-solid fa-money-bill-transfer"></i>
+                <span>Sincronizar Movimentos</span>
+            </button>
         </div>
     </div>
 
