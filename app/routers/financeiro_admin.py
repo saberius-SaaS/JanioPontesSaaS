@@ -1,6 +1,9 @@
 """Router do Painel Financeiro Gerencial (acesso estrito a ADMINs)."""
 import logging
+from typing import Optional
+from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from pydantic import BaseModel
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
@@ -118,6 +121,46 @@ async def sincronizar_clientes_omie(
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+class VincularManualPayload(BaseModel):
+    codigo_cliente_omie: str
+    cnpj_cpf: str = ""
+    cliente_id: UUID
+
+
+@router.get("/api/financeiro/omie/clientes-nao-vinculados")
+async def listar_omie_nao_vinculados(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista clientes ativos da Omie ainda não vinculados ao SaaS para diagnóstico e conciliação."""
+    service = OmieSyncService()
+    try:
+        return await service.listar_nao_vinculados(db=db, tenant_id=current_user.tenant_id)
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/vincular-manual")
+def vincular_omie_manual(
+    payload: VincularManualPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Vincula manualmente um cliente Omie a um cliente existente do SaaS."""
+    service = OmieSyncService()
+    try:
+        res = service.vincular_cliente_manual(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            codigo_cliente_omie=payload.codigo_cliente_omie,
+            cnpj_cpf=payload.cnpj_cpf,
+            cliente_id=payload.cliente_id,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.post("/api/financeiro/omie/sincronizar-nfse")
 async def sincronizar_nfse_omie(
     db: Session = Depends(get_db),
@@ -134,6 +177,46 @@ async def sincronizar_nfse_omie(
         return {"status": "ok", **resultado}
     except OmieAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+class VincularManualPayload(BaseModel):
+    codigo_cliente_omie: str
+    cnpj_cpf: str = ""
+    cliente_id: UUID
+
+
+@router.get("/api/financeiro/omie/clientes-nao-vinculados")
+async def listar_omie_nao_vinculados(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista clientes ativos da Omie ainda não vinculados ao SaaS para diagnóstico e conciliação."""
+    service = OmieSyncService()
+    try:
+        return await service.listar_nao_vinculados(db=db, tenant_id=current_user.tenant_id)
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/vincular-manual")
+def vincular_omie_manual(
+    payload: VincularManualPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Vincula manualmente um cliente Omie a um cliente existente do SaaS."""
+    service = OmieSyncService()
+    try:
+        res = service.vincular_cliente_manual(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            codigo_cliente_omie=payload.codigo_cliente_omie,
+            cnpj_cpf=payload.cnpj_cpf,
+            cliente_id=payload.cliente_id,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/api/financeiro/omie/sincronizar-contratos")
@@ -154,6 +237,46 @@ async def sincronizar_contratos_omie(
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+class VincularManualPayload(BaseModel):
+    codigo_cliente_omie: str
+    cnpj_cpf: str = ""
+    cliente_id: UUID
+
+
+@router.get("/api/financeiro/omie/clientes-nao-vinculados")
+async def listar_omie_nao_vinculados(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista clientes ativos da Omie ainda não vinculados ao SaaS para diagnóstico e conciliação."""
+    service = OmieSyncService()
+    try:
+        return await service.listar_nao_vinculados(db=db, tenant_id=current_user.tenant_id)
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/vincular-manual")
+def vincular_omie_manual(
+    payload: VincularManualPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Vincula manualmente um cliente Omie a um cliente existente do SaaS."""
+    service = OmieSyncService()
+    try:
+        res = service.vincular_cliente_manual(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            codigo_cliente_omie=payload.codigo_cliente_omie,
+            cnpj_cpf=payload.cnpj_cpf,
+            cliente_id=payload.cliente_id,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.post("/api/financeiro/omie/sincronizar-nfse")
 async def sincronizar_nfse_omie(
     db: Session = Depends(get_db),
@@ -170,6 +293,46 @@ async def sincronizar_nfse_omie(
         return {"status": "ok", **resultado}
     except OmieAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+class VincularManualPayload(BaseModel):
+    codigo_cliente_omie: str
+    cnpj_cpf: str = ""
+    cliente_id: UUID
+
+
+@router.get("/api/financeiro/omie/clientes-nao-vinculados")
+async def listar_omie_nao_vinculados(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista clientes ativos da Omie ainda não vinculados ao SaaS para diagnóstico e conciliação."""
+    service = OmieSyncService()
+    try:
+        return await service.listar_nao_vinculados(db=db, tenant_id=current_user.tenant_id)
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/vincular-manual")
+def vincular_omie_manual(
+    payload: VincularManualPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Vincula manualmente um cliente Omie a um cliente existente do SaaS."""
+    service = OmieSyncService()
+    try:
+        res = service.vincular_cliente_manual(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            codigo_cliente_omie=payload.codigo_cliente_omie,
+            cnpj_cpf=payload.cnpj_cpf,
+            cliente_id=payload.cliente_id,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 async def _executar_sync_titulos_bg(tenant_id, executado_por: str) -> None:
@@ -221,3 +384,43 @@ async def sincronizar_nfse_omie(
         return {"status": "ok", **resultado}
     except OmieAPIError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+class VincularManualPayload(BaseModel):
+    codigo_cliente_omie: str
+    cnpj_cpf: str = ""
+    cliente_id: UUID
+
+
+@router.get("/api/financeiro/omie/clientes-nao-vinculados")
+async def listar_omie_nao_vinculados(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista clientes ativos da Omie ainda não vinculados ao SaaS para diagnóstico e conciliação."""
+    service = OmieSyncService()
+    try:
+        return await service.listar_nao_vinculados(db=db, tenant_id=current_user.tenant_id)
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/financeiro/omie/vincular-manual")
+def vincular_omie_manual(
+    payload: VincularManualPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Vincula manualmente um cliente Omie a um cliente existente do SaaS."""
+    service = OmieSyncService()
+    try:
+        res = service.vincular_cliente_manual(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            codigo_cliente_omie=payload.codigo_cliente_omie,
+            cnpj_cpf=payload.cnpj_cpf,
+            cliente_id=payload.cliente_id,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
