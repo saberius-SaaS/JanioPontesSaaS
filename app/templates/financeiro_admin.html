@@ -53,7 +53,10 @@
             <i class="fa-solid fa-gauge mr-1.5"></i>Visão Geral &amp; Omie
         </button>
         <button onclick="abrirAba('titulos')" id="tab-titulos" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
-            <i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Títulos &amp; Clientes
+            <i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Receber &amp; Pagar
+        </button>
+        <button onclick="abrirAba('contratos')" id="tab-contratos" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+            <i class="fa-solid fa-file-signature mr-1.5"></i>Contratos
         </button>
         <button onclick="abrirAba('nfse')" id="tab-nfse" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
             <i class="fa-solid fa-print mr-1.5"></i>Notas Fiscais (NFS-e)
@@ -148,59 +151,181 @@
 
     <!-- ABA: Títulos & Clientes -->
     <section id="panel-titulos" class="tab-panel hidden">
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-4 flex flex-wrap items-end gap-3">
-            <div class="flex-1 min-w-[200px]">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Buscar (Cliente, CNPJ ou Nº Doc)</label>
-                <input id="flt-tit-q" type="text" placeholder="Digite para filtrar..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <h2 class="text-sm font-semibold text-slate-800 mb-3">Novo Título (Receber / Pagar)</h2>
+                <form onsubmit="salvarTituloGerencial(event)" class="space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Natureza *</label>
+                            <select id="tit-natureza" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="pagar">A Pagar</option>
+                                <option value="receber">A Receber</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Origem</label>
+                            <select id="tit-origem" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                                <option value="manual">Manual / SaaS</option>
+                                <option value="itau">Itaú</option>
+                                <option value="cef">CEF</option>
+                                <option value="omie">Omie</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Cliente (se Receber)</label>
+                        <select id="tit-cliente" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Fornecedor / Beneficiário (se Pagar)</label>
+                        <input id="tit-fornecedor" type="text" placeholder="Ex: CEMIG, Contador, Aluguel" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas</label>
+                        <select id="tit-plano" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Valor (R$) *</label>
+                            <input id="tit-valor" type="number" step="0.01" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Vencimento *</label>
+                            <input id="tit-venc" type="date" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Nº Documento</label>
+                        <input id="tit-doc" type="text" placeholder="NF / Boleto / Fatura" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Descrição *</label>
+                        <input id="tit-desc" type="text" required placeholder="Ex: Energia elétrica ref. 12/2026" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    </div>
+                    <button type="submit" class="w-full py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg cursor-pointer">Cadastrar Título</button>
+                </form>
             </div>
-            <div class="min-w-[220px]">
-                <label class="block text-xs font-medium text-slate-600 mb-1">Cliente Vinculado</label>
-                <select id="flt-tit-cliente" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"><option value="">Todos os clientes</option></select>
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
-                <select id="flt-tit-status" class="px-3 py-2 text-sm border border-slate-300 rounded-lg">
-                    <option value="todos">Todos</option>
-                    <option value="em_aberto">Em Aberto + Vencidos</option>
-                    <option value="aberto">Somente Abertos</option>
-                    <option value="vencido">Somente Vencidos</option>
-                    <option value="pago">Pagos</option>
-                </select>
-            </div>
-            <button onclick="carregarTitulosConsulta()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg cursor-pointer">Consultar</button>
-        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <p class="text-xs uppercase font-semibold text-slate-400">Total Em Aberto / Vencido</p>
-                <p id="res-tit-aberto" class="text-xl font-bold text-amber-600 mt-1">R$ 0,00</p>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <p class="text-xs uppercase font-semibold text-slate-400">Total Pago</p>
-                <p id="res-tit-pago" class="text-xl font-bold text-emerald-600 mt-1">R$ 0,00</p>
-            </div>
-            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <p class="text-xs uppercase font-semibold text-slate-400">Títulos Listados</p>
-                <p id="res-tit-qtd" class="text-xl font-bold text-slate-800 mt-1">0</p>
+            <div class="lg:col-span-3 space-y-4">
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-end gap-3">
+                    <div class="flex-1 min-w-[180px]">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Buscar (Cliente, Fornecedor, Doc)</label>
+                        <input id="flt-tit-q" type="text" placeholder="Digite para filtrar..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Natureza</label>
+                        <select id="flt-tit-natureza" class="px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            <option value="">Todos</option>
+                            <option value="receber">A Receber</option>
+                            <option value="pagar">A Pagar</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+                        <select id="flt-tit-status" class="px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            <option value="todos">Todos</option>
+                            <option value="em_aberto">Em Aberto + Vencidos</option>
+                            <option value="aberto">Somente Abertos</option>
+                            <option value="vencido">Somente Vencidos</option>
+                            <option value="pago">Pagos</option>
+                        </select>
+                    </div>
+                    <button onclick="carregarTitulosGerenciais()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg cursor-pointer">Consultar</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                        <p class="text-xs uppercase font-semibold text-slate-400">A Receber (Em Aberto)</p>
+                        <p id="res-tit-aberto" class="text-xl font-bold text-emerald-600 mt-1">R$ 0,00</p>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                        <p class="text-xs uppercase font-semibold text-slate-400">A Pagar (Em Aberto)</p>
+                        <p id="res-tit-pago" class="text-xl font-bold text-rose-600 mt-1">R$ 0,00</p>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                        <p class="text-xs uppercase font-semibold text-slate-400">Títulos Listados</p>
+                        <p id="res-tit-qtd" class="text-xl font-bold text-slate-800 mt-1">0</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Parte / Descrição</th>
+                                <th class="px-4 py-3 text-left">Doc / Plano</th>
+                                <th class="px-4 py-3 text-left">Vencimento</th>
+                                <th class="px-4 py-3 text-left">Pagamento</th>
+                                <th class="px-4 py-3 text-right">Valor</th>
+                                <th class="px-4 py-3 text-center">Status</th>
+                                <th class="px-4 py-3 text-center">Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-titulos" class="divide-y divide-slate-100">
+                            <tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Clique em Consultar para carregar.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
+    </section>
 
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-            <table class="min-w-full text-sm">
-                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <tr>
-                        <th class="px-4 py-3 text-left">Cliente</th>
-                        <th class="px-4 py-3 text-left">Documento</th>
-                        <th class="px-4 py-3 text-left">Vencimento</th>
-                        <th class="px-4 py-3 text-left">Pagamento</th>
-                        <th class="px-4 py-3 text-right">Valor</th>
-                        <th class="px-4 py-3 text-center">Status</th>
-                    </tr>
-                </thead>
-                <tbody id="tbody-titulos" class="divide-y divide-slate-100">
-                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Clique em Consultar para carregar.</td></tr>
-                </tbody>
-            </table>
+    <!-- ABA: Contratos -->
+    <section id="panel-contratos" class="tab-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <h2 class="text-base font-semibold text-slate-800 mb-4">Novo Contrato</h2>
+                <form onsubmit="salvarContratoGerencial(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Cliente *</label>
+                        <select id="ctr-cliente" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Gestor / Origem</label>
+                            <select id="ctr-origem" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                <option value="saas">SaaS (Próprio)</option>
+                                <option value="omie">Omie</option>
+                                <option value="itau">Itaú</option>
+                                <option value="cef">CEF</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Nº Contrato</label>
+                            <input id="ctr-numero" type="text" placeholder="Ex: 2026/001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas (Receita)</label>
+                        <select id="ctr-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Valor Mensal (R$) *</label>
+                            <input id="ctr-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Dia Vencimento</label>
+                            <input id="ctr-dia" type="number" min="1" max="28" value="10" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Descrição</label>
+                        <input id="ctr-desc" type="text" placeholder="Ex: Honorários Contábeis Mensais" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg cursor-pointer">Cadastrar Contrato</button>
+                </form>
+            </div>
+            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-slate-800">Carteira de Contratos</h2>
+                    <button onclick="carregarContratosGerenciais()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                </div>
+                <div id="lista-contratos" class="divide-y divide-slate-100">
+                    <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando...</div>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -546,6 +671,63 @@
     </section>
 </div>
 
+<!-- Modal Baixa de Título -->
+<div id="modal-baixa-titulo" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-slate-800">Baixar Título</h3>
+            <button onclick="fecharModalBaixa()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="confirmarBaixaTitulo(event)" class="space-y-3">
+            <input type="hidden" id="baixa-titulo-id">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária (Onde entrou/saiu) *</label>
+                <select id="baixa-conta" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Data Pagamento *</label>
+                    <input id="baixa-data" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Valor Pago (R$) *</label>
+                    <input id="baixa-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input id="baixa-gerar-mov" type="checkbox" checked class="rounded border-slate-300">
+                Gerar movimentação bancária conciliada automaticamente
+            </label>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalBaixa()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Confirmar Baixa</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Conciliação Movimento -> Título -->
+<div id="modal-conciliar-mov" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-slate-800">Conciliar Movimentação com Título</h3>
+            <button onclick="fecharModalConciliar()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="confirmarConciliacao(event)" class="space-y-3">
+            <input type="hidden" id="conc-mov-id">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Selecione o Título em Aberto *</label>
+                <select id="conc-titulo-id" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalConciliar()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Conciliar e Baixar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="/static/js/financeiro_titulos.js"></script>
 <script>
 function abrirAba(nome) {
     document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
@@ -558,7 +740,8 @@ function abrirAba(nome) {
     activeBtn.classList.add('border-sky-600', 'text-sky-700');
     activeBtn.classList.remove('border-transparent', 'text-slate-500');
 
-    if (nome === 'titulos') { carregarClientesFiltro().then(() => carregarTitulosConsulta()); }
+    if (nome === 'titulos') { carregarSelectsTitulosContratos().then(() => carregarTitulosGerenciais()); }
+    if (nome === 'contratos') { carregarSelectsTitulosContratos().then(() => carregarContratosGerenciais()); }
     if (nome === 'nfse') { carregarClientesFiltro().then(() => carregarNfseConsulta()); }
     if (nome === 'bancos') carregarContasBancarias();
     if (nome === 'plano') carregarPlanoContas();

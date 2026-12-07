@@ -64,6 +64,10 @@ async function carregarMovimentacoes() {
                     ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-medium">${m.plano_codigo} · ${m.plano_nome}</span>`
                     : '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-medium">Sem classificação</span>';
 
+            const btnConciliar = (m.afeta_resultado && !m.conciliado)
+                ? `<button onclick="abrirModalConciliar('${m.id}', '${m.tipo}')" class="text-[11px] px-2 py-0.5 rounded border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer shrink-0">Conciliar</button>`
+                : '';
+
             return `
                 <div class="px-4 py-3 flex items-center justify-between gap-3 text-sm hover:bg-slate-50">
                     <div class="flex items-start gap-3 min-w-0">
@@ -80,9 +84,12 @@ async function carregarMovimentacoes() {
                             </div>
                         </div>
                     </div>
-                    <span class="font-semibold shrink-0 ${m.tipo === 'entrada' ? 'text-emerald-600' : 'text-rose-600'}">
-                        ${m.tipo === 'entrada' ? '+' : '-'} R$ ${Number(m.valor).toFixed(2)}
-                    </span>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        ${btnConciliar}
+                        <span class="font-semibold ${m.tipo === 'entrada' ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${m.tipo === 'entrada' ? '+' : '-'} R$ ${Number(m.valor).toFixed(2)}
+                        </span>
+                    </div>
                 </div>
             `;
         }).join('');

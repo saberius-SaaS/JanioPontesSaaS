@@ -90,9 +90,9 @@ def listar_titulos_consulta(
         itens.append(
             {
                 "id": str(tit.id),
-                "cliente_id": str(cli.id),
-                "cliente_nome": cli.cliente,
-                "cnpj": cli.cnpj or "",
+                "cliente_id": str(cli.id) if cli else None,
+                "cliente_nome": cli.cliente if cli else (tit.fornecedor_nome or "-"),
+                "cnpj": cli.cnpj if cli else "",
                 "numero_documento": tit.numero_documento or "-",
                 "valor": val,
                 "data_vencimento": tit.data_vencimento.isoformat() if tit.data_vencimento else None,
