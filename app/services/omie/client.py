@@ -118,7 +118,7 @@ class OmieClient:
     ) -> Dict[str, Any]:
         payload: Dict[str, Any] = {"nPagina": pagina, "nRegPorPagina": registros_por_pagina}
         if data_inicio:
-            payload["dDtPagInicial"] = data_inicio
+            payload["dDtPagtoDe"] = data_inicio
         if data_fim:
-            payload["dDtPagFinal"] = data_fim
+            payload["dDtPagtoAte"] = data_fim
         return await self.call("financas/mf/", "ListarMovimentos", payload)

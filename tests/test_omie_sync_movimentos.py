@@ -125,3 +125,30 @@ def test_sincronizar_movimentos_omie_respeita_data_corte_e_cancelados():
         data_inicio="01/12/2026",
         data_fim=None,
     )
+
+
+def test_omie_client_listar_movimentos_usa_tags_mflistarrequest():
+    from app.services.omie.client import OmieClient
+
+    client = OmieClient(app_key="k", app_secret="s")
+    client.call = AsyncMock(return_value={"movimentos": []})
+
+    asyncio.run(
+        client.listar_movimentos(
+            pagina=1,
+            registros_por_pagina=50,
+            data_inicio="01/12/2026",
+            data_fim="31/12/2026",
+        )
+    )
+
+    client.call.assert_awaited_once_with(
+        "financas/mf/",
+        "ListarMovimentos",
+        {
+            "nPagina": 1,
+            "nRegPorPagina": 50,
+            "dDtPagtoDe": "01/12/2026",
+            "dDtPagtoAte": "31/12/2026",
+        },
+    )
