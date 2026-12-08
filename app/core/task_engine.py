@@ -68,6 +68,25 @@ def verify_tag_match(tags_cliente, grupos_regra):
     t_cli = [normalize(t).strip() for t in str(tags_cliente).split(',') if t.strip()]
     return any(g in t_cli for g in g_regra)
 
+def obter_ou_criar_obrigacao_id(db: Session, tenant_id, nome: str, departamento: str = None, exige_comprovante: bool = False):
+    """Resolve o ID da obrigação no catálogo (ou cria se não existir) para evitar FK nula em Tarefa."""
+    ob_db = db.query(models.Obrigacao).filter(
+        models.Obrigacao.tenant_id == tenant_id,
+        models.Obrigacao.nome == nome
+    ).first()
+    if not ob_db:
+        ob_db = models.Obrigacao(
+            tenant_id=tenant_id,
+            nome=nome,
+            departamento=departamento,
+            status="ATIVO",
+            exige_comprovante=bool(exige_comprovante)
+        )
+        db.add(ob_db)
+        db.flush()
+    return ob_db.id
+
+
 def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_obrigacao=None):
     """
     Gera tarefas baseado nos clientes e regras (Híbrido Whitelist/Blacklist).
@@ -98,6 +117,17 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_
     if filter_obrigacao:
         query_regras = query_regras.filter(models.RegraObrigacao.obrigacao == filter_obrigacao)
     regras = query_regras.all()
+
+    # Garante que todas as regras ativas possuam obrigacao_id preenchido (evita NotNullViolation em tarefas)
+    for reg in regras:
+        if not reg.obrigacao_id:
+            reg.obrigacao_id = obter_ou_criar_obrigacao_id(
+                db,
+                tenant_id,
+                reg.obrigacao,
+                departamento=reg.departamento,
+                exige_comprovante=bool(reg.exige_comprovante),
+            )
     
     novas = 0
     atualizadas = 0
@@ -214,12 +244,13 @@ def run_task_engine(db: Session, tenant_id: str, force_competencia=None, filter_
     ).all()
 
     regras_map = {r.obrigacao: r for r in regras}
+    regras_by_id = {str(r.obrigacao_id): r for r in regras if r.obrigacao_id}
     clientes_map = {str(c.id): c for c in clientes}
     removidas = 0
 
     for tarefa in tarefas_ativas:
         cli = clientes_map.get(str(tarefa.cliente_id))
-        reg = regras_map.get(tarefa.obrigacao)
+        reg = regras_by_id.get(str(tarefa.obrigacao_id)) or regras_map.get(tarefa.obrigacao)
 
         if not cli or not reg:
             continue

@@ -7,6 +7,7 @@ from uuid import UUID
 from app import models
 from app.database import get_db
 from app.api.deps import require_admin
+from app.core.task_engine import obter_ou_criar_obrigacao_id
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -80,9 +81,18 @@ async def create_obrigacao(
             "erro": f"Obrigação '{obrigacao}' já cadastrada"
         })
 
+    obrigacao_id = obter_ou_criar_obrigacao_id(
+        db,
+        current_user.tenant_id,
+        obrigacao,
+        departamento=departamento,
+        exige_comprovante=exige_comprovante,
+    )
+
     nova_obrigacao = models.RegraObrigacao(
         tenant_id=current_user.tenant_id,
         obrigacao=obrigacao,
+        obrigacao_id=obrigacao_id,
         dia=dia,
         departamento=departamento,
         regime=regime,
@@ -128,6 +138,15 @@ async def update_obrigacao(
     obj = db.query(models.RegraObrigacao).filter(models.RegraObrigacao.id == obrigacao_id).first()
     if not obj:
         return HTMLResponse("<p class='text-red-500'>Obrigação não encontrada.</p>", status_code=404)
+
+    if not obj.obrigacao_id or obj.obrigacao != obrigacao:
+        obj.obrigacao_id = obter_ou_criar_obrigacao_id(
+            db,
+            current_user.tenant_id,
+            obrigacao,
+            departamento=departamento,
+            exige_comprovante=exige_comprovante,
+        )
 
     obj.obrigacao = obrigacao
     obj.dia = dia

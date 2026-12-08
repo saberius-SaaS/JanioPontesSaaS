@@ -77,3 +77,61 @@ def test_task_engine_idempotency(db):
         db.query(Obrigacao).filter(Obrigacao.tenant_id == tenant_id).delete()
         db.query(Cliente).filter(Cliente.tenant_id == tenant_id).delete()
         db.commit()
+
+
+def test_task_engine_resolves_missing_obrigacao_id(db):
+    """Garante que regras sem obrigacao_id não causam NotNullViolation ao rodar o gerador."""
+    tenant_id = uuid.uuid4()
+
+    cliente = Cliente(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        cliente="Empresa Teste Sem ObrigacaoId",
+        cnpj="22.333.444/0001-88",
+        regime="SIMPLES",
+        perfis_ativos="GLOBAL",
+        status="ATIVO",
+        data_entrada=datetime.date(2026, 11, 1),
+    )
+    db.add(cliente)
+
+    regra = RegraObrigacao(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        obrigacao="OBRIGACAO_SEM_ID_TESTE",
+        obrigacao_id=None,
+        departamento="FISCAL",
+        grupo_regra="GLOBAL",
+        dia=15,
+        desloca=0,
+        status="ATIVO",
+    )
+    db.add(regra)
+    db.commit()
+
+    data_ref = datetime.date(2026, 11, 1)
+
+    try:
+        res = run_task_engine(
+            db,
+            tenant_id,
+            force_competencia=data_ref,
+            filter_obrigacao="OBRIGACAO_SEM_ID_TESTE",
+        )
+        assert res["novas"] == 1
+
+        db.refresh(regra)
+        assert regra.obrigacao_id is not None
+
+        tarefas = db.query(Tarefa).filter(
+            Tarefa.tenant_id == tenant_id,
+            Tarefa.mes_ano == "11/2026",
+        ).all()
+        assert len(tarefas) == 1
+        assert tarefas[0].obrigacao_id == regra.obrigacao_id
+    finally:
+        db.query(Tarefa).filter(Tarefa.tenant_id == tenant_id).delete()
+        db.query(RegraObrigacao).filter(RegraObrigacao.tenant_id == tenant_id).delete()
+        db.query(Obrigacao).filter(Obrigacao.tenant_id == tenant_id).delete()
+        db.query(Cliente).filter(Cliente.tenant_id == tenant_id).delete()
+        db.commit()
