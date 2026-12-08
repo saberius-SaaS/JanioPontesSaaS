@@ -154,9 +154,16 @@ def registrar_transferencia(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+_SYNC_MOVIMENTOS_ATIVOS: set[str] = set()
+
+
 async def _executar_sync_movimentos_bg(tenant_id, executado_por: str) -> None:
     from app.services.omie.sync_movimentos import OmieMovimentosSync
 
+    tenant_key = str(tenant_id)
+    if tenant_key in _SYNC_MOVIMENTOS_ATIVOS:
+        return
+    _SYNC_MOVIMENTOS_ATIVOS.add(tenant_key)
     db_bg = SessionLocal()
     db_bg.info["bypass_rls"] = True
     try:
@@ -169,6 +176,7 @@ async def _executar_sync_movimentos_bg(tenant_id, executado_por: str) -> None:
     except Exception as exc:
         logging.getLogger(__name__).error(f"[OMIE] Falha na sincronização de movimentos em background: {exc}")
     finally:
+        _SYNC_MOVIMENTOS_ATIVOS.discard(tenant_key)
         db_bg.close()
 
 
@@ -178,6 +186,11 @@ async def sincronizar_movimentos_omie(
     current_user: models.Usuario = Depends(require_admin),
 ):
     """Dispara importação de movimentações da conta Omie em segundo plano."""
+    if str(current_user.tenant_id) in _SYNC_MOVIMENTOS_ATIVOS:
+        return {
+            "status": "em_andamento",
+            "mensagem": "Já existe uma sincronização de movimentos Omie em andamento. Acompanhe na Auditoria.",
+        }
     background_tasks.add_task(
         _executar_sync_movimentos_bg,
         current_user.tenant_id,
@@ -276,41 +289,6 @@ async def importar_extrato_bancario(
         raise HTTPException(status_code=400, detail=str(exc))
 
     return {"status": "ok", **res}
-
-
-async def _executar_sync_movimentos_bg(tenant_id, executado_por: str) -> None:
-    from app.services.omie.sync_movimentos import OmieMovimentosSync
-
-    db_bg = SessionLocal()
-    db_bg.info["bypass_rls"] = True
-    try:
-        service = OmieMovimentosSync()
-        await service.sincronizar_movimentos(
-            db=db_bg,
-            tenant_id=tenant_id,
-            executado_por=executado_por,
-        )
-    except Exception as exc:
-        logging.getLogger(__name__).error(f"[OMIE] Falha na sincronização de movimentos em background: {exc}")
-    finally:
-        db_bg.close()
-
-
-@router.post("/omie/sincronizar-movimentos")
-async def sincronizar_movimentos_omie(
-    background_tasks: BackgroundTasks,
-    current_user: models.Usuario = Depends(require_admin),
-):
-    """Dispara importação de movimentações da conta Omie em segundo plano."""
-    background_tasks.add_task(
-        _executar_sync_movimentos_bg,
-        current_user.tenant_id,
-        current_user.email,
-    )
-    return {
-        "status": "em_andamento",
-        "mensagem": "Sincronização de movimentos Omie iniciada em segundo plano. Acompanhe na Auditoria.",
-    }
 
 
 @router.post("/movimentacoes/limpar-duplicadas")

@@ -46,28 +46,34 @@ class OmieClient:
             "app_secret": self.app_secret,
             "param": [param or {}],
         }
-        for tentativa in range(3):
+        data: Dict[str, Any] = {}
+        for tentativa in range(4):
             try:
                 async with httpx.AsyncClient(timeout=self.timeout) as client:
                     response = await client.post(url, json=payload)
             except httpx.HTTPError as exc:
-                if tentativa < 2:
+                if tentativa < 3:
                     await asyncio.sleep(1.5 * (tentativa + 1))
                     continue
                 raise OmieAPIError(f"Falha de comunicação com a Omie: {exc}") from exc
 
-            if response.status_code == 429 and tentativa < 2:
+            if response.status_code == 429 and tentativa < 3:
                 await asyncio.sleep(2.0 * (tentativa + 1))
                 continue
-            break
 
-        try:
-            data = response.json()
-        except ValueError as exc:
-            raise OmieAPIError(
-                f"Resposta inválida da Omie (HTTP {response.status_code})",
-                status_code=response.status_code,
-            ) from exc
+            try:
+                data = response.json()
+            except ValueError as exc:
+                raise OmieAPIError(
+                    f"Resposta inválida da Omie (HTTP {response.status_code})",
+                    status_code=response.status_code,
+                ) from exc
+
+            fault_msg = str(data.get("faultstring") or "")
+            if "já existe uma requisição desse método sendo executada" in fault_msg.lower() and tentativa < 3:
+                await asyncio.sleep(2.5 * (tentativa + 1))
+                continue
+            break
 
         if response.status_code >= 400 or "faultstring" in data:
             fault = data.get("faultstring") or f"Erro HTTP {response.status_code}"
