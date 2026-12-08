@@ -57,11 +57,12 @@ class OmieMovimentosSync:
         db: Session,
         tenant_id: UUID,
         executado_por: str = "sistema",
-        data_inicio: Optional[str] = None,
+        data_inicio: Optional[str] = "01/12/2026",
         data_fim: Optional[str] = None,
     ) -> Dict[str, int]:
         vinculados = 0
         ignorados = 0
+        data_corte = _parse_data(data_inicio) if data_inicio else None
         try:
             conta = self._resolver_conta_omie(db, tenant_id)
             regras = carregar_regras_ativas(db=db, tenant_id=tenant_id)
@@ -98,6 +99,9 @@ class OmieMovimentosSync:
                 for item in movs:
                     det = item.get("detalhes") or item
                     resumo = item.get("resumo") or {}
+                    if str(det.get("cStatus") or "").upper() == "CANCELADO":
+                        ignorados += 1
+                        continue
                     val_bruto = Decimal(
                         str(det.get("nValorMovCC") or resumo.get("nValPago") or det.get("nValor") or 0)
                     )
@@ -109,6 +113,9 @@ class OmieMovimentosSync:
                     tipo_mov = "entrada" if (nat == "C" or (not nat and val_bruto > 0)) else "saida"
                     valor_abs = abs(val_bruto)
                     data_mov = _parse_data(det.get("dDtPagamento") or det.get("dDtLanc") or det.get("dDtEmissao"))
+                    if data_corte and data_mov < data_corte:
+                        ignorados += 1
+                        continue
                     descricao = (
                         det.get("cObs")
                         or det.get("cHistorico")

@@ -24,6 +24,7 @@ from app.services.financeiro.movimentacoes_service import (
     classificar_movimentacoes_em_lote,
     criar_transferencia_entre_contas,
     excluir_movimentacoes_em_lote,
+    excluir_movimentacoes_por_filtro,
     remover_duplicadas_movimentacoes,
 )
 from app.services.financeiro.ofx_importer import importar_ofx_detalhado
@@ -157,7 +158,9 @@ def registrar_transferencia(
 _SYNC_MOVIMENTOS_ATIVOS: set[str] = set()
 
 
-async def _executar_sync_movimentos_bg(tenant_id, executado_por: str) -> None:
+async def _executar_sync_movimentos_bg(
+    tenant_id, executado_por: str, data_inicio: str = "01/12/2026"
+) -> None:
     from app.services.omie.sync_movimentos import OmieMovimentosSync
 
     tenant_key = str(tenant_id)
@@ -172,6 +175,7 @@ async def _executar_sync_movimentos_bg(tenant_id, executado_por: str) -> None:
             db=db_bg,
             tenant_id=tenant_id,
             executado_por=executado_por,
+            data_inicio=data_inicio,
         )
     except Exception as exc:
         logging.getLogger(__name__).error(f"[OMIE] Falha na sincronização de movimentos em background: {exc}")
@@ -183,9 +187,10 @@ async def _executar_sync_movimentos_bg(tenant_id, executado_por: str) -> None:
 @router.post("/omie/sincronizar-movimentos")
 async def sincronizar_movimentos_omie(
     background_tasks: BackgroundTasks,
+    data_inicio: str = Query(default="01/12/2026"),
     current_user: models.Usuario = Depends(require_admin),
 ):
-    """Dispara importação de movimentações da conta Omie em segundo plano."""
+    """Dispara importação de movimentações da conta Omie em segundo plano a partir de data_inicio."""
     if str(current_user.tenant_id) in _SYNC_MOVIMENTOS_ATIVOS:
         return {
             "status": "em_andamento",
@@ -195,10 +200,11 @@ async def sincronizar_movimentos_omie(
         _executar_sync_movimentos_bg,
         current_user.tenant_id,
         current_user.email,
+        data_inicio,
     )
     return {
         "status": "em_andamento",
-        "mensagem": "Sincronização de movimentos Omie iniciada em segundo plano. Acompanhe na Auditoria.",
+        "mensagem": f"Sincronização de movimentos Omie (>= {data_inicio}) iniciada em segundo plano. Acompanhe na Auditoria.",
     }
 
 
@@ -234,6 +240,40 @@ def excluir_em_lote(
         movimentacao_ids=payload.movimentacao_ids,
     )
     return {"status": "ok", "excluidas": excluidas}
+
+
+class ExcluirFiltradasPayload(BaseModel):
+    conta_bancaria_id: Optional[UUID] = None
+    data_inicio: Optional[date] = None
+    data_fim: Optional[date] = None
+    tipo: Optional[str] = None
+    origem: Optional[str] = None
+    apenas_pendentes: bool = False
+    busca: Optional[str] = None
+
+
+@router.post("/movimentacoes/excluir-filtradas")
+def excluir_por_filtro(
+    payload: ExcluirFiltradasPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Exclui em massa todas as movimentações que correspondem aos filtros (sem limite de 100)."""
+    try:
+        excluidas = excluir_movimentacoes_por_filtro(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            conta_bancaria_id=payload.conta_bancaria_id,
+            data_inicio=payload.data_inicio,
+            data_fim=payload.data_fim,
+            tipo=payload.tipo,
+            origem=payload.origem,
+            apenas_pendentes=payload.apenas_pendentes,
+            busca=payload.busca,
+        )
+        return {"status": "ok", "excluidas": excluidas}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/movimentacoes/classificar-lote")
@@ -289,37 +329,3 @@ async def importar_extrato_bancario(
         raise HTTPException(status_code=400, detail=str(exc))
 
     return {"status": "ok", **res}
-
-
-@router.post("/movimentacoes/limpar-duplicadas")
-def limpar_duplicadas(
-    conta_bancaria_id: Optional[UUID] = Query(default=None),
-    db: Session = Depends(get_db),
-    current_user: models.Usuario = Depends(require_admin),
-):
-    """Remove movimentações duplicadas mantendo 1 registro por assinatura."""
-    removidas = remover_duplicadas_movimentacoes(
-        db=db,
-        tenant_id=current_user.tenant_id,
-        conta_bancaria_id=conta_bancaria_id,
-    )
-    return {"status": "ok", "removidas": removidas}
-
-
-class ExcluirLotePayload(BaseModel):
-    movimentacao_ids: List[UUID]
-
-
-@router.post("/movimentacoes/excluir-lote")
-def excluir_em_lote(
-    payload: ExcluirLotePayload,
-    db: Session = Depends(get_db),
-    current_user: models.Usuario = Depends(require_admin),
-):
-    """Exclui movimentações selecionadas em lote."""
-    excluidas = excluir_movimentacoes_em_lote(
-        db=db,
-        tenant_id=current_user.tenant_id,
-        movimentacao_ids=payload.movimentacao_ids,
-    )
-    return {"status": "ok", "excluidas": excluidas}

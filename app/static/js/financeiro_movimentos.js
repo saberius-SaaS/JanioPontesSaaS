@@ -233,27 +233,43 @@ async function limparMovimentacoesDuplicadas() {
     }
 }
 
-async function excluirSelecionadas() {
-    const ids = Array.from(document.querySelectorAll('.mov-check:checked')).map(el => el.value);
-    if (!ids.length) {
-        showToast('Atenção', 'Marque ao menos uma movimentação para excluir.', 'warning');
+async function excluirTodasFiltradas() {
+    const contaEl = document.getElementById('filtro-mov-conta');
+    const conta = contaEl?.value || null;
+    const inicio = document.getElementById('filtro-mov-inicio')?.value || null;
+    const fim = document.getElementById('filtro-mov-fim')?.value || null;
+    const tipo = document.getElementById('filtro-mov-tipo')?.value || null;
+    const pend = Boolean(document.getElementById('filtro-mov-pendentes')?.checked);
+    const busca = document.getElementById('filtro-mov-busca')?.value?.trim() || null;
+
+    if (!conta && !inicio && !fim && !tipo && !pend && !busca) {
+        showToast('Atenção', 'Selecione ao menos um filtro (ex.: Conta Bancária ou Data) antes de excluir em massa.', 'warning');
         return;
     }
+
+    const contaNome = conta && contaEl?.selectedOptions?.[0]?.text ? contaEl.selectedOptions[0].text : 'Todas as contas';
     const ok = await showConfirm(
-        `Deseja excluir permanentemente ${ids.length} movimentação(ões) selecionada(s)?`,
-        'Excluir Movimentações'
+        `Deseja excluir PERMANENTEMENTE todas as movimentações que correspondem aos filtros atuais (${contaNome})? Esta ação ignora o limite de 100 itens da tela e não pode ser desfeita.`,
+        'Excluir Todas (Filtro)'
     );
     if (!ok) return;
 
     try {
-        const resp = await fetch('/api/financeiro/gerencial/movimentacoes/excluir-lote', {
+        const resp = await fetch('/api/financeiro/gerencial/movimentacoes/excluir-filtradas', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ movimentacao_ids: ids }),
+            body: JSON.stringify({
+                conta_bancaria_id: conta,
+                data_inicio: inicio,
+                data_fim: fim,
+                tipo: tipo,
+                apenas_pendentes: pend,
+                busca: busca,
+            }),
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.detail || 'Erro ao excluir movimentações');
-        showToast('Excluídas', `${data.excluidas} movimentação(ões) removida(s).`, 'success');
+        showToast('Limpeza Concluída', `${data.excluidas} movimentação(ões) excluída(s).`, 'success');
         carregarMovimentacoes();
         if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
     } catch (err) {

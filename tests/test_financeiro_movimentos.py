@@ -15,6 +15,7 @@ from app.services.financeiro.movimentacoes_service import (
     calcular_saldos_contas,
     classificar_movimentacoes_em_lote,
     criar_transferencia_entre_contas,
+    excluir_movimentacoes_por_filtro,
 )
 from app.services.financeiro.ofx_importer import importar_ofx_detalhado
 
@@ -190,3 +191,25 @@ def test_calcular_saldos_contas_soma_entradas_e_subtrai_saidas():
     assert len(res) == 1
     assert res[0]["saldo_atual"] == 3100.0
     assert res[0]["pendentes_classificacao"] == 3
+
+
+def test_excluir_movimentacoes_por_filtro_exige_ao_menos_um_filtro():
+    with pytest.raises(ValueError):
+        excluir_movimentacoes_por_filtro(db=MagicMock(), tenant_id=uuid.uuid4())
+
+
+def test_excluir_movimentacoes_por_filtro_executa_delete_em_massa():
+    db_mock = MagicMock()
+    query_mock = db_mock.query.return_value
+    query_mock.filter.return_value = query_mock
+    query_mock.delete.return_value = 22023
+
+    excluidas = excluir_movimentacoes_por_filtro(
+        db=db_mock,
+        tenant_id=uuid.uuid4(),
+        conta_bancaria_id=uuid.uuid4(),
+    )
+
+    assert excluidas == 22023
+    query_mock.delete.assert_called_once_with(synchronize_session=False)
+    db_mock.commit.assert_called_once()

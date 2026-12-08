@@ -266,3 +266,54 @@ def excluir_movimentacoes_em_lote(
     if movs:
         db.commit()
     return len(movs)
+
+
+def excluir_movimentacoes_por_filtro(
+    db: Session,
+    tenant_id: UUID,
+    conta_bancaria_id: Optional[UUID] = None,
+    data_inicio: Optional[date] = None,
+    data_fim: Optional[date] = None,
+    tipo: Optional[str] = None,
+    origem: Optional[str] = None,
+    apenas_pendentes: bool = False,
+    busca: Optional[str] = None,
+) -> int:
+    """Exclui em massa todas as movimentações que correspondam aos filtros informados."""
+    if not any(
+        [
+            conta_bancaria_id,
+            data_inicio,
+            data_fim,
+            tipo in ("entrada", "saida"),
+            origem,
+            apenas_pendentes,
+            busca and busca.strip(),
+        ]
+    ):
+        raise ValueError("Informe ao menos um filtro (ex.: Conta Bancária ou Data) para excluir em massa.")
+
+    q = db.query(FinanceiroMovimentacao).filter(
+        FinanceiroMovimentacao.tenant_id == tenant_id
+    )
+    if conta_bancaria_id:
+        q = q.filter(FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id)
+    if data_inicio:
+        q = q.filter(FinanceiroMovimentacao.data_competencia >= data_inicio)
+    if data_fim:
+        q = q.filter(FinanceiroMovimentacao.data_competencia <= data_fim)
+    if tipo in ("entrada", "saida"):
+        q = q.filter(FinanceiroMovimentacao.tipo == tipo)
+    if origem:
+        q = q.filter(FinanceiroMovimentacao.origem == origem)
+    if apenas_pendentes:
+        q = q.filter(
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
+            FinanceiroMovimentacao.plano_conta_id.is_(None),
+        )
+    if busca and busca.strip():
+        q = q.filter(FinanceiroMovimentacao.descricao.ilike(f"%{busca.strip()}%"))
+
+    excluidas = q.delete(synchronize_session=False)
+    db.commit()
+    return int(excluidas or 0)
