@@ -5,8 +5,9 @@ async function carregarCardsBancosConciliacao() {
     if (!box) return;
     try {
         const resp = await fetch('/api/financeiro/gerencial/contas-bancarias/resumo');
-        const contas = await resp.json();
+        const contas = await lerJsonSeguro(resp);
         if (!resp.ok) throw new Error(contas.detail || 'Erro ao carregar contas');
+        if (typeof contasBancariasCache !== 'undefined') contasBancariasCache = contas;
         if (!contas.length) {
             box.innerHTML = '<div class="md:col-span-3 bg-white rounded-xl border border-slate-200 p-4 text-sm text-slate-400">Nenhuma conta bancária cadastrada. Acesse Configurações para cadastrar.</div>';
             return;
@@ -18,10 +19,13 @@ async function carregarCardsBancosConciliacao() {
                         <p class="font-semibold text-slate-800 text-sm">${escapeHtml(c.nome)}</p>
                         <p class="text-[11px] text-slate-400 mt-0.5">${c.codigo_conta_omie ? `Omie #${escapeHtml(c.codigo_conta_omie)}` : `Banco ${escapeHtml(c.banco_codigo || '-')} · Cc ${escapeHtml(c.conta || '-')}`}</p>
                     </div>
-                    ${c.pendentes_classificacao > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${c.pendentes_classificacao} pend.</span>` : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">Em dia</span>'}
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${c.pendentes_classificacao > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${c.pendentes_classificacao} pend.</span>` : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">Em dia</span>'}
+                        <button type="button" onclick="event.stopPropagation(); editarContaBancaria('${c.id}')" title="Editar conta e Saldo Inicial" class="text-[11px] px-2 py-0.5 rounded border border-slate-200 text-sky-700 hover:bg-sky-50 cursor-pointer">Editar</button>
+                    </div>
                 </div>
                 <p class="text-xl font-bold mt-3 ${Number(c.saldo_atual) >= 0 ? 'text-slate-900' : 'text-rose-600'}">${formatarMoeda(c.saldo_atual)}</p>
-                <p class="text-[11px] text-slate-400 mt-1">Entradas: +${formatarMoeda(c.total_entradas)} · Saídas: -${formatarMoeda(c.total_saidas)}</p>
+                <p class="text-[11px] text-slate-400 mt-1">Inicial: ${formatarMoeda(c.saldo_inicial)} · +${formatarMoeda(c.total_entradas)} / -${formatarMoeda(c.total_saidas)}</p>
             </div>
         `).join('');
     } catch (err) {
@@ -164,8 +168,8 @@ async function carregarMovimentacoes() {
             fetch(`/api/financeiro/gerencial/movimentacoes/extrato?${params.toString()}`),
             fetch('/api/financeiro/gerencial/regras-classificacao/sugestoes-pendentes'),
         ]);
-        const dados = await resp.json();
-        const sugestoes = respSug.ok ? await respSug.json() : {};
+        const dados = await lerJsonSeguro(resp);
+        const sugestoes = respSug.ok ? await lerJsonSeguro(respSug) : {};
         if (!resp.ok) throw new Error(dados.detail || 'Erro ao carregar movimentações');
         if (!dados.length) {
             container.innerHTML = '<div class="px-5 py-8 text-center text-sm text-slate-400">Nenhuma movimentação encontrada para os filtros selecionados.</div>';

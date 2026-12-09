@@ -117,11 +117,13 @@ async function salvarContaBancaria(e) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
-        const data = await resp.json();
+        const data = await lerJsonSeguro(resp);
         if (!resp.ok) throw new Error(data.detail || 'Erro ao salvar');
         showToast('Sucesso', id ? `Conta "${data.nome}" atualizada.` : `Conta "${data.nome}" cadastrada.`, 'success');
         fecharModalContaBancaria();
         carregarContasBancarias();
+        if (typeof carregarCardsBancosConciliacao === 'function') carregarCardsBancosConciliacao();
+        if (typeof carregarVisaoConsolidada === 'function') carregarVisaoConsolidada();
     } catch (err) {
         showToast('Erro', err.message, 'error');
     }

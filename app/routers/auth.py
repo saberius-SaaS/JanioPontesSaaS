@@ -38,7 +38,7 @@ from app.core.limiter import limiter
 # GET /login — Tela de login com Google OAuth
 # ─────────────────────────────────────────────
 @router.get("/login", response_class=HTMLResponse)
-@limiter.limit("10/minute")
+@limiter.limit("60/minute")
 def login_page(request: Request):
     html_content = f"""
     <!DOCTYPE html>

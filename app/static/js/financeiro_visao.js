@@ -3,7 +3,7 @@
 async function carregarVisaoConsolidada() {
     try {
         const resp = await fetch('/api/financeiro/gerencial/relatorios/visao-consolidada');
-        const d = await resp.json();
+        const d = await lerJsonSeguro(resp);
         if (!resp.ok) throw new Error(d.detail || 'Erro ao carregar visão consolidada');
 
         const elSaldo = document.getElementById('visao-saldo-total');

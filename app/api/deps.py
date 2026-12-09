@@ -114,6 +114,11 @@ def require_login(request: Request, db: Session = Depends(get_db)) -> models.Usu
     """
     user = get_user_from_cookie(request, db)
     if not user:
+        if request.url.path.startswith("/api/"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sessão expirada. Faça login novamente.",
+            )
         raise HTTPException(
             status_code=status.HTTP_307_TEMPORARY_REDIRECT,
             headers={"Location": "/login"}
