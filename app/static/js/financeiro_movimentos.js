@@ -98,6 +98,52 @@ async function carregarMovimentacoes() {
     }
 }
 
+async function previsualizarExtratoOfx() {
+    const box = document.getElementById('ofx-preview-box');
+    const arquivo = document.getElementById('ofx-arquivo')?.files?.[0];
+    const selConta = document.getElementById('ofx-conta');
+    if (!box) return;
+    if (!arquivo || !arquivo.name.toLowerCase().endsWith('.ofx')) {
+        box.classList.add('hidden');
+        return;
+    }
+
+    const formData = new FormData();
+    if (selConta?.value) formData.append('conta_bancaria_id', selConta.value);
+    formData.append('arquivo', arquivo);
+    box.className = 'text-xs rounded-lg p-2.5 border bg-slate-50 border-slate-200 text-slate-600';
+    box.classList.remove('hidden');
+    box.textContent = 'Analisando arquivo OFX...';
+
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/importar-extrato/preview', {
+            method: 'POST',
+            body: formData,
+        });
+        const d = await resp.json();
+        if (!resp.ok) throw new Error(d.detail || 'Erro ao analisar OFX');
+
+        if (!selConta.value && d.conta_sugerida?.id) {
+            selConta.value = d.conta_sugerida.id;
+        }
+        const m = d.metadados || {};
+        const saldoTxt = m.ledger_bal !== null && m.ledger_bal !== undefined
+            ? ` · Saldo extrato: <strong>R$ ${Number(m.ledger_bal).toFixed(2)}</strong>`
+            : '';
+
+        if (d.conflito_conta) {
+            box.className = 'text-xs rounded-lg p-2.5 border bg-rose-50 border-rose-200 text-rose-700';
+            box.innerHTML = `<strong>Atenção:</strong> ${d.conflito_conta}`;
+            return;
+        }
+        box.className = 'text-xs rounded-lg p-2.5 border bg-emerald-50 border-emerald-200 text-emerald-800';
+        box.innerHTML = `Banco <strong>${m.bank_id || '-'}</strong> · Conta <strong>${m.acct_id || '-'}</strong>${d.conta_sugerida ? ` (Detectada: ${d.conta_sugerida.nome})` : ''}<br>${d.novas} novas, ${d.duplicadas} já importadas${saldoTxt}`;
+    } catch (err) {
+        box.className = 'text-xs rounded-lg p-2.5 border bg-amber-50 border-amber-200 text-amber-800';
+        box.textContent = err.message;
+    }
+}
+
 async function importarExtrato(e) {
     e.preventDefault();
     const arquivo = document.getElementById('ofx-arquivo').files[0];
@@ -118,10 +164,57 @@ async function importarExtrato(e) {
             'success'
         );
         e.target.reset();
+        document.getElementById('ofx-preview-box')?.classList.add('hidden');
         carregarMovimentacoes();
         if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
     } catch (err) {
         showToast('Erro na Importação', err.message, 'error');
+    }
+}
+
+async function carregarSugestoesPareamento() {
+    const box = document.getElementById('lista-sugestoes-pareamento');
+    if (!box) return;
+    box.innerHTML = '<p class="text-slate-400">Buscando pares de repasse entre bancos...</p>';
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/transferencias/sugestoes');
+        const dados = await resp.json();
+        if (!resp.ok) throw new Error(dados.detail || 'Erro ao buscar sugestões');
+        if (!dados.length) {
+            box.innerHTML = '<p class="text-slate-400">Nenhum par de transferência pendente encontrado.</p>';
+            return;
+        }
+        box.innerHTML = dados.map(s => `
+            <div class="p-2 rounded-lg bg-indigo-50/70 border border-indigo-200 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="font-semibold text-indigo-900">R$ ${Number(s.valor).toFixed(2)}</p>
+                    <p class="truncate text-[11px] text-slate-600">${s.saida_conta} (${formatarDataBR(s.saida_data)}) → ${s.entrada_conta} (${formatarDataBR(s.entrada_data)})</p>
+                </div>
+                <button type="button" onclick="parearTransferenciaMovs('${s.mov_saida_id}', '${s.mov_entrada_id}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[11px] font-medium shrink-0 cursor-pointer">
+                    Parear
+                </button>
+            </div>
+        `).join('');
+    } catch (err) {
+        box.innerHTML = `<p class="text-rose-600">${err.message}</p>`;
+    }
+}
+
+async function parearTransferenciaMovs(movSaidaId, movEntradaId) {
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/transferencias/parear', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mov_saida_id: movSaidaId, mov_entrada_id: movEntradaId }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao parear transferência');
+        showToast('Transferência Pareada', `R$ ${Number(data.valor).toFixed(2)} neutralizado na DRE.`, 'success');
+        carregarSugestoesPareamento();
+        carregarMovimentacoes();
+        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
+    } catch (err) {
+        showToast('Erro no Pareamento', err.message, 'error');
     }
 }
 

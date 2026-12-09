@@ -1,9 +1,17 @@
 """Testes unitários isolados para o importador OFX financeiro (100% mockados, síncronos)."""
 import uuid
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import MagicMock
+import pytest
 
-from app.services.financeiro.ofx_importer import importar_ofx_para_conta, parse_transacoes_ofx
+from app.services.financeiro.ofx_importer import (
+    extrair_metadados_ofx,
+    identificar_conta_por_ofx,
+    importar_ofx_detalhado,
+    importar_ofx_para_conta,
+    parse_transacoes_ofx,
+)
 
 
 SAMPLE_OFX = b"""OFXHEADER:100
@@ -11,7 +19,14 @@ SAMPLE_OFX = b"""OFXHEADER:100
 <BANKMSGSRSV1>
 <STMTTRNRS>
 <STMTRS>
+<BANKACCTFROM>
+<BANKID>0341
+<BRANCHID>0001
+<ACCTID>12345-6
+</BANKACCTFROM>
 <BANKTRANLIST>
+<DTSTART>20261201
+<DTEND>20261205
 <STMTTRN>
 <TRNTYPE>CREDIT
 <DTPOSTED>20261204120000
@@ -27,6 +42,10 @@ SAMPLE_OFX = b"""OFXHEADER:100
 <MEMO>TARIFA BANCARIA ITAU
 </STMTTRN>
 </BANKTRANLIST>
+<LEDGERBAL>
+<BALAMT>18450.25
+<DTASOF>20261205
+</LEDGERBAL>
 </STMTRS>
 </STMTTRNRS>
 </BANKMSGSRSV1>
@@ -42,6 +61,36 @@ def test_parse_transacoes_ofx_extrai_entradas_e_saidas():
     assert itens[0]["descricao"] == "PIX CLIENTE ABC"
     assert itens[1]["tipo"] == "saida"
     assert itens[1]["valor"] == Decimal("350.00")
+
+
+def test_extrair_metadados_ofx_e_identificar_conta():
+    meta = extrair_metadados_ofx(SAMPLE_OFX)
+    assert meta["bank_id"] == "0341"
+    assert meta["acct_id"] == "12345-6"
+    assert meta["ledger_bal"] == 18450.25
+
+    conta_cef = SimpleNamespace(id=uuid.uuid4(), nome="CEF", banco_codigo="104", conta="99999-0")
+    conta_itau = SimpleNamespace(id=uuid.uuid4(), nome="Itaú", banco_codigo="341", conta="12345-6")
+    db_mock = MagicMock()
+    db_mock.query.return_value.filter.return_value.all.return_value = [conta_cef, conta_itau]
+
+    detectada = identificar_conta_por_ofx(db=db_mock, tenant_id=uuid.uuid4(), metadados=meta)
+    assert detectada is conta_itau
+
+
+def test_importar_ofx_detalhado_bloqueia_banco_incompativel():
+    conta_cef = SimpleNamespace(id=uuid.uuid4(), nome="CEF Principal", banco_codigo="104", conta="99999-0")
+    db_mock = MagicMock()
+    db_mock.query.return_value.filter.return_value.first.return_value = conta_cef
+
+    with pytest.raises(ValueError, match="incompatível"):
+        importar_ofx_detalhado(
+            db=db_mock,
+            tenant_id=uuid.uuid4(),
+            conta_bancaria_id=conta_cef.id,
+            conteudo_bytes=SAMPLE_OFX,
+            criado_por="admin@teste.com",
+        )
 
 
 def test_importar_ofx_para_conta_persiste_movimentacoes():

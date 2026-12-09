@@ -84,8 +84,14 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
                 "banco_codigo": c.banco_codigo,
                 "agencia": c.agencia,
                 "conta": c.conta,
+                "codigo_conta_omie": getattr(c, "codigo_conta_omie", None),
                 "tipo": c.tipo,
                 "saldo_inicial": saldo_inicial,
+                "saldo_inicial_data": (
+                    c.saldo_inicial_data.isoformat()
+                    if getattr(c, "saldo_inicial_data", None)
+                    else None
+                ),
                 "total_entradas": round(agg["entradas"], 2),
                 "total_saidas": round(agg["saidas"], 2),
                 "saldo_atual": saldo_atual,

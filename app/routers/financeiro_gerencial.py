@@ -30,8 +30,10 @@ class ContaBancariaCreate(BaseModel):
     banco_codigo: Optional[str] = None
     agencia: Optional[str] = None
     conta: Optional[str] = None
+    codigo_conta_omie: Optional[str] = None
     tipo: str = "corrente"
     saldo_inicial: Decimal = Decimal("0.00")
+    saldo_inicial_data: Optional[date] = None
 
 
 class ContaBancariaUpdate(BaseModel):
@@ -39,8 +41,10 @@ class ContaBancariaUpdate(BaseModel):
     banco_codigo: Optional[str] = None
     agencia: Optional[str] = None
     conta: Optional[str] = None
+    codigo_conta_omie: Optional[str] = None
     tipo: str = "corrente"
     saldo_inicial: Decimal = Decimal("0.00")
+    saldo_inicial_data: Optional[date] = None
     ativa: bool = True
 
 
@@ -84,12 +88,40 @@ def listar_contas_bancarias(
             "banco_codigo": c.banco_codigo,
             "agencia": c.agencia,
             "conta": c.conta,
+            "codigo_conta_omie": getattr(c, "codigo_conta_omie", None),
             "tipo": c.tipo,
             "saldo_inicial": float(c.saldo_inicial or 0),
+            "saldo_inicial_data": c.saldo_inicial_data.isoformat() if getattr(c, "saldo_inicial_data", None) else None,
             "ativa": c.ativa,
         }
         for c in contas
     ]
+
+
+@router.get("/omie/contas-correntes")
+async def listar_contas_correntes_omie(
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista contas correntes ativas da Omie para vincular à conta bancária do SaaS."""
+    from app.services.omie.client import OmieAPIError, OmieClient
+
+    try:
+        resp = await OmieClient().listar_contas_correntes(pagina=1, registros_por_pagina=50)
+        contas = resp.get("ListarContasCorrentes") or resp.get("conta_corrente_cadastro") or []
+        return [
+            {
+                "codigo_conta_omie": str(c.get("nCodCC") or ""),
+                "descricao": c.get("descricao") or c.get("cDescricao") or f"Conta Omie {c.get('nCodCC')}",
+                "banco": str(c.get("codigo_banco") or ""),
+                "agencia": str(c.get("codigo_agencia") or ""),
+                "numero_conta": str(c.get("numero_conta_corrente") or ""),
+                "inativa": str(c.get("inativo") or "N").upper() == "S",
+            }
+            for c in contas
+            if c.get("nCodCC")
+        ]
+    except OmieAPIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @router.post("/contas-bancarias")
@@ -104,8 +136,10 @@ def criar_conta_bancaria(
         banco_codigo=payload.banco_codigo,
         agencia=payload.agencia,
         conta=payload.conta,
+        codigo_conta_omie=payload.codigo_conta_omie.strip() if payload.codigo_conta_omie else None,
         tipo=payload.tipo,
         saldo_inicial=payload.saldo_inicial,
+        saldo_inicial_data=payload.saldo_inicial_data,
         ativa=True,
         atualizado_em=agora_br(),
     )
@@ -136,8 +170,10 @@ def atualizar_conta_bancaria(
     conta.banco_codigo = payload.banco_codigo
     conta.agencia = payload.agencia
     conta.conta = payload.conta
+    conta.codigo_conta_omie = payload.codigo_conta_omie.strip() if payload.codigo_conta_omie else None
     conta.tipo = payload.tipo
     conta.saldo_inicial = payload.saldo_inicial
+    conta.saldo_inicial_data = payload.saldo_inicial_data
     conta.ativa = payload.ativa
     conta.atualizado_em = agora_br()
     db.commit()

@@ -44,12 +44,25 @@ class OmieMovimentosSync:
             .filter(
                 FinanceiroContaBancaria.tenant_id == tenant_id,
                 FinanceiroContaBancaria.ativa.is_(True),
-                FinanceiroContaBancaria.nome.ilike("%omie%"),
+                FinanceiroContaBancaria.codigo_conta_omie.isnot(None),
+                FinanceiroContaBancaria.codigo_conta_omie != "",
             )
             .first()
         )
         if not conta:
-            raise ValueError("Nenhuma conta bancária ativa com 'Omie' no nome foi encontrada.")
+            conta = (
+                db.query(FinanceiroContaBancaria)
+                .filter(
+                    FinanceiroContaBancaria.tenant_id == tenant_id,
+                    FinanceiroContaBancaria.ativa.is_(True),
+                    FinanceiroContaBancaria.nome.ilike("%omie%"),
+                )
+                .first()
+            )
+        if not conta:
+            raise ValueError(
+                "Nenhuma conta bancária ativa vinculada à Omie foi encontrada. Configure o Código Conta Omie."
+            )
         return conta
 
     async def sincronizar_movimentos(
@@ -57,7 +70,7 @@ class OmieMovimentosSync:
         db: Session,
         tenant_id: UUID,
         executado_por: str = "sistema",
-        data_inicio: Optional[str] = "01/12/2026",
+        data_inicio: Optional[str] = "01/01/2026",
         data_fim: Optional[str] = None,
     ) -> Dict[str, int]:
         vinculados = 0
@@ -100,6 +113,11 @@ class OmieMovimentosSync:
                     det = item.get("detalhes") or item
                     resumo = item.get("resumo") or {}
                     if str(det.get("cStatus") or "").upper() == "CANCELADO":
+                        ignorados += 1
+                        continue
+                    cod_cc_alvo = str(getattr(conta, "codigo_conta_omie", "") or "").strip()
+                    cod_cc_item = str(det.get("nCodCC") or "").strip()
+                    if cod_cc_alvo and cod_cc_item and cod_cc_item != cod_cc_alvo:
                         ignorados += 1
                         continue
                     val_bruto = Decimal(
@@ -151,7 +169,7 @@ class OmieMovimentosSync:
                             descricao=descricao,
                             identificador_externo=ext_id,
                             afeta_resultado=True,
-                            conciliado=bool(plano_id),
+                            conciliado=False,
                             criado_por=executado_por,
                             criado_em=agora_br(),
                         )

@@ -16,8 +16,10 @@ class FinanceiroContaBancaria(Base):
     banco_codigo = Column(String(16), nullable=True)
     agencia = Column(String(20), nullable=True)
     conta = Column(String(32), nullable=True)
+    codigo_conta_omie = Column(String(64), nullable=True, index=True)
     tipo = Column(String(24), nullable=False, default="corrente")
     saldo_inicial = Column(Numeric(14, 2), nullable=False, default=0)
+    saldo_inicial_data = Column(Date, nullable=True)
     ativa = Column(Boolean, nullable=False, default=True)
     atualizado_em = Column(DateTime(timezone=True), default=agora_br, onupdate=agora_br, nullable=False)
 

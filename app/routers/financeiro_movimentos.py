@@ -27,7 +27,14 @@ from app.services.financeiro.movimentacoes_service import (
     excluir_movimentacoes_por_filtro,
     remover_duplicadas_movimentacoes,
 )
-from app.services.financeiro.ofx_importer import importar_ofx_detalhado
+from app.services.financeiro.ofx_importer import (
+    gerar_preview_ofx,
+    importar_ofx_detalhado,
+)
+from app.services.financeiro.transferencias_service import (
+    parear_transferencia_movimentos,
+    sugerir_pares_transferencia,
+)
 
 router = APIRouter(prefix="/api/financeiro/gerencial", tags=["Financeiro Movimentos"])
 
@@ -43,6 +50,11 @@ class TransferenciaCreate(BaseModel):
 class ClassificarLotePayload(BaseModel):
     movimentacao_ids: List[UUID]
     plano_conta_id: UUID
+
+
+class ParearTransferenciaPayload(BaseModel):
+    mov_saida_id: UUID
+    mov_entrada_id: UUID
 
 
 @router.get("/contas-bancarias/resumo")
@@ -155,11 +167,39 @@ def registrar_transferencia(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.get("/transferencias/sugestoes")
+def listar_sugestoes_pareamento(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista pares de saída/entrada entre contas distintas candidatos a transferência neutra na DRE."""
+    return sugerir_pares_transferencia(db=db, tenant_id=current_user.tenant_id)
+
+
+@router.post("/transferencias/parear")
+def parear_transferencia(
+    payload: ParearTransferenciaPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Pareia uma saída e uma entrada reais do extrato como transferência entre contas."""
+    try:
+        res = parear_transferencia_movimentos(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            mov_saida_id=payload.mov_saida_id,
+            mov_entrada_id=payload.mov_entrada_id,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 _SYNC_MOVIMENTOS_ATIVOS: set[str] = set()
 
 
 async def _executar_sync_movimentos_bg(
-    tenant_id, executado_por: str, data_inicio: str = "01/12/2026"
+    tenant_id, executado_por: str, data_inicio: str = "01/01/2026"
 ) -> None:
     from app.services.omie.sync_movimentos import OmieMovimentosSync
 
@@ -187,7 +227,7 @@ async def _executar_sync_movimentos_bg(
 @router.post("/omie/sincronizar-movimentos")
 async def sincronizar_movimentos_omie(
     background_tasks: BackgroundTasks,
-    data_inicio: str = Query(default="01/12/2026"),
+    data_inicio: str = Query(default="01/01/2026"),
     current_user: models.Usuario = Depends(require_admin),
 ):
     """Dispara importação de movimentações da conta Omie em segundo plano a partir de data_inicio."""
@@ -276,6 +316,34 @@ def excluir_por_filtro(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@router.get("/transferencias/sugestoes")
+def listar_sugestoes_pareamento(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista pares de saída/entrada entre contas distintas candidatos a transferência neutra na DRE."""
+    return sugerir_pares_transferencia(db=db, tenant_id=current_user.tenant_id)
+
+
+@router.post("/transferencias/parear")
+def parear_transferencia(
+    payload: ParearTransferenciaPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Pareia uma saída e uma entrada reais do extrato como transferência entre contas."""
+    try:
+        res = parear_transferencia_movimentos(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            mov_saida_id=payload.mov_saida_id,
+            mov_entrada_id=payload.mov_entrada_id,
+        )
+        return {"status": "ok", **res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.post("/movimentacoes/classificar-lote")
 def classificar_em_lote(
     payload: ClassificarLotePayload,
@@ -290,6 +358,26 @@ def classificar_em_lote(
         plano_conta_id=payload.plano_conta_id,
     )
     return {"status": "ok", "atualizadas": atualizadas}
+
+
+@router.post("/importar-extrato/preview")
+async def preview_extrato_bancario(
+    conta_bancaria_id: Optional[UUID] = Form(default=None),
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Analisa um arquivo OFX antes da importação: auto-detecta conta, duplicadas e saldo final."""
+    conteudo = await arquivo.read()
+    nome = (arquivo.filename or "").lower()
+    if not nome.endswith(".ofx"):
+        raise HTTPException(status_code=400, detail="Pré-análise automática disponível para arquivos .OFX.")
+    return gerar_preview_ofx(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        conteudo_bytes=conteudo,
+        conta_bancaria_id=conta_bancaria_id,
+    )
 
 
 @router.post("/importar-extrato")
@@ -325,6 +413,34 @@ async def importar_extrato_bancario(
             )
         else:
             raise HTTPException(status_code=400, detail="Formato não suportado. Envie .ofx, .csv, .txt ou .xlsx.")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/transferencias/sugestoes")
+def listar_sugestoes_pareamento(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Lista pares de saída/entrada entre contas distintas candidatos a transferência neutra na DRE."""
+    return sugerir_pares_transferencia(db=db, tenant_id=current_user.tenant_id)
+
+
+@router.post("/transferencias/parear")
+def parear_transferencia(
+    payload: ParearTransferenciaPayload,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Pareia uma saída e uma entrada reais do extrato como transferência entre contas."""
+    try:
+        res = parear_transferencia_movimentos(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            mov_saida_id=payload.mov_saida_id,
+            mov_entrada_id=payload.mov_entrada_id,
+        )
+        return {"status": "ok", **res}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

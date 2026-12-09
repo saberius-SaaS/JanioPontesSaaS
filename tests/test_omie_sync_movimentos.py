@@ -62,7 +62,7 @@ def test_sincronizar_movimentos_omie_deduplica_e_aplica_regras():
     assert mov_criado.tipo == "saida"
     assert mov_criado.valor == Decimal("12.5")
     assert mov_criado.plano_conta_id == plano_tarifa
-    assert mov_criado.conciliado is True
+    assert mov_criado.conciliado is False
 
 
 def test_sincronizar_movimentos_omie_respeita_data_corte_e_cancelados():
@@ -84,7 +84,7 @@ def test_sincronizar_movimentos_omie_respeita_data_corte_e_cancelados():
                         "nCodMovCC": 1001,
                         "cNatureza": "D",
                         "nValorMovCC": 5000.00,
-                        "dDtPagamento": "30/11/2026",
+                        "dDtPagamento": "31/12/2025",
                         "cObs": "Movimento antigo antes do corte",
                     }
                 },
@@ -122,9 +122,56 @@ def test_sincronizar_movimentos_omie_respeita_data_corte_e_cancelados():
     omie_client.listar_movimentos.assert_awaited_once_with(
         pagina=1,
         registros_por_pagina=50,
-        data_inicio="01/12/2026",
+        data_inicio="01/01/2026",
         data_fim=None,
     )
+
+
+def test_sincronizar_movimentos_omie_filtra_por_codigo_conta_omie():
+    tenant_id = uuid.uuid4()
+    conta_omie = SimpleNamespace(id=uuid.uuid4(), nome="Omie Principal", codigo_conta_omie="777")
+
+    db_mock = MagicMock()
+    db_mock.query.return_value.filter.return_value.first.return_value = conta_omie
+    db_mock.query.return_value.filter.return_value.order_by.return_value.all.return_value = []
+    db_mock.query.return_value.filter.return_value.all.side_effect = [[], []]
+
+    omie_client = MagicMock()
+    omie_client.listar_movimentos = AsyncMock(
+        return_value={
+            "nTotPaginas": 1,
+            "movimentos": [
+                {
+                    "detalhes": {
+                        "nCodMovCC": 501,
+                        "nCodCC": 999,
+                        "cNatureza": "C",
+                        "nValorMovCC": 300.00,
+                        "dDtPagamento": "10/01/2026",
+                        "cObs": "Outra conta",
+                    }
+                },
+                {
+                    "detalhes": {
+                        "nCodMovCC": 502,
+                        "nCodCC": 777,
+                        "cNatureza": "C",
+                        "nValorMovCC": 450.00,
+                        "dDtPagamento": "10/01/2026",
+                        "cObs": "Conta vinculada",
+                    }
+                },
+            ],
+        }
+    )
+
+    service = OmieMovimentosSync(client=omie_client)
+    res = asyncio.run(
+        service.sincronizar_movimentos(
+            db=db_mock, tenant_id=tenant_id, executado_por="admin@teste.com"
+        )
+    )
+    assert res == {"vinculados": 1, "ignorados": 1}
 
 
 def test_omie_client_listar_movimentos_usa_tags_mflistarrequest():

@@ -122,3 +122,19 @@ class OmieClient:
         if data_fim:
             payload["dDtPagtoAte"] = data_fim
         return await self.call("financas/mf/", "ListarMovimentos", payload)
+
+    async def listar_contas_correntes(self, pagina: int = 1, registros_por_pagina: int = 50) -> Dict[str, Any]:
+        """Lista contas correntes cadastradas na Omie (geral/contacorrente)."""
+        return await self.call(
+            "geral/contacorrente/",
+            "ListarContasCorrentes",
+            {"pagina": pagina, "registros_por_pagina": registros_por_pagina, "apenas_importado_api": "N"},
+        )
+
+    async def listar_categorias(self, pagina: int = 1, registros_por_pagina: int = 100) -> Dict[str, Any]:
+        """Lista categorias financeiras da Omie para mapeamento De-Para."""
+        return await self.call(
+            "geral/categorias/",
+            "ListarCategorias",
+            {"pagina": pagina, "registros_por_pagina": registros_por_pagina},
+        )

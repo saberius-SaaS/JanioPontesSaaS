@@ -18,6 +18,10 @@ from app.services.financeiro.movimentacoes_service import (
     excluir_movimentacoes_por_filtro,
 )
 from app.services.financeiro.ofx_importer import importar_ofx_detalhado
+from app.services.financeiro.transferencias_service import (
+    parear_transferencia_movimentos,
+    sugerir_pares_transferencia,
+)
 
 
 SAMPLE_OFX = b"""OFXHEADER:100
@@ -61,7 +65,8 @@ def test_ofx_deduplicacao_ignora_fitid_ja_importado():
         criado_por="admin@teste.com",
     )
 
-    assert res == {"importadas": 1, "duplicadas": 1}
+    assert res["importadas"] == 1
+    assert res["duplicadas"] == 1
     assert db_mock.add.call_count == 1
     db_mock.commit.assert_called_once()
 
@@ -213,3 +218,77 @@ def test_excluir_movimentacoes_por_filtro_executa_delete_em_massa():
     assert excluidas == 22023
     query_mock.delete.assert_called_once_with(synchronize_session=False)
     db_mock.commit.assert_called_once()
+
+
+def test_parear_transferencia_movimentos_neutraliza_dre():
+    conta_omie = uuid.uuid4()
+    conta_itau = uuid.uuid4()
+    mov_out = SimpleNamespace(
+        id=uuid.uuid4(),
+        conta_bancaria_id=conta_omie,
+        tipo="saida",
+        valor=Decimal("3200.00"),
+        titulo_id=None,
+        transferencia_grupo_id=None,
+        afeta_resultado=True,
+        plano_conta_id=uuid.uuid4(),
+        conciliado=False,
+    )
+    mov_in = SimpleNamespace(
+        id=uuid.uuid4(),
+        conta_bancaria_id=conta_itau,
+        tipo="entrada",
+        valor=Decimal("3200.00"),
+        titulo_id=None,
+        transferencia_grupo_id=None,
+        afeta_resultado=True,
+        plano_conta_id=None,
+        conciliado=False,
+    )
+    db_mock = MagicMock()
+    db_mock.query.return_value.filter.return_value.all.return_value = [mov_out, mov_in]
+
+    res = parear_transferencia_movimentos(
+        db=db_mock,
+        tenant_id=uuid.uuid4(),
+        mov_saida_id=mov_out.id,
+        mov_entrada_id=mov_in.id,
+    )
+
+    assert res["valor"] == 3200.0
+    assert mov_out.afeta_resultado is False
+    assert mov_in.afeta_resultado is False
+    assert mov_out.plano_conta_id is None
+    assert mov_out.conciliado is True
+    assert mov_out.transferencia_grupo_id == mov_in.transferencia_grupo_id
+    db_mock.commit.assert_called_once()
+
+
+def test_sugerir_pares_transferencia_encontra_repasse_entre_contas():
+    conta_omie = uuid.uuid4()
+    conta_itau = uuid.uuid4()
+    m_out = SimpleNamespace(
+        id=uuid.uuid4(),
+        conta_bancaria_id=conta_omie,
+        tipo="saida",
+        valor=Decimal("1500.00"),
+        data_competencia=date(2026, 12, 4),
+        descricao="TRANSFERENCIA PIX ITAU",
+    )
+    m_in = SimpleNamespace(
+        id=uuid.uuid4(),
+        conta_bancaria_id=conta_itau,
+        tipo="entrada",
+        valor=Decimal("1500.00"),
+        data_competencia=date(2026, 12, 5),
+        descricao="PIX RECEBIDO OMIE",
+    )
+    db_mock = MagicMock()
+    (
+        db_mock.query.return_value.join.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value
+    ) = [(m_out, "Omie"), (m_in, "Itaú")]
+
+    pares = sugerir_pares_transferencia(db=db_mock, tenant_id=uuid.uuid4())
+    assert len(pares) == 1
+    assert pares[0]["valor"] == 1500.0
+    assert pares[0]["diferenca_dias"] == 1

@@ -45,3 +45,24 @@ def test_omie_client_erro_faultstring_lanca_omie_api_error():
     with patch("app.services.omie.client.httpx.AsyncClient", return_value=mock_http):
         with pytest.raises(OmieAPIError, match="Invalid app_key"):
             asyncio.run(client.listar_contratos())
+
+
+def test_omie_client_listar_contas_correntes_e_categorias():
+    client = OmieClient(app_key="k", app_secret="s")
+    client.call = AsyncMock(return_value={"ListarContasCorrentes": [{"nCodCC": 123}]})
+
+    res_cc = asyncio.run(client.listar_contas_correntes())
+    assert res_cc["ListarContasCorrentes"][0]["nCodCC"] == 123
+    client.call.assert_awaited_with(
+        "geral/contacorrente/",
+        "ListarContasCorrentes",
+        {"pagina": 1, "registros_por_pagina": 50, "apenas_importado_api": "N"},
+    )
+
+    client.call = AsyncMock(return_value={"categoria_cadastro": []})
+    asyncio.run(client.listar_categorias())
+    client.call.assert_awaited_with(
+        "geral/categorias/",
+        "ListarCategorias",
+        {"pagina": 1, "registros_por_pagina": 100},
+    )

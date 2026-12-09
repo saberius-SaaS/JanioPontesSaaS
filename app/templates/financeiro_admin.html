@@ -480,6 +480,16 @@
                             <input id="cb-saldo" type="number" step="0.01" value="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
                         </div>
                     </div>
+                    <div class="grid grid-cols-2 gap-2 items-end">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Cód. Conta Omie (nCodCC)</label>
+                            <input id="cb-codigo-omie" type="text" placeholder="Opcional (só conta Omie)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                        <button type="button" onclick="buscarContasOmie()" class="py-2 px-3 border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium rounded-lg transition cursor-pointer">
+                            Buscar da Omie
+                        </button>
+                    </div>
+                    <div id="cb-omie-sugestoes" class="hidden text-xs bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1"></div>
                     <label class="flex items-center gap-2 text-xs text-slate-600">
                         <input id="cb-ativa" type="checkbox" checked class="rounded border-slate-300">
                         Conta ativa
@@ -679,19 +689,29 @@
                 <form onsubmit="importarExtrato(event)" class="space-y-3">
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária *</label>
-                        <select id="ofx-conta" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                        <select id="ofx-conta" required onchange="previsualizarExtratoOfx()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Arquivo (.OFX, .CSV, .XLSX) *</label>
-                        <input id="ofx-arquivo" type="file" accept=".ofx,.OFX,.csv,.CSV,.txt,.xlsx,.XLSX" required class="w-full text-xs text-slate-600">
+                        <input id="ofx-arquivo" type="file" accept=".ofx,.OFX,.csv,.CSV,.txt,.xlsx,.XLSX" required onchange="previsualizarExtratoOfx()" class="w-full text-xs text-slate-600">
                     </div>
+                    <div id="ofx-preview-box" class="hidden text-xs rounded-lg p-2.5 border"></div>
                     <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
                         Importar Extrato
                     </button>
                 </form>
 
                 <hr class="my-5 border-slate-200">
-                <h2 class="text-base font-semibold text-slate-800 mb-3">Transferência entre Contas (PIX / Repasse)</h2>
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-base font-semibold text-slate-800">Parear Transferências (Extratos)</h2>
+                    <button type="button" onclick="carregarSugestoesPareamento()" class="text-xs text-indigo-600 hover:underline cursor-pointer">Buscar pares</button>
+                </div>
+                <div id="lista-sugestoes-pareamento" class="space-y-2 mb-4 text-xs text-slate-500">
+                    <p>Clique em <strong>Buscar pares</strong> para vincular repasses Omie → Itaú/CEF já importados.</p>
+                </div>
+
+                <hr class="my-5 border-slate-200">
+                <h2 class="text-base font-semibold text-slate-800 mb-3">Transferência Manual entre Contas</h2>
                 <form onsubmit="registrarTransferencia(event)" class="space-y-3">
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Conta Origem *</label>
@@ -913,7 +933,7 @@ function abrirAba(nome) {
     if (nome === 'dre') { carregarSelectBancosFluxo(); consultarAging(); }
     if (nome === 'titulos') { carregarSelectsTitulosContratos().then(() => carregarTitulosGerenciais()); }
     if (nome === 'contratos') { carregarSelectsTitulosContratos().then(() => carregarContratosGerenciais()); }
-    if (nome === 'nfse') { carregarClientesFiltro().then(() => carregarNfseConsulta()); }
+    if (nome === 'nfse') { carregarClientesFiltroNfse().then(() => carregarNfseConsulta()); }
     if (nome === 'bancos') carregarContasBancarias();
     if (nome === 'plano') { carregarPlanoContas(); carregarRegrasClassificacao(); }
     if (nome === 'movimentacoes') {
@@ -944,11 +964,16 @@ async function executarSyncOmie(url, btnId, label) {
         }
         if (data.status === 'em_andamento') {
             showToast(`${label} em Andamento`, data.mensagem || 'Sincronização iniciada em segundo plano.', 'info');
-            setTimeout(() => window.location.reload(), 4000);
+            setTimeout(() => {
+                if (typeof carregarVisaoConsolidada === 'function') carregarVisaoConsolidada();
+                if (typeof carregarMovimentacoes === 'function' && !document.getElementById('panel-movimentacoes')?.classList.contains('hidden')) carregarMovimentacoes();
+                if (typeof carregarTitulosGerenciais === 'function' && !document.getElementById('panel-titulos')?.classList.contains('hidden')) carregarTitulosGerenciais();
+            }, 3500);
             return;
         }
         showToast(`${label} Sincronizados`, `${data.vinculados} vinculados, ${data.ignorados} ignorados.`, 'success');
-        setTimeout(() => window.location.reload(), 1200);
+        if (typeof carregarVisaoConsolidada === 'function') carregarVisaoConsolidada();
+        if (typeof carregarContratosGerenciais === 'function' && !document.getElementById('panel-contratos')?.classList.contains('hidden')) carregarContratosGerenciais();
     } catch (err) {
         showToast('Erro de Conexão', err.message, 'error');
     } finally {
@@ -957,53 +982,18 @@ async function executarSyncOmie(url, btnId, label) {
     }
 }
 
-let clientesFiltroCarregados = false;
-async function carregarClientesFiltro() {
-    if (clientesFiltroCarregados) return;
+let clientesFiltroNfseCarregados = false;
+async function carregarClientesFiltroNfse() {
+    if (clientesFiltroNfseCarregados) return;
     try {
         const resp = await fetch('/api/financeiro/consultas/clientes-vinculados?limit=500');
         const dados = await lerJsonSeguro(resp);
         if (!resp.ok || !Array.isArray(dados)) return;
         const opts = '<option value="">Todos os clientes</option>' + dados.map(c => `<option value="${c.cliente_id}">${c.cliente_nome} (${c.cnpj || '-'})</option>`).join('');
-        document.getElementById('flt-tit-cliente').innerHTML = opts;
-        document.getElementById('flt-nf-cliente').innerHTML = opts;
-        clientesFiltroCarregados = true;
+        const elNf = document.getElementById('flt-nf-cliente');
+        if (elNf) elNf.innerHTML = opts;
+        clientesFiltroNfseCarregados = true;
     } catch (_) {}
-}
-
-async function carregarTitulosConsulta() {
-    const tbody = document.getElementById('tbody-titulos');
-    const q = document.getElementById('flt-tit-q').value;
-    const cli = document.getElementById('flt-tit-cliente').value;
-    const st = document.getElementById('flt-tit-status').value;
-    const params = new URLSearchParams({ status: st });
-    if (q) params.set('q', q);
-    if (cli) params.set('cliente_id', cli);
-    try {
-        const resp = await fetch(`/api/financeiro/consultas/titulos?${params.toString()}`);
-        const data = await lerJsonSeguro(resp);
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao consultar títulos');
-        document.getElementById('res-tit-aberto').textContent = `R$ ${Number(data.resumo.total_em_aberto).toFixed(2)}`;
-        document.getElementById('res-tit-pago').textContent = `R$ ${Number(data.resumo.total_pago).toFixed(2)}`;
-        document.getElementById('res-tit-qtd').textContent = data.resumo.quantidade;
-        if (!data.itens.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Nenhum título encontrado para os filtros informados.</td></tr>';
-            return;
-        }
-        const badge = s => s === 'pago' ? 'bg-emerald-100 text-emerald-700' : (s === 'vencido' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700');
-        tbody.innerHTML = data.itens.map(t => `
-            <tr class="hover:bg-slate-50">
-                <td class="px-4 py-3"><div class="font-medium text-slate-800">${t.cliente_nome}</div><div class="text-xs text-slate-400">${t.cnpj}</div></td>
-                <td class="px-4 py-3 text-slate-600">${t.numero_documento}</td>
-                <td class="px-4 py-3 text-slate-600">${formatarDataBR(t.data_vencimento)}</td>
-                <td class="px-4 py-3 text-slate-600">${formatarDataBR(t.data_pagamento)}</td>
-                <td class="px-4 py-3 text-right font-semibold text-slate-800">R$ ${Number(t.valor).toFixed(2)}</td>
-                <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${badge(t.status)}">${t.status}</span></td>
-            </tr>
-        `).join('');
-    } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-600">${err.message}</td></tr>`;
-    }
 }
 
 async function carregarNfseConsulta() {
@@ -1062,7 +1052,7 @@ async function carregarContasBancarias() {
                         ${c.ativa ? '' : '<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded ml-1">Inativa</span>'}
                         ${c.pendentes_classificacao > 0 ? `<span class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded ml-1">${c.pendentes_classificacao} pendentes</span>` : ''}
                     </p>
-                    <p class="text-xs text-slate-400">Banco ${c.banco_codigo || '-'} | Ag ${c.agencia || '-'} | Cc ${c.conta || '-'} (${c.tipo})</p>
+                    <p class="text-xs text-slate-400">Banco ${c.banco_codigo || '-'} | Ag ${c.agencia || '-'} | Cc ${c.conta || '-'} (${c.tipo})${c.codigo_conta_omie ? ` · <span class="text-indigo-600 font-medium">Omie #${c.codigo_conta_omie}</span>` : ''}</p>
                     <p class="text-[11px] text-slate-500 mt-0.5">Inicial: R$ ${Number(c.saldo_inicial).toFixed(2)} · Entradas: <span class="text-emerald-600">+R$ ${Number(c.total_entradas).toFixed(2)}</span> · Saídas: <span class="text-rose-600">-R$ ${Number(c.total_saidas).toFixed(2)}</span></p>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
@@ -1087,6 +1077,7 @@ function editarContaBancaria(id) {
     document.getElementById('cb-banco').value = c.banco_codigo || '';
     document.getElementById('cb-agencia').value = c.agencia || '';
     document.getElementById('cb-conta').value = c.conta || '';
+    document.getElementById('cb-codigo-omie').value = c.codigo_conta_omie || '';
     document.getElementById('cb-tipo').value = c.tipo || 'corrente';
     document.getElementById('cb-saldo').value = Number(c.saldo_inicial || 0).toFixed(2);
     document.getElementById('cb-ativa').checked = !!c.ativa;
@@ -1097,10 +1088,44 @@ function editarContaBancaria(id) {
 
 function cancelarEdicaoConta() {
     document.getElementById('cb-id').value = '';
+    document.getElementById('cb-codigo-omie').value = '';
+    document.getElementById('cb-omie-sugestoes')?.classList.add('hidden');
     document.getElementById('cb-form-titulo').textContent = 'Nova Conta Bancária';
     document.getElementById('cb-btn-submit').textContent = 'Cadastrar Conta';
     document.getElementById('cb-btn-cancelar').classList.add('hidden');
     document.getElementById('cb-nome').closest('form').reset();
+}
+
+async function buscarContasOmie() {
+    const box = document.getElementById('cb-omie-sugestoes');
+    box.classList.remove('hidden');
+    box.innerHTML = '<span class="text-slate-400">Consultando contas na Omie...</span>';
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/omie/contas-correntes');
+        const dados = await lerJsonSeguro(resp);
+        if (!resp.ok) throw new Error(dados.detail || 'Erro ao consultar Omie');
+        if (!dados.length) {
+            box.innerHTML = '<span class="text-slate-500">Nenhuma conta corrente encontrada na Omie.</span>';
+            return;
+        }
+        box.innerHTML = dados.map(c => `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+                <div><strong>${c.descricao}</strong> <span class="text-slate-400">(nCodCC: ${c.codigo_conta_omie})</span></div>
+                <button type="button" onclick="selecionarContaOmie('${c.codigo_conta_omie}', '${(c.descricao || '').replace(/'/g, '')}', '${c.banco || ''}', '${c.agencia || ''}', '${c.numero_conta || ''}')" class="px-2 py-0.5 bg-indigo-600 text-white rounded cursor-pointer">Usar</button>
+            </div>
+        `).join('');
+    } catch (err) {
+        box.innerHTML = `<span class="text-rose-600">${err.message}</span>`;
+    }
+}
+
+function selecionarContaOmie(cod, desc, banco, ag, num) {
+    document.getElementById('cb-codigo-omie').value = cod;
+    if (!document.getElementById('cb-nome').value) document.getElementById('cb-nome').value = desc;
+    if (!document.getElementById('cb-banco').value && banco) document.getElementById('cb-banco').value = banco;
+    if (!document.getElementById('cb-agencia').value && ag) document.getElementById('cb-agencia').value = ag;
+    if (!document.getElementById('cb-conta').value && num) document.getElementById('cb-conta').value = num;
+    document.getElementById('cb-omie-sugestoes')?.classList.add('hidden');
 }
 
 async function salvarContaBancaria(e) {
@@ -1111,6 +1136,7 @@ async function salvarContaBancaria(e) {
         banco_codigo: document.getElementById('cb-banco').value || null,
         agencia: document.getElementById('cb-agencia').value || null,
         conta: document.getElementById('cb-conta').value || null,
+        codigo_conta_omie: document.getElementById('cb-codigo-omie').value || null,
         tipo: document.getElementById('cb-tipo').value,
         saldo_inicial: Number(document.getElementById('cb-saldo').value || 0),
         ativa: document.getElementById('cb-ativa').checked,
@@ -1289,34 +1315,5 @@ async function salvarMovimentacao(e) {
     }
 }
 
-async function consultarDre(e) {
-    e.preventDefault();
-    const inicio = document.getElementById('dre-inicio').value;
-    const fim = document.getElementById('dre-fim').value;
-    const regime = document.getElementById('dre-regime').value;
-    const box = document.getElementById('resultado-dre');
-    try {
-        const resp = await fetch(`/api/financeiro/gerencial/dre?data_inicio=${inicio}&data_fim=${fim}&regime=${regime}`);
-        const d = await resp.json();
-        if (!resp.ok) throw new Error(d.detail || 'Erro ao gerar DRE');
-        const g = d.grupos || {};
-        const alertaPend = (d.nao_classificadas || 0) > 0
-            ? `<div class="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">Atenção: existem <strong>${d.nao_classificadas}</strong> movimentações sem classificação no período que não entram no resultado até serem classificadas.</div>`
-            : '';
-        box.innerHTML = `
-            ${alertaPend}
-            <div class="space-y-2 text-sm">
-                <div class="flex justify-between py-1 border-b border-slate-100"><span>Receitas</span><span class="font-semibold text-emerald-600">R$ ${(g.receita || 0).toFixed(2)}</span></div>
-                <div class="flex justify-between py-1 border-b border-slate-100"><span>(-) Deduções</span><span class="text-rose-600">R$ ${(g.deducao || 0).toFixed(2)}</span></div>
-                <div class="flex justify-between py-1 border-b border-slate-100"><span>(-) Custos</span><span class="text-rose-600">R$ ${(g.custo || 0).toFixed(2)}</span></div>
-                <div class="flex justify-between py-1 border-b border-slate-100"><span>(-) Despesas</span><span class="text-rose-600">R$ ${(g.despesa || 0).toFixed(2)}</span></div>
-                <div class="flex justify-between py-1 border-b border-slate-100"><span>(-) Impostos</span><span class="text-rose-600">R$ ${(g.imposto || 0).toFixed(2)}</span></div>
-                <div class="flex justify-between pt-3 text-base font-bold"><span>Resultado Líquido</span><span class="${d.resultado_liquido >= 0 ? 'text-emerald-700' : 'text-rose-700'}">R$ ${Number(d.resultado_liquido).toFixed(2)}</span></div>
-            </div>
-        `;
-    } catch (err) {
-        showToast('Erro DRE', err.message, 'error');
-    }
-}
 </script>
 {% endblock %}

@@ -361,6 +361,8 @@ def _run_schema_migrations(log):
             import app.models.financeiro_gerencial  # noqa: F401
             Base.metadata.create_all(bind=engine, checkfirst=True)
             with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE financeiro_contas_bancarias ADD COLUMN IF NOT EXISTS codigo_conta_omie VARCHAR(64);"))
+                conn.execute(text("ALTER TABLE financeiro_contas_bancarias ADD COLUMN IF NOT EXISTS saldo_inicial_data DATE;"))
                 conn.execute(text("ALTER TABLE financeiro_plano_contas ADD COLUMN IF NOT EXISTS tradutor VARCHAR(32);"))
                 conn.execute(text("ALTER TABLE financeiro_plano_contas ADD COLUMN IF NOT EXISTS acumulador VARCHAR(32);"))
                 conn.execute(text("ALTER TABLE financeiro_movimentacoes ADD COLUMN IF NOT EXISTS identificador_externo VARCHAR(128);"))
