@@ -32,6 +32,23 @@ def _parse_data(valor: Optional[str]) -> date:
     return agora_br().date()
 
 
+def _determinar_tipo_movimento(det: Dict, val_bruto: Decimal) -> str:
+    """Determina se o movimento Omie é 'entrada' ou 'saida' a partir de cNatureza, cGrupo e sinal."""
+    nat = str(det.get("cNatureza") or "").strip().upper()
+    if nat in ("R", "C", "E", "RECEBER", "CREDITO", "ENTRADA"):
+        return "entrada"
+    if nat in ("P", "D", "S", "PAGAR", "DEBITO", "SAIDA"):
+        return "saida"
+
+    grupo = str(det.get("cGrupo") or "").strip().upper()
+    if grupo in ("CONTA_A_RECEBER", "CONTA_CORRENTE_REC") or "RECEBER" in grupo or grupo.endswith("_REC"):
+        return "entrada"
+    if grupo in ("CONTA_A_PAGAR", "CONTA_CORRENTE_PAG") or "PAGAR" in grupo or grupo.endswith("_PAG"):
+        return "saida"
+
+    return "entrada" if val_bruto > 0 else "saida"
+
+
 class OmieMovimentosSync:
     """Importa movimentações da conta Omie com deduplicação e classificação automática."""
 
@@ -127,8 +144,7 @@ class OmieMovimentosSync:
                         ignorados += 1
                         continue
 
-                    nat = str(det.get("cNatureza") or "").upper()
-                    tipo_mov = "entrada" if (nat == "C" or (not nat and val_bruto > 0)) else "saida"
+                    tipo_mov = _determinar_tipo_movimento(det, val_bruto)
                     valor_abs = abs(val_bruto)
                     data_mov = _parse_data(det.get("dDtPagamento") or det.get("dDtLanc") or det.get("dDtEmissao"))
                     if data_corte and data_mov < data_corte:

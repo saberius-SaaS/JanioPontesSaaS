@@ -199,3 +199,16 @@ def test_omie_client_listar_movimentos_usa_tags_mflistarrequest():
             "dDtPagtoAte": "31/12/2026",
         },
     )
+
+
+def test_determinar_tipo_movimento_omie_natureza_r_p_e_grupos():
+    from app.services.omie.sync_movimentos import _determinar_tipo_movimento
+
+    assert _determinar_tipo_movimento({"cNatureza": "R"}, Decimal("1500.00")) == "entrada"
+    assert _determinar_tipo_movimento({"cNatureza": "P"}, Decimal("500.00")) == "saida"
+    assert _determinar_tipo_movimento({"cNatureza": "C"}, Decimal("100.00")) == "entrada"
+    assert _determinar_tipo_movimento({"cNatureza": "D"}, Decimal("100.00")) == "saida"
+    assert _determinar_tipo_movimento({"cGrupo": "CONTA_CORRENTE_REC"}, Decimal("200.00")) == "entrada"
+    assert _determinar_tipo_movimento({"cGrupo": "CONTA_CORRENTE_PAG"}, Decimal("200.00")) == "saida"
+    assert _determinar_tipo_movimento({}, Decimal("-85.00")) == "saida"
+    assert _determinar_tipo_movimento({}, Decimal("85.00")) == "entrada"
