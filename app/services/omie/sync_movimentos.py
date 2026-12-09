@@ -136,6 +136,12 @@ class OmieMovimentosSync:
                     if str(det.get("cStatus") or "").upper() == "CANCELADO":
                         ignorados += 1
                         continue
+                    grupo_item = str(det.get("cGrupo") or "").strip().upper()
+                    if grupo_item in ("CONTA_A_RECEBER", "CONTA_A_PAGAR") or (
+                        not det.get("nCodMovCC") and det.get("nCodTitulo")
+                    ):
+                        ignorados += 1
+                        continue
                     cod_cc_alvo = str(getattr(conta, "codigo_conta_omie", "") or "").strip()
                     cod_cc_item = str(det.get("nCodCC") or "").strip()
                     if cod_cc_alvo and cod_cc_item and cod_cc_item != cod_cc_alvo:

@@ -106,6 +106,19 @@ def test_omie_sync_marca_transferencias_como_neutras_e_ignora_saldo():
                         "cObs": "Recebimento boleto cliente",
                     }
                 },
+                {
+                    "detalhes": {
+                        "nCodMovCC": None,
+                        "nCodTitulo": 8999265367,
+                        "nCodCC": 123,
+                        "cGrupo": "CONTA_A_RECEBER",
+                        "cNatureza": "R",
+                        "nValorMovCC": None,
+                        "dDtPagamento": "05/12/2026",
+                        "cNumDocFiscal": "2026000000784",
+                    },
+                    "resumo": {"nValPago": 800.00},
+                },
             ],
         }
     )
@@ -117,7 +130,7 @@ def test_omie_sync_marca_transferencias_como_neutras_e_ignora_saldo():
         )
     )
 
-    assert res == {"vinculados": 2, "ignorados": 1}
+    assert res == {"vinculados": 2, "ignorados": 2}
     mov_transf = db_mock.add.call_args_list[0].args[0]
     mov_receita = db_mock.add.call_args_list[1].args[0]
     assert mov_transf.afeta_resultado is False
