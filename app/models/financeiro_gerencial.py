@@ -87,3 +87,18 @@ class FinanceiroRegraClassificacao(Base):
     prioridade = Column(Integer, nullable=False, default=100)
     ativa = Column(Boolean, nullable=False, default=True)
     atualizado_em = Column(DateTime(timezone=True), default=agora_br, onupdate=agora_br, nullable=False)
+
+
+class FinanceiroFornecedor(Base):
+    __tablename__ = "financeiro_fornecedores"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    nome = Column(String(180), nullable=False, index=True)
+    cnpj_cpf = Column(String(20), nullable=True, index=True)
+    plano_conta_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="SET NULL"), nullable=True)
+    telefone = Column(String(40), nullable=True)
+    email = Column(String(180), nullable=True)
+    observacoes = Column(Text, nullable=True)
+    ativo = Column(Boolean, nullable=False, default=True)
+    atualizado_em = Column(DateTime(timezone=True), default=agora_br, onupdate=agora_br, nullable=False)

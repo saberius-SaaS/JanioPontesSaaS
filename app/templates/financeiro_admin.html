@@ -266,8 +266,9 @@
                         <select id="tit-cliente" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Fornecedor / Beneficiário (se Pagar)</label>
-                        <input id="tit-fornecedor" type="text" placeholder="Ex: CEMIG, Contador, Aluguel" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Fornecedor Cadastrado (se Pagar)</label>
+                        <select id="tit-fornecedor-id" onchange="aoSelecionarFornecedor(this)" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg mb-1.5"></select>
+                        <input id="tit-fornecedor" type="text" placeholder="Ou digite um fornecedor..." class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas</label>
@@ -378,27 +379,8 @@
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Gestor / Origem</label>
-                            <select id="ctr-origem" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
-                                <option value="saas">SaaS (Próprio)</option>
-                                <option value="omie">Omie</option>
-                                <option value="itau">Itaú</option>
-                                <option value="cef">CEF</option>
-                            </select>
-                        </div>
-                        <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1">Nº Contrato</label>
                             <input id="ctr-numero" type="text" placeholder="Ex: 2026/001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas (Receita)</label>
-                        <select id="ctr-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">Valor Mensal (R$) *</label>
-                            <input id="ctr-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1">Dia Vencimento</label>
@@ -406,16 +388,34 @@
                         </div>
                     </div>
                     <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas (Receita)</label>
+                        <select id="ctr-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Valor Mensal (R$) *</label>
+                        <input id="ctr-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Descrição</label>
                         <input id="ctr-desc" type="text" placeholder="Ex: Honorários Contábeis Mensais" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
                     </div>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                        <input id="ctr-enviar-omie" type="checkbox" checked class="rounded border-slate-300">
+                        Integrar e enviar contrato para a Omie
+                    </label>
                     <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium rounded-lg cursor-pointer">Cadastrar Contrato</button>
                 </form>
             </div>
             <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-slate-800">Carteira de Contratos</h2>
-                    <button onclick="carregarContratosGerenciais()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                    <div class="flex items-center gap-2">
+                        <input id="ctr-fat-mes" type="month" class="px-2 py-1 text-xs border border-slate-300 rounded-lg">
+                        <button type="button" onclick="faturarCompetenciaContratos()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg cursor-pointer">
+                            Faturar Competência (Omie)
+                        </button>
+                        <button onclick="carregarContratosGerenciais()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                    </div>
                 </div>
                 <div id="lista-contratos" class="divide-y divide-slate-100">
                     <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando...</div>
@@ -947,6 +947,16 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-600 mb-1">Valor Pago (R$) *</label>
                     <input id="baixa-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Juros / Multa (R$)</label>
+                    <input id="baixa-juros" type="number" step="0.01" value="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Desconto (R$)</label>
+                    <input id="baixa-desconto" type="number" step="0.01" value="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
                 </div>
             </div>
             <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">

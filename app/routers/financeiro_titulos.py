@@ -16,9 +16,15 @@ from app.core.timezone import agora_br
 from app.database import get_db
 from app.models.cliente import Cliente
 from app.models.financeiro import FinanceiroContrato, FinanceiroTitulo
+from app.models.financeiro_gerencial import FinanceiroFornecedor
+from app.routers.financeiro_depara import validar_conta_analitica
 from app.services.financeiro.titulos_contratos_service import (
+    atualizar_titulo_gerencial,
+    atualizar_titulos_vencidos,
     baixar_titulo_gerencial,
+    cancelar_titulo_gerencial,
     conciliar_movimento_com_titulo,
+    estornar_baixa_titulo,
     gerar_titulo_de_contrato,
     listar_titulos_gerenciais,
 )
@@ -30,6 +36,7 @@ class TituloCreate(BaseModel):
     natureza: str = "pagar"  # receber | pagar
     origem: str = "manual"
     cliente_id: Optional[UUID] = None
+    fornecedor_id: Optional[UUID] = None
     fornecedor_nome: Optional[str] = None
     plano_conta_id: Optional[UUID] = None
     conta_bancaria_id: Optional[UUID] = None
@@ -41,9 +48,23 @@ class TituloCreate(BaseModel):
     data_vencimento: date
 
 
+class TituloUpdate(BaseModel):
+    cliente_id: Optional[UUID] = None
+    fornecedor_id: Optional[UUID] = None
+    fornecedor_nome: Optional[str] = None
+    plano_conta_id: Optional[UUID] = None
+    conta_bancaria_id: Optional[UUID] = None
+    numero_documento: Optional[str] = None
+    descricao: Optional[str] = None
+    valor: Optional[Decimal] = None
+    data_vencimento: Optional[date] = None
+
+
 class BaixaTituloPayload(BaseModel):
     data_pagamento: date
     valor_pago: Optional[Decimal] = None
+    juros: Decimal = Decimal("0")
+    desconto: Decimal = Decimal("0")
     conta_bancaria_id: Optional[UUID] = None
     gerar_movimentacao: bool = True
 
@@ -100,8 +121,25 @@ def criar_titulo(
         raise HTTPException(status_code=400, detail="Natureza deve ser 'receber' ou 'pagar'.")
     if payload.natureza == "receber" and not payload.cliente_id and not payload.fornecedor_nome:
         raise HTTPException(status_code=400, detail="Informe o cliente ou sacado para Contas a Receber.")
-    if payload.natureza == "pagar" and not payload.fornecedor_nome and not payload.cliente_id:
+    if payload.natureza == "pagar" and not payload.fornecedor_id and not payload.fornecedor_nome and not payload.cliente_id:
         raise HTTPException(status_code=400, detail="Informe o fornecedor/beneficiário para Contas a Pagar.")
+    if payload.plano_conta_id:
+        validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
+
+    fornecedor_nome = payload.fornecedor_nome.strip() if payload.fornecedor_nome else None
+    plano_id = payload.plano_conta_id
+    if payload.fornecedor_id:
+        forn = (
+            db.query(FinanceiroFornecedor)
+            .filter(
+                FinanceiroFornecedor.id == payload.fornecedor_id,
+                FinanceiroFornecedor.tenant_id == current_user.tenant_id,
+            )
+            .first()
+        )
+        if forn:
+            fornecedor_nome = fornecedor_nome or forn.nome
+            plano_id = plano_id or forn.plano_conta_id
 
     qtd = max(1, min(60, int(payload.quantidade_parcelas or 1)))
     primeiro_id = None
@@ -120,8 +158,9 @@ def criar_titulo(
             natureza=payload.natureza,
             origem=payload.origem,
             cliente_id=payload.cliente_id,
-            fornecedor_nome=payload.fornecedor_nome.strip() if payload.fornecedor_nome else None,
-            plano_conta_id=payload.plano_conta_id,
+            fornecedor_id=payload.fornecedor_id,
+            fornecedor_nome=fornecedor_nome,
+            plano_conta_id=plano_id,
             conta_bancaria_id=payload.conta_bancaria_id,
             numero_documento=payload.numero_documento,
             descricao=desc_i,
@@ -157,10 +196,68 @@ def baixar_titulo(
             conta_bancaria_id=payload.conta_bancaria_id,
             criado_por=current_user.email,
             gerar_movimentacao=payload.gerar_movimentacao,
+            juros=payload.juros,
+            desconto=payload.desconto,
         )
         return {"status": "ok", "titulo_id": str(titulo.id), "titulo_status": titulo.status}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.put("/titulos/{titulo_id}")
+def editar_titulo(
+    titulo_id: UUID,
+    payload: TituloUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    if payload.plano_conta_id:
+        validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
+    try:
+        titulo = atualizar_titulo_gerencial(
+            db=db,
+            tenant_id=current_user.tenant_id,
+            titulo_id=titulo_id,
+            dados=payload.model_dump(exclude_unset=True),
+        )
+        return {"status": "ok", "id": str(titulo.id), "titulo_status": titulo.status}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/titulos/{titulo_id}/cancelar")
+def cancelar_titulo(
+    titulo_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    try:
+        titulo = cancelar_titulo_gerencial(db=db, tenant_id=current_user.tenant_id, titulo_id=titulo_id)
+        return {"status": "ok", "id": str(titulo.id), "titulo_status": titulo.status}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/titulos/{titulo_id}/estornar")
+def estornar_titulo(
+    titulo_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    try:
+        titulo = estornar_baixa_titulo(db=db, tenant_id=current_user.tenant_id, titulo_id=titulo_id)
+        return {"status": "ok", "id": str(titulo.id), "titulo_status": titulo.status}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/titulos/atualizar-vencidos")
+def marcar_titulos_vencidos(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    atualizados = atualizar_titulos_vencidos(db=db, tenant_id=current_user.tenant_id)
+    return {"status": "ok", "atualizados": atualizados}
 
 
 @router.post("/movimentacoes/{mov_id}/conciliar")

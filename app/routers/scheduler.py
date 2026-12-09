@@ -471,3 +471,18 @@ async def auto_resolve_conversas_expiradas(
     }
 
 
+@router.post("/sync-financeiro")
+async def sync_financeiro_agendado(
+    db: Session = Depends(get_db),
+    _auth: bool = Depends(verify_scheduler_key),
+):
+    """Atualiza títulos vencidos e executa sincronização incremental Omie."""
+    from app.services.financeiro.cron_financeiro import executar_rotina_financeira_agendada
+
+    try:
+        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+    except Exception:
+        pass
+    return await executar_rotina_financeira_agendada(db)
+
+

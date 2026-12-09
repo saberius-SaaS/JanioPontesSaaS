@@ -138,3 +138,30 @@ class OmieClient:
             "ListarCategorias",
             {"pagina": pagina, "registros_por_pagina": registros_por_pagina},
         )
+
+    async def consultar_contrato(self, n_cod_ctr: int) -> Dict[str, Any]:
+        return await self.call("servicos/contrato/", "ConsultarContrato", {"nCodCtr": int(n_cod_ctr)})
+
+    async def incluir_contrato(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return await self.call("servicos/contrato/", "IncluirContrato", payload)
+
+    async def alterar_contrato(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return await self.call("servicos/contrato/", "AlterarContrato", payload)
+
+    async def faturar_lote_contrato(self, codigo_lote: str, n_cod_ctr: Optional[int] = None) -> Dict[str, Any]:
+        param: Dict[str, Any] = {"cCodIntLote": codigo_lote}
+        if n_cod_ctr is not None:
+            param["nCodCtr"] = int(n_cod_ctr)
+        return await self.call("servicos/contratolote/", "FaturarLoteContrato", param)
+
+    async def status_lote_contrato(self, codigo_lote: str) -> Dict[str, Any]:
+        return await self.call("servicos/contratolote/", "StatusLoteContrato", {"cCodIntLote": codigo_lote})
+
+    async def incluir_conta_receber(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return await self.call("financas/contareceber/", "IncluirContaReceber", payload)
+
+    async def gerar_boleto(self, n_cod_titulo: int) -> Dict[str, Any]:
+        return await self.call("financas/contareceberboleto/", "GerarBoleto", {"nCodTitulo": int(n_cod_titulo)})
+
+    async def obter_boleto(self, n_cod_titulo: int) -> Dict[str, Any]:
+        return await self.call("financas/contareceberboleto/", "ObterBoleto", {"nCodTitulo": int(n_cod_titulo)})

@@ -45,6 +45,7 @@ class FinanceiroTitulo(Base):
     natureza = Column(String(16), nullable=False, default="receber", index=True)  # receber | pagar
     origem = Column(String(24), nullable=False, default="omie", index=True)  # saas, omie, itau, cef, manual
     cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=True, index=True)
+    fornecedor_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_fornecedores.id", ondelete="SET NULL"), nullable=True, index=True)
     fornecedor_nome = Column(String(180), nullable=True)
     contrato_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_contratos.id", ondelete="SET NULL"), nullable=True)
     plano_conta_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="SET NULL"), nullable=True, index=True)
@@ -54,6 +55,8 @@ class FinanceiroTitulo(Base):
     descricao = Column(Text, nullable=True)
     parcela = Column(String(24), nullable=True)
     valor = Column(Numeric(12, 2), nullable=False, default=0)
+    juros = Column(Numeric(12, 2), nullable=False, default=0)
+    desconto = Column(Numeric(12, 2), nullable=False, default=0)
     valor_pago = Column(Numeric(12, 2), nullable=True)
     data_vencimento = Column(Date, nullable=False, index=True)
     data_pagamento = Column(Date, nullable=True)

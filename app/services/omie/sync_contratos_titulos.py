@@ -188,6 +188,9 @@ class OmieContratosTitulosSync:
                     status_local = _mapear_status_titulo(item.get("status_titulo"), data_venc)
                     valor = Decimal(str(item.get("valor_documento") or 0))
                     data_pag = _parse_data_omie(item.get("data_pagamento"))
+                    cod_barras = item.get("codigo_barras_ficha_compensacao") or item.get("cCodBarras")
+                    link_bol = item.get("cLinkBoleto") or item.get("link_boleto")
+                    pix_code = item.get("cPix") or item.get("pix_copia_cola")
 
                     existente = titulos_existentes.get(codigo_lanc)
                     if existente:
@@ -197,7 +200,11 @@ class OmieContratosTitulosSync:
                         existente.data_vencimento = data_venc
                         existente.data_pagamento = data_pag
                         existente.status = status_local
-                        existente.codigo_barras = item.get("codigo_barras_ficha_compensacao")
+                        existente.codigo_barras = cod_barras
+                        if link_bol:
+                            existente.link_boleto = link_bol
+                        if pix_code:
+                            existente.pix_copia_cola = pix_code
                         existente.atualizado_em = agora_br()
                     else:
                         novo_t = FinanceiroTitulo(
@@ -209,7 +216,9 @@ class OmieContratosTitulosSync:
                             data_vencimento=data_venc,
                             data_pagamento=data_pag,
                             status=status_local,
-                            codigo_barras=item.get("codigo_barras_ficha_compensacao"),
+                            codigo_barras=cod_barras,
+                            link_boleto=link_bol,
+                            pix_copia_cola=pix_code,
                             atualizado_em=agora_br(),
                         )
                         db.add(novo_t)

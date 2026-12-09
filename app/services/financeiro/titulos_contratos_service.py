@@ -8,10 +8,14 @@ from uuid import UUID
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.timezone import agora_br
+from app.core.timezone import agora_br, hoje_br
 from app.models.cliente import Cliente
 from app.models.financeiro import FinanceiroContrato, FinanceiroTitulo
-from app.models.financeiro_gerencial import FinanceiroMovimentacao, FinanceiroPlanoConta
+from app.models.financeiro_gerencial import (
+    FinanceiroFornecedor,
+    FinanceiroMovimentacao,
+    FinanceiroPlanoConta,
+)
 
 
 def listar_titulos_gerenciais(
@@ -69,16 +73,23 @@ def listar_titulos_gerenciais(
                 "origem": getattr(tit, "origem", "omie") or "omie",
                 "parte_nome": cli_nome or getattr(tit, "fornecedor_nome", None) or "-",
                 "cliente_id": str(tit.cliente_id) if tit.cliente_id else None,
+                "fornecedor_id": str(tit.fornecedor_id) if getattr(tit, "fornecedor_id", None) else None,
                 "plano_conta_id": str(tit.plano_conta_id) if tit.plano_conta_id else None,
                 "plano_label": f"{plano_cod} · {plano_nome}" if plano_cod else None,
                 "numero_documento": tit.numero_documento or "-",
                 "descricao": getattr(tit, "descricao", None) or "",
                 "parcela": getattr(tit, "parcela", None),
                 "valor": val,
+                "juros": float(getattr(tit, "juros", 0) or 0),
+                "desconto": float(getattr(tit, "desconto", 0) or 0),
                 "valor_pago": float(tit.valor_pago) if getattr(tit, "valor_pago", None) is not None else None,
                 "data_vencimento": tit.data_vencimento.isoformat() if tit.data_vencimento else None,
                 "data_pagamento": tit.data_pagamento.isoformat() if tit.data_pagamento else None,
                 "status": tit.status,
+                "codigo_lancamento_omie": getattr(tit, "codigo_lancamento_omie", None),
+                "link_boleto": getattr(tit, "link_boleto", None),
+                "pix_copia_cola": getattr(tit, "pix_copia_cola", None),
+                "codigo_barras": getattr(tit, "codigo_barras", None),
             }
         )
 
@@ -101,6 +112,8 @@ def baixar_titulo_gerencial(
     conta_bancaria_id: Optional[UUID],
     criado_por: str,
     gerar_movimentacao: bool = True,
+    juros: Decimal = Decimal("0"),
+    desconto: Decimal = Decimal("0"),
 ) -> FinanceiroTitulo:
     """Efetua baixa de título (receber/pagar) e opcionalmente gera movimentação bancária conciliada."""
     titulo = (
@@ -113,9 +126,17 @@ def baixar_titulo_gerencial(
     if titulo.status == "cancelado":
         raise ValueError("Não é possível baixar um título cancelado.")
 
-    valor_final = abs(Decimal(valor_pago)) if valor_pago is not None else abs(Decimal(titulo.valor))
+    juros_abs = abs(Decimal(juros or 0))
+    desconto_abs = abs(Decimal(desconto or 0))
+    if valor_pago is not None:
+        valor_final = abs(Decimal(valor_pago))
+    else:
+        valor_final = max(Decimal("0.01"), abs(Decimal(titulo.valor)) + juros_abs - desconto_abs)
+
     titulo.status = "pago"
     titulo.data_pagamento = data_pagamento
+    titulo.juros = juros_abs
+    titulo.desconto = desconto_abs
     titulo.valor_pago = valor_final
     if conta_bancaria_id:
         titulo.conta_bancaria_id = conta_bancaria_id
@@ -230,3 +251,105 @@ def gerar_titulo_de_contrato(
     db.commit()
     db.refresh(titulo)
     return titulo
+
+
+def atualizar_titulo_gerencial(
+    db: Session,
+    tenant_id: UUID,
+    titulo_id: UUID,
+    dados: Dict,
+) -> FinanceiroTitulo:
+    """Atualiza dados editáveis de um título em aberto/vencido."""
+    titulo = (
+        db.query(FinanceiroTitulo)
+        .filter(FinanceiroTitulo.id == titulo_id, FinanceiroTitulo.tenant_id == tenant_id)
+        .first()
+    )
+    if not titulo:
+        raise ValueError("Título não encontrado.")
+    if titulo.status == "pago":
+        raise ValueError("Estorne a baixa antes de editar um título já pago.")
+
+    for campo in ("cliente_id", "fornecedor_id", "plano_conta_id", "conta_bancaria_id", "numero_documento", "descricao"):
+        if campo in dados:
+            setattr(titulo, campo, dados[campo])
+    if dados.get("fornecedor_nome") is not None:
+        titulo.fornecedor_nome = (dados["fornecedor_nome"] or "").strip()[:180] or None
+    if dados.get("valor") is not None:
+        titulo.valor = abs(Decimal(dados["valor"]))
+    if dados.get("data_vencimento") is not None:
+        titulo.data_vencimento = dados["data_vencimento"]
+        if titulo.status in ("aberto", "vencido"):
+            titulo.status = "vencido" if titulo.data_vencimento < hoje_br() else "aberto"
+
+    titulo.atualizado_em = agora_br()
+    db.commit()
+    return titulo
+
+
+def cancelar_titulo_gerencial(db: Session, tenant_id: UUID, titulo_id: UUID) -> FinanceiroTitulo:
+    titulo = (
+        db.query(FinanceiroTitulo)
+        .filter(FinanceiroTitulo.id == titulo_id, FinanceiroTitulo.tenant_id == tenant_id)
+        .first()
+    )
+    if not titulo:
+        raise ValueError("Título não encontrado.")
+    if titulo.status == "pago":
+        raise ValueError("Estorne a baixa antes de cancelar um título pago.")
+    titulo.status = "cancelado"
+    titulo.atualizado_em = agora_br()
+    db.commit()
+    return titulo
+
+
+def estornar_baixa_titulo(db: Session, tenant_id: UUID, titulo_id: UUID) -> FinanceiroTitulo:
+    """Reverte a baixa de um título pago e desvincula/remove movimentações geradas pela baixa."""
+    titulo = (
+        db.query(FinanceiroTitulo)
+        .filter(FinanceiroTitulo.id == titulo_id, FinanceiroTitulo.tenant_id == tenant_id)
+        .first()
+    )
+    if not titulo:
+        raise ValueError("Título não encontrado.")
+    if titulo.status != "pago":
+        raise ValueError("Apenas títulos pagos podem ter a baixa estornada.")
+
+    movs = (
+        db.query(FinanceiroMovimentacao)
+        .filter(
+            FinanceiroMovimentacao.tenant_id == tenant_id,
+            FinanceiroMovimentacao.titulo_id == titulo.id,
+        )
+        .all()
+    )
+    for m in movs:
+        if getattr(m, "identificador_externo", None):
+            m.titulo_id = None
+            m.conciliado = False
+        else:
+            db.delete(m)
+
+    hoje = hoje_br()
+    titulo.status = "vencido" if (titulo.data_vencimento and titulo.data_vencimento < hoje) else "aberto"
+    titulo.data_pagamento = None
+    titulo.valor_pago = None
+    titulo.juros = Decimal("0")
+    titulo.desconto = Decimal("0")
+    titulo.atualizado_em = agora_br()
+    db.commit()
+    return titulo
+
+
+def atualizar_titulos_vencidos(db: Session, tenant_id: Optional[UUID] = None) -> int:
+    """Marca automaticamente como 'vencido' todos os títulos em aberto cuja data de vencimento passou."""
+    hoje = hoje_br()
+    q = db.query(FinanceiroTitulo).filter(
+        FinanceiroTitulo.status == "aberto",
+        FinanceiroTitulo.data_vencimento < hoje,
+    )
+    if tenant_id is not None:
+        q = q.filter(FinanceiroTitulo.tenant_id == tenant_id)
+    atualizados = q.update({"status": "vencido", "atualizado_em": agora_br()}, synchronize_session=False)
+    db.commit()
+    return int(atualizados or 0)
