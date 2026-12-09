@@ -1,6 +1,8 @@
-/* Funções das abas Contas a Receber & Pagar, Contratos Omie e Conciliação Bancária */
+/* Fluxo 3: Receber & Pagar (Sub-abas, Modais Criar/Editar Título & Fornecedor, Baixa, Estorno, Conciliação) */
 
 let fornecedoresCache = [];
+let titulosCache = [];
+let subAbaTitulosAtual = 'receber';
 
 async function carregarSelectsTitulosContratos() {
     const [respCli, respPlanos, respContas, respForn] = await Promise.all([
@@ -15,26 +17,97 @@ async function carregarSelectsTitulosContratos() {
     fornecedoresCache = respForn.ok ? await respForn.json() : [];
 
     const analiticas = planos.filter(p => p.aceita_lancamento !== false && p.ativa !== false);
-    const optsCli = clientes.map(c => `<option value="${c.cliente_id}">${c.cliente_nome}${c.vinculado_omie ? '' : ' (SaaS)'}</option>`).join('');
-    const optsPlanos = '<option value="">Sem classificação</option>' + analiticas.map(p => `<option value="${p.id}">${p.codigo} - ${p.nome}</option>`).join('');
-    const optsContas = contas.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
-    const optsForn = '<option value="">Selecione fornecedor cadastrado...</option>' + fornecedoresCache.filter(f => f.ativo).map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+    const optsCli = clientes.map(c => `<option value="${c.cliente_id}">${escapeHtml(c.cliente_nome)}${c.vinculado_omie ? '' : ' (SaaS)'}</option>`).join('');
+    const optsPlanos = '<option value="">Sem classificação</option>' + analiticas.map(p => `<option value="${p.id}">${escapeHtml(p.codigo)} - ${escapeHtml(p.nome)}</option>`).join('');
+    const optsContas = contas.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
+    const optsForn = '<option value="">Selecione fornecedor cadastrado...</option>' + fornecedoresCache.filter(f => f.ativo).map(f => `<option value="${f.id}">${escapeHtml(f.nome)}</option>`).join('');
 
     const elTitCli = document.getElementById('tit-cliente');
     const elCtrCli = document.getElementById('ctr-cliente');
     const elTitPlano = document.getElementById('tit-plano');
+    const elFornPlano = document.getElementById('forn-plano');
     const elCtrPlano = document.getElementById('ctr-plano');
     const elBaixaConta = document.getElementById('baixa-conta');
     const elForn = document.getElementById('tit-fornecedor-id');
     const elFatMes = document.getElementById('ctr-fat-mes');
 
-    if (elTitCli) elTitCli.innerHTML = '<option value="">Selecione (se Receber)...</option>' + optsCli;
+    if (elTitCli) elTitCli.innerHTML = '<option value="">Selecione o cliente...</option>' + optsCli;
     if (elCtrCli) elCtrCli.innerHTML = optsCli || '<option value="">Nenhum cliente</option>';
     if (elTitPlano) elTitPlano.innerHTML = optsPlanos;
+    if (elFornPlano) elFornPlano.innerHTML = optsPlanos;
     if (elCtrPlano) elCtrPlano.innerHTML = optsPlanos;
     if (elBaixaConta) elBaixaConta.innerHTML = optsContas || '<option value="">Cadastre um banco</option>';
     if (elForn) elForn.innerHTML = optsForn;
     if (elFatMes && !elFatMes.value) elFatMes.value = new Date().toISOString().slice(0, 7);
+}
+
+function selecionarSubAbaTitulos(aba, statusFiltro = null) {
+    subAbaTitulosAtual = aba;
+    document.querySelectorAll('.subtab-tit-btn').forEach(b => {
+        b.classList.remove('bg-sky-600', 'text-white');
+        b.classList.add('text-slate-600');
+    });
+    const ativo = document.getElementById(`subtab-tit-${aba}`);
+    if (ativo) {
+        ativo.classList.add('bg-sky-600', 'text-white');
+        ativo.classList.remove('text-slate-600');
+    }
+
+    const panelLista = document.getElementById('subpanel-titulos-lista');
+    const panelForn = document.getElementById('subpanel-fornecedores');
+    if (aba === 'fornecedores') {
+        panelLista?.classList.add('hidden');
+        panelForn?.classList.remove('hidden');
+        carregarFornecedoresLista();
+        return;
+    }
+
+    panelForn?.classList.add('hidden');
+    panelLista?.classList.remove('hidden');
+    const natEl = document.getElementById('flt-tit-natureza');
+    if (natEl) natEl.value = aba === 'todos' ? '' : aba;
+    if (statusFiltro && document.getElementById('flt-tit-status')) {
+        document.getElementById('flt-tit-status').value = statusFiltro;
+    }
+    carregarTitulosGerenciais();
+}
+
+function alternarCamposModalTitulo() {
+    const nat = document.getElementById('tit-natureza')?.value || 'receber';
+    document.getElementById('tit-wrap-cliente')?.classList.toggle('hidden', nat === 'pagar');
+    document.getElementById('tit-wrap-fornecedor')?.classList.toggle('hidden', nat === 'receber');
+}
+
+function abrirModalTitulo(t = null) {
+    const natPadrao = subAbaTitulosAtual === 'pagar' ? 'pagar' : 'receber';
+    document.getElementById('tit-id').value = t?.id || '';
+    document.getElementById('tit-modal-titulo').textContent = t ? 'Editar Título' : 'Novo Título (Receber / Pagar)';
+    document.getElementById('tit-btn-submit').textContent = t ? 'Salvar Alterações' : 'Cadastrar Título';
+    document.getElementById('tit-natureza').value = t?.natureza || natPadrao;
+    document.getElementById('tit-natureza').disabled = Boolean(t);
+    document.getElementById('tit-origem').value = t?.origem || 'manual';
+    document.getElementById('tit-origem').disabled = Boolean(t);
+    document.getElementById('tit-cliente').value = t?.cliente_id || '';
+    document.getElementById('tit-fornecedor-id').value = t?.fornecedor_id || '';
+    document.getElementById('tit-fornecedor').value = (!t?.cliente_id && t?.parte_nome && t.parte_nome !== '-') ? t.parte_nome : '';
+    document.getElementById('tit-plano').value = t?.plano_conta_id || '';
+    document.getElementById('tit-valor').value = t ? Number(t.valor).toFixed(2) : '';
+    document.getElementById('tit-venc').value = t?.data_vencimento ? String(t.data_vencimento).slice(0, 10) : '';
+    document.getElementById('tit-doc').value = (t?.numero_documento && t.numero_documento !== '-') ? t.numero_documento : '';
+    document.getElementById('tit-parcelas').value = 1;
+    document.getElementById('tit-parcelas-wrap')?.classList.toggle('hidden', Boolean(t));
+    document.getElementById('tit-desc').value = t?.descricao || '';
+    alternarCamposModalTitulo();
+    document.getElementById('modal-titulo').classList.remove('hidden');
+}
+
+function editarTituloPorId(id) {
+    const t = titulosCache.find(item => item.id === id);
+    if (t) abrirModalTitulo(t);
+}
+
+function fecharModalTitulo() {
+    document.getElementById('modal-titulo')?.classList.add('hidden');
 }
 
 function aoSelecionarFornecedor(sel) {
@@ -42,7 +115,7 @@ function aoSelecionarFornecedor(sel) {
     if (!f) return;
     const inpForn = document.getElementById('tit-fornecedor');
     const selPlano = document.getElementById('tit-plano');
-    if (inpForn && !inpForn.value) inpForn.value = f.nome;
+    if (inpForn) inpForn.value = f.nome;
     if (selPlano && f.plano_conta_id) selPlano.value = f.plano_conta_id;
 }
 
@@ -51,98 +124,176 @@ async function carregarTitulosGerenciais() {
     if (!tbody) return;
     const nat = document.getElementById('flt-tit-natureza')?.value || '';
     const status = document.getElementById('flt-tit-status')?.value || 'todos';
+    const origem = document.getElementById('flt-tit-origem')?.value || '';
+    const inicio = document.getElementById('flt-tit-inicio')?.value || '';
+    const fim = document.getElementById('flt-tit-fim')?.value || '';
     const busca = document.getElementById('flt-tit-q')?.value || '';
 
     const params = new URLSearchParams();
     if (nat) params.set('natureza', nat);
     if (status) params.set('status', status);
+    if (origem) params.set('origem', origem);
+    if (inicio) params.set('data_inicio', inicio);
+    if (fim) params.set('data_fim', fim);
     if (busca) params.set('busca', busca);
 
     try {
         const resp = await fetch(`/api/financeiro/gerencial/titulos?${params.toString()}`);
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.detail || 'Erro ao carregar títulos');
+        titulosCache = data.itens || [];
 
         const r = data.resumo || {};
-        document.getElementById('res-tit-aberto').textContent = `R$ ${Number(r.total_receber_aberto || 0).toFixed(2)}`;
-        document.getElementById('res-tit-pago').textContent = `R$ ${Number(r.total_pagar_aberto || 0).toFixed(2)}`;
+        document.getElementById('res-tit-aberto').textContent = formatarMoeda(r.total_receber_aberto || 0);
+        document.getElementById('res-tit-pago').textContent = formatarMoeda(r.total_pagar_aberto || 0);
         document.getElementById('res-tit-qtd').textContent = r.quantidade || 0;
 
-        if (!data.itens?.length) {
+        if (!titulosCache.length) {
             tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Nenhum título encontrado.</td></tr>';
             return;
         }
-        tbody.innerHTML = data.itens.map(t => {
+        tbody.innerHTML = titulosCache.map(t => {
             const natBadge = t.natureza === 'pagar'
                 ? '<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-semibold">PAGAR</span>'
                 : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">RECEBER</span>';
-            const stClass = t.status === 'pago'
-                ? 'bg-emerald-50 text-emerald-700'
-                : t.status === 'vencido'
-                    ? 'bg-rose-50 text-rose-700'
-                    : t.status === 'cancelado'
-                        ? 'bg-slate-100 text-slate-500'
-                        : 'bg-amber-50 text-amber-700';
+            const stClass = t.status === 'pago' ? 'bg-emerald-50 text-emerald-700'
+                : t.status === 'vencido' ? 'bg-rose-50 text-rose-700'
+                : t.status === 'cancelado' ? 'bg-slate-100 text-slate-500'
+                : 'bg-amber-50 text-amber-700';
 
             const acoes = [];
             if (t.status !== 'pago' && t.status !== 'cancelado') {
+                acoes.push(`<button onclick="editarTituloPorId('${t.id}')" class="text-[11px] px-2 py-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer">Editar</button>`);
                 acoes.push(`<button onclick="abrirModalBaixa('${t.id}', '${Number(t.valor).toFixed(2)}')" class="text-[11px] px-2 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">Baixar</button>`);
                 acoes.push(`<button onclick="cancelarTitulo('${t.id}')" class="text-[11px] px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer">Cancelar</button>`);
             } else if (t.status === 'pago') {
                 acoes.push(`<button onclick="estornarTitulo('${t.id}')" class="text-[11px] px-2 py-1 rounded border border-amber-200 text-amber-700 hover:bg-amber-50 cursor-pointer">Estornar</button>`);
             }
             if (t.codigo_lancamento_omie && t.status !== 'cancelado') {
-                acoes.push(`<button onclick="obterBoletoOmie('${t.id}')" title="Obter Boleto/Pix Omie" class="text-[11px] px-2 py-1 rounded border border-indigo-200 text-indigo-700 hover:bg-indigo-50 cursor-pointer">Boleto</button>`);
+                acoes.push(`<button onclick="obterBoletoOmie('${t.id}')" title="Obter Boleto/Pix Omie" class="text-[11px] px-2 py-1 rounded border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer">Boleto</button>`);
             }
 
             return `
                 <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-2.5">${natBadge} <span class="font-medium text-slate-800 ml-1">${t.parte_nome}</span><div class="text-[11px] text-slate-400">${t.descricao || t.origem.toUpperCase()}</div></td>
-                    <td class="px-4 py-2.5 text-xs text-slate-600">${t.numero_documento}${t.plano_label ? `<div class="text-[10px] text-emerald-700">${t.plano_label}</div>` : ''}</td>
+                    <td class="px-4 py-2.5">${natBadge} <span class="font-medium text-slate-800 ml-1">${escapeHtml(t.parte_nome)}</span><div class="text-[11px] text-slate-400">${escapeHtml(t.descricao || t.origem.toUpperCase())}</div></td>
+                    <td class="px-4 py-2.5 text-xs text-slate-600">${escapeHtml(t.numero_documento)}${t.plano_label ? `<div class="text-[10px] text-emerald-700">${escapeHtml(t.plano_label)}</div>` : ''}</td>
                     <td class="px-4 py-2.5 text-xs text-slate-600">${formatarDataBR(t.data_vencimento)}</td>
                     <td class="px-4 py-2.5 text-xs text-slate-600">${formatarDataBR(t.data_pagamento)}</td>
-                    <td class="px-4 py-2.5 text-right font-semibold ${t.natureza === 'pagar' ? 'text-rose-600' : 'text-emerald-700'}">R$ ${Number(t.valor).toFixed(2)}</td>
-                    <td class="px-4 py-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${stClass}">${t.status}</span></td>
-                    <td class="px-4 py-2.5 text-center"><div class="flex items-center justify-center gap-1">${acoes.join('') || '<span class="text-xs text-slate-400">-</span>'}</div></td>
+                    <td class="px-4 py-2.5 text-right font-semibold ${t.natureza === 'pagar' ? 'text-rose-600' : 'text-emerald-700'}">${formatarMoeda(t.valor)}</td>
+                    <td class="px-4 py-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${stClass}">${escapeHtml(t.status)}</span></td>
+                    <td class="px-4 py-2.5 text-center"><div class="flex flex-wrap items-center justify-center gap-1">${acoes.join('') || '<span class="text-xs text-slate-400">-</span>'}</div></td>
                 </tr>
             `;
         }).join('');
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-rose-600">${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-rose-600">${escapeHtml(err.message)}</td></tr>`;
     }
 }
 
 async function salvarTituloGerencial(e) {
     e.preventDefault();
+    const id = document.getElementById('tit-id').value;
     const fornId = document.getElementById('tit-fornecedor-id')?.value || null;
     const fornNome = document.getElementById('tit-fornecedor').value || null;
     const payload = {
-        natureza: document.getElementById('tit-natureza').value,
-        origem: document.getElementById('tit-origem').value,
         cliente_id: document.getElementById('tit-cliente').value || null,
         fornecedor_id: fornId,
         fornecedor_nome: fornNome,
         plano_conta_id: document.getElementById('tit-plano').value || null,
         numero_documento: document.getElementById('tit-doc').value || null,
-        quantidade_parcelas: Number(document.getElementById('tit-parcelas')?.value || 1),
         valor: Number(document.getElementById('tit-valor').value),
         data_vencimento: document.getElementById('tit-venc').value,
         descricao: document.getElementById('tit-desc').value,
     };
+    if (!id) {
+        payload.natureza = document.getElementById('tit-natureza').value;
+        payload.origem = document.getElementById('tit-origem').value;
+        payload.quantidade_parcelas = Number(document.getElementById('tit-parcelas')?.value || 1);
+    }
+
     try {
-        const resp = await fetch('/api/financeiro/gerencial/titulos', {
-            method: 'POST',
+        const url = id ? `/api/financeiro/gerencial/titulos/${id}` : '/api/financeiro/gerencial/titulos';
+        const resp = await fetch(url, {
+            method: id ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
         const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao criar título');
-        showToast('Título Criado', 'Título registrado com sucesso.', 'success');
-        e.target.reset();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao salvar título');
+        showToast(id ? 'Título Atualizado' : 'Título Criado', 'Título salvo com sucesso.', 'success');
+        fecharModalTitulo();
         carregarTitulosGerenciais();
     } catch (err) {
         showToast('Erro', err.message, 'error');
     }
+}
+
+function abrirModalFornecedor(f = null) {
+    document.getElementById('forn-id').value = f?.id || '';
+    document.getElementById('forn-modal-titulo').textContent = f ? 'Editar Fornecedor' : 'Novo Fornecedor';
+    document.getElementById('forn-nome').value = f?.nome || '';
+    document.getElementById('forn-cnpj').value = f?.cnpj_cpf || '';
+    document.getElementById('forn-tel').value = f?.telefone || '';
+    document.getElementById('forn-email').value = f?.email || '';
+    document.getElementById('forn-plano').value = f?.plano_conta_id || '';
+    document.getElementById('forn-ativo').checked = f ? Boolean(f.ativo) : true;
+    document.getElementById('modal-fornecedor').classList.remove('hidden');
+}
+
+function editarFornecedorPorId(id) {
+    const f = fornecedoresCache.find(item => item.id === id);
+    if (f) abrirModalFornecedor(f);
+}
+
+function fecharModalFornecedor() {
+    document.getElementById('modal-fornecedor')?.classList.add('hidden');
+}
+
+async function salvarFornecedor(e) {
+    e.preventDefault();
+    const id = document.getElementById('forn-id').value;
+    const payload = {
+        nome: document.getElementById('forn-nome').value,
+        cnpj_cpf: document.getElementById('forn-cnpj').value || null,
+        telefone: document.getElementById('forn-tel').value || null,
+        email: document.getElementById('forn-email').value || null,
+        plano_conta_id: document.getElementById('forn-plano').value || null,
+        ativo: document.getElementById('forn-ativo').checked,
+    };
+    try {
+        const url = id ? `/api/financeiro/gerencial/fornecedores/${id}` : '/api/financeiro/gerencial/fornecedores';
+        const resp = await fetch(url, {
+            method: id ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao salvar fornecedor');
+        showToast('Fornecedor Salvo', `${data.nome} salvo com sucesso.`, 'success');
+        fecharModalFornecedor();
+        await carregarSelectsTitulosContratos();
+        carregarFornecedoresLista();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
+function carregarFornecedoresLista() {
+    const box = document.getElementById('lista-fornecedores');
+    if (!box) return;
+    if (!fornecedoresCache.length) {
+        box.innerHTML = '<div class="px-5 py-8 text-center text-sm text-slate-400">Nenhum fornecedor cadastrado ainda.</div>';
+        return;
+    }
+    box.innerHTML = fornecedoresCache.map(f => `
+        <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
+            <div>
+                <p class="font-medium text-slate-800">${escapeHtml(f.nome)} ${f.ativo ? '' : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 ml-1">Inativo</span>'}</p>
+                <p class="text-xs text-slate-400">${escapeHtml(f.cnpj_cpf || 'Sem CNPJ/CPF')} · ${escapeHtml(f.plano_label || 'Sem plano padrão')}</p>
+            </div>
+            <button onclick="editarFornecedorPorId('${f.id}')" class="text-xs px-2.5 py-1 rounded border border-slate-200 text-sky-700 hover:bg-sky-50 cursor-pointer">Editar</button>
+        </div>
+    `).join('');
 }
 
 function abrirModalBaixa(tituloId, valor) {
@@ -155,7 +306,7 @@ function abrirModalBaixa(tituloId, valor) {
 }
 
 function fecharModalBaixa() {
-    document.getElementById('modal-baixa-titulo').classList.add('hidden');
+    document.getElementById('modal-baixa-titulo')?.classList.add('hidden');
 }
 
 async function confirmarBaixaTitulo(e) {
@@ -233,122 +384,6 @@ async function obterBoletoOmie(tituloId) {
     }
 }
 
-async function carregarContratosGerenciais() {
-    const container = document.getElementById('lista-contratos');
-    if (!container) return;
-    try {
-        const resp = await fetch('/api/financeiro/gerencial/contratos');
-        const dados = await resp.json();
-        if (!resp.ok) throw new Error(dados.detail || 'Erro ao carregar contratos');
-        if (!dados.length) {
-            container.innerHTML = '<div class="px-5 py-8 text-center text-sm text-slate-400">Nenhum contrato cadastrado.</div>';
-            return;
-        }
-        container.innerHTML = dados.map(c => `
-            <div class="px-5 py-3 flex items-center justify-between gap-3 text-sm">
-                <div>
-                    <p class="font-medium text-slate-800">${c.cliente_nome} <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1">${c.origem.toUpperCase()}</span> <span class="text-[10px] px-1.5 py-0.5 rounded ${c.status === 'ativo' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${c.status}</span></p>
-                    <p class="text-xs text-slate-400">Contrato ${c.numero_contrato} · Venc. dia ${c.dia_vencimento || '-'} · ${c.descricao || 'Honorários'}</p>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="font-semibold text-slate-800">R$ ${Number(c.valor_mensal).toFixed(2)}</span>
-                    <button onclick="gerarCobrancaContrato('${c.id}', ${c.dia_vencimento || 10})" class="text-xs px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">Gerar Título</button>
-                    <button onclick="alternarStatusContrato('${c.id}', '${c.status}')" class="text-xs px-2 py-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">${c.status === 'ativo' ? 'Suspender' : 'Ativar'}</button>
-                </div>
-            </div>
-        `).join('');
-    } catch (err) {
-        container.innerHTML = `<div class="px-5 py-6 text-center text-sm text-rose-600">${err.message}</div>`;
-    }
-}
-
-async function salvarContratoGerencial(e) {
-    e.preventDefault();
-    const payload = {
-        cliente_id: document.getElementById('ctr-cliente').value,
-        numero_contrato: document.getElementById('ctr-numero').value || null,
-        plano_conta_id: document.getElementById('ctr-plano').value || null,
-        valor_mensal: Number(document.getElementById('ctr-valor').value),
-        dia_vencimento: Number(document.getElementById('ctr-dia').value || 10),
-        descricao: document.getElementById('ctr-desc').value || null,
-        enviar_omie: Boolean(document.getElementById('ctr-enviar-omie')?.checked),
-    };
-    try {
-        const resp = await fetch('/api/financeiro/gerencial/contratos/integrado', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao salvar contrato');
-        showToast('Contrato Criado', data.codigo_contrato_omie ? `Contrato sincronizado na Omie (#${data.codigo_contrato_omie}).` : 'Contrato cadastrado no SaaS.', 'success');
-        e.target.reset();
-        carregarContratosGerenciais();
-    } catch (err) {
-        showToast('Erro', err.message, 'error');
-    }
-}
-
-async function alternarStatusContrato(contratoId, statusAtual) {
-    const novoStatus = statusAtual === 'ativo' ? 'suspenso' : 'ativo';
-    try {
-        const resp = await fetch(`/api/financeiro/gerencial/contratos/${contratoId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: novoStatus, enviar_omie: true }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao atualizar contrato');
-        showToast('Contrato Atualizado', `Status alterado para ${novoStatus}.`, 'success');
-        carregarContratosGerenciais();
-    } catch (err) {
-        showToast('Erro', err.message, 'error');
-    }
-}
-
-async function faturarCompetenciaContratos() {
-    const comp = document.getElementById('ctr-fat-mes')?.value;
-    if (!comp) return;
-    const [anoStr, mesStr] = comp.split('-');
-    const ok = await showConfirm(`Disparar faturamento recorrente (Omie + SaaS) para a competência ${mesStr}/${anoStr}?`, 'Faturar Competência');
-    if (!ok) return;
-
-    try {
-        const resp = await fetch('/api/financeiro/gerencial/contratos/faturar-competencia', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ano: Number(anoStr), mes: Number(mesStr), enviar_omie: true }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao faturar competência');
-        showToast(
-            'Faturamento Concluído',
-            `${data.faturados} contrato(s) faturado(s), ${data.ignorados_ja_faturados} já faturado(s).`,
-            data.erros?.length ? 'warning' : 'success'
-        );
-    } catch (err) {
-        showToast('Erro no Faturamento', err.message, 'error');
-    }
-}
-
-async function gerarCobrancaContrato(contratoId, diaVenc) {
-    const hoje = new Date();
-    const diaStr = String(Math.min(28, Math.max(1, diaVenc))).padStart(2, '0');
-    const venc = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${diaStr}`;
-    try {
-        const resp = await fetch(`/api/financeiro/gerencial/contratos/${contratoId}/gerar-titulo`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ data_vencimento: venc }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || 'Erro ao gerar título');
-        showToast('Cobrança Gerada', `Título criado com vencimento ${formatarDataBR(venc)}.`, 'success');
-    } catch (err) {
-        showToast('Erro', err.message, 'error');
-    }
-}
-
 async function abrirModalConciliar(movId, movTipo) {
     document.getElementById('conc-mov-id').value = movId;
     const nat = movTipo === 'entrada' ? 'receber' : 'pagar';
@@ -362,11 +397,11 @@ async function abrirModalConciliar(movId, movTipo) {
         sel.innerHTML = '<option value="">Nenhum título em aberto encontrado</option>';
         return;
     }
-    sel.innerHTML = data.itens.map(t => `<option value="${t.id}">${formatarDataBR(t.data_vencimento)} · ${t.parte_nome} · R$ ${Number(t.valor).toFixed(2)}</option>`).join('');
+    sel.innerHTML = data.itens.map(t => `<option value="${t.id}">${formatarDataBR(t.data_vencimento)} · ${escapeHtml(t.parte_nome)} · ${formatarMoeda(t.valor)}</option>`).join('');
 }
 
 function fecharModalConciliar() {
-    document.getElementById('modal-conciliar-mov').classList.add('hidden');
+    document.getElementById('modal-conciliar-mov')?.classList.add('hidden');
 }
 
 async function confirmarConciliacao(e) {
@@ -385,7 +420,7 @@ async function confirmarConciliacao(e) {
         showToast('Conciliado', 'Movimentação vinculada e título baixado.', 'success');
         fecharModalConciliar();
         carregarMovimentacoes();
-        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
+        if (typeof carregarCardsBancosConciliacao === 'function') carregarCardsBancosConciliacao();
     } catch (err) {
         showToast('Erro na Conciliação', err.message, 'error');
     }

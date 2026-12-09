@@ -83,6 +83,7 @@ def gerar_dre_detalhada(
     )
     rows = (
         db.query(
+            FinanceiroPlanoConta.id,
             FinanceiroPlanoConta.codigo,
             FinanceiroPlanoConta.nome,
             FinanceiroPlanoConta.tipo,
@@ -96,6 +97,7 @@ def gerar_dre_detalhada(
             campo_data <= data_fim,
         )
         .group_by(
+            FinanceiroPlanoConta.id,
             FinanceiroPlanoConta.codigo,
             FinanceiroPlanoConta.nome,
             FinanceiroPlanoConta.tipo,
@@ -122,8 +124,10 @@ def gerar_dre_detalhada(
     for r in rows:
         val = float(r.total or 0)
         grupos[r.tipo] += val
+        plano_id = getattr(r, "id", None)
         linhas_raw.append(
             {
+                "plano_conta_id": str(plano_id) if plano_id else None,
                 "codigo": r.codigo,
                 "nome": r.nome,
                 "tipo": r.tipo,
@@ -168,8 +172,9 @@ def gerar_fluxo_caixa(
     data_inicio: date,
     data_fim: date,
     conta_bancaria_id: Optional[UUID] = None,
+    agrupamento: str = "diario",
 ) -> Dict:
-    """Gera Fluxo de Caixa diário combinando Realizado (movimentações) e Previsto (títulos em aberto)."""
+    """Gera Fluxo de Caixa (diário ou mensal) combinando Realizado e Previsto."""
     bancos = calcular_saldos_contas(db=db, tenant_id=tenant_id)
     if conta_bancaria_id:
         bancos_filtrados = [b for b in bancos if b["id"] == str(conta_bancaria_id)]
@@ -201,7 +206,8 @@ def gerar_fluxo_caixa(
     )
 
     for m in q_mov.all():
-        d_ref = (m.data_caixa or m.data_competencia).isoformat()
+        d_base = m.data_caixa or m.data_competencia
+        d_ref = d_base.strftime("%Y-%m") if agrupamento == "mensal" else d_base.isoformat()
         val = float(m.valor or 0)
         if m.tipo == "entrada":
             por_dia[d_ref]["real_in"] += val
@@ -209,7 +215,7 @@ def gerar_fluxo_caixa(
             por_dia[d_ref]["real_out"] += val
 
     for t in q_tit.all():
-        d_ref = t.data_vencimento.isoformat()
+        d_ref = t.data_vencimento.strftime("%Y-%m") if agrupamento == "mensal" else t.data_vencimento.isoformat()
         val = float(t.valor or 0)
         if getattr(t, "natureza", "receber") == "pagar":
             por_dia[d_ref]["prev_out"] += val
@@ -241,6 +247,7 @@ def gerar_fluxo_caixa(
         )
 
     return {
+        "agrupamento": agrupamento,
         "saldo_atual_base": round(saldo_atual_ref, 2),
         "totais": {
             "realizado_entradas": round(tot_real_in, 2),

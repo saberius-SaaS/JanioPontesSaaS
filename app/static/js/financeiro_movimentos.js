@@ -1,4 +1,111 @@
-/* Funções da aba Movimentações & Extratos (Bancos, OFX/CSV, Transferências e Classificação em Lote) */
+/* Fluxo 2: Bancos & Conciliação (Cards dos Bancos, OFX Drag-and-Drop, Transferências e Classificação 1-Clique) */
+
+async function carregarCardsBancosConciliacao() {
+    const box = document.getElementById('bancos-cards-topo');
+    if (!box) return;
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/contas-bancarias/resumo');
+        const contas = await resp.json();
+        if (!resp.ok) throw new Error(contas.detail || 'Erro ao carregar contas');
+        if (!contas.length) {
+            box.innerHTML = '<div class="md:col-span-3 bg-white rounded-xl border border-slate-200 p-4 text-sm text-slate-400">Nenhuma conta bancária cadastrada. Acesse Configurações para cadastrar.</div>';
+            return;
+        }
+        box.innerHTML = contas.map(c => `
+            <div onclick="filtrarExtratoPorBanco('${c.id}')" class="bg-white rounded-xl border border-slate-200 hover:border-sky-400 p-4 shadow-sm cursor-pointer transition">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="font-semibold text-slate-800 text-sm">${escapeHtml(c.nome)}</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">${c.codigo_conta_omie ? `Omie #${escapeHtml(c.codigo_conta_omie)}` : `Banco ${escapeHtml(c.banco_codigo || '-')} · Cc ${escapeHtml(c.conta || '-')}`}</p>
+                    </div>
+                    ${c.pendentes_classificacao > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">${c.pendentes_classificacao} pend.</span>` : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">Em dia</span>'}
+                </div>
+                <p class="text-xl font-bold mt-3 ${Number(c.saldo_atual) >= 0 ? 'text-slate-900' : 'text-rose-600'}">${formatarMoeda(c.saldo_atual)}</p>
+                <p class="text-[11px] text-slate-400 mt-1">Entradas: +${formatarMoeda(c.total_entradas)} · Saídas: -${formatarMoeda(c.total_saidas)}</p>
+            </div>
+        `).join('');
+    } catch (err) {
+        box.innerHTML = `<div class="md:col-span-3 bg-white rounded-xl border border-rose-200 p-4 text-sm text-rose-600">${escapeHtml(err.message)}</div>`;
+    }
+}
+
+function filtrarExtratoPorBanco(contaId) {
+    const sel = document.getElementById('filtro-mov-conta');
+    if (sel) {
+        sel.value = contaId;
+        carregarMovimentacoes();
+    }
+}
+
+function abrirModalLancamentoManual() {
+    const dt = document.getElementById('mov-data');
+    if (dt && !dt.value) dt.value = new Date().toISOString().slice(0, 10);
+    document.getElementById('modal-lancamento-manual')?.classList.remove('hidden');
+}
+
+function fecharModalLancamentoManual() {
+    document.getElementById('modal-lancamento-manual')?.classList.add('hidden');
+}
+
+async function salvarMovimentacao(e) {
+    e.preventDefault();
+    const plano = document.getElementById('mov-plano').value || null;
+    const payload = {
+        conta_bancaria_id: document.getElementById('mov-conta').value,
+        plano_conta_id: plano,
+        tipo: document.getElementById('mov-tipo').value,
+        valor: Number(document.getElementById('mov-valor').value),
+        data_competencia: document.getElementById('mov-data').value,
+        descricao: document.getElementById('mov-desc').value,
+    };
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/movimentacoes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao registrar lançamento');
+        showToast('Sucesso', 'Movimentação registrada.', 'success');
+        e.target.reset();
+        fecharModalLancamentoManual();
+        carregarMovimentacoes();
+        carregarCardsBancosConciliacao();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
+function aoSelecionarArquivoOfx() {
+    const arq = document.getElementById('ofx-arquivo')?.files?.[0];
+    const lbl = document.getElementById('ofx-arquivo-nome');
+    if (lbl) lbl.textContent = arq ? arq.name : 'Itaú, CEF e outros bancos';
+    previsualizarExtratoOfx();
+}
+
+function inicializarDropzoneOfx() {
+    const dz = document.getElementById('ofx-dropzone');
+    const inp = document.getElementById('ofx-arquivo');
+    if (!dz || !inp || dz.dataset.bound) return;
+    dz.dataset.bound = '1';
+    dz.addEventListener('dragover', e => {
+        e.preventDefault();
+        dz.classList.add('border-sky-500', 'bg-sky-50');
+    });
+    dz.addEventListener('dragleave', () => {
+        dz.classList.remove('border-sky-500', 'bg-sky-50');
+    });
+    dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('border-sky-500', 'bg-sky-50');
+        if (e.dataTransfer?.files?.length) {
+            inp.files = e.dataTransfer.files;
+            aoSelecionarArquivoOfx();
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', inicializarDropzoneOfx);
 
 async function carregarSelectsMovimentacoes() {
     const [respContas, respPlanos] = await Promise.all([
@@ -179,8 +286,11 @@ async function importarExtrato(e) {
             'success'
         );
         e.target.reset();
+        const lbl = document.getElementById('ofx-arquivo-nome');
+        if (lbl) lbl.textContent = 'Itaú, CEF e outros bancos';
         document.getElementById('ofx-preview-box')?.classList.add('hidden');
         carregarMovimentacoes();
+        carregarCardsBancosConciliacao();
         if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
     } catch (err) {
         showToast('Erro na Importação', err.message, 'error');

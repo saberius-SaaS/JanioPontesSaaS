@@ -96,6 +96,9 @@ def listar_titulos(
     status: Optional[str] = Query(default=None),
     origem: Optional[str] = Query(default=None),
     busca: Optional[str] = Query(default=None),
+    data_inicio: Optional[date] = Query(default=None),
+    data_fim: Optional[date] = Query(default=None),
+    plano_conta_id: Optional[UUID] = Query(default=None),
     limit: int = Query(default=150, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
@@ -107,6 +110,9 @@ def listar_titulos(
         status=status,
         origem=origem,
         busca=busca,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        plano_conta_id=plano_conta_id,
         limit=limit,
     )
 

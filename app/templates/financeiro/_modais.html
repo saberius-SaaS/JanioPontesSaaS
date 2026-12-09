@@ -1,0 +1,229 @@
+<!-- Modal Baixa de Título -->
+<div id="modal-baixa-titulo" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-slate-800">Baixar Título</h3>
+            <button onclick="fecharModalBaixa()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="confirmarBaixaTitulo(event)" class="space-y-3">
+            <input type="hidden" id="baixa-titulo-id">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária (Onde entrou/saiu) *</label>
+                <select id="baixa-conta" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Data Pagamento *</label><input id="baixa-data" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Valor Pago (R$) *</label><input id="baixa-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Juros / Multa (R$)</label><input id="baixa-juros" type="number" step="0.01" value="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Desconto (R$)</label><input id="baixa-desconto" type="number" step="0.01" value="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input id="baixa-gerar-mov" type="checkbox" checked class="rounded border-slate-300">
+                Gerar movimentação bancária conciliada automaticamente
+            </label>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalBaixa()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Confirmar Baixa</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Criar / Editar Título -->
+<div id="modal-titulo" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-5 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="tit-modal-titulo" class="text-base font-semibold text-slate-800">Novo Título</h3>
+            <button onclick="fecharModalTitulo()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="salvarTituloGerencial(event)" class="space-y-3">
+            <input type="hidden" id="tit-id">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Natureza *</label>
+                    <select id="tit-natureza" onchange="alternarCamposModalTitulo()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        <option value="receber">A Receber</option>
+                        <option value="pagar">A Pagar</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Origem</label>
+                    <select id="tit-origem" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        <option value="manual">Manual / SaaS</option>
+                        <option value="itau">Itaú</option>
+                        <option value="cef">CEF</option>
+                        <option value="omie">Omie</option>
+                    </select>
+                </div>
+            </div>
+            <div id="tit-wrap-cliente">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Cliente (A Receber)</label>
+                <select id="tit-cliente" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+            </div>
+            <div id="tit-wrap-fornecedor" class="space-y-1.5">
+                <label class="block text-xs font-medium text-slate-600">Fornecedor Cadastrado ou Nome (A Pagar)</label>
+                <select id="tit-fornecedor-id" onchange="aoSelecionarFornecedor(this)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+                <input id="tit-fornecedor" type="text" placeholder="Ou digite o nome do fornecedor..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas</label>
+                <select id="tit-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Valor (R$) *</label><input id="tit-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Vencimento *</label><input id="tit-venc" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Nº Documento</label><input id="tit-doc" type="text" placeholder="NF / Boleto / Fatura" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div id="tit-parcelas-wrap"><label class="block text-xs font-medium text-slate-600 mb-1">Parcelas</label><input id="tit-parcelas" type="number" min="1" max="60" value="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Descrição *</label><input id="tit-desc" type="text" required placeholder="Ex: Energia elétrica ref. 12/2026" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalTitulo()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button id="tit-btn-submit" type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Salvar Título</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Fornecedor -->
+<div id="modal-fornecedor" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="forn-modal-titulo" class="text-base font-semibold text-slate-800">Novo Fornecedor</h3>
+            <button onclick="fecharModalFornecedor()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="salvarFornecedor(event)" class="space-y-3">
+            <input type="hidden" id="forn-id">
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Nome / Razão Social *</label><input id="forn-nome" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">CNPJ / CPF</label><input id="forn-cnpj" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Telefone</label><input id="forn-tel" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">E-mail</label><input id="forn-email" type="email" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas Padrão</label><select id="forn-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select></div>
+            <label class="flex items-center gap-2 text-xs text-slate-600"><input id="forn-ativo" type="checkbox" checked class="rounded border-slate-300"> Fornecedor ativo</label>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalFornecedor()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Salvar Fornecedor</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Criar / Editar Contrato (Omie) -->
+<div id="modal-contrato" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="ctr-modal-titulo" class="text-base font-semibold text-slate-800">Novo Contrato</h3>
+            <button onclick="fecharModalContrato()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="salvarContratoGerencial(event)" class="space-y-3">
+            <input type="hidden" id="ctr-id">
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Cliente *</label><select id="ctr-cliente" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select></div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Nº Contrato</label><input id="ctr-numero" type="text" placeholder="2026/001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Dia Vencimento</label><input id="ctr-dia" type="number" min="1" max="28" value="10" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas (Receita)</label><select id="ctr-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select></div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Valor Mensal (R$) *</label><input id="ctr-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Descrição</label><input id="ctr-desc" type="text" placeholder="Honorários Contábeis Mensais" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer"><input id="ctr-enviar-omie" type="checkbox" checked class="rounded border-slate-300"> Sincronizar contrato com a Omie</label>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalContrato()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button id="ctr-btn-submit" type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Salvar Contrato</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Lançamento Bancário Manual -->
+<div id="modal-lancamento-manual" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-slate-800">Lançamento Bancário Manual</h3>
+            <button onclick="fecharModalLancamentoManual()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="salvarMovimentacao(event)" class="space-y-3">
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária *</label><select id="mov-conta" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select></div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Plano de Contas</label><select id="mov-plano" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select></div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Tipo *</label><select id="mov-tipo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"><option value="entrada">Entrada</option><option value="saida">Saída</option></select></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Valor (R$) *</label><input id="mov-valor" type="number" step="0.01" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Data *</label><input id="mov-data" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Descrição *</label><input id="mov-desc" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalLancamentoManual()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Registrar Lançamento</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Conciliação Movimento -> Título -->
+<div id="modal-conciliar-mov" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-slate-800">Conciliar Movimentação com Título</h3>
+            <button onclick="fecharModalConciliar()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="confirmarConciliacao(event)" class="space-y-3">
+            <input type="hidden" id="conc-mov-id">
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Selecione o Título em Aberto *</label><select id="conc-titulo-id" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></select></div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalConciliar()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Conciliar e Baixar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Conta Bancária -->
+<div id="modal-conta-bancaria" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="cb-form-titulo" class="text-base font-semibold text-slate-800">Nova Conta Bancária</h3>
+            <button onclick="fecharModalContaBancaria()" class="text-slate-400 hover:text-slate-600 cursor-pointer">&times;</button>
+        </div>
+        <form onsubmit="salvarContaBancaria(event)" class="space-y-3">
+            <input id="cb-id" type="hidden">
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Nome da Conta *</label><input id="cb-nome" type="text" required placeholder="Itaú PJ Principal" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            <div class="grid grid-cols-3 gap-2">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Banco</label><input id="cb-banco" type="text" placeholder="341" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Agência</label><input id="cb-agencia" type="text" placeholder="0001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Conta</label><input id="cb-conta" type="text" placeholder="12345-6" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Tipo</label><select id="cb-tipo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"><option value="corrente">Corrente</option><option value="poupanca">Poupança</option><option value="caixa">Caixa</option><option value="aplicacao">Aplicação</option></select></div>
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Saldo Inicial (R$)</label><input id="cb-saldo" type="number" step="0.01" value="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 items-end">
+                <div><label class="block text-xs font-medium text-slate-600 mb-1">Cód. Conta Omie (nCodCC)</label><input id="cb-codigo-omie" type="text" placeholder="Opcional" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></div>
+                <button type="button" onclick="buscarContasOmie()" class="py-2 px-3 border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium rounded-lg cursor-pointer">Buscar da Omie</button>
+            </div>
+            <div id="cb-omie-sugestoes" class="hidden text-xs bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1"></div>
+            <label class="flex items-center gap-2 text-xs text-slate-600"><input id="cb-ativa" type="checkbox" checked class="rounded border-slate-300"> Conta ativa</label>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="fecharModalContaBancaria()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button id="cb-btn-submit" type="submit" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer">Salvar Conta</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal DRE Drill-Down -->
+<div id="modal-dre-drilldown" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-3xl w-full p-5 max-h-[85vh] flex flex-col">
+        <div class="flex items-start justify-between mb-3 pb-3 border-b border-slate-200">
+            <div>
+                <h3 id="drill-titulo" class="text-base font-semibold text-slate-800">Lançamentos da Conta</h3>
+                <p id="drill-subtitulo" class="text-xs text-slate-500 mt-0.5"></p>
+            </div>
+            <button onclick="fecharModalDrilldown()" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+        </div>
+        <div id="drill-conteudo" class="overflow-y-auto flex-1 text-sm"></div>
+    </div>
+</div>

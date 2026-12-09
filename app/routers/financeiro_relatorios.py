@@ -4,13 +4,24 @@ from __future__ import annotations
 from datetime import date
 from typing import Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app import models
 from app.api.deps import require_admin
 from app.database import get_db
+from app.services.financeiro.consultas_export_service import (
+    consultar_lancamentos_unificados,
+    exportar_consulta_csv,
+    exportar_consulta_pdf,
+    exportar_consulta_xlsx,
+)
+from app.services.financeiro.relatorios_avancados_service import (
+    gerar_dre_comparativa_anual,
+    obter_atencao_hoje_e_mes,
+    obter_dre_drilldown,
+)
 from app.services.financeiro.relatorios_service import (
     exportar_dre_csv,
     gerar_aging_inadimplencia,
@@ -27,7 +38,9 @@ def visao_consolidada(
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
 ):
-    return obter_visao_consolidada(db=db, tenant_id=current_user.tenant_id)
+    base = obter_visao_consolidada(db=db, tenant_id=current_user.tenant_id)
+    extra = obter_atencao_hoje_e_mes(db=db, tenant_id=current_user.tenant_id)
+    return {**base, **extra}
 
 
 @router.get("/dre-detalhada")
@@ -75,6 +88,7 @@ def fluxo_caixa(
     data_inicio: date = Query(...),
     data_fim: date = Query(...),
     conta_bancaria_id: Optional[UUID] = Query(default=None),
+    agrupamento: str = Query("diario", pattern="^(diario|mensal)$"),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
 ):
@@ -84,6 +98,126 @@ def fluxo_caixa(
         data_inicio=data_inicio,
         data_fim=data_fim,
         conta_bancaria_id=conta_bancaria_id,
+        agrupamento=agrupamento,
+    )
+
+
+@router.get("/dre-comparativa")
+def dre_comparativa(
+    ano: int = Query(..., ge=2020, le=2100),
+    regime: str = Query("competencia", pattern="^(competencia|caixa)$"),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    return gerar_dre_comparativa_anual(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        ano=ano,
+        regime=regime,
+    )
+
+
+@router.get("/dre-drilldown")
+def dre_drilldown(
+    data_inicio: date = Query(...),
+    data_fim: date = Query(...),
+    plano_conta_id: Optional[UUID] = Query(default=None),
+    regime: str = Query("competencia", pattern="^(competencia|caixa)$"),
+    sem_classificacao: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    return obter_dre_drilldown(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        plano_conta_id=plano_conta_id,
+        regime=regime,
+        sem_classificacao=sem_classificacao,
+    )
+
+
+@router.get("/consultas-unificadas")
+def consultas_unificadas(
+    escopo: str = Query("ambos", pattern="^(ambos|movimentacoes|titulos)$"),
+    cliente_id: Optional[UUID] = Query(default=None),
+    fornecedor_id: Optional[UUID] = Query(default=None),
+    plano_conta_id: Optional[UUID] = Query(default=None),
+    conta_bancaria_id: Optional[UUID] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    data_inicio: Optional[date] = Query(default=None),
+    data_fim: Optional[date] = Query(default=None),
+    busca: Optional[str] = Query(default=None),
+    limit: int = Query(300, ge=1, le=1000),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    return consultar_lancamentos_unificados(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        escopo=escopo,
+        cliente_id=cliente_id,
+        fornecedor_id=fornecedor_id,
+        plano_conta_id=plano_conta_id,
+        conta_bancaria_id=conta_bancaria_id,
+        status=status,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        busca=busca,
+        limit=limit,
+    )
+
+
+@router.get("/consultas-unificadas/exportar")
+def exportar_consultas_unificadas(
+    formato: str = Query("csv", pattern="^(csv|xlsx|pdf)$"),
+    escopo: str = Query("ambos", pattern="^(ambos|movimentacoes|titulos)$"),
+    cliente_id: Optional[UUID] = Query(default=None),
+    fornecedor_id: Optional[UUID] = Query(default=None),
+    plano_conta_id: Optional[UUID] = Query(default=None),
+    conta_bancaria_id: Optional[UUID] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    data_inicio: Optional[date] = Query(default=None),
+    data_fim: Optional[date] = Query(default=None),
+    busca: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    resultado = consultar_lancamentos_unificados(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        escopo=escopo,
+        cliente_id=cliente_id,
+        fornecedor_id=fornecedor_id,
+        plano_conta_id=plano_conta_id,
+        conta_bancaria_id=conta_bancaria_id,
+        status=status,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        busca=busca,
+        limit=1000,
+    )
+    try:
+        if formato == "xlsx":
+            conteudo = exportar_consulta_xlsx(resultado)
+            media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ext = "xlsx"
+        elif formato == "pdf":
+            conteudo = exportar_consulta_pdf(resultado)
+            media = "application/pdf"
+            ext = "pdf"
+        else:
+            conteudo = exportar_consulta_csv(resultado)
+            media = "text/csv; charset=utf-8"
+            ext = "csv"
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+    return Response(
+        content=conteudo,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="consulta_financeira.{ext}"'},
     )
 
 

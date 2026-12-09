@@ -25,6 +25,9 @@ def listar_titulos_gerenciais(
     status: Optional[str] = None,
     origem: Optional[str] = None,
     busca: Optional[str] = None,
+    data_inicio: Optional[date] = None,
+    data_fim: Optional[date] = None,
+    plano_conta_id: Optional[UUID] = None,
     limit: int = 150,
 ) -> Dict:
     """Lista títulos a receber e a pagar com totais resumidos."""
@@ -43,6 +46,12 @@ def listar_titulos_gerenciais(
             q = q.filter(FinanceiroTitulo.status == status)
     if origem:
         q = q.filter(FinanceiroTitulo.origem == origem)
+    if data_inicio:
+        q = q.filter(FinanceiroTitulo.data_vencimento >= data_inicio)
+    if data_fim:
+        q = q.filter(FinanceiroTitulo.data_vencimento <= data_fim)
+    if plano_conta_id:
+        q = q.filter(FinanceiroTitulo.plano_conta_id == plano_conta_id)
     if busca and busca.strip():
         termo = f"%{busca.strip()}%"
         q = q.filter(

@@ -1,0 +1,62 @@
+<!-- FLUXO 4: Contratos & Faturamento (Omie) -->
+<section id="panel-contratos" class="tab-panel hidden space-y-6">
+    <!-- Carteira de Contratos -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-base font-semibold text-slate-800">Carteira de Contratos &amp; Faturamento Omie</h2>
+                <p class="text-xs text-slate-400">Crie ou edite contratos no SaaS sincronizando diretamente com a Omie e dispare o faturamento mensal (NFS-e + Boleto/Pix).</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <input id="ctr-fat-mes" type="month" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                <button type="button" onclick="faturarCompetenciaContratos()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Faturar Competência
+                </button>
+                <button type="button" onclick="abrirModalContrato()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-plus mr-1.5"></i>Novo Contrato
+                </button>
+                <button onclick="carregarContratosGerenciais()" class="text-xs text-sky-600 hover:underline cursor-pointer ml-1">Atualizar</button>
+            </div>
+        </div>
+        <div id="lista-contratos" class="divide-y divide-slate-100">
+            <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando contratos...</div>
+        </div>
+    </div>
+
+    <!-- Consulta Rápida de Notas Fiscais (NFS-e) & Boletos -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="text-base font-semibold text-slate-800">Notas Fiscais Emitidas (NFS-e)</h2>
+                <p class="text-xs text-slate-400">Consulte espelhos e PDFs das notas emitidas via Omie.</p>
+            </div>
+            <div class="flex flex-wrap items-end gap-2">
+                <input id="flt-nf-q" type="text" placeholder="Cliente, CNPJ ou Nº NFS-e" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                <select id="flt-nf-cliente" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg max-w-[210px]"><option value="">Todos os clientes</option></select>
+                <select id="flt-nf-status" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    <option value="todos">Todas</option>
+                    <option value="emitida">Emitidas</option>
+                    <option value="cancelada">Canceladas</option>
+                </select>
+                <button onclick="carregarNfseConsulta()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-lg cursor-pointer">Consultar NFS-e</button>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Nº NFS-e / RPS</th>
+                        <th class="px-4 py-3 text-left">Cliente</th>
+                        <th class="px-4 py-3 text-left">Emissão</th>
+                        <th class="px-4 py-3 text-right">Valor</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Impressão</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-nfse" class="divide-y divide-slate-100">
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Carregando notas fiscais...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

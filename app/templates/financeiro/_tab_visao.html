@@ -1,0 +1,56 @@
+<!-- FLUXO 1: Visão Geral -->
+<section id="panel-visao" class="tab-panel space-y-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Saldo Consolidado (Bancos)</p>
+            <p id="visao-saldo-total" class="text-2xl font-bold text-slate-900 mt-2">R$ 0,00</p>
+            <p class="text-[11px] text-slate-400 mt-1">Omie + Itaú + CEF</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">A Receber (Mês / Aberto)</p>
+            <p id="visao-receber-mes" class="text-2xl font-bold text-emerald-600 mt-2">R$ 0,00</p>
+            <p class="text-[11px] text-slate-500 mt-1">Total em aberto: <span id="visao-receber-aberto" class="font-semibold">R$ 0,00</span></p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">A Pagar (Mês / Aberto)</p>
+            <p id="visao-pagar-mes" class="text-2xl font-bold text-rose-600 mt-2">R$ 0,00</p>
+            <p class="text-[11px] text-slate-500 mt-1">Total em aberto: <span id="visao-pagar-aberto" class="font-semibold">R$ 0,00</span></p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Resultado do Mês (DRE)</p>
+            <p id="visao-resultado-mes" class="text-2xl font-bold text-slate-900 mt-2">R$ 0,00</p>
+            <p class="text-[11px] text-slate-500 mt-1">Receita bruta mês: <span id="visao-receita-mes" class="font-semibold">R$ 0,00</span></p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Fila: O que precisa da sua atenção hoje -->
+        <div class="lg:col-span-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h2 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-bell text-amber-500 mr-1.5"></i>O que precisa da sua atenção hoje
+                </h2>
+                <button onclick="carregarVisaoConsolidada()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+            </div>
+            <div id="visao-atencao-hoje" class="divide-y divide-slate-100 text-sm">
+                <div class="px-5 py-6 text-center text-slate-400">Analisando pendências...</div>
+            </div>
+        </div>
+
+        <!-- Saldos das Contas Bancárias -->
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-800">Saldos das Contas Bancárias</h2>
+                    <p class="text-xs text-slate-400">Clique em uma conta para abrir o extrato e conciliação.</p>
+                </div>
+                <button onclick="abrirAba('bancos')" class="text-xs px-3 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-lg font-medium cursor-pointer">
+                    Ir para Bancos &amp; Conciliação
+                </button>
+            </div>
+            <div id="visao-lista-bancos" class="divide-y divide-slate-100">
+                <div class="px-5 py-6 text-center text-sm text-slate-400">Carregando saldos...</div>
+            </div>
+        </div>
+    </div>
+</section>

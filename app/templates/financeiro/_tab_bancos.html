@@ -1,0 +1,124 @@
+<!-- FLUXO 2: Bancos & Conciliação -->
+<section id="panel-bancos" class="tab-panel hidden space-y-6">
+    <!-- Cards das Contas Bancárias -->
+    <div id="bancos-cards-topo" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 text-sm text-slate-400">Carregando contas bancárias...</div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Coluna Esquerda: Importar OFX Drag-and-Drop + Conciliação & Pareamento -->
+        <div class="space-y-5">
+            <!-- Upload OFX Inteligente -->
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-semibold text-slate-800">Importar Extrato (OFX / CSV / XLSX)</h2>
+                    <button type="button" onclick="abrirModalLancamentoManual()" class="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium cursor-pointer">
+                        + Lançamento
+                    </button>
+                </div>
+                <form onsubmit="importarExtrato(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Conta Bancária (Auto-detectada no OFX)</label>
+                        <select id="ofx-conta" required onchange="previsualizarExtratoOfx()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+                    </div>
+                    <div id="ofx-dropzone" onclick="document.getElementById('ofx-arquivo').click()" class="border-2 border-dashed border-slate-300 hover:border-sky-500 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl text-sky-600 mb-1.5"></i>
+                        <p class="text-xs font-medium text-slate-700">Arraste o arquivo OFX/CSV/XLSX aqui ou clique para selecionar</p>
+                        <p id="ofx-arquivo-nome" class="text-[11px] text-slate-400 mt-1">Itaú, CEF e outros bancos</p>
+                        <input id="ofx-arquivo" type="file" accept=".ofx,.OFX,.csv,.CSV,.txt,.xlsx,.XLSX" required onchange="aoSelecionarArquivoOfx()" class="hidden">
+                    </div>
+                    <div id="ofx-preview-box" class="hidden text-xs rounded-lg p-2.5 border"></div>
+                    <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                        Importar Extrato
+                    </button>
+                </form>
+            </div>
+
+            <!-- Conciliação Extrato <-> Títulos -->
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-sm font-semibold text-slate-800">Conciliar Extrato ↔ Títulos</h2>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="carregarSugestoesConciliacao()" class="text-xs text-sky-600 hover:underline cursor-pointer">Sugerir</button>
+                        <button type="button" onclick="executarConciliacaoAutomatica()" class="text-xs px-2 py-0.5 bg-sky-600 text-white rounded cursor-pointer">Auto-conciliar</button>
+                    </div>
+                </div>
+                <div id="lista-sugestoes-conciliacao" class="space-y-2 text-xs text-slate-500">
+                    <p>Clique em <strong>Sugerir</strong> para cruzar o extrato com Contas a Pagar/Receber em aberto.</p>
+                </div>
+            </div>
+
+            <!-- Pareamento de Transferências + Transferência Manual -->
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-sm font-semibold text-slate-800">Parear Transferências (Repasses)</h2>
+                        <button type="button" onclick="carregarSugestoesPareamento()" class="text-xs text-indigo-600 hover:underline cursor-pointer">Buscar pares</button>
+                    </div>
+                    <div id="lista-sugestoes-pareamento" class="space-y-2 text-xs text-slate-500">
+                        <p>Vincule repasses Omie → Itaú/CEF sem duplicar receita na DRE.</p>
+                    </div>
+                </div>
+                <hr class="border-slate-200">
+                <details class="text-xs">
+                    <summary class="font-semibold text-slate-700 cursor-pointer select-none">Registrar Transferência Manual entre Contas</summary>
+                    <form onsubmit="registrarTransferencia(event)" class="space-y-2.5 mt-3">
+                        <select id="trf-origem" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
+                        <select id="trf-destino" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="trf-valor" type="number" step="0.01" required placeholder="Valor R$" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                            <input id="trf-data" type="date" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        </div>
+                        <input id="trf-desc" type="text" placeholder="Ex: Repasse PIX Omie -> Itaú" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        <button type="submit" class="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-lg cursor-pointer">Registrar Transferência</button>
+                    </form>
+                </details>
+            </div>
+        </div>
+
+        <!-- Coluna Direita: Fila Rápida / Extrato & Classificação em 1 Clique -->
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-200 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-semibold text-slate-800">Extrato &amp; Fila Rápida de Classificação</h2>
+                        <p class="text-xs text-slate-400">Classifique com 1 clique, crie regras ("Sempre assim") ou concilie títulos.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="limparMovimentacoesDuplicadas()" class="text-xs text-rose-600 hover:underline cursor-pointer">Limpar Duplicadas</button>
+                        <button onclick="carregarMovimentacoes()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                    <select id="filtro-mov-conta" onchange="carregarMovimentacoes()" class="col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
+                    <input id="filtro-mov-inicio" type="date" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    <input id="filtro-mov-fim" type="date" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    <select id="filtro-mov-tipo" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        <option value="">Entradas/Saídas</option>
+                        <option value="entrada">Entradas</option>
+                        <option value="saida">Saídas</option>
+                    </select>
+                    <input id="filtro-mov-busca" type="text" placeholder="Buscar..." onkeyup="if(event.key==='Enter') carregarMovimentacoes()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <label class="flex items-center gap-1.5 text-xs text-slate-700 font-medium cursor-pointer">
+                        <input id="filtro-mov-pendentes" type="checkbox" onchange="carregarMovimentacoes()" class="rounded border-slate-300">
+                        Somente pendentes de classificação
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="flex items-center gap-1 text-xs text-slate-500 cursor-pointer">
+                            <input type="checkbox" onchange="alternarSelecaoMovs(this)" class="rounded border-slate-300"> Todas
+                        </label>
+                        <select id="lote-plano" class="px-2.5 py-1 text-xs border border-slate-300 rounded-lg max-w-[200px]"></select>
+                        <button onclick="classificarSelecionadas()" class="px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-lg cursor-pointer">Classificar Lote</button>
+                        <button onclick="excluirSelecionadas()" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium rounded-lg cursor-pointer">Excluir Selecionadas</button>
+                        <button onclick="excluirTodasFiltradas()" class="px-3 py-1 border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-medium rounded-lg cursor-pointer">Excluir Todas (Filtro)</button>
+                    </div>
+                </div>
+            </div>
+            <div id="lista-movimentacoes" class="divide-y divide-slate-100">
+                <div class="px-5 py-8 text-center text-sm text-slate-400">Carregando...</div>
+            </div>
+        </div>
+    </div>
+</section>
