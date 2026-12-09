@@ -25,7 +25,8 @@ async function carregarCardsBancosConciliacao() {
                     </div>
                 </div>
                 <p class="text-xl font-bold mt-3 ${Number(c.saldo_atual) >= 0 ? 'text-slate-900' : 'text-rose-600'}">${formatarMoeda(c.saldo_atual)}</p>
-                <p class="text-[11px] text-slate-400 mt-1">Inicial: ${formatarMoeda(c.saldo_inicial)} · +${formatarMoeda(c.total_entradas)} / -${formatarMoeda(c.total_saidas)}</p>
+                <p class="text-[11px] text-slate-500 mt-1">Efetivas: <span class="text-emerald-700 font-medium">+${formatarMoeda(c.entradas_efetivas ?? c.total_entradas)}</span> / <span class="text-rose-700 font-medium">-${formatarMoeda(c.saidas_efetivas ?? c.total_saidas)}</span></p>
+                <p class="text-[10px] text-slate-400 mt-0.5">Inicial: ${formatarMoeda(c.saldo_inicial)}${Number(c.transferencias_total || 0) > 0 ? ` · Transf. neutras: ${formatarMoeda(c.transferencias_total)}` : ''}</p>
             </div>
         `).join('');
     } catch (err) {
@@ -153,6 +154,7 @@ async function carregarMovimentacoes() {
     const inicio = document.getElementById('filtro-mov-inicio')?.value;
     const fim = document.getElementById('filtro-mov-fim')?.value;
     const tipo = document.getElementById('filtro-mov-tipo')?.value;
+    const escopo = document.getElementById('filtro-mov-escopo')?.value;
     const pend = document.getElementById('filtro-mov-pendentes')?.checked;
     const busca = document.getElementById('filtro-mov-busca')?.value?.trim();
 
@@ -160,6 +162,7 @@ async function carregarMovimentacoes() {
     if (inicio) params.set('data_inicio', inicio);
     if (fim) params.set('data_fim', fim);
     if (tipo) params.set('tipo', tipo);
+    if (escopo) params.set('escopo', escopo);
     if (pend) params.set('apenas_pendentes', 'true');
     if (busca) params.set('busca', busca);
 
@@ -432,6 +435,28 @@ function alternarSelecaoMovs(masterCheckbox) {
     document.querySelectorAll('.mov-check:not(:disabled)').forEach(cb => {
         cb.checked = masterCheckbox.checked;
     });
+}
+
+async function higienizarMovimentacoes() {
+    const ok = await showConfirm(
+        'Isso removerá linhas informativas de saldo (ex.: SALDO TOTAL DISPONÍVEL DIA) já importadas e marcará transferências identificadas como neutras na DRE. Deseja continuar?',
+        'Higienizar Saldos e Transferências'
+    );
+    if (!ok) return;
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/movimentacoes/higienizar', { method: 'POST' });
+        const data = await lerJsonSeguro(resp);
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao higienizar movimentações');
+        showToast(
+            'Higienização concluída',
+            `${data.saldos_removidos || 0} linha(s) de saldo removida(s) e ${data.transferencias_marcadas || 0} transferência(s) marcada(s).`,
+            'success'
+        );
+        carregarMovimentacoes();
+        carregarCardsBancosConciliacao();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
 }
 
 async function limparMovimentacoesDuplicadas() {

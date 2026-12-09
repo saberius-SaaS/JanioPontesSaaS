@@ -85,11 +85,12 @@
                         <p class="text-xs text-slate-400">Classifique com 1 clique, crie regras ("Sempre assim") ou concilie títulos.</p>
                     </div>
                     <div class="flex items-center gap-3">
+                        <button onclick="higienizarMovimentacoes()" class="text-xs text-amber-700 hover:underline cursor-pointer" title="Remove linhas de SALDO importadas e marca transferências como neutras">Higienizar Saldos/Transf.</button>
                         <button onclick="limparMovimentacoesDuplicadas()" class="text-xs text-rose-600 hover:underline cursor-pointer">Limpar Duplicadas</button>
                         <button onclick="carregarMovimentacoes()" class="text-xs text-sky-600 hover:underline cursor-pointer">Atualizar</button>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                <div class="grid grid-cols-2 sm:grid-cols-7 gap-2">
                     <select id="filtro-mov-conta" onchange="carregarMovimentacoes()" class="col-span-2 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"></select>
                     <input id="filtro-mov-inicio" type="date" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
                     <input id="filtro-mov-fim" type="date" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
@@ -97,6 +98,11 @@
                         <option value="">Entradas/Saídas</option>
                         <option value="entrada">Entradas</option>
                         <option value="saida">Saídas</option>
+                    </select>
+                    <select id="filtro-mov-escopo" onchange="carregarMovimentacoes()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                        <option value="">Todas (Efet. + Transf.)</option>
+                        <option value="efetivas">Somente Efetivas</option>
+                        <option value="transferencias">Somente Transferências</option>
                     </select>
                     <input id="filtro-mov-busca" type="text" placeholder="Buscar..." onkeyup="if(event.key==='Enter') carregarMovimentacoes()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg">
                 </div>

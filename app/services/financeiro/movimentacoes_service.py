@@ -50,6 +50,41 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
                     case(
                         (
                             (FinanceiroMovimentacao.afeta_resultado.is_(True))
+                            & (FinanceiroMovimentacao.tipo == "entrada"),
+                            FinanceiroMovimentacao.valor,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("entradas_efetivas"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            (FinanceiroMovimentacao.afeta_resultado.is_(True))
+                            & (FinanceiroMovimentacao.tipo == "saida"),
+                            FinanceiroMovimentacao.valor,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("saidas_efetivas"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (FinanceiroMovimentacao.afeta_resultado.is_(False), FinanceiroMovimentacao.valor),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("transferencias_total"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            (FinanceiroMovimentacao.afeta_resultado.is_(True))
                             & (FinanceiroMovimentacao.plano_conta_id.is_(None)),
                             1,
                         ),
@@ -67,6 +102,9 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
         row.conta_bancaria_id: {
             "entradas": float(row.entradas or 0),
             "saidas": float(row.saidas or 0),
+            "entradas_efetivas": float(getattr(row, "entradas_efetivas", None) or 0),
+            "saidas_efetivas": float(getattr(row, "saidas_efetivas", None) or 0),
+            "transferencias_total": float(getattr(row, "transferencias_total", None) or 0),
             "pendentes": int(row.pendentes or 0),
         }
         for row in agregados
@@ -74,7 +112,17 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
 
     resultado: List[Dict] = []
     for c in contas:
-        agg = mapa.get(c.id, {"entradas": 0.0, "saidas": 0.0, "pendentes": 0})
+        agg = mapa.get(
+            c.id,
+            {
+                "entradas": 0.0,
+                "saidas": 0.0,
+                "entradas_efetivas": 0.0,
+                "saidas_efetivas": 0.0,
+                "transferencias_total": 0.0,
+                "pendentes": 0,
+            },
+        )
         saldo_inicial = float(c.saldo_inicial or 0)
         saldo_atual = round(saldo_inicial + agg["entradas"] - agg["saidas"], 2)
         resultado.append(
@@ -94,6 +142,9 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
                 ),
                 "total_entradas": round(agg["entradas"], 2),
                 "total_saidas": round(agg["saidas"], 2),
+                "entradas_efetivas": round(agg["entradas_efetivas"], 2),
+                "saidas_efetivas": round(agg["saidas_efetivas"], 2),
+                "transferencias_total": round(agg["transferencias_total"], 2),
                 "saldo_atual": saldo_atual,
                 "pendentes_classificacao": agg["pendentes"],
                 "ativa": c.ativa,

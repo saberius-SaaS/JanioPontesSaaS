@@ -188,7 +188,10 @@ def gerar_fluxo_caixa(
         FinanceiroMovimentacao.data_competencia <= data_fim,
     )
     if conta_bancaria_id:
-        q_mov = q_mov.filter(FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id)
+        q_mov = q_mov.filter(
+            FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id,
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
+        )
     else:
         q_mov = q_mov.filter(FinanceiroMovimentacao.afeta_resultado.is_(True))
 

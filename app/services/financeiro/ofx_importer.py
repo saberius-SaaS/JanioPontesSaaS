@@ -11,6 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.core.timezone import agora_br
 from app.models.financeiro_gerencial import FinanceiroContaBancaria, FinanceiroMovimentacao
+from app.services.financeiro.movimentos_classifier_helper import (
+    eh_linha_saldo_bancario,
+    eh_transferencia_automatica,
+)
 from app.services.financeiro.regras_classificacao_service import (
     carregar_regras_ativas,
     encontrar_plano_por_regra,
@@ -116,6 +120,9 @@ def parse_transacoes_ofx(conteudo_bytes: bytes) -> List[Dict]:
         else:
             descricao = memo or name or "Movimentação bancária (OFX)"
 
+        if eh_linha_saldo_bancario(descricao):
+            continue
+
         tipo_mov = "entrada" if valor_bruto > 0 else "saida"
         valor_abs = abs(valor_bruto)
         fitid = _extrair_tag(trn, "FITID")
@@ -132,6 +139,7 @@ def parse_transacoes_ofx(conteudo_bytes: bytes) -> List[Dict]:
                 "valor": valor_abs,
                 "descricao": descricao[:500],
                 "identificador_externo": identificador,
+                "afeta_resultado": not eh_transferencia_automatica(descricao),
             }
         )
 
@@ -308,8 +316,14 @@ def importar_ofx_detalhado(
     regras = [] if plano_conta_id else carregar_regras_ativas(db=db, tenant_id=tenant_id)
 
     for item in novas:
-        plano_resolvido = plano_conta_id or encontrar_plano_por_regra(
-            regras, item["descricao"], item["tipo"]
+        afeta_res = bool(item.get("afeta_resultado", True))
+        plano_resolvido = (
+            None
+            if not afeta_res
+            else (
+                plano_conta_id
+                or encontrar_plano_por_regra(regras, item["descricao"], item["tipo"])
+            )
         )
         db.add(
             FinanceiroMovimentacao(
@@ -323,8 +337,8 @@ def importar_ofx_detalhado(
                 data_caixa=item["data"],
                 descricao=item["descricao"],
                 identificador_externo=item["identificador_externo"],
-                afeta_resultado=True,
-                conciliado=False,
+                afeta_resultado=afeta_res,
+                conciliado=not afeta_res,
                 criado_por=criado_por,
                 criado_em=agora_br(),
             )

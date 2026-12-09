@@ -15,6 +15,10 @@ from app.models.financeiro_gerencial import (
     FinanceiroDeParaOmie,
     FinanceiroMovimentacao,
 )
+from app.services.financeiro.movimentos_classifier_helper import (
+    eh_linha_saldo_bancario,
+    eh_transferencia_automatica,
+)
 from app.services.financeiro.regras_classificacao_service import (
     carregar_regras_ativas,
     encontrar_plano_por_regra,
@@ -156,6 +160,9 @@ class OmieMovimentosSync:
                         or det.get("cNumDocFiscal")
                         or "Movimento Omie"
                     ).strip()[:500]
+                    if eh_linha_saldo_bancario(descricao):
+                        ignorados += 1
+                        continue
 
                     cod_mov = str(det.get("nCodMovCC") or det.get("nCodTitulo") or "").strip()
                     if cod_mov:
@@ -169,8 +176,17 @@ class OmieMovimentosSync:
                         continue
                     existentes.add(ext_id)
 
+                    eh_transf = eh_transferencia_automatica(
+                        descricao,
+                        c_grupo=str(det.get("cGrupo") or ""),
+                        c_tipo=str(det.get("cTipo") or ""),
+                    )
                     cod_cat = str(det.get("cCodCateg") or "").strip()
-                    plano_id = depara.get(cod_cat) or encontrar_plano_por_regra(regras, descricao, tipo_mov)
+                    plano_id = (
+                        None
+                        if eh_transf
+                        else (depara.get(cod_cat) or encontrar_plano_por_regra(regras, descricao, tipo_mov))
+                    )
 
                     db.add(
                         FinanceiroMovimentacao(
@@ -184,8 +200,8 @@ class OmieMovimentosSync:
                             data_caixa=data_mov,
                             descricao=descricao,
                             identificador_externo=ext_id,
-                            afeta_resultado=True,
-                            conciliado=False,
+                            afeta_resultado=not eh_transf,
+                            conciliado=eh_transf,
                             criado_por=executado_por,
                             criado_em=agora_br(),
                         )

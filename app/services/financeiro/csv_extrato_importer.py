@@ -13,6 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.core.timezone import agora_br
 from app.models.financeiro_gerencial import FinanceiroMovimentacao
+from app.services.financeiro.movimentos_classifier_helper import (
+    eh_linha_saldo_bancario,
+    eh_transferencia_automatica,
+)
 from app.services.financeiro.regras_classificacao_service import (
     carregar_regras_ativas,
     encontrar_plano_por_regra,
@@ -131,6 +135,8 @@ def parse_transacoes_csv(conteudo_bytes: bytes, filename: str = "extrato.csv") -
 
         descricao = row[cols["descricao"]].strip() if "descricao" in cols and len(row) > cols["descricao"] else ""
         descricao = descricao or "Movimentação bancária (CSV)"
+        if eh_linha_saldo_bancario(descricao):
+            continue
 
         valor_bruto: Optional[Decimal] = None
         if "valor" in cols and len(row) > cols["valor"]:
@@ -164,6 +170,7 @@ def parse_transacoes_csv(conteudo_bytes: bytes, filename: str = "extrato.csv") -
                 "valor": valor_abs,
                 "descricao": descricao[:500],
                 "identificador_externo": identificador,
+                "afeta_resultado": not eh_transferencia_automatica(descricao),
             }
         )
     return transacoes
@@ -237,8 +244,14 @@ def importar_csv_extrato_para_conta(
             duplicadas += 1
             continue
         existentes.add(ext_id)
-        plano_resolvido = plano_conta_id or encontrar_plano_por_regra(
-            regras, item["descricao"], item["tipo"]
+        afeta_res = bool(item.get("afeta_resultado", True))
+        plano_resolvido = (
+            None
+            if not afeta_res
+            else (
+                plano_conta_id
+                or encontrar_plano_por_regra(regras, item["descricao"], item["tipo"])
+            )
         )
         db.add(
             FinanceiroMovimentacao(
@@ -252,8 +265,8 @@ def importar_csv_extrato_para_conta(
                 data_caixa=item["data"],
                 descricao=item["descricao"],
                 identificador_externo=ext_id,
-                afeta_resultado=True,
-                conciliado=bool(plano_resolvido),
+                afeta_resultado=afeta_res,
+                conciliado=bool(plano_resolvido) or (not afeta_res),
                 criado_por=criado_por,
                 criado_em=agora_br(),
             )

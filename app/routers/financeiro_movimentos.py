@@ -28,6 +28,9 @@ from app.services.financeiro.movimentacoes_service import (
     excluir_movimentacoes_por_filtro,
     remover_duplicadas_movimentacoes,
 )
+from app.services.financeiro.movimentos_classifier_helper import (
+    limpar_saldos_e_reclassificar_transferencias,
+)
 from app.services.financeiro.ofx_importer import (
     gerar_preview_ofx,
     importar_ofx_detalhado,
@@ -74,6 +77,7 @@ def listar_extrato_movimentacoes(
     data_fim: Optional[date] = Query(default=None),
     tipo: Optional[str] = Query(default=None),
     origem: Optional[str] = Query(default=None),
+    escopo: Optional[str] = Query(default=None),
     apenas_pendentes: bool = Query(default=False),
     busca: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
@@ -108,6 +112,10 @@ def listar_extrato_movimentacoes(
         q = q.filter(FinanceiroMovimentacao.tipo == tipo)
     if origem:
         q = q.filter(FinanceiroMovimentacao.origem == origem)
+    if escopo == "efetivas":
+        q = q.filter(FinanceiroMovimentacao.afeta_resultado.is_(True))
+    elif escopo == "transferencias":
+        q = q.filter(FinanceiroMovimentacao.afeta_resultado.is_(False))
     if apenas_pendentes:
         q = q.filter(
             FinanceiroMovimentacao.afeta_resultado.is_(True),
@@ -447,4 +455,15 @@ def parear_transferencia(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
+
+@router.post("/movimentacoes/higienizar")
+def higienizar_movimentacoes(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Remove linhas informativas de saldo bancário já importadas e marca transferências como neutras."""
+    res = limpar_saldos_e_reclassificar_transferencias(
+        db=db,
+        tenant_id=current_user.tenant_id,
+    )
     return {"status": "ok", **res}
