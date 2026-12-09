@@ -87,7 +87,7 @@ class OmieMovimentosSync:
         db: Session,
         tenant_id: UUID,
         executado_por: str = "sistema",
-        data_inicio: Optional[str] = "01/01/2026",
+        data_inicio: Optional[str] = "01/12/2026",
         data_fim: Optional[str] = None,
     ) -> Dict[str, int]:
         vinculados = 0

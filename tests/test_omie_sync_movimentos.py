@@ -122,7 +122,7 @@ def test_sincronizar_movimentos_omie_respeita_data_corte_e_cancelados():
     omie_client.listar_movimentos.assert_awaited_once_with(
         pagina=1,
         registros_por_pagina=50,
-        data_inicio="01/01/2026",
+        data_inicio="01/12/2026",
         data_fim=None,
     )
 
@@ -147,7 +147,7 @@ def test_sincronizar_movimentos_omie_filtra_por_codigo_conta_omie():
                         "nCodCC": 999,
                         "cNatureza": "C",
                         "nValorMovCC": 300.00,
-                        "dDtPagamento": "10/01/2026",
+                        "dDtPagamento": "10/12/2026",
                         "cObs": "Outra conta",
                     }
                 },
@@ -157,7 +157,7 @@ def test_sincronizar_movimentos_omie_filtra_por_codigo_conta_omie():
                         "nCodCC": 777,
                         "cNatureza": "C",
                         "nValorMovCC": 450.00,
-                        "dDtPagamento": "10/01/2026",
+                        "dDtPagamento": "10/12/2026",
                         "cObs": "Conta vinculada",
                     }
                 },

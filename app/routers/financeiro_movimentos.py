@@ -200,7 +200,7 @@ _SYNC_MOVIMENTOS_ATIVOS: set[str] = set()
 
 
 async def _executar_sync_movimentos_bg(
-    tenant_id, executado_por: str, data_inicio: str = "01/01/2026"
+    tenant_id, executado_por: str, data_inicio: str = "01/12/2026"
 ) -> None:
     from app.services.omie.sync_movimentos import OmieMovimentosSync
 
@@ -228,7 +228,7 @@ async def _executar_sync_movimentos_bg(
 @router.post("/omie/sincronizar-movimentos")
 async def sincronizar_movimentos_omie(
     background_tasks: BackgroundTasks,
-    data_inicio: str = Query(default="01/01/2026"),
+    data_inicio: str = Query(default="01/12/2026"),
     current_user: models.Usuario = Depends(require_admin),
 ):
     """Dispara importação de movimentações da conta Omie em segundo plano a partir de data_inicio."""
