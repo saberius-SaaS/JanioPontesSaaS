@@ -233,3 +233,33 @@ def test_router_relatorios_avancados_endpoints():
 
     with patch("app.routers.financeiro_relatorios.consultar_lancamentos_unificados", return_value={"itens": []}):
         assert consultas_unificadas(db=db_mock, current_user=admin)["itens"] == []
+
+
+def test_importar_extrato_bancario_retorna_json_valido():
+    import asyncio
+    from app.routers.financeiro_movimentos import importar_extrato_bancario
+
+    admin = SimpleNamespace(tenant_id=uuid.uuid4(), email="admin@teste.com")
+    db_mock = MagicMock()
+    upload = MagicMock()
+    upload.filename = "extrato.ofx"
+
+    async def _read():
+        return b"<OFX></OFX>"
+
+    upload.read = _read
+
+    with patch(
+        "app.routers.financeiro_movimentos.importar_ofx_detalhado",
+        return_value={"importadas": 3, "duplicadas": 1},
+    ):
+        res = asyncio.run(
+            importar_extrato_bancario(
+                conta_bancaria_id=uuid.uuid4(),
+                plano_conta_id=None,
+                arquivo=upload,
+                db=db_mock,
+                current_user=admin,
+            )
+        )
+    assert res == {"status": "ok", "importadas": 3, "duplicadas": 1}

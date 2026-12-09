@@ -417,6 +417,7 @@ async def importar_extrato_bancario(
             raise HTTPException(status_code=400, detail="Formato não suportado. Envie .ofx, .csv, .txt ou .xlsx.")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    return {"status": "ok", **res}
 
 
 @router.get("/transferencias/sugestoes")
