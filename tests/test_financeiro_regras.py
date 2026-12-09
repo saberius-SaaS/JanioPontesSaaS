@@ -6,6 +6,8 @@ from unittest.mock import MagicMock
 from app.services.financeiro.regras_classificacao_service import (
     aplicar_regras_em_pendentes,
     encontrar_plano_por_regra,
+    extrair_palavra_chave_regra,
+    sugerir_classificacao_por_historico,
 )
 
 
@@ -20,6 +22,26 @@ def test_encontrar_plano_por_regra_respeita_tipo_e_prioridade():
     assert encontrar_plano_por_regra(regras, "DEBITO TARIFA BANCARIA ITAU", "saida") == plano_tarifa
     assert encontrar_plano_por_regra(regras, "ESTORNO TARIFA", "entrada") is None
     assert encontrar_plano_por_regra(regras, "PAGAMENTO CEMIG DISTRIBUICAO", "saida") == plano_cemig
+
+
+def test_encontrar_plano_ignora_acentos_e_extrai_keyword():
+    plano_cartao = uuid.uuid4()
+    regras = [SimpleNamespace(texto_contem="CARTAO CREDITO", tipo_movimento="saida", plano_conta_id=plano_cartao)]
+    assert encontrar_plano_por_regra(regras, "PAGAMENTO  CARTÃO   CRÉDITO", "saida") == plano_cartao
+    assert extrair_palavra_chave_regra("PIX ENVIADO CEMIG ENERGIA") == "CEMIG ENERGIA"
+
+
+def test_sugerir_classificacao_por_historico_recomenda_conta():
+    mov_pend = SimpleNamespace(id=uuid.uuid4(), descricao="PIX CEMIG ENERGIA MG", tipo="saida")
+    plano_energia = uuid.uuid4()
+    db_mock = MagicMock()
+    db_mock.query.return_value.join.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = [
+        ("PAGAMENTO CEMIG ENERGIA", "saida", plano_energia, "3.1.05", "Energia Elétrica"),
+    ]
+
+    sugs = sugerir_classificacao_por_historico(db=db_mock, tenant_id=uuid.uuid4(), pendentes=[mov_pend])
+    assert mov_pend.id in sugs
+    assert sugs[mov_pend.id]["plano_conta_id"] == str(plano_energia)
 
 
 def test_aplicar_regras_em_pendentes_classifica_movimentacoes():

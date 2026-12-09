@@ -19,6 +19,7 @@ from app.models.financeiro_gerencial import (
     FinanceiroMovimentacao,
     FinanceiroPlanoConta,
 )
+from app.routers.financeiro_depara import validar_conta_analitica
 from app.services.financeiro.ofx_importer import importar_ofx_para_conta
 from app.services.financeiro.plano_contas_importer import importar_plano_contas
 
@@ -408,6 +409,8 @@ def criar_movimentacao(
 ):
     if payload.tipo not in ("entrada", "saida"):
         raise HTTPException(status_code=400, detail="Tipo deve ser 'entrada' ou 'saida'.")
+    if payload.plano_conta_id:
+        validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
     mov = FinanceiroMovimentacao(
         tenant_id=current_user.tenant_id,
         conta_bancaria_id=payload.conta_bancaria_id,
@@ -445,6 +448,7 @@ def classificar_movimentacao(
     )
     if not mov:
         raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
+    validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
     mov.plano_conta_id = payload.plano_conta_id
     db.commit()
     return {"status": "ok"}

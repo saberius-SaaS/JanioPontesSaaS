@@ -12,10 +12,16 @@ from app.api.deps import require_admin
 from app.core.timezone import agora_br
 from app.database import get_db
 from app.models.financeiro_gerencial import (
+    FinanceiroMovimentacao,
     FinanceiroPlanoConta,
     FinanceiroRegraClassificacao,
 )
-from app.services.financeiro.regras_classificacao_service import aplicar_regras_em_pendentes
+from app.routers.financeiro_depara import validar_conta_analitica
+from app.services.financeiro.regras_classificacao_service import (
+    aplicar_regras_em_pendentes,
+    extrair_palavra_chave_regra,
+    sugerir_classificacao_por_historico,
+)
 
 router = APIRouter(
     prefix="/api/financeiro/gerencial/regras-classificacao",
@@ -65,6 +71,13 @@ def listar_regras(
     ]
 
 
+class RegraDeMovimentoCreate(BaseModel):
+    movimentacao_id: UUID
+    plano_conta_id: UUID
+    texto_contem: Optional[str] = None
+    aplicar_em_pendentes: bool = True
+
+
 @router.post("")
 def criar_regra(
     payload: RegraCreate,
@@ -74,6 +87,7 @@ def criar_regra(
     texto = (payload.texto_contem or "").strip()
     if not texto:
         raise HTTPException(status_code=400, detail="Informe o texto a procurar na descrição.")
+    validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
     tipo_mov = payload.tipo_movimento if payload.tipo_movimento in ("entrada", "saida") else None
     regra = FinanceiroRegraClassificacao(
         tenant_id=current_user.tenant_id,
@@ -119,3 +133,62 @@ def aplicar_regras_pendentes(
 ):
     atualizadas = aplicar_regras_em_pendentes(db=db, tenant_id=current_user.tenant_id)
     return {"status": "ok", "atualizadas": atualizadas}
+
+
+@router.post("/criar-de-movimento")
+def criar_regra_de_movimento(
+    payload: RegraDeMovimentoCreate,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Classifica o lançamento, cria regra automática ('Sempre classificar assim') e aplica nos pendentes."""
+    mov = (
+        db.query(FinanceiroMovimentacao)
+        .filter(
+            FinanceiroMovimentacao.id == payload.movimentacao_id,
+            FinanceiroMovimentacao.tenant_id == current_user.tenant_id,
+        )
+        .first()
+    )
+    if not mov:
+        raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
+    validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
+
+    texto_regra = (payload.texto_contem or "").strip() or extrair_palavra_chave_regra(mov.descricao)
+    if not texto_regra:
+        raise HTTPException(status_code=400, detail="Não foi possível extrair texto-chave para a regra.")
+
+    mov.plano_conta_id = payload.plano_conta_id
+    regra = FinanceiroRegraClassificacao(
+        tenant_id=current_user.tenant_id,
+        nome=texto_regra[:120],
+        texto_contem=texto_regra[:180],
+        tipo_movimento=mov.tipo if mov.tipo in ("entrada", "saida") else None,
+        plano_conta_id=payload.plano_conta_id,
+        prioridade=50,
+        ativa=True,
+        atualizado_em=agora_br(),
+    )
+    db.add(regra)
+    db.commit()
+
+    atualizadas = (
+        aplicar_regras_em_pendentes(db=db, tenant_id=current_user.tenant_id)
+        if payload.aplicar_em_pendentes
+        else 0
+    )
+    return {
+        "status": "ok",
+        "texto_contem": regra.texto_contem,
+        "pendentes_classificadas": atualizadas,
+    }
+
+
+@router.get("/sugestoes-pendentes")
+def listar_sugestoes_pendentes(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Sugere plano de contas para movimentações pendentes usando histórico classificado."""
+    mapa = sugerir_classificacao_por_historico(db=db, tenant_id=current_user.tenant_id)
+    return {str(k): v for k, v in mapa.items()}

@@ -206,6 +206,35 @@
                 <div class="px-5 py-6 text-center text-sm text-slate-400">Clique em <strong>Diagnosticar Não Vinculados</strong> para listar.</div>
             </div>
         </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mt-6 p-5">
+            <h2 class="text-base font-semibold text-slate-800">Importação Segura do Legado MySQL (Dados 2026 — Somente PJ)</h2>
+            <p class="text-xs text-slate-500 mt-1 mb-3">Use os CSVs/JSONs gerados pelo script somente-leitura <code class="bg-slate-100 px-1 rounded">scripts/inspecionar_mysql_legado.py</code>. Sempre clique em <strong>Pré-visualizar</strong> antes de gravar para garantir que nenhuma conta PF esteja incluída.</p>
+            <div class="mb-3 max-w-md">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Filtro Obrigatório de Empresa / PJ (se houver coluna empresa/titular no arquivo)</label>
+                <input id="legado-empresa-filtro" type="text" placeholder="Ex: ID ou nome da empresa PJ (opcional se já filtrado no SQL)" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="p-4 rounded-lg border border-slate-200 bg-slate-50 space-y-2.5">
+                    <h3 class="text-xs font-semibold uppercase text-slate-600">1. Títulos Legados (Pagar / Receber 2026)</h3>
+                    <input id="legado-tit-arquivo" type="file" accept=".csv,.json" class="w-full text-xs text-slate-600">
+                    <div class="flex gap-2">
+                        <button type="button" onclick="enviarImportacaoLegado('titulos', true)" class="flex-1 py-1.5 border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium rounded-lg cursor-pointer">Pré-visualizar (Dry-Run)</button>
+                        <button type="button" onclick="enviarImportacaoLegado('titulos', false)" class="flex-1 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium rounded-lg cursor-pointer">Importar Títulos</button>
+                    </div>
+                </div>
+                <div class="p-4 rounded-lg border border-slate-200 bg-slate-50 space-y-2.5">
+                    <h3 class="text-xs font-semibold uppercase text-slate-600">2. Movimentações Legadas (2026)</h3>
+                    <select id="legado-mov-conta" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+                    <input id="legado-mov-arquivo" type="file" accept=".csv,.json" class="w-full text-xs text-slate-600">
+                    <div class="flex gap-2">
+                        <button type="button" onclick="enviarImportacaoLegado('movimentacoes', true)" class="flex-1 py-1.5 border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium rounded-lg cursor-pointer">Pré-visualizar (Dry-Run)</button>
+                        <button type="button" onclick="enviarImportacaoLegado('movimentacoes', false)" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg cursor-pointer">Importar Movimentos</button>
+                    </div>
+                </div>
+            </div>
+            <div id="legado-preview-box" class="hidden"></div>
+        </div>
     </section>
 
     <!-- ABA: Títulos & Clientes -->
@@ -639,6 +668,34 @@
                         <div class="px-5 py-6 text-center text-sm text-slate-400">Carregando regras...</div>
                     </div>
                 </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-800">De-Para Categorias Omie → Plano de Contas</h2>
+                            <p class="text-xs text-slate-400">Classifica automaticamente movimentos vindos da Omie conforme sua categoria oficial.</p>
+                        </div>
+                        <button type="button" onclick="buscarCategoriasOmie()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg cursor-pointer">
+                            Carregar Categorias Omie
+                        </button>
+                    </div>
+                    <form onsubmit="salvarDeParaOmie(event)" class="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Categoria Omie *</label>
+                            <select id="depara-cat-omie" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                <option value="">Clique em Carregar Categorias Omie...</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Conta Analítica SaaS *</label>
+                            <select id="depara-plano" required class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+                        </div>
+                        <button type="submit" class="py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium rounded-lg cursor-pointer">Vincular</button>
+                    </form>
+                    <div id="lista-depara-omie" class="divide-y divide-slate-100">
+                        <div class="px-5 py-6 text-center text-sm text-slate-400">Carregando De-Para...</div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -700,6 +757,18 @@
                         Importar Extrato
                     </button>
                 </form>
+
+                <hr class="my-5 border-slate-200">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-base font-semibold text-slate-800">Conciliar Extrato ↔ Títulos</h2>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="carregarSugestoesConciliacao()" class="text-xs text-sky-600 hover:underline cursor-pointer">Sugerir</button>
+                        <button type="button" onclick="executarConciliacaoAutomatica()" class="text-xs px-2 py-0.5 bg-sky-600 text-white rounded cursor-pointer">Auto-conciliar</button>
+                    </div>
+                </div>
+                <div id="lista-sugestoes-conciliacao" class="space-y-2 mb-4 text-xs text-slate-500">
+                    <p>Clique em <strong>Sugerir</strong> para cruzar o extrato com Contas a Pagar/Receber em aberto.</p>
+                </div>
 
                 <hr class="my-5 border-slate-200">
                 <div class="flex items-center justify-between mb-2">
@@ -935,7 +1004,8 @@ function abrirAba(nome) {
     if (nome === 'contratos') { carregarSelectsTitulosContratos().then(() => carregarContratosGerenciais()); }
     if (nome === 'nfse') { carregarClientesFiltroNfse().then(() => carregarNfseConsulta()); }
     if (nome === 'bancos') carregarContasBancarias();
-    if (nome === 'plano') { carregarPlanoContas(); carregarRegrasClassificacao(); }
+    if (nome === 'plano') { carregarPlanoContas(); carregarRegrasClassificacao(); carregarDeParaOmie(); }
+    if (nome === 'integracoes') { carregarSelectsMovimentacoes(); }
     if (nome === 'movimentacoes') {
         carregarSelectsMovimentacoes();
         carregarMovimentacoes();

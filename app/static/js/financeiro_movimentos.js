@@ -23,11 +23,14 @@ async function carregarSelectsMovimentacoes() {
     if (elTrfDest) elTrfDest.innerHTML = optsContas || emptyOpt;
     if (elFiltroConta) elFiltroConta.innerHTML = '<option value="">Todas as contas</option>' + optsContas;
 
-    const optsPlanos = planos.map(p => `<option value="${p.id}">${p.codigo} - ${p.nome}</option>`).join('');
+    const analiticas = planos.filter(p => p.aceita_lancamento !== false && p.ativa !== false);
+    const optsPlanos = analiticas.map(p => `<option value="${p.id}">${p.codigo} - ${p.nome}</option>`).join('');
     const elMovPlano = document.getElementById('mov-plano');
     const elLotePlano = document.getElementById('lote-plano');
+    const elLegMovConta = document.getElementById('legado-mov-conta');
     if (elMovPlano) elMovPlano.innerHTML = '<option value="">Sem classificação</option>' + optsPlanos;
-    if (elLotePlano) elLotePlano.innerHTML = '<option value="">Selecione a conta do plano...</option>' + optsPlanos;
+    if (elLotePlano) elLotePlano.innerHTML = '<option value="">Selecione a conta analítica...</option>' + optsPlanos;
+    if (elLegMovConta) elLegMovConta.innerHTML = optsContas || emptyOpt;
 }
 
 async function carregarMovimentacoes() {
@@ -50,19 +53,30 @@ async function carregarMovimentacoes() {
     if (busca) params.set('busca', busca);
 
     try {
-        const resp = await fetch(`/api/financeiro/gerencial/movimentacoes/extrato?${params.toString()}`);
+        const [resp, respSug] = await Promise.all([
+            fetch(`/api/financeiro/gerencial/movimentacoes/extrato?${params.toString()}`),
+            fetch('/api/financeiro/gerencial/regras-classificacao/sugestoes-pendentes'),
+        ]);
         const dados = await resp.json();
+        const sugestoes = respSug.ok ? await respSug.json() : {};
         if (!resp.ok) throw new Error(dados.detail || 'Erro ao carregar movimentações');
         if (!dados.length) {
             container.innerHTML = '<div class="px-5 py-8 text-center text-sm text-slate-400">Nenhuma movimentação encontrada para os filtros selecionados.</div>';
             return;
         }
         container.innerHTML = dados.map(m => {
+            const sug = sugestoes[m.id];
             const badgeClassif = !m.afeta_resultado
                 ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-medium">Transferência · Neutra DRE</span>'
                 : m.plano_nome
                     ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-medium">${m.plano_codigo} · ${m.plano_nome}</span>`
-                    : '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-medium">Sem classificação</span>';
+                    : sug
+                        ? `<button type="button" onclick="aceitarSugestaoClassificacao('${m.id}', '${sug.plano_conta_id}', '${(sug.keyword_sugerida || '').replace(/'/g, '')}')" title="Aceitar sugestão do histórico e criar regra automática" class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 text-[10px] font-medium cursor-pointer">Sugestão: ${sug.plano_label} ✓</button>`
+                        : '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-medium">Sem classificação</span>';
+
+            const btnRegra = (m.afeta_resultado && m.plano_conta_id)
+                ? `<button type="button" onclick="criarRegraDeMovimento('${m.id}', '${m.plano_conta_id}')" title="Sempre classificar históricos parecidos nesta conta" class="text-[11px] px-2 py-0.5 rounded border border-emerald-200 text-emerald-700 hover:bg-emerald-50 cursor-pointer shrink-0">Sempre assim</button>`
+                : '';
 
             const btnConciliar = (m.afeta_resultado && !m.conciliado)
                 ? `<button onclick="abrirModalConciliar('${m.id}', '${m.tipo}')" class="text-[11px] px-2 py-0.5 rounded border border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer shrink-0">Conciliar</button>`
@@ -84,7 +98,8 @@ async function carregarMovimentacoes() {
                             </div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2.5 shrink-0">
+                    <div class="flex items-center gap-2 shrink-0">
+                        ${btnRegra}
                         ${btnConciliar}
                         <span class="font-semibold ${m.tipo === 'entrada' ? 'text-emerald-600' : 'text-rose-600'}">
                             ${m.tipo === 'entrada' ? '+' : '-'} R$ ${Number(m.valor).toFixed(2)}
@@ -367,5 +382,142 @@ async function excluirTodasFiltradas() {
         if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
     } catch (err) {
         showToast('Erro', err.message, 'error');
+    }
+}
+
+async function criarRegraDeMovimento(movId, planoId, textoOpcional = null) {
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/regras-classificacao/criar-de-movimento', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                movimentacao_id: movId,
+                plano_conta_id: planoId,
+                texto_contem: textoOpcional,
+                aplicar_em_pendentes: true,
+            }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao criar regra');
+        showToast(
+            'Regra Criada',
+            `Palavra-chave "${data.texto_contem}" salva (+${data.pendentes_classificadas} pendentes classificadas).`,
+            'success'
+        );
+        carregarMovimentacoes();
+        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
+async function aceitarSugestaoClassificacao(movId, planoId, keyword) {
+    await criarRegraDeMovimento(movId, planoId, keyword || null);
+}
+
+async function carregarSugestoesConciliacao() {
+    const box = document.getElementById('lista-sugestoes-conciliacao');
+    if (!box) return;
+    box.innerHTML = '<p class="text-slate-400">Cruzando movimentações com títulos em aberto...</p>';
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/conciliacao/sugestoes');
+        const dados = await resp.json();
+        if (!resp.ok) throw new Error(dados.detail || 'Erro ao buscar conciliações');
+        if (!dados.length) {
+            box.innerHTML = '<p class="text-slate-400">Nenhuma conciliação pendente sugerida.</p>';
+            return;
+        }
+        box.innerHTML = dados.slice(0, 8).map(s => `
+            <div class="p-2 rounded-lg bg-sky-50/70 border border-sky-200 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="font-semibold text-sky-900">R$ ${Number(s.mov_valor).toFixed(2)} · ${s.score}% confiança</p>
+                    <p class="truncate text-[11px] text-slate-600">${s.mov_descricao} ↔ ${s.titulo_parte}</p>
+                </div>
+                <button type="button" onclick="conciliarSugestaoUnica('${s.mov_id}', '${s.titulo_id}')" class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded text-[11px] font-medium shrink-0 cursor-pointer">
+                    Conciliar
+                </button>
+            </div>
+        `).join('');
+    } catch (err) {
+        box.innerHTML = `<p class="text-rose-600">${err.message}</p>`;
+    }
+}
+
+async function conciliarSugestaoUnica(movId, tituloId) {
+    try {
+        const resp = await fetch(`/api/financeiro/gerencial/movimentacoes/${movId}/conciliar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ titulo_id: tituloId }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro ao conciliar');
+        showToast('Conciliado', 'Título baixado e classificação herdada.', 'success');
+        carregarSugestoesConciliacao();
+        carregarMovimentacoes();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
+async function executarConciliacaoAutomatica() {
+    try {
+        const resp = await fetch('/api/financeiro/gerencial/conciliacao/auto', { method: 'POST' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Erro na conciliação automática');
+        showToast('Conciliação Automática', `${data.conciliadas} movimento(s) conciliado(s) com títulos.`, 'success');
+        carregarSugestoesConciliacao();
+        carregarMovimentacoes();
+        if (typeof carregarContasBancarias === 'function') carregarContasBancarias();
+    } catch (err) {
+        showToast('Erro', err.message, 'error');
+    }
+}
+
+async function enviarImportacaoLegado(tipo, dryRun) {
+    const isTit = tipo === 'titulos';
+    const arqInput = document.getElementById(isTit ? 'legado-tit-arquivo' : 'legado-mov-arquivo');
+    const box = document.getElementById('legado-preview-box');
+    const arquivo = arqInput?.files?.[0];
+    if (!arquivo) {
+        showToast('Atenção', 'Selecione um arquivo CSV ou JSON exportado do legado.', 'warning');
+        return;
+    }
+    if (!dryRun) {
+        const ok = await showConfirm('Confirma a gravação definitiva dos registros pré-visualizados no banco do SaaS?', 'Confirmar Importação Legado');
+        if (!ok) return;
+    }
+
+    const formData = new FormData();
+    formData.append('dry_run', dryRun ? 'true' : 'false');
+    formData.append('data_corte', '2026-01-01');
+    const empFiltro = document.getElementById('legado-empresa-filtro')?.value?.trim();
+    if (empFiltro) formData.append('empresa_filtro', empFiltro);
+    if (!isTit) {
+        const contaId = document.getElementById('legado-mov-conta')?.value;
+        if (!contaId) {
+            showToast('Atenção', 'Selecione a conta bancária destino.', 'warning');
+            return;
+        }
+        formData.append('conta_bancaria_id', contaId);
+    }
+    formData.append('arquivo', arquivo);
+
+    const url = isTit ? '/api/financeiro/gerencial/legado/importar-titulos' : '/api/financeiro/gerencial/legado/importar-movimentacoes';
+    try {
+        const resp = await fetch(url, { method: 'POST', body: formData });
+        const d = await resp.json();
+        if (!resp.ok) throw new Error(d.detail || 'Falha na importação legado');
+        if (box) {
+            const emps = d.empresas_detectadas && Object.keys(d.empresas_detectadas).length
+                ? `<div class="mt-1 text-[11px]">Entidades no arquivo: ${Object.entries(d.empresas_detectadas).map(([k, v]) => `<strong>${k}</strong> (${v})`).join(', ')}</div>`
+                : '';
+            box.classList.remove('hidden');
+            box.className = `mt-3 p-3 rounded-lg border text-xs ${d.dry_run ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`;
+            box.innerHTML = `<strong>${d.dry_run ? 'Prévia (Dry-Run — nada gravado ainda)' : 'Importação Concluída'}:</strong> ${d.novos} novos · ${d.duplicados} duplicados · ${d.ignorados_corte} antes de 2026 · ${d.ignorados_outra_empresa || 0} de outra empresa/PF · ${d.sem_plano_mapeado} sem plano mapeado.${emps}`;
+        }
+        if (!d.dry_run) showToast('Legado Importado', `${d.novos} registro(s) importado(s) com segurança.`, 'success');
+    } catch (err) {
+        showToast('Erro Legado', err.message, 'error');
     }
 }

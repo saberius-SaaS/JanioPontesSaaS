@@ -150,6 +150,15 @@ app.include_router(financeiro_regras.router)
 from app.routers import financeiro_consultas
 app.include_router(financeiro_consultas.router)
 
+from app.routers import financeiro_depara
+app.include_router(financeiro_depara.router)
+
+from app.routers import financeiro_conciliacao
+app.include_router(financeiro_conciliacao.router)
+
+from app.routers import financeiro_legado
+app.include_router(financeiro_legado.router)
+
 # Reexportações Facade para 100% de Retrocompatibilidade
 templates = home.templates
 health_check = home.health_check

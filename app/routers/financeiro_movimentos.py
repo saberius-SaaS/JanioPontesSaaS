@@ -18,6 +18,7 @@ from app.models.financeiro_gerencial import (
     FinanceiroMovimentacao,
     FinanceiroPlanoConta,
 )
+from app.routers.financeiro_depara import validar_conta_analitica
 from app.services.financeiro.csv_extrato_importer import importar_csv_extrato_para_conta
 from app.services.financeiro.movimentacoes_service import (
     calcular_saldos_contas,
@@ -350,7 +351,8 @@ def classificar_em_lote(
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
 ):
-    """Classifica múltiplas movimentações no Plano de Contas."""
+    """Classifica múltiplas movimentações no Plano de Contas (apenas contas analíticas)."""
+    validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
     atualizadas = classificar_movimentacoes_em_lote(
         db=db,
         tenant_id=current_user.tenant_id,
