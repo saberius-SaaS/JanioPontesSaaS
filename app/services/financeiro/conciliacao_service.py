@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from decimal import Decimal
-from typing import Dict, List
+from typing import Dict, List, Tuple
 from uuid import UUID
 from sqlalchemy.orm import Session
 
@@ -67,26 +67,56 @@ def sugerir_conciliacoes_movimentos(
     if not titulos:
         return []
 
+    # Pré-indexa títulos por (natureza, faixa de 10 centavos) e pré-calcula tokens uma única vez
+    indice_titulos: Dict[Tuple[str, int], List[Dict]] = defaultdict(list)
+    for tit, cli_nome, plano_cod, plano_nome in titulos:
+        nat = getattr(tit, "natureza", "receber") or "receber"
+        val_tit = Decimal(str(tit.valor or 0))
+        val_cents = int((val_tit * 100).to_integral_value())
+        parte_nome = cli_nome or getattr(tit, "fornecedor_nome", None) or ""
+        num_doc = str(getattr(tit, "numero_documento", "") or "").strip().lower()
+        toks_tit = _tokens_entidade(parte_nome) | _tokens_entidade(getattr(tit, "descricao", "") or "")
+        indice_titulos[(nat, val_cents // 10)].append({
+            "tit": tit,
+            "val_tit": val_tit,
+            "parte_nome": parte_nome,
+            "num_doc": num_doc,
+            "toks_tit": toks_tit,
+            "plano_label": f"{plano_cod} · {plano_nome}" if plano_cod else None,
+        })
+
     sugestoes: List[Dict] = []
+    tol_val = Decimal("0.05")
     for mov, conta_nome in movs:
         nat_esperada = "receber" if mov.tipo == "entrada" else "pagar"
         val_mov = Decimal(str(mov.valor or 0))
+        bucket = int((val_mov * 100).to_integral_value()) // 10
+        candidatos = (
+            indice_titulos.get((nat_esperada, bucket - 1), [])
+            + indice_titulos.get((nat_esperada, bucket), [])
+            + indice_titulos.get((nat_esperada, bucket + 1), [])
+        )
+        if not candidatos:
+            continue
+
         data_mov = mov.data_caixa or mov.data_competencia
-        desc_norm = normalizar_texto_regra(mov.descricao)
-        toks_mov = _tokens_entidade(mov.descricao)
+        desc_norm = None
+        toks_mov = None
 
         melhor = None
-        for tit, cli_nome, plano_cod, plano_nome in titulos:
-            if (getattr(tit, "natureza", "receber") or "receber") != nat_esperada:
-                continue
-            val_tit = Decimal(str(tit.valor or 0))
-            diff_val = abs(val_mov - val_tit)
-            if diff_val > Decimal("0.05"):
+        for item in candidatos:
+            val_tit = item["val_tit"]
+            if abs(val_mov - val_tit) > tol_val:
                 continue
 
+            tit = item["tit"]
             diff_dias = abs((data_mov - tit.data_vencimento).days) if tit.data_vencimento else 999
             if diff_dias > tolerancia_dias:
                 continue
+
+            if desc_norm is None:
+                desc_norm = normalizar_texto_regra(mov.descricao)
+                toks_mov = _tokens_entidade(mov.descricao)
 
             score = 50  # Match exato de valor e natureza
             if diff_dias <= 2:
@@ -96,9 +126,8 @@ def sugerir_conciliacoes_movimentos(
             else:
                 score += 8
 
-            parte_nome = cli_nome or getattr(tit, "fornecedor_nome", None) or ""
-            num_doc = str(getattr(tit, "numero_documento", "") or "").strip().lower()
-            toks_tit = _tokens_entidade(parte_nome) | _tokens_entidade(getattr(tit, "descricao", "") or "")
+            num_doc = item["num_doc"]
+            toks_tit = item["toks_tit"]
 
             if num_doc and len(num_doc) >= 3 and num_doc in desc_norm:
                 score += 25
@@ -116,11 +145,11 @@ def sugerir_conciliacoes_movimentos(
                     "mov_valor": float(val_mov),
                     "titulo_id": str(tit.id),
                     "titulo_natureza": nat_esperada,
-                    "titulo_parte": parte_nome or "-",
+                    "titulo_parte": item["parte_nome"] or "-",
                     "titulo_vencimento": tit.data_vencimento.isoformat() if tit.data_vencimento else None,
                     "titulo_valor": float(val_tit),
                     "titulo_documento": tit.numero_documento or "-",
-                    "plano_label": f"{plano_cod} · {plano_nome}" if plano_cod else None,
+                    "plano_label": item["plano_label"],
                 }
 
         if melhor and melhor["score"] >= 58:
