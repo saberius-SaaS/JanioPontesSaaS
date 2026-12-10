@@ -130,7 +130,7 @@ $ENV_VARS = @(
     "CHATWOOT_INBOX_PESSOAL=15",
     "CHATWOOT_INBOX_FISCAL=16",
     "CHATWOOT_INBOX_CONTABIL=17",
-    "DB_POOL_SIZE=3",
+    "DB_POOL_SIZE=2",
     "DB_MAX_OVERFLOW=2",
     "SCHEDULER_API_KEY=jp-saas-cron-key-8a7b6c5d4e3f",
     "GEMINI_API_KEY=AIzaSyAmkzw65azGYXFuZZuZE1StZfEQ3x728GI",
@@ -162,7 +162,7 @@ gcloud run deploy ${CLOUDRUN_SVC} `
     --image $IMAGE_URI `
     --region $CLOUDRUN_REGION `
     --allow-unauthenticated `
-    --max-instances=10 `
+    --max-instances=5 `
     --memory=1Gi `
     --timeout=300 `
     --set-env-vars="$ENV_VARS" `
