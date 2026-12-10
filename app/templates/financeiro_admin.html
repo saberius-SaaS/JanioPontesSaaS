@@ -56,8 +56,6 @@
     {% include "financeiro/_tab_relatorios_config.html" %}
 </div>
 
-{% include "financeiro/_modais.html" %}
-
 <script src="/static/js/financeiro_core.js"></script>
 <script src="/static/js/financeiro_visao.js"></script>
 <script src="/static/js/financeiro_movimentos.js"></script>
@@ -68,4 +66,8 @@
 <script src="/static/js/financeiro_omie_vinculos.js"></script>
 <script src="/static/js/financeiro_regras.js"></script>
 <script src="/static/js/financeiro_classificacoes.js"></script>
+{% endblock %}
+
+{% block modals %}
+{% include "financeiro/_modais.html" %}
 {% endblock %}

@@ -63,7 +63,12 @@ def listar_titulos_gerenciais(
             )
         )
 
-    rows = q.order_by(FinanceiroTitulo.data_vencimento.desc()).limit(limit).all()
+    ordenacao = (
+        FinanceiroTitulo.data_vencimento.asc()
+        if natureza == "pagar"
+        else FinanceiroTitulo.data_vencimento.desc()
+    )
+    rows = q.order_by(ordenacao).limit(limit).all()
     total_receber_aberto = 0.0
     total_pagar_aberto = 0.0
     itens: List[Dict] = []
