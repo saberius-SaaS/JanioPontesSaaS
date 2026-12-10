@@ -24,11 +24,14 @@ async def importar_titulos_sistema_legado(
     data_corte: date = Form(default=date(2026, 1, 1)),
     empresa_filtro: Optional[str] = Form(default=None),
     arquivo: UploadFile = File(...),
+    arquivo_fornecedores: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
 ):
     """Pré-visualiza (dry_run=True) ou importa títulos 2026 (Pagar/Receber) do sistema legado."""
     conteudo = await arquivo.read()
+    forn_bytes = await arquivo_fornecedores.read() if arquivo_fornecedores else None
+    forn_name = arquivo_fornecedores.filename if arquivo_fornecedores else None
     try:
         res = importar_titulos_legado(
             db=db,
@@ -38,6 +41,8 @@ async def importar_titulos_sistema_legado(
             dry_run=dry_run,
             data_corte=data_corte,
             empresa_filtro=empresa_filtro,
+            fornecedores_bytes=forn_bytes,
+            fornecedores_filename=forn_name,
         )
         return {"status": "ok", **res}
     except Exception as exc:

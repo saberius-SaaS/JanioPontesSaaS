@@ -250,6 +250,10 @@ async function previsualizarExtratoOfx() {
     const formData = new FormData();
     if (selConta?.value) formData.append('conta_bancaria_id', selConta.value);
     formData.append('arquivo', arquivo);
+    if (isTit) {
+        const fornArq = document.getElementById('legado-forn-arquivo')?.files?.[0];
+        if (fornArq) formData.append('arquivo_fornecedores', fornArq);
+    }
     box.className = 'text-xs rounded-lg p-2.5 border bg-slate-50 border-slate-200 text-slate-600';
     box.classList.remove('hidden');
     box.textContent = 'Analisando arquivo OFX...';
@@ -290,6 +294,10 @@ async function importarExtrato(e) {
     const formData = new FormData();
     formData.append('conta_bancaria_id', document.getElementById('ofx-conta').value);
     formData.append('arquivo', arquivo);
+    if (isTit) {
+        const fornArq = document.getElementById('legado-forn-arquivo')?.files?.[0];
+        if (fornArq) formData.append('arquivo_fornecedores', fornArq);
+    }
     try {
         const resp = await fetch('/api/financeiro/gerencial/importar-extrato', {
             method: 'POST',
@@ -651,6 +659,10 @@ async function enviarImportacaoLegado(tipo, dryRun) {
         formData.append('conta_bancaria_id', contaId);
     }
     formData.append('arquivo', arquivo);
+    if (isTit) {
+        const fornArq = document.getElementById('legado-forn-arquivo')?.files?.[0];
+        if (fornArq) formData.append('arquivo_fornecedores', fornArq);
+    }
 
     const url = isTit ? '/api/financeiro/gerencial/legado/importar-titulos' : '/api/financeiro/gerencial/legado/importar-movimentacoes';
     try {
@@ -661,9 +673,12 @@ async function enviarImportacaoLegado(tipo, dryRun) {
             const emps = d.empresas_detectadas && Object.keys(d.empresas_detectadas).length
                 ? `<div class="mt-1 text-[11px]">Entidades no arquivo: ${Object.entries(d.empresas_detectadas).map(([k, v]) => `<strong>${k}</strong> (${v})`).join(', ')}</div>`
                 : '';
+            const fornTxt = (d.fornecedores_novos || d.fornecedores_existentes)
+                ? ` · Fornecedores: ${d.fornecedores_novos || 0} novos / ${d.fornecedores_existentes || 0} existentes`
+                : '';
             box.classList.remove('hidden');
             box.className = `mt-3 p-3 rounded-lg border text-xs ${d.dry_run ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`;
-            box.innerHTML = `<strong>${d.dry_run ? 'Prévia (Dry-Run — nada gravado ainda)' : 'Importação Concluída'}:</strong> ${d.novos} novos · ${d.duplicados} duplicados · ${d.ignorados_corte} antes de 2026 · ${d.ignorados_outra_empresa || 0} de outra empresa/PF · ${d.sem_plano_mapeado} sem plano mapeado.${emps}`;
+            box.innerHTML = `<strong>${d.dry_run ? 'Prévia (Dry-Run — nada gravado ainda)' : 'Importação Concluída'}:</strong> ${d.novos} novos · ${d.duplicados} duplicados · ${d.ignorados_corte} antes de 2026 · ${d.ignorados_outra_empresa || 0} de outra empresa/PF · ${d.sem_plano_mapeado} sem plano mapeado${fornTxt}.${emps}`;
         }
         if (!d.dry_run) showToast('Legado Importado', `${d.novos} registro(s) importado(s) com segurança.`, 'success');
     } catch (err) {

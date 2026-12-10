@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import unicodedata
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -19,6 +20,10 @@ from app.models.financeiro_gerencial import (
     FinanceiroMovimentacao,
     FinanceiroPlanoConta,
 )
+from app.services.financeiro.legado_fornecedores_helper import (
+    limpar_valor_legado,
+    processar_fornecedores_legado,
+)
 
 _DATA_CORTE_PADRAO = date(2026, 1, 1)
 
@@ -29,7 +34,7 @@ def _norm(texto: str) -> str:
 
 
 def _parse_data(valor: Optional[str]) -> Optional[date]:
-    txt = str(valor or "").strip().split(" ")[0]
+    txt = limpar_valor_legado(valor).split(" ")[0]
     if not txt:
         return None
     for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
@@ -78,7 +83,7 @@ def _ler_registros_legado(conteudo_bytes: bytes, filename: str) -> List[Dict]:
         return []
     delim = ";" if linhas[0].count(";") >= linhas[0].count(",") else ","
     reader = csv.DictReader(io.StringIO("\n".join(linhas)), delimiter=delim)
-    return [{_norm(k): (v or "").strip() for k, v in row.items() if k} for row in reader]
+    return [{_norm(k): limpar_valor_legado(v) for k, v in row.items() if k} for row in reader]
 
 
 def _mapas_tenant(db: Session, tenant_id: UUID) -> tuple[Dict[str, UUID], Dict[str, UUID]]:
@@ -104,7 +109,11 @@ def _mapas_tenant(db: Session, tenant_id: UUID) -> tuple[Dict[str, UUID], Dict[s
         if getattr(c, "nome", None):
             mapa_contas[_norm(c.nome)] = c.id
         if getattr(c, "conta", None):
-            mapa_contas[_norm(c.conta)] = c.id
+            conta_norm = _norm(c.conta)
+            mapa_contas[conta_norm] = c.id
+            conta_clean = re.sub(r"[^a-z0-9]", "", conta_norm)
+            if conta_clean:
+                mapa_contas[conta_clean] = c.id
     return mapa_planos, mapa_contas
 
 
@@ -124,10 +133,23 @@ def importar_titulos_legado(
     dry_run: bool = True,
     data_corte: date = _DATA_CORTE_PADRAO,
     empresa_filtro: Optional[str] = None,
+    fornecedores_bytes: Optional[bytes] = None,
+    fornecedores_filename: Optional[str] = None,
 ) -> Dict:
     """Importa títulos (Pagar/Receber >= 2026 ou em aberto) do legado com preview seguro (dry_run)."""
     registros = _ler_registros_legado(conteudo_bytes, filename)
     mapa_planos, mapa_contas = _mapas_tenant(db, tenant_id)
+    mapa_forn_codigo: Dict[str, Dict] = {}
+    res_forn = {"fornecedores_novos": 0, "fornecedores_existentes": 0}
+    if fornecedores_bytes:
+        reg_forn = _ler_registros_legado(fornecedores_bytes, fornecedores_filename or "fornecedores.csv")
+        mapa_forn_codigo, res_forn = processar_fornecedores_legado(
+            db=db,
+            tenant_id=tenant_id,
+            registros=reg_forn,
+            mapa_planos=mapa_planos,
+            dry_run=dry_run,
+        )
 
     existentes = {
         (
@@ -165,9 +187,9 @@ def importar_titulos_legado(
         if not dt_venc or valor is None or valor == Decimal("0"):
             continue
 
-        status_raw = _norm(r.get("status") or "aberto")
-        status = "pago" if status_raw in ("pago", "liquidado", "baixado", "quitado") else (
-            "cancelado" if status_raw == "cancelado" else ("vencido" if dt_venc < agora_br().date() else "aberto")
+        status_raw = _norm(r.get("status") or r.get("situacao") or "aberto")
+        status = "pago" if status_raw in ("p", "b", "l", "pago", "liquidado", "baixado", "quitado") else (
+            "cancelado" if status_raw in ("c", "cancelado") else ("vencido" if dt_venc < agora_br().date() else "aberto")
         )
         if dt_venc < data_corte and status == "pago":
             ignorados_corte += 1
@@ -175,16 +197,23 @@ def importar_titulos_legado(
 
         nat_raw = _norm(r.get("natureza") or r.get("tipo") or "pagar")
         natureza = "receber" if nat_raw.startswith(("r", "c", "e")) else "pagar"
-        parte = str(r.get("fornecedor") or r.get("fornecedor nome") or r.get("fornecedor_nome") or r.get("parte") or "Legado").strip()
+        cod_forn = limpar_valor_legado(r.get("codigo fornecedor") or r.get("codigo_fornecedor"))
+        forn_info = mapa_forn_codigo.get(cod_forn) if cod_forn else None
+        fornecedor_id = forn_info["id"] if forn_info else None
+        parte = (
+            forn_info["nome"]
+            if forn_info
+            else str(r.get("fornecedor") or r.get("fornecedor nome") or r.get("fornecedor_nome") or r.get("parte") or "Legado").strip()
+        )
         num_doc = str(r.get("numero documento") or r.get("documento") or r.get("numero_documento") or "").strip()
         desc = str(r.get("descricao") or r.get("historico") or parte).strip()
         plano_cod = str(r.get("plano codigo") or r.get("plano_codigo") or r.get("conta contabil") or "").strip()
-        plano_id = mapa_planos.get(plano_cod)
-        if plano_cod and not plano_id:
+        plano_id = mapa_planos.get(plano_cod) or (forn_info.get("plano_conta_id") if forn_info else None)
+        if (plano_cod or forn_info) and not plano_id:
             sem_plano += 1
 
-        conta_nome = _norm(r.get("conta bancária") or r.get("conta bancaria") or r.get("conta_nome") or "")
-        conta_id = mapa_contas.get(conta_nome)
+        conta_nome = _norm(r.get("conta bancária") or r.get("conta bancaria") or r.get("conta_nome") or r.get("banco cobranca") or "")
+        conta_id = mapa_contas.get(conta_nome) or mapa_contas.get(re.sub(r"[^a-z0-9]", "", conta_nome))
         valor_abs = abs(valor).quantize(Decimal("0.01"))
         chave = (natureza, parte.lower(), dt_venc, valor_abs, num_doc)
         if chave in existentes:
@@ -210,6 +239,7 @@ def importar_titulos_legado(
                     tenant_id=tenant_id,
                     natureza=natureza,
                     origem="legado",
+                    fornecedor_id=fornecedor_id,
                     fornecedor_nome=parte[:180],
                     plano_conta_id=plano_id,
                     conta_bancaria_id=conta_id,
@@ -238,6 +268,7 @@ def importar_titulos_legado(
         "empresas_detectadas": empresas_detectadas,
         "sem_plano_mapeado": sem_plano,
         "amostra": amostra,
+        **res_forn,
     }
 
 
