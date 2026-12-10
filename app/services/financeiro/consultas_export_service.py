@@ -6,7 +6,7 @@ import io
 from datetime import date
 from typing import Dict, List, Optional
 from uuid import UUID
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.cliente import Cliente
@@ -14,7 +14,12 @@ from app.models.financeiro import FinanceiroTitulo
 from app.models.financeiro_gerencial import (
     FinanceiroContaBancaria,
     FinanceiroMovimentacao,
+    FinanceiroMovimentacaoClassificacao,
     FinanceiroPlanoConta,
+)
+from app.services.financeiro.classificacao_rateio_service import (
+    buscar_mapa_classificacoes_movs,
+    calcular_status_classificacao,
 )
 
 try:
@@ -66,7 +71,19 @@ def consultar_lancamentos_unificados(
         if cliente_id:
             q_mov = q_mov.filter(FinanceiroMovimentacao.cliente_id == cliente_id)
         if plano_conta_id:
-            q_mov = q_mov.filter(FinanceiroMovimentacao.plano_conta_id == plano_conta_id)
+            sub_pid = (
+                db.query(FinanceiroMovimentacaoClassificacao.movimentacao_id)
+                .filter(
+                    FinanceiroMovimentacaoClassificacao.tenant_id == tenant_id,
+                    FinanceiroMovimentacaoClassificacao.plano_conta_id == plano_conta_id,
+                )
+            )
+            q_mov = q_mov.filter(
+                or_(
+                    FinanceiroMovimentacao.plano_conta_id == plano_conta_id,
+                    FinanceiroMovimentacao.id.in_(sub_pid),
+                )
+            )
         if conta_bancaria_id:
             q_mov = q_mov.filter(FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id)
         if data_inicio:
@@ -88,8 +105,21 @@ def consultar_lancamentos_unificados(
             termo = f"%{busca.strip()}%"
             q_mov = q_mov.filter(or_(FinanceiroMovimentacao.descricao.ilike(termo), Cliente.cliente.ilike(termo)))
 
-        for m, conta_nome, p_cod, p_nome, cli_nome in q_mov.order_by(FinanceiroMovimentacao.data_competencia.desc()).limit(limit).all():
+        rows_mov = q_mov.order_by(FinanceiroMovimentacao.data_competencia.desc()).limit(limit).all()
+        mapa_rat = buscar_mapa_classificacoes_movs(db, tenant_id, [m.id for m, *_ in rows_mov])
+        for m, conta_nome, p_cod, p_nome, cli_nome in rows_mov:
             st_mov = "transferencia" if not m.afeta_resultado else ("conciliado" if m.conciliado else "extrato")
+            itens_rat = mapa_rat.get(m.id, [])
+            if p_cod:
+                plano_lbl = f"{p_cod} - {p_nome}"
+            elif itens_rat:
+                st_cls = calcular_status_classificacao(bool(m.afeta_resultado), float(m.valor or 0), m.plano_conta_id, itens_rat)
+                if st_cls["classificacao_status"] == "completa":
+                    plano_lbl = f"Rateio ({len(itens_rat)} contas)"
+                else:
+                    plano_lbl = f"Parcial (R$ {st_cls['valor_classificado']:.2f} / R$ {float(m.valor or 0):.2f})"
+            else:
+                plano_lbl = "Sem classificação"
             itens.append(
                 {
                     "id": str(m.id),
@@ -97,7 +127,7 @@ def consultar_lancamentos_unificados(
                     "data": m.data_competencia.isoformat() if m.data_competencia else "",
                     "natureza_tipo": m.tipo,
                     "parte_nome": cli_nome or "-",
-                    "plano_label": f"{p_cod} - {p_nome}" if p_cod else "Sem classificação",
+                    "plano_label": plano_lbl,
                     "conta_nome": conta_nome or "-",
                     "descricao": m.descricao or "-",
                     "documento": m.origem.upper(),

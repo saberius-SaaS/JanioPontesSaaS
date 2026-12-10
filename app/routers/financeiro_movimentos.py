@@ -8,6 +8,7 @@ from typing import List, Optional
 from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import models
@@ -16,9 +17,14 @@ from app.database import SessionLocal, get_db
 from app.models.financeiro_gerencial import (
     FinanceiroContaBancaria,
     FinanceiroMovimentacao,
+    FinanceiroMovimentacaoClassificacao,
     FinanceiroPlanoConta,
 )
 from app.routers.financeiro_depara import validar_conta_analitica
+from app.services.financeiro.classificacao_rateio_service import (
+    buscar_mapa_classificacoes_movs,
+    calcular_status_classificacao,
+)
 from app.services.financeiro.csv_extrato_importer import importar_csv_extrato_para_conta
 from app.services.financeiro.movimentacoes_service import (
     calcular_saldos_contas,
@@ -117,9 +123,19 @@ def listar_extrato_movimentacoes(
     elif escopo == "transferencias":
         q = q.filter(FinanceiroMovimentacao.afeta_resultado.is_(False))
     if apenas_pendentes:
-        q = q.filter(
+        sub_rat = (
+            db.query(
+                FinanceiroMovimentacaoClassificacao.movimentacao_id.label("mov_id"),
+                func.coalesce(func.sum(FinanceiroMovimentacaoClassificacao.valor), 0).label("soma_rat"),
+            )
+            .filter(FinanceiroMovimentacaoClassificacao.tenant_id == current_user.tenant_id)
+            .group_by(FinanceiroMovimentacaoClassificacao.movimentacao_id)
+            .subquery()
+        )
+        q = q.outerjoin(sub_rat, FinanceiroMovimentacao.id == sub_rat.c.mov_id).filter(
             FinanceiroMovimentacao.afeta_resultado.is_(True),
             FinanceiroMovimentacao.plano_conta_id.is_(None),
+            func.coalesce(sub_rat.c.soma_rat, 0) < (FinanceiroMovimentacao.valor - Decimal("0.01")),
         )
     if busca and busca.strip():
         q = q.filter(FinanceiroMovimentacao.descricao.ilike(f"%{busca.strip()}%"))
@@ -132,25 +148,32 @@ def listar_extrato_movimentacoes(
         .limit(limit)
         .all()
     )
-    return [
-        {
-            "id": str(m.id),
-            "conta_bancaria_id": str(m.conta_bancaria_id),
-            "conta_nome": conta_nome,
-            "plano_conta_id": str(m.plano_conta_id) if m.plano_conta_id else None,
-            "plano_codigo": plano_codigo,
-            "plano_nome": plano_nome,
-            "origem": m.origem,
-            "tipo": m.tipo,
-            "valor": float(m.valor or 0),
-            "data_competencia": m.data_competencia.isoformat(),
-            "descricao": m.descricao,
-            "afeta_resultado": bool(m.afeta_resultado),
-            "transferencia_grupo_id": str(m.transferencia_grupo_id) if m.transferencia_grupo_id else None,
-            "conciliado": bool(m.conciliado),
-        }
-        for m, conta_nome, plano_codigo, plano_nome in rows
-    ]
+    mapa_rateio = buscar_mapa_classificacoes_movs(db, current_user.tenant_id, [m.id for m, *_ in rows])
+    resultado = []
+    for m, conta_nome, plano_codigo, plano_nome in rows:
+        itens_rat = mapa_rateio.get(m.id, [])
+        st_cls = calcular_status_classificacao(bool(m.afeta_resultado), float(m.valor or 0), m.plano_conta_id, itens_rat)
+        resultado.append(
+            {
+                "id": str(m.id),
+                "conta_bancaria_id": str(m.conta_bancaria_id),
+                "conta_nome": conta_nome,
+                "plano_conta_id": str(m.plano_conta_id) if m.plano_conta_id else None,
+                "plano_codigo": plano_codigo,
+                "plano_nome": plano_nome,
+                "classificacoes": itens_rat,
+                **st_cls,
+                "origem": m.origem,
+                "tipo": m.tipo,
+                "valor": float(m.valor or 0),
+                "data_competencia": m.data_competencia.isoformat(),
+                "descricao": m.descricao,
+                "afeta_resultado": bool(m.afeta_resultado),
+                "transferencia_grupo_id": str(m.transferencia_grupo_id) if m.transferencia_grupo_id else None,
+                "conciliado": bool(m.conciliado),
+            }
+        )
+    return resultado
 
 
 @router.post("/transferencias")

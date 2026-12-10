@@ -227,3 +227,64 @@
         <div id="drill-conteudo" class="overflow-y-auto flex-1 text-sm"></div>
     </div>
 </div>
+
+<!-- Modal Classificar / Alterar / Ratear Movimentação -->
+<div id="modal-classificar-mov" class="hidden fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full p-5 max-h-[90vh] flex flex-col">
+        <div class="flex items-start justify-between mb-3 pb-3 border-b border-slate-200">
+            <div class="min-w-0 pr-3">
+                <h3 class="text-base font-semibold text-slate-800">Classificar / Ratear Lançamento</h3>
+                <p id="cls-mov-resumo" class="text-xs text-slate-500 mt-0.5 truncate"></p>
+            </div>
+            <button type="button" onclick="fecharModalClassificarMov()" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+        </div>
+        <div class="overflow-y-auto flex-1 space-y-3 pr-1">
+            <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                <div>
+                    <span class="text-slate-500">Data:</span> <strong id="cls-mov-data" class="text-slate-700">-</strong>
+                    <span class="mx-1.5 text-slate-300">·</span>
+                    <span class="text-slate-500">Banco:</span> <strong id="cls-mov-banco" class="text-slate-700">-</strong>
+                </div>
+                <div>
+                    <span class="text-slate-500">Valor Total:</span>
+                    <strong id="cls-total-mov" class="text-slate-900 text-sm ml-1">R$ 0,00</strong>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-600">Classificações no Plano de Contas</span>
+                <button type="button" onclick="adicionarLinhaClassificacao()" class="px-2.5 py-1 text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 rounded-lg cursor-pointer">
+                    + Adicionar Rateio
+                </button>
+            </div>
+
+            <div id="cls-linhas" class="space-y-2"></div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs">
+                <div>
+                    <span class="text-slate-500 block">Total Lançamento</span>
+                    <strong id="cls-resumo-total" class="text-sm text-slate-800">R$ 0,00</strong>
+                </div>
+                <div>
+                    <span class="text-slate-500 block">Total Classificado</span>
+                    <strong id="cls-total-atribuido" class="text-sm text-sky-700">R$ 0,00</strong>
+                </div>
+                <div>
+                    <span class="text-slate-500 block">Falta Classificar</span>
+                    <strong id="cls-total-pendente" class="text-sm text-amber-700">R$ 0,00</strong>
+                </div>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-4 mt-3 border-t border-slate-200">
+            <button type="button" onclick="limparClassificacaoMov()" class="px-3 py-2 text-xs font-medium text-rose-700 border border-rose-200 hover:bg-rose-50 rounded-lg cursor-pointer">
+                Limpar Classificação
+            </button>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="fecharModalClassificarMov()" class="px-4 py-2 text-xs font-medium border border-slate-300 rounded-lg cursor-pointer">Cancelar</button>
+                <button id="cls-btn-salvar" type="button" onclick="salvarClassificacaoMov()" class="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-lg cursor-pointer disabled:opacity-50">
+                    Salvar Classificação
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

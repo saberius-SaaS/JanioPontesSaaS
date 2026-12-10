@@ -17,6 +17,7 @@ from app.database import get_db
 from app.models.financeiro_gerencial import (
     FinanceiroContaBancaria,
     FinanceiroMovimentacao,
+    FinanceiroMovimentacaoClassificacao,
     FinanceiroPlanoConta,
 )
 from app.routers.financeiro_depara import validar_conta_analitica
@@ -449,6 +450,10 @@ def classificar_movimentacao(
     if not mov:
         raise HTTPException(status_code=404, detail="Movimentação não encontrada.")
     validar_conta_analitica(db, current_user.tenant_id, payload.plano_conta_id)
+    db.query(FinanceiroMovimentacaoClassificacao).filter(
+        FinanceiroMovimentacaoClassificacao.movimentacao_id == mov.id,
+        FinanceiroMovimentacaoClassificacao.tenant_id == current_user.tenant_id,
+    ).delete(synchronize_session=False)
     mov.plano_conta_id = payload.plano_conta_id
     db.commit()
     return {"status": "ok"}

@@ -180,13 +180,22 @@ async function carregarMovimentacoes() {
         }
         container.innerHTML = dados.map(m => {
             const sug = sugestoes[m.id];
+            const itensRat = Array.isArray(m.classificacoes) ? m.classificacoes : [];
             const badgeClassif = !m.afeta_resultado
                 ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-medium">Transferência · Neutra DRE</span>'
                 : m.plano_nome
-                    ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-medium">${m.plano_codigo} · ${m.plano_nome}</span>`
-                    : sug
-                        ? `<button type="button" onclick="aceitarSugestaoClassificacao('${m.id}', '${sug.plano_conta_id}', '${(sug.keyword_sugerida || '').replace(/'/g, '')}')" title="Aceitar sugestão do histórico e criar regra automática" class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 text-[10px] font-medium cursor-pointer">Sugestão: ${sug.plano_label} ✓</button>`
-                        : '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-medium">Sem classificação</span>';
+                    ? `<button type="button" onclick="abrirModalClassificarMov('${m.id}')" title="Alterar ou ratear classificação" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-medium cursor-pointer">${escapeHtml(m.plano_codigo)} · ${escapeHtml(m.plano_nome)} ✎</button>`
+                    : itensRat.length > 0 && m.classificacao_status === 'completa'
+                        ? `<button type="button" onclick="abrirModalClassificarMov('${m.id}')" title="Alterar ou editar rateio" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[10px] font-medium cursor-pointer">Rateio (${itensRat.length} contas) ✎</button>`
+                        : m.classificacao_status === 'parcial'
+                            ? `<button type="button" onclick="abrirModalClassificarMov('${m.id}')" title="Continuar classificação/rateio" class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 text-[10px] font-medium cursor-pointer">Parcial: ${formatarMoeda(m.valor_classificado)} / ${formatarMoeda(m.valor)} (Falta ${formatarMoeda(m.valor_pendente)}) ✎</button>`
+                            : sug
+                                ? `<button type="button" onclick="aceitarSugestaoClassificacao('${m.id}', '${sug.plano_conta_id}', '${(sug.keyword_sugerida || '').replace(/'/g, '')}')" title="Aceitar sugestão do histórico e criar regra automática" class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 text-[10px] font-medium cursor-pointer">Sugestão: ${escapeHtml(sug.plano_label)} ✓</button> <button type="button" onclick="abrirModalClassificarMov('${m.id}')" title="Classificar manualmente ou ratear" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 text-[10px] font-medium cursor-pointer">Editar / Ratear</button>`
+                                : `<button type="button" onclick="abrirModalClassificarMov('${m.id}')" title="Classificar ou ratear lançamento" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 text-[10px] font-medium cursor-pointer">Sem classificação ✎</button>`;
+
+            const detalheRateio = itensRat.length > 0
+                ? `<div class="mt-1 text-[11px] text-slate-500 truncate">${itensRat.map(r => `${escapeHtml(r.plano_codigo)} ${escapeHtml(r.plano_nome)}: <strong>${formatarMoeda(r.valor)}</strong>${r.descricao ? ` (${escapeHtml(r.descricao)})` : ''}`).join(' · ')}</div>`
+                : '';
 
             const btnRegra = (m.afeta_resultado && m.plano_conta_id)
                 ? `<button type="button" onclick="criarRegraDeMovimento('${m.id}', '${m.plano_conta_id}')" title="Sempre classificar históricos parecidos nesta conta" class="text-[11px] px-2 py-0.5 rounded border border-emerald-200 text-emerald-700 hover:bg-emerald-50 cursor-pointer shrink-0">Sempre assim</button>`
@@ -201,15 +210,16 @@ async function carregarMovimentacoes() {
                     <div class="flex items-start gap-3 min-w-0">
                         <input type="checkbox" value="${m.id}" class="mov-check mt-1 rounded border-slate-300" ${!m.afeta_resultado ? 'disabled' : ''}>
                         <div class="min-w-0">
-                            <p class="font-medium text-slate-800 truncate">${m.descricao}</p>
+                            <p class="font-medium text-slate-800 truncate">${escapeHtml(m.descricao)}</p>
                             <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-slate-400">
                                 <span>${formatarDataBR(m.data_competencia)}</span>
                                 <span>·</span>
-                                <span class="text-slate-600 font-medium">${m.conta_nome}</span>
+                                <span class="text-slate-600 font-medium">${escapeHtml(m.conta_nome)}</span>
                                 <span>·</span>
-                                <span>${m.origem.toUpperCase()}</span>
+                                <span>${escapeHtml(m.origem.toUpperCase())}</span>
                                 ${badgeClassif}
                             </div>
+                            ${detalheRateio}
                         </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">

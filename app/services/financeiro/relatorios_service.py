@@ -5,6 +5,7 @@ import csv
 import io
 from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 from typing import Dict, List, Optional
 from uuid import UUID
 from sqlalchemy import func
@@ -15,6 +16,7 @@ from app.models.cliente import Cliente
 from app.models.financeiro import FinanceiroTitulo
 from app.models.financeiro_gerencial import (
     FinanceiroMovimentacao,
+    FinanceiroMovimentacaoClassificacao,
     FinanceiroPlanoConta,
 )
 from app.services.financeiro.movimentacoes_service import calcular_saldos_contas
@@ -106,12 +108,54 @@ def gerar_dre_detalhada(
         .all()
     )
 
+    rows_rateio = (
+        db.query(
+            FinanceiroPlanoConta.id,
+            FinanceiroPlanoConta.codigo,
+            FinanceiroPlanoConta.nome,
+            FinanceiroPlanoConta.tipo,
+            func.coalesce(func.sum(FinanceiroMovimentacaoClassificacao.valor), 0).label("total"),
+        )
+        .join(
+            FinanceiroMovimentacao,
+            FinanceiroMovimentacaoClassificacao.movimentacao_id == FinanceiroMovimentacao.id,
+        )
+        .join(
+            FinanceiroPlanoConta,
+            FinanceiroMovimentacaoClassificacao.plano_conta_id == FinanceiroPlanoConta.id,
+        )
+        .filter(
+            FinanceiroMovimentacao.tenant_id == tenant_id,
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
+            campo_data >= data_inicio,
+            campo_data <= data_fim,
+        )
+        .group_by(
+            FinanceiroPlanoConta.id,
+            FinanceiroPlanoConta.codigo,
+            FinanceiroPlanoConta.nome,
+            FinanceiroPlanoConta.tipo,
+        )
+        .all()
+    )
+
+    sub_rat = (
+        db.query(
+            FinanceiroMovimentacaoClassificacao.movimentacao_id.label("mov_id"),
+            func.coalesce(func.sum(FinanceiroMovimentacaoClassificacao.valor), 0).label("soma_rat"),
+        )
+        .filter(FinanceiroMovimentacaoClassificacao.tenant_id == tenant_id)
+        .group_by(FinanceiroMovimentacaoClassificacao.movimentacao_id)
+        .subquery()
+    )
     nao_classificadas = (
         db.query(func.count(FinanceiroMovimentacao.id))
+        .outerjoin(sub_rat, FinanceiroMovimentacao.id == sub_rat.c.mov_id)
         .filter(
             FinanceiroMovimentacao.tenant_id == tenant_id,
             FinanceiroMovimentacao.afeta_resultado.is_(True),
             FinanceiroMovimentacao.plano_conta_id.is_(None),
+            func.coalesce(sub_rat.c.soma_rat, 0) < (FinanceiroMovimentacao.valor - Decimal("0.01")),
             campo_data >= data_inicio,
             campo_data <= data_fim,
         )
@@ -120,20 +164,23 @@ def gerar_dre_detalhada(
     )
 
     grupos: Dict[str, float] = defaultdict(float)
-    linhas_raw: List[Dict] = []
-    for r in rows:
+    por_conta: Dict[str, Dict] = {}
+    for r in list(rows) + list(rows_rateio):
         val = float(r.total or 0)
         grupos[r.tipo] += val
         plano_id = getattr(r, "id", None)
-        linhas_raw.append(
-            {
+        chave = str(plano_id) if plano_id else f"{r.codigo}:{r.nome}"
+        if chave not in por_conta:
+            por_conta[chave] = {
                 "plano_conta_id": str(plano_id) if plano_id else None,
                 "codigo": r.codigo,
                 "nome": r.nome,
                 "tipo": r.tipo,
-                "valor": round(val, 2),
+                "valor": 0.0,
             }
-        )
+        por_conta[chave]["valor"] = round(por_conta[chave]["valor"] + val, 2)
+
+    linhas_raw: List[Dict] = sorted(por_conta.values(), key=lambda x: x["codigo"])
 
     receita_bruta = round(grupos.get("receita", 0.0), 2)
     deducoes = round(grupos.get("deducao", 0.0), 2)

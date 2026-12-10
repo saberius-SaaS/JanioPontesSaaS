@@ -13,6 +13,7 @@ from app.core.timezone import agora_br
 from app.models.financeiro_gerencial import (
     FinanceiroContaBancaria,
     FinanceiroMovimentacao,
+    FinanceiroMovimentacaoClassificacao,
 )
 
 
@@ -23,6 +24,15 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
         .filter(FinanceiroContaBancaria.tenant_id == tenant_id)
         .order_by(FinanceiroContaBancaria.nome.asc())
         .all()
+    )
+    sub_rateio = (
+        db.query(
+            FinanceiroMovimentacaoClassificacao.movimentacao_id.label("mov_id"),
+            func.coalesce(func.sum(FinanceiroMovimentacaoClassificacao.valor), 0).label("soma_rateio"),
+        )
+        .filter(FinanceiroMovimentacaoClassificacao.tenant_id == tenant_id)
+        .group_by(FinanceiroMovimentacaoClassificacao.movimentacao_id)
+        .subquery()
     )
     agregados = (
         db.query(
@@ -85,7 +95,8 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
                     case(
                         (
                             (FinanceiroMovimentacao.afeta_resultado.is_(True))
-                            & (FinanceiroMovimentacao.plano_conta_id.is_(None)),
+                            & (FinanceiroMovimentacao.plano_conta_id.is_(None))
+                            & (func.coalesce(sub_rateio.c.soma_rateio, 0) < (FinanceiroMovimentacao.valor - Decimal("0.01"))),
                             1,
                         ),
                         else_=0,
@@ -94,6 +105,7 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
                 0,
             ).label("pendentes"),
         )
+        .outerjoin(sub_rateio, FinanceiroMovimentacao.id == sub_rateio.c.mov_id)
         .filter(FinanceiroMovimentacao.tenant_id == tenant_id)
         .group_by(FinanceiroMovimentacao.conta_bancaria_id)
         .all()
@@ -248,6 +260,10 @@ def classificar_movimentacoes_em_lote(
         )
         .all()
     )
+    db.query(FinanceiroMovimentacaoClassificacao).filter(
+        FinanceiroMovimentacaoClassificacao.tenant_id == tenant_id,
+        FinanceiroMovimentacaoClassificacao.movimentacao_id.in_(movimentacao_ids),
+    ).delete(synchronize_session=False)
     for m in movs:
         m.plano_conta_id = plano_conta_id
         m.conciliado = True

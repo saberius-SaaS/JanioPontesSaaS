@@ -190,7 +190,13 @@ def test_calcular_saldos_contas_soma_entradas_e_subtrai_saidas():
 
     db_mock = MagicMock()
     db_mock.query.return_value.filter.return_value.order_by.return_value.all.return_value = [conta]
-    db_mock.query.return_value.filter.return_value.group_by.return_value.all.return_value = [agg]
+    (
+        db_mock.query.return_value
+        .outerjoin.return_value
+        .filter.return_value
+        .group_by.return_value
+        .all.return_value
+    ) = [agg]
 
     res = calcular_saldos_contas(db=db_mock, tenant_id=uuid.uuid4())
     assert len(res) == 1

@@ -75,6 +75,18 @@ class FinanceiroMovimentacao(Base):
     criado_em = Column(DateTime(timezone=True), default=agora_br, nullable=False)
 
 
+class FinanceiroMovimentacaoClassificacao(Base):
+    __tablename__ = "financeiro_movimentacoes_classificacoes"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    movimentacao_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_movimentacoes.id", ondelete="CASCADE"), nullable=False, index=True)
+    plano_conta_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="RESTRICT"), nullable=False, index=True)
+    valor = Column(Numeric(14, 2), nullable=False)
+    descricao = Column(String(255), nullable=True)
+    criado_em = Column(DateTime(timezone=True), default=agora_br, nullable=False)
+
+
 class FinanceiroRegraClassificacao(Base):
     __tablename__ = "financeiro_regras_classificacao"
 

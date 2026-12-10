@@ -4,6 +4,7 @@ from __future__ import annotations
 import calendar
 from collections import defaultdict
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Dict, List, Optional
 from uuid import UUID
 from sqlalchemy import func
@@ -15,6 +16,7 @@ from app.models.financeiro import FinanceiroTitulo, OmieSyncLog, OmieWebhookLog
 from app.models.financeiro_gerencial import (
     FinanceiroContaBancaria,
     FinanceiroMovimentacao,
+    FinanceiroMovimentacaoClassificacao,
     FinanceiroPlanoConta,
 )
 
@@ -132,12 +134,49 @@ def gerar_dre_comparativa_anual(
         .all()
     )
 
+    movs_rateio = (
+        db.query(
+            FinanceiroPlanoConta.id,
+            FinanceiroPlanoConta.codigo,
+            FinanceiroPlanoConta.nome,
+            FinanceiroPlanoConta.tipo,
+            campo_data.label("data_ref"),
+            FinanceiroMovimentacaoClassificacao.valor,
+        )
+        .join(
+            FinanceiroMovimentacao,
+            FinanceiroMovimentacaoClassificacao.movimentacao_id == FinanceiroMovimentacao.id,
+        )
+        .join(
+            FinanceiroPlanoConta,
+            FinanceiroMovimentacaoClassificacao.plano_conta_id == FinanceiroPlanoConta.id,
+        )
+        .filter(
+            FinanceiroMovimentacao.tenant_id == tenant_id,
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
+            campo_data >= inicio,
+            campo_data <= fim,
+        )
+        .all()
+    )
+
+    sub_rat = (
+        db.query(
+            FinanceiroMovimentacaoClassificacao.movimentacao_id.label("mov_id"),
+            func.coalesce(func.sum(FinanceiroMovimentacaoClassificacao.valor), 0).label("soma_rat"),
+        )
+        .filter(FinanceiroMovimentacaoClassificacao.tenant_id == tenant_id)
+        .group_by(FinanceiroMovimentacaoClassificacao.movimentacao_id)
+        .subquery()
+    )
     nao_classificadas_ano = (
         db.query(func.count(FinanceiroMovimentacao.id))
+        .outerjoin(sub_rat, FinanceiroMovimentacao.id == sub_rat.c.mov_id)
         .filter(
             FinanceiroMovimentacao.tenant_id == tenant_id,
             FinanceiroMovimentacao.afeta_resultado.is_(True),
             FinanceiroMovimentacao.plano_conta_id.is_(None),
+            func.coalesce(sub_rat.c.soma_rat, 0) < (FinanceiroMovimentacao.valor - Decimal("0.01")),
             campo_data >= inicio,
             campo_data <= fim,
         )
@@ -148,7 +187,7 @@ def gerar_dre_comparativa_anual(
     por_conta: Dict[str, Dict] = {}
     grupos_mes: Dict[str, List[float]] = defaultdict(lambda: [0.0] * 12)
 
-    for r in movs:
+    for r in list(movs) + list(movs_rateio):
         if not r.data_ref:
             continue
         mes_idx = r.data_ref.month - 1
@@ -246,31 +285,120 @@ def obter_dre_drilldown(
             campo_data <= data_fim,
         )
     )
-    if sem_classificacao or plano_conta_id is None:
-        q = q.filter(FinanceiroMovimentacao.plano_conta_id.is_(None))
-    else:
-        q = q.filter(FinanceiroMovimentacao.plano_conta_id == plano_conta_id)
-
-    rows = q.order_by(campo_data.desc()).limit(300).all()
     itens = []
     total = 0.0
-    for mov, conta_nome, cli_nome in rows:
-        val = float(mov.valor or 0)
-        total += val
-        d_ref = mov.data_competencia if regime == "competencia" else (mov.data_caixa or mov.data_competencia)
-        itens.append(
-            {
-                "id": str(mov.id),
-                "data": d_ref.isoformat() if d_ref else None,
-                "conta_nome": conta_nome,
-                "cliente_nome": cli_nome or "-",
-                "origem": mov.origem,
-                "tipo": mov.tipo,
-                "descricao": mov.descricao,
-                "valor": round(val, 2),
-                "conciliado": bool(mov.conciliado),
-            }
+    if sem_classificacao or plano_conta_id is None:
+        sub_rat = (
+            db.query(
+                FinanceiroMovimentacaoClassificacao.movimentacao_id.label("mov_id"),
+                func.coalesce(func.sum(FinanceiroMovimentacaoClassificacao.valor), 0).label("soma_rat"),
+            )
+            .filter(FinanceiroMovimentacaoClassificacao.tenant_id == tenant_id)
+            .group_by(FinanceiroMovimentacaoClassificacao.movimentacao_id)
+            .subquery()
         )
+        rows = (
+            q.add_columns(func.coalesce(sub_rat.c.soma_rat, 0).label("soma_rat"))
+            .outerjoin(sub_rat, FinanceiroMovimentacao.id == sub_rat.c.mov_id)
+            .filter(
+                FinanceiroMovimentacao.plano_conta_id.is_(None),
+                func.coalesce(sub_rat.c.soma_rat, 0) < (FinanceiroMovimentacao.valor - Decimal("0.01")),
+            )
+            .order_by(campo_data.desc())
+            .limit(300)
+            .all()
+        )
+        for mov, conta_nome, cli_nome, soma_rat in rows:
+            val_total = float(mov.valor or 0)
+            val_rat = float(soma_rat or 0)
+            val_pend = max(0.0, round(val_total - val_rat, 2))
+            total += val_pend
+            d_ref = mov.data_competencia if regime == "competencia" else (mov.data_caixa or mov.data_competencia)
+            itens.append(
+                {
+                    "id": str(mov.id),
+                    "data": d_ref.isoformat() if d_ref else None,
+                    "conta_nome": conta_nome,
+                    "cliente_nome": cli_nome or "-",
+                    "origem": mov.origem,
+                    "tipo": mov.tipo,
+                    "descricao": mov.descricao,
+                    "valor": val_pend,
+                    "valor_total": round(val_total, 2),
+                    "is_rateio": val_rat > 0,
+                    "parcial": val_rat > 0,
+                    "conciliado": bool(mov.conciliado),
+                }
+            )
+    else:
+        rows_diretos = q.filter(FinanceiroMovimentacao.plano_conta_id == plano_conta_id).order_by(campo_data.desc()).limit(300).all()
+        rows_rateio = (
+            db.query(
+                FinanceiroMovimentacao,
+                FinanceiroContaBancaria.nome.label("conta_nome"),
+                Cliente.cliente.label("cliente_nome"),
+                FinanceiroMovimentacaoClassificacao.valor.label("val_rateio"),
+                FinanceiroMovimentacaoClassificacao.descricao.label("desc_rateio"),
+            )
+            .join(
+                FinanceiroMovimentacao,
+                FinanceiroMovimentacaoClassificacao.movimentacao_id == FinanceiroMovimentacao.id,
+            )
+            .join(FinanceiroContaBancaria, FinanceiroMovimentacao.conta_bancaria_id == FinanceiroContaBancaria.id)
+            .outerjoin(Cliente, FinanceiroMovimentacao.cliente_id == Cliente.id)
+            .filter(
+                FinanceiroMovimentacao.tenant_id == tenant_id,
+                FinanceiroMovimentacao.afeta_resultado.is_(True),
+                FinanceiroMovimentacaoClassificacao.plano_conta_id == plano_conta_id,
+                campo_data >= data_inicio,
+                campo_data <= data_fim,
+            )
+            .order_by(campo_data.desc())
+            .limit(300)
+            .all()
+        )
+        for mov, conta_nome, cli_nome in rows_diretos:
+            val = float(mov.valor or 0)
+            total += val
+            d_ref = mov.data_competencia if regime == "competencia" else (mov.data_caixa or mov.data_competencia)
+            itens.append(
+                {
+                    "id": str(mov.id),
+                    "data": d_ref.isoformat() if d_ref else None,
+                    "conta_nome": conta_nome,
+                    "cliente_nome": cli_nome or "-",
+                    "origem": mov.origem,
+                    "tipo": mov.tipo,
+                    "descricao": mov.descricao,
+                    "valor": round(val, 2),
+                    "valor_total": round(val, 2),
+                    "is_rateio": False,
+                    "parcial": False,
+                    "conciliado": bool(mov.conciliado),
+                }
+            )
+        for mov, conta_nome, cli_nome, val_rat, desc_rat in rows_rateio:
+            val = float(val_rat or 0)
+            total += val
+            d_ref = mov.data_competencia if regime == "competencia" else (mov.data_caixa or mov.data_competencia)
+            desc_full = f"{mov.descricao} [Rateio: {desc_rat}]" if desc_rat else f"{mov.descricao} [Rateio]"
+            itens.append(
+                {
+                    "id": str(mov.id),
+                    "data": d_ref.isoformat() if d_ref else None,
+                    "conta_nome": conta_nome,
+                    "cliente_nome": cli_nome or "-",
+                    "origem": mov.origem,
+                    "tipo": mov.tipo,
+                    "descricao": desc_full,
+                    "valor": round(val, 2),
+                    "valor_total": round(float(mov.valor or 0), 2),
+                    "is_rateio": True,
+                    "parcial": False,
+                    "conciliado": bool(mov.conciliado),
+                }
+            )
+        itens.sort(key=lambda x: x["data"] or "", reverse=True)
 
     return {
         "total": round(total, 2),

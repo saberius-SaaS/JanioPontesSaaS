@@ -27,7 +27,7 @@ def test_gerar_dre_detalhada_calcula_av_e_resultado_liquido():
         SimpleNamespace(codigo="4.1.1", nome="Simples Nacional", tipo="imposto", total=Decimal("1000.00")),
         SimpleNamespace(codigo="5.1.1", nome="Folha e Encargos", tipo="despesa", total=Decimal("4000.00")),
     ]
-    db_mock.query.return_value.filter.return_value.scalar.return_value = 2
+    db_mock.query.return_value.outerjoin.return_value.filter.return_value.scalar.return_value = 2
 
     res = gerar_dre_detalhada(
         db=db_mock,

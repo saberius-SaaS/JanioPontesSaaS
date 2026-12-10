@@ -158,15 +158,23 @@ async function abrirDreDrilldown(planoId, nomeConta, inicio, fim, regime, semCla
             <p class="text-xs text-slate-600 mb-3"><strong>${d.quantidade}</strong> lançamento(s) · Total: <strong>${formatarMoeda(d.total)}</strong></p>
             <table class="min-w-full text-xs">
                 <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
-                    <tr><th class="py-2 px-2 text-left">Data</th><th class="py-2 px-2 text-left">Banco</th><th class="py-2 px-2 text-left">Descrição</th><th class="py-2 px-2 text-right">Valor</th></tr>
+                    <tr><th class="py-2 px-2 text-left">Data</th><th class="py-2 px-2 text-left">Banco</th><th class="py-2 px-2 text-left">Descrição</th><th class="py-2 px-2 text-right">Valor</th><th class="py-2 px-2 text-right">Ação</th></tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     ${d.itens.map(i => `
-                        <tr>
+                        <tr class="hover:bg-slate-50">
                             <td class="py-2 px-2 whitespace-nowrap">${formatarDataBR(i.data)}</td>
                             <td class="py-2 px-2">${escapeHtml(i.conta_nome)}</td>
-                            <td class="py-2 px-2">${escapeHtml(i.descricao)}</td>
+                            <td class="py-2 px-2">
+                                ${escapeHtml(i.descricao)}
+                                ${i.parcial ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px]">Parcial de ${formatarMoeda(i.valor_total)}</span>` : ''}
+                            </td>
                             <td class="py-2 px-2 text-right font-semibold ${i.tipo === 'entrada' ? 'text-emerald-700' : 'text-rose-600'}">${formatarMoeda(i.valor)}</td>
+                            <td class="py-2 px-2 text-right whitespace-nowrap">
+                                <button type="button" onclick="editarClassificacaoDoDrilldown('${i.id}', '${String(planoId || '').replace(/'/g, '')}', '${escapeHtml(nomeConta).replace(/'/g, '')}', '${inicio}', '${fim}', '${regime}', ${semClassif ? 'true' : 'false'})" class="px-2 py-0.5 text-[11px] font-medium rounded border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">
+                                    Editar / Ratear
+                                </button>
+                            </td>
                         </tr>
                     `).join('')}
                 </tbody>
@@ -175,6 +183,14 @@ async function abrirDreDrilldown(planoId, nomeConta, inicio, fim, regime, semCla
     } catch (err) {
         box.innerHTML = `<p class="text-rose-600">${escapeHtml(err.message)}</p>`;
     }
+}
+
+function editarClassificacaoDoDrilldown(movId, planoId, nomeConta, inicio, fim, regime, semClassif) {
+    if (typeof abrirModalClassificarMov !== 'function') return;
+    abrirModalClassificarMov(movId, async () => {
+        await abrirDreDrilldown(planoId, nomeConta, inicio, fim, regime, semClassif);
+        if (typeof consultarDreGerencial === 'function') await consultarDreGerencial();
+    });
 }
 
 function fecharModalDrilldown() {

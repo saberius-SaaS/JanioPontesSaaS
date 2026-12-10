@@ -165,6 +165,9 @@ app.include_router(financeiro_fornecedores.router)
 from app.routers import financeiro_contratos_omie
 app.include_router(financeiro_contratos_omie.router)
 
+from app.routers import financeiro_classificacoes
+app.include_router(financeiro_classificacoes.router)
+
 # Reexportações Facade para 100% de Retrocompatibilidade
 templates = home.templates
 health_check = home.health_check
