@@ -1,0 +1,198 @@
+"""
+Ingestão analítica compacta (Q04, Q06, Q07) e Settle Window anti-dirty-read (Marco 3).
+"""
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional
+import uuid
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.core.timezone import agora_br, para_brasilia
+from app.models.dominio import (
+    DominioContabilSaldo,
+    DominioEmpresaVinculo,
+    DominioFiscalResumoTributario,
+    DominioFolhaResumo,
+)
+
+SETTLE_WINDOW_MINUTES = 15
+
+
+def fora_da_janela_estabilizacao(data_evento: Optional[datetime], now_br: Optional[datetime] = None) -> bool:
+    """Retorna True se o registro já passou pela Settle Window (15 min) contra dirty read."""
+    if data_evento is None:
+        return True
+    agora = now_br or agora_br()
+    dt = para_brasilia(data_evento)
+    return (agora - dt) >= timedelta(minutes=SETTLE_WINDOW_MINUTES)
+
+
+def _mapa_vinculos(db: Session, tenant_id: uuid.UUID) -> Dict[int, DominioEmpresaVinculo]:
+    vinculos = (
+        db.execute(select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == tenant_id))
+        .scalars()
+        .all()
+    )
+    return {v.codi_emp: v for v in vinculos}
+
+
+def _classificar_grupo_contabil(classificacao: Optional[str], nome_conta: Optional[str]) -> str:
+    clas = (classificacao or "").strip()
+    nome = (nome_conta or "").upper()
+    if "RECEITA" in nome or clas.startswith(("3.1", "4.1")):
+        return "RECEITA_BRUTA"
+    if "IMPOSTO" in nome and ("RECOLHER" in nome or "PAGAR" in nome):
+        return "IMPOSTOS_A_RECOLHER"
+    if "CAIXA" in nome or "BANCO" in nome or clas.startswith("1.1.1"):
+        return "CAIXA_EQUIVALENTES"
+    return "OUTROS"
+
+
+def registrar_fiscal_resumo(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Substitui de forma idempotente o resumo fiscal por (tenant, codi_emp, competencia)."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    codis_lote = {int(r["codi_emp"]) for r in records if r.get("codi_emp") and int(r["codi_emp"]) in mapa}
+    for codi in codis_lote:
+        db.execute(
+            delete(DominioFiscalResumoTributario).where(
+                DominioFiscalResumoTributario.tenant_id == tenant_id,
+                DominioFiscalResumoTributario.codi_emp == codi,
+                DominioFiscalResumoTributario.competencia == competencia,
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        if not codi or int(codi) not in mapa:
+            continue
+        vinculo = mapa[int(codi)]
+        db.add(
+            DominioFiscalResumoTributario(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                tipo_op=str(rec.get("tipo_op") or "SAIDA").upper(),
+                modelo_doc=rec.get("modelo_doc"),
+                cfop=str(rec.get("cfop") or "")[:10] or None,
+                cst_csosn=str(rec.get("cst_csosn") or rec.get("cst") or "")[:10] or None,
+                ncm=str(rec.get("ncm") or "")[:16] or None,
+                aliquota=rec.get("aliquota"),
+                qtd_docs=int(rec.get("qtd_docs") or 0),
+                valor_contabil=rec.get("valor_contabil") or 0,
+                base_calculo=rec.get("base_calculo") or 0,
+                valor_icms=rec.get("valor_icms") or 0,
+                valor_icms_st=rec.get("valor_icms_st") or 0,
+                valor_ipi=rec.get("valor_ipi") or 0,
+                valor_pis=rec.get("valor_pis") or 0,
+                valor_cofins=rec.get("valor_cofins") or 0,
+                valor_iss=rec.get("valor_iss") or 0,
+                retencoes=rec.get("retencoes") or 0,
+            )
+        )
+        gravados += 1
+    return gravados
+
+
+def registrar_contabil_saldos(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Substitui de forma idempotente os saldos contábeis por (tenant, codi_emp, competencia)."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    codis_lote = {int(r["codi_emp"]) for r in records if r.get("codi_emp") and int(r["codi_emp"]) in mapa}
+    for codi in codis_lote:
+        db.execute(
+            delete(DominioContabilSaldo).where(
+                DominioContabilSaldo.tenant_id == tenant_id,
+                DominioContabilSaldo.codi_emp == codi,
+                DominioContabilSaldo.competencia == competencia,
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        if not codi or int(codi) not in mapa:
+            continue
+        vinculo = mapa[int(codi)]
+        clas = rec.get("classificacao")
+        nome = rec.get("nome_conta")
+        deb = float(rec.get("debitos") or 0)
+        cred = float(rec.get("creditos") or 0)
+        ant = float(rec.get("saldo_anterior") or 0)
+        saldo_atual = rec.get("saldo_atual") if rec.get("saldo_atual") is not None else (ant + cred - deb)
+
+        db.add(
+            DominioContabilSaldo(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                codigo_conta=str(rec.get("codigo_conta") or ""),
+                classificacao=clas,
+                nome_conta=nome,
+                grupo_canonico=rec.get("grupo_canonico") or _classificar_grupo_contabil(clas, nome),
+                saldo_anterior=ant,
+                debitos=deb,
+                creditos=cred,
+                saldo_atual=saldo_atual,
+            )
+        )
+        gravados += 1
+    return gravados
+
+
+def registrar_folha_resumo(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Substitui de forma idempotente o resumo agregado de folha por (tenant, codi_emp, competencia)."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    codis_lote = {int(r["codi_emp"]) for r in records if r.get("codi_emp") and int(r["codi_emp"]) in mapa}
+    for codi in codis_lote:
+        db.execute(
+            delete(DominioFolhaResumo).where(
+                DominioFolhaResumo.tenant_id == tenant_id,
+                DominioFolhaResumo.codi_emp == codi,
+                DominioFolhaResumo.competencia == competencia,
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        if not codi or int(codi) not in mapa:
+            continue
+        vinculo = mapa[int(codi)]
+        db.add(
+            DominioFolhaResumo(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                qtd_ativos=int(rec.get("qtd_ativos") or 0),
+                qtd_admissoes=int(rec.get("qtd_admissoes") or 0),
+                qtd_rescisoes=int(rec.get("qtd_rescisoes") or 0),
+                qtd_ferias=int(rec.get("qtd_ferias") or 0),
+                possui_prolabore=bool(rec.get("possui_prolabore", False)),
+                total_proventos=rec.get("total_proventos") or 0,
+                base_inss=rec.get("base_inss") or 0,
+                valor_inss=rec.get("valor_inss") or 0,
+                base_fgts=rec.get("base_fgts") or 0,
+                valor_fgts=rec.get("valor_fgts") or 0,
+            )
+        )
+        gravados += 1
+    return gravados

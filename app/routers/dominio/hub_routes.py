@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models.cliente import Cliente
 from app.models.dominio import (
     DominioAgente,
+    DominioAuditAchado,
     DominioComando,
     DominioEmpresaVinculo,
     DominioSyncLote,
@@ -69,6 +70,12 @@ async def pagina_dominio_hub(
     divergencias = listar_divergencias_cadastrais(db, tid)
     mes_atual = hoje_br().strftime("%m/%Y")
     evidencias = verificar_evidencias_read_only(db, tid, mes_atual)
+    achados = db.execute(
+        select(DominioAuditAchado)
+        .where(DominioAuditAchado.tenant_id == tid)
+        .order_by(desc(DominioAuditAchado.criado_em))
+        .limit(30)
+    ).scalars().all()
 
     return templates.TemplateResponse(
         "dominio_hub.html",
@@ -83,6 +90,7 @@ async def pagina_dominio_hub(
             "saude_dominio": saude_dominio,
             "divergencias": divergencias,
             "evidencias": evidencias,
+            "achados": achados,
             "mes_atual": mes_atual,
         },
     )

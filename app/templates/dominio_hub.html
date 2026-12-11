@@ -241,6 +241,49 @@
     </div>
   </div>
 
+  <!-- Auditoria Preventiva & Relatório Executivo (Marco 3) -->
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-800">Auditoria Preventiva (Shadow Mode)</h2>
+      <a href="/api/v1/dominio/hub/auditoria/pdf?competencia={{ mes_atual }}" target="_blank" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold no-underline">
+        <i class="fa-solid fa-file-pdf mr-1"></i> Exportar PDF ({{ mes_atual }})
+      </a>
+    </div>
+    <div class="overflow-x-auto max-h-72">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0">
+          <tr>
+            <th class="px-5 py-2.5">Regra</th>
+            <th class="px-5 py-2.5">Competência</th>
+            <th class="px-5 py-2.5">Severidade</th>
+            <th class="px-5 py-2.5">Impacto R$</th>
+            <th class="px-5 py-2.5">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for a in achados %}
+          <tr>
+            <td class="px-5 py-2.5">
+              <div class="font-mono font-bold text-slate-800">{{ a.regra_codigo }}</div>
+              <div class="text-[11px] text-slate-500">{{ (a.explicacao_tecnica_json or {}).get('titulo', '') }}</div>
+            </td>
+            <td class="px-5 py-2.5 text-slate-600">{{ a.competencia }}</td>
+            <td class="px-5 py-2.5 font-bold {% if a.severidade == 'CRITICO' %}text-rose-600{% else %}text-amber-600{% endif %}">{{ a.severidade }}</td>
+            <td class="px-5 py-2.5 font-mono text-slate-800">R$ {{ '%.2f'|format(a.impacto_financeiro_estimado or 0) }}</td>
+            <td class="px-5 py-2.5">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold {% if a.status == 'ABERTO' %}bg-rose-100 text-rose-700{% elif a.status == 'RESOLVIDO_AUTO' %}bg-emerald-100 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+                {{ a.status }}
+              </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="px-5 py-6 text-center text-slate-400">Nenhum achado de auditoria registrado ainda.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
   <!-- Lotes Recentes -->
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-100">

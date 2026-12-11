@@ -1,0 +1,119 @@
+"""
+Rotas ADMIN do Motor de Auditoria Preventiva, Integração CFO/Reforma e Relatório PDF (Marco 3).
+"""
+from datetime import date
+from typing import Optional
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import require_login
+from app.database import get_db
+from app.models.usuario import Usuario
+from app.services.dominio import (
+    alimentar_cfo_e_reforma_por_dominio,
+    executar_auditoria_preventiva,
+    gerar_relatorio_auditoria_pdf,
+    silenciar_achado,
+)
+
+router = APIRouter(prefix="/api/v1/dominio/hub", tags=["Dominio Auditoria"])
+
+
+def _require_admin(user: Usuario) -> None:
+    if (user.nivel or "").upper() != "ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso exclusivo de administradores (ADMIN).",
+        )
+
+
+class ExecutarAuditoriaRequest(BaseModel):
+    cliente_id: uuid.UUID
+    competencia: str = Field(..., max_length=10)
+
+
+class SilenciarAchadoRequest(BaseModel):
+    cliente_id: uuid.UUID
+    regra_codigo: str = Field(..., max_length=60)
+    motivo: str = Field(..., min_length=3, max_length=1000)
+    valido_ate: Optional[date] = None
+
+
+@router.post("/auditoria/executar")
+async def executar_auditoria_cliente(
+    payload: ExecutarAuditoriaRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    try:
+        return executar_auditoria_preventiva(
+            db,
+            tenant_id=current_user.tenant_id,
+            cliente_id=payload.cliente_id,
+            competencia=payload.competencia,
+            criar_tarefas_auditar=False,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/auditoria/silenciar")
+async def silenciar_achado_cliente(
+    payload: SilenciarAchadoRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    sil = silenciar_achado(
+        db,
+        tenant_id=current_user.tenant_id,
+        cliente_id=payload.cliente_id,
+        regra_codigo=payload.regra_codigo,
+        motivo=payload.motivo,
+        aprovado_por=current_user.email,
+        valido_ate=payload.valido_ate,
+    )
+    return {"id": str(sil.id), "regra_codigo": sil.regra_codigo}
+
+
+@router.post("/integrar-modulos")
+async def integrar_cfo_reforma_cliente(
+    payload: ExecutarAuditoriaRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    try:
+        return alimentar_cfo_e_reforma_por_dominio(
+            db,
+            tenant_id=current_user.tenant_id,
+            cliente_id=payload.cliente_id,
+            competencia=payload.competencia,
+            usuario_email=current_user.email,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get("/auditoria/pdf")
+async def baixar_pdf_auditoria(
+    competencia: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    try:
+        pdf_bytes = gerar_relatorio_auditoria_pdf(
+            db, tenant_id=current_user.tenant_id, competencia=competencia
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="auditoria_dominio_{competencia.replace("/", "-")}.pdf"'},
+    )

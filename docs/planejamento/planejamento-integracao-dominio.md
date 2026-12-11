@@ -1,6 +1,6 @@
 # Planejamento Estratégico & Arquitetural: Integração Janio Pontes SaaS ⇄ Domínio Sistemas (Thomson Reuters)
 
-> **Status:** Marco 1 Concluído & Validado em Produção (`11/12/2026`) — Pronto para Marco 2  
+> **Status:** Marco 2 Concluído & Validado em Produção (`11/12/2026` — Shadow Mode & Acesso Exclusivo ADMIN) — Executando Marco 3  
 > **Data:** 11/12/2026 (Revisão Arquitetural, Segurança Sybase, Motor de Auditoria & Geração Automática de Obrigações)  
 > **Classificação:** Arquitetura de Sistemas, Engenharia de Dados Contábeis, Auditoria Fiscal & Segurança (P0)  
 > **Alvo:** Janio Pontes SaaS (`FastAPI` / `PostgreSQL Cloud SQL` / `Cloud Run`) ⇄ Servidor Local Domínio Sistemas (`Windows Server` / `Sybase SQL Anywhere 17`)
@@ -277,10 +277,10 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 - [x] Implementar vínculo `codi_emp` ⇄ `cliente_id` com validação de CNPJ e tela **"Hub Domínio & Auditoria"** no SaaS (status do agente, latência, fila de logs, sem diálogos nativos).
 
 ### Marco 2: Calibração de Cadastro & Motor de Geração Automática de Obrigações
-- [ ] Implementar o painel **Divergências Cadastrais (Domínio × SaaS)** para validar regime, status e tags operacionais antes de ativar sincronização autônoma.
-- [ ] Integrar sinais operacionais reais (Folha ativa / Movimento fiscal / Retenções) com `app/core/task_engine.py`, eliminando tarefas fantasmas e respeitando `bloquear_sobrescrita_manual`.
-- [ ] Implementar gatilhos dinâmicos por **Fato Gerador** (ex.: nota tomada com retenção ➔ EFD-Reinf/DCTFWeb; eventos de Folha; ICMS-ST/DIFAL) com `id_controle` idempotente.
-- [ ] Implementar **Nível de Evidência Read-Only** cruzando fechamentos no banco do Domínio com a fila de `tarefas` via Tripla Chave (somente indicador visual na etapa inicial).
+- [x] Implementar o painel **Divergências Cadastrais (Domínio × SaaS)** para validar regime, status e tags operacionais antes de ativar sincronização autônoma.
+- [x] Integrar sinais operacionais reais (Folha ativa / Movimento fiscal / Retenções) com `app/core/task_engine.py`, eliminando tarefas fantasmas e respeitando `bloquear_sobrescrita_manual` (em Shadow Mode padrão).
+- [x] Implementar gatilhos dinâmicos por **Fato Gerador** (ex.: nota tomada com retenção ➔ EFD-Reinf/DCTFWeb; eventos de Folha; ICMS-ST/DIFAL) com `id_controle` idempotente (Shadow Mode padrão).
+- [x] Implementar **Nível de Evidência Read-Only** cruzando fechamentos no banco do Domínio com a fila de `tarefas` via Tripla Chave (somente indicador visual na etapa inicial).
 
 ### Marco 3: Motor de Auditoria Preventiva, Integração Tributária & Tarefas `AUDITAR`
 - [ ] Ativar pipeline de coleta analítica compacta (`dominio_fiscal_resumo_tributario`, `dominio_apuracoes_fiscais`, `dominio_folha_resumo`, `dominio_contabil_saldos`) com *Settle Window* anti-dirty-read.

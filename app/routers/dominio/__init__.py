@@ -4,10 +4,12 @@ Pacote de roteadores da Integração Domínio Sistemas.
 from fastapi import APIRouter
 
 from app.routers.dominio.agent_api import router as agent_router
+from app.routers.dominio.auditoria_routes import router as auditoria_router
 from app.routers.dominio.hub_routes import router as hub_router
 
 router = APIRouter()
 router.include_router(agent_router)
 router.include_router(hub_router)
+router.include_router(auditoria_router)
 
 __all__ = ["router"]

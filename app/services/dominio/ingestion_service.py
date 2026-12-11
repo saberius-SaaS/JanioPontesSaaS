@@ -21,6 +21,11 @@ from app.schemas.dominio import (
 from app.services.dominio.vinculo_service import auto_vincular_por_lote_cadastro
 from app.services.dominio.sync_cadastro_service import calibrar_sinais_competencia
 from app.services.dominio.obrigacoes_dinamicas_service import registrar_apuracoes_fiscais
+from app.services.dominio.analytical_ingestion_service import (
+    registrar_contabil_saldos,
+    registrar_fiscal_resumo,
+    registrar_folha_resumo,
+)
 
 
 def registrar_heartbeat(
@@ -132,6 +137,18 @@ def ingerir_lote(
         lote.processado_em = agora_br()
     elif payload.query_id == "Q05_APURACOES_GUIAS" and payload.records and payload.competencia:
         registrar_apuracoes_fiscais(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q04_FISCAL_RESUMO_TRIBUTARIO" and payload.records and payload.competencia:
+        registrar_fiscal_resumo(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q06_CONTABIL_SALDOS_MES" and payload.records and payload.competencia:
+        registrar_contabil_saldos(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q07_FOLHA_AGREGADA_MES" and payload.records and payload.competencia:
+        registrar_folha_resumo(db, agente.tenant_id, payload.competencia, payload.records)
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
 

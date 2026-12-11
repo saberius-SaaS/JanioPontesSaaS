@@ -30,6 +30,20 @@ from app.services.dominio.obrigacoes_dinamicas_service import (
     registrar_apuracoes_fiscais,
     verificar_evidencias_read_only,
 )
+from app.services.dominio.analytical_ingestion_service import (
+    fora_da_janela_estabilizacao,
+    registrar_contabil_saldos,
+    registrar_fiscal_resumo,
+    registrar_folha_resumo,
+)
+from app.services.dominio.audit_engine import (
+    executar_auditoria_preventiva,
+    silenciar_achado,
+)
+from app.services.dominio.integration_modules_service import (
+    alimentar_cfo_e_reforma_por_dominio,
+    gerar_relatorio_auditoria_pdf,
+)
 
 __all__ = [
     "NonceReplayStore",
@@ -51,4 +65,12 @@ __all__ = [
     "processar_fatos_geradores",
     "registrar_apuracoes_fiscais",
     "verificar_evidencias_read_only",
+    "fora_da_janela_estabilizacao",
+    "registrar_fiscal_resumo",
+    "registrar_contabil_saldos",
+    "registrar_folha_resumo",
+    "executar_auditoria_preventiva",
+    "silenciar_achado",
+    "alimentar_cfo_e_reforma_por_dominio",
+    "gerar_relatorio_auditoria_pdf",
 ]
