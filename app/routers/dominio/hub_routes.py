@@ -9,7 +9,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_login
-from app.core.timezone import formatar_brasilia
+from app.core.timezone import formatar_brasilia, hoje_br
 from app.database import get_db
 from app.models.cliente import Cliente
 from app.models.dominio import (
@@ -20,7 +20,14 @@ from app.models.dominio import (
 )
 from app.models.usuario import Usuario
 from app.schemas.dominio import AgenteCreateRequest, ComandoCreateRequest, VinculoCreateRequest
-from app.services.dominio import enfileirar_comando, vincular_empresa_manual
+from app.services.dominio import (
+    aprovar_calibracao_cliente,
+    enfileirar_comando,
+    listar_divergencias_cadastrais,
+    verificar_evidencias_read_only,
+    verificar_saude_dominio,
+    vincular_empresa_manual,
+)
 
 templates = Jinja2Templates(directory="app/templates")
 templates.env.filters["brasilia"] = formatar_brasilia
@@ -28,9 +35,9 @@ templates.env.filters["brasilia"] = formatar_brasilia
 router = APIRouter(tags=["Dominio Hub"])
 
 
-def _require_gestor(user: Usuario) -> None:
-    if user.nivel not in ("ADMIN", "MASTER", "GERENTE"):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso restrito à gestão.")
+def _require_admin(user: Usuario) -> None:
+    if (user.nivel or "").upper() != "ADMIN":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso exclusivo de administradores (ADMIN).")
 
 
 @router.get("/dominio-hub", response_class=HTMLResponse)
@@ -39,7 +46,7 @@ async def pagina_dominio_hub(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
-    if current_user.nivel not in ("ADMIN", "MASTER", "GERENTE"):
+    if (current_user.nivel or "").upper() != "ADMIN":
         return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
 
     tid = current_user.tenant_id
@@ -58,6 +65,10 @@ async def pagina_dominio_hub(
     comandos = db.execute(
         select(DominioComando).where(DominioComando.tenant_id == tid).order_by(desc(DominioComando.criado_em)).limit(20)
     ).scalars().all()
+    saude_dominio = verificar_saude_dominio(db, tenant_id=tid)
+    divergencias = listar_divergencias_cadastrais(db, tid)
+    mes_atual = hoje_br().strftime("%m/%Y")
+    evidencias = verificar_evidencias_read_only(db, tid, mes_atual)
 
     return templates.TemplateResponse(
         "dominio_hub.html",
@@ -69,6 +80,10 @@ async def pagina_dominio_hub(
             "vinculos": vinculos,
             "clientes": clientes,
             "comandos": comandos,
+            "saude_dominio": saude_dominio,
+            "divergencias": divergencias,
+            "evidencias": evidencias,
+            "mes_atual": mes_atual,
         },
     )
 
@@ -79,7 +94,7 @@ async def criar_agente(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
-    _require_gestor(current_user)
+    _require_admin(current_user)
     agente = DominioAgente(
         tenant_id=current_user.tenant_id,
         nome=payload.nome,
@@ -99,7 +114,7 @@ async def criar_comando_agente(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
-    _require_gestor(current_user)
+    _require_admin(current_user)
     agente = db.execute(
         select(DominioAgente).where(
             DominioAgente.id == payload.agente_id,
@@ -125,7 +140,7 @@ async def salvar_vinculo_empresa(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
-    _require_gestor(current_user)
+    _require_admin(current_user)
     try:
         v = vincular_empresa_manual(
             db,
@@ -149,7 +164,7 @@ async def remover_vinculo_empresa(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
-    _require_gestor(current_user)
+    _require_admin(current_user)
     v = db.execute(
         select(DominioEmpresaVinculo).where(
             DominioEmpresaVinculo.id == vinculo_id,
@@ -161,3 +176,27 @@ async def remover_vinculo_empresa(
     db.delete(v)
     db.commit()
     return {"deleted": True}
+
+
+@router.post("/api/v1/dominio/hub/divergencias/{vinculo_id}/aprovar")
+async def aprovar_divergencia_cadastral(
+    vinculo_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    try:
+        cliente = aprovar_calibracao_cliente(db, tenant_id=current_user.tenant_id, vinculo_id=vinculo_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return {"cliente_id": str(cliente.id), "status": cliente.status, "regime": cliente.regime}
+
+
+@router.get("/api/v1/dominio/hub/evidencias")
+async def listar_evidencias_competencia(
+    mes_ano: str,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    return {"mes_ano": mes_ano, "evidencias": verificar_evidencias_read_only(db, current_user.tenant_id, mes_ano)}

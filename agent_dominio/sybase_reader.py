@@ -45,6 +45,7 @@ class SybaseReader:
             f"DatabaseName={self.db_name};"
             f"UID={self.uid};"
             f"PWD={self.pwd};"
+            "ReadOnly=YES;"
             "AutoStop=NO;"
         )
 

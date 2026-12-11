@@ -223,6 +223,53 @@ def test_local_spooler_sybase_reader_e_sync_runner(tmp_path):
     assert result["lotes_enviados"] == 1
     assert spooler.get_watermark("ultimo_seq_audados") == "10"
     assert spooler.count_pending() == 0
-    # Garante que ISOLATION_LEVEL = 0 foi aplicado
+    # Garante que ISOLATION_LEVEL = 0 foi aplicado e ReadOnly=YES está na string ODBC
     executed_sqls = [c.args[0] for c in mock_cursor.execute.call_args_list]
     assert any("ISOLATION_LEVEL = 0" in s for s in executed_sqls)
+    assert "ReadOnly=YES;" in reader.build_connection_string()
+
+
+def test_monitoramento_agente_offline_e_lote_pendente_30min(db, client):
+    from datetime import datetime, timedelta
+    from app.core.timezone import BRT
+    from app.models.dominio import DominioSyncLote
+    from app.services.dominio.monitoring_service import verificar_saude_dominio
+
+    # Sexta-feira 14:00 BRT (em expediente)
+    agora_expediente = datetime(2026, 12, 11, 14, 0, tzinfo=BRT)
+
+    tenant = Tenant(razao_social="Monitor Teste", cnpj=f"{uuid.uuid4().int % 10**14:014d}")
+    db.add(tenant)
+    db.flush()
+
+    agente = DominioAgente(
+        tenant_id=tenant.id,
+        nome="Agent-Monitor",
+        status="ONLINE",
+        ultimo_heartbeat_em=agora_expediente - timedelta(minutes=25),
+    )
+    db.add(agente)
+    db.flush()
+
+    lote = DominioSyncLote(
+        tenant_id=tenant.id,
+        agente_id=agente.id,
+        batch_uuid=uuid.uuid4(),
+        query_id="Q01_CDC_AUDADOS_DELTAS",
+        qtd_registros=5,
+        status="PENDENTE",
+        criado_em=agora_expediente - timedelta(minutes=45),
+    )
+    db.add(lote)
+    db.commit()
+
+    res = verificar_saude_dominio(db, tenant_id=tenant.id, now_br=agora_expediente)
+    assert res["status_geral"] == "ALERTA"
+    assert res["em_expediente"] is True
+    assert len(res["agentes_offline"]) == 1
+    assert len(res["lotes_atrasados"]) == 1
+    assert res["lotes_atrasados"][0]["minutos_pendente"] >= 45
+
+    resp = client.post("/api/v1/dominio/monitor/check-health")
+    assert resp.status_code == 200
+    assert "status_geral" in resp.json()

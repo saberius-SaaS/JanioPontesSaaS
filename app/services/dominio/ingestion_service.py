@@ -1,6 +1,7 @@
 """
 Serviço de Ingestão, Heartbeat e Command Polling do JP Domínio Sync Agent.
 """
+import os
 from typing import List, Optional, Tuple
 import uuid
 
@@ -18,6 +19,8 @@ from app.schemas.dominio import (
     IngestRequest,
 )
 from app.services.dominio.vinculo_service import auto_vincular_por_lote_cadastro
+from app.services.dominio.sync_cadastro_service import calibrar_sinais_competencia
+from app.services.dominio.obrigacoes_dinamicas_service import registrar_apuracoes_fiscais
 
 
 def registrar_heartbeat(
@@ -76,6 +79,11 @@ def registrar_heartbeat(
     return agente, pendentes
 
 
+def is_autonomous_mode_enabled() -> bool:
+    """Por padrão False (Shadow Mode): impede mutações automáticas em Cliente/Tarefa/Obrigacao."""
+    return os.getenv("DOMINIO_AUTONOMOUS_MUTATIONS", "false").strip().lower() == "true"
+
+
 def ingerir_lote(
     db: Session,
     agente: DominioAgente,
@@ -115,6 +123,15 @@ def ingerir_lote(
 
     if payload.query_id == "Q02_EMPRESAS_CADASTRO_REGIME" and payload.records:
         auto_vincular_por_lote_cadastro(db, agente.tenant_id, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q03_SINAIS_COMPETENCIA" and payload.records:
+        if is_autonomous_mode_enabled():
+            calibrar_sinais_competencia(db, agente.tenant_id, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q05_APURACOES_GUIAS" and payload.records and payload.competencia:
+        registrar_apuracoes_fiscais(db, agente.tenant_id, payload.competencia, payload.records)
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
 

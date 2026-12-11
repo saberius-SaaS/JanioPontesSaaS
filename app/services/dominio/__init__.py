@@ -18,6 +18,18 @@ from app.services.dominio.vinculo_service import (
     normalizar_cnpj,
     vincular_empresa_manual,
 )
+from app.services.dominio.monitoring_service import verificar_saude_dominio
+from app.services.dominio.sync_cadastro_service import (
+    aprovar_calibracao_cliente,
+    calibrar_sinais_competencia,
+    listar_divergencias_cadastrais,
+)
+from app.services.dominio.obrigacoes_dinamicas_service import (
+    gerar_id_controle_deterministico,
+    processar_fatos_geradores,
+    registrar_apuracoes_fiscais,
+    verificar_evidencias_read_only,
+)
 
 __all__ = [
     "NonceReplayStore",
@@ -31,4 +43,12 @@ __all__ = [
     "normalizar_cnpj",
     "vincular_empresa_manual",
     "auto_vincular_por_lote_cadastro",
+    "verificar_saude_dominio",
+    "aprovar_calibracao_cliente",
+    "calibrar_sinais_competencia",
+    "listar_divergencias_cadastrais",
+    "gerar_id_controle_deterministico",
+    "processar_fatos_geradores",
+    "registrar_apuracoes_fiscais",
+    "verificar_evidencias_read_only",
 ]

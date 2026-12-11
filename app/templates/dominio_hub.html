@@ -18,6 +18,18 @@
     </button>
   </div>
 
+  {% if saude_dominio and saude_dominio.alertas %}
+  <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-start gap-3">
+    <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5"></i>
+    <div class="text-xs text-amber-900 space-y-1">
+      <div class="font-bold">Alertas de Operação do Agente / Lotes</div>
+      {% for alerta in saude_dominio.alertas %}
+      <div>• {{ alerta }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   <!-- Agentes Locais -->
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -143,6 +155,85 @@
             </tr>
             {% else %}
             <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Nenhum vínculo cadastrado.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Divergências Cadastrais & Evidências Read-Only (Marco 2) -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">Divergências Cadastrais (Domínio × SaaS)</h2>
+        <span class="text-xs text-slate-400">{{ divergencias|length }} pendência(s)</span>
+      </div>
+      <div class="overflow-x-auto max-h-72">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0">
+            <tr>
+              <th class="px-4 py-2.5">Empresa</th>
+              <th class="px-4 py-2.5">Divergência</th>
+              <th class="px-4 py-2.5 text-right">Ação</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for d in divergencias %}
+            <tr>
+              <td class="px-4 py-2.5">
+                <div class="font-semibold text-slate-800">{{ d.cliente_nome }}</div>
+                <div class="text-[11px] text-slate-400 font-mono">codi_emp {{ d.codi_emp }}</div>
+              </td>
+              <td class="px-4 py-2.5 text-slate-600">
+                {% for diff in d.diferencas %}<div>{{ diff }}</div>{% endfor %}
+              </td>
+              <td class="px-4 py-2.5 text-right">
+                {% if d.bloquear_sobrescrita_manual %}
+                <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">TRAVADO</span>
+                {% else %}
+                <button onclick="aprovarCalibracao('{{ d.vinculo_id }}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
+                  Aprovar
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="px-4 py-6 text-center text-slate-400">Cadastro 100% alinhado com o Domínio.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-800">Evidências Read-Only ({{ mes_atual }})</h2>
+        <span class="text-xs text-slate-400">{{ evidencias|length }} apurada(s)</span>
+      </div>
+      <div class="overflow-x-auto max-h-72">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0">
+            <tr>
+              <th class="px-4 py-2.5">Cliente / Obrigação</th>
+              <th class="px-4 py-2.5">Tributo</th>
+              <th class="px-4 py-2.5 text-right">Evidência</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for ev in evidencias %}
+            <tr>
+              <td class="px-4 py-2.5">
+                <div class="font-semibold text-slate-800">{{ ev.cliente }}</div>
+                <div class="text-[11px] text-slate-500">{{ ev.obrigacao }} ({{ ev.status_tarefa }})</div>
+              </td>
+              <td class="px-4 py-2.5 font-mono text-slate-700">{{ ev.tributo_dominio }} · R$ {{ '%.2f'|format(ev.valor_apurado) }}</td>
+              <td class="px-4 py-2.5 text-right">
+                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">{{ ev.badge }}</span>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="px-4 py-6 text-center text-slate-400">Sem evidências cruzadas na competência atual.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -286,6 +377,19 @@ async function removerVinculo(id) {
     return;
   }
   showToast('Removido', 'Vínculo removido.', 'success');
+  setTimeout(() => location.reload(), 500);
+}
+
+async function aprovarCalibracao(vinculoId) {
+  const ok = await showConfirm('Aplicar status e regime do Domínio neste cliente do SaaS?', 'Aprovar Calibração');
+  if (!ok) return;
+  const resp = await fetch(`/api/v1/dominio/hub/divergencias/${vinculoId}/aprovar`, { method: 'POST' });
+  const data = await resp.json();
+  if (!resp.ok) {
+    showToast('Erro', data.detail || 'Falha ao aprovar calibração.', 'error');
+    return;
+  }
+  showToast('Calibrado', `Regime: ${data.regime || '-'} | Status: ${data.status || '-'}`, 'success');
   setTimeout(() => location.reload(), 500);
 }
 </script>

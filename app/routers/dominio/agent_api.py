@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.api.deps import verify_scheduler_key
 from app.database import get_db
 from app.models.dominio import DominioAgente
 from app.schemas.dominio import (
@@ -25,6 +26,7 @@ from app.services.dominio import (
     get_dominio_hmac_secret,
     ingerir_lote,
     registrar_heartbeat,
+    verificar_saude_dominio,
     verify_agent_hmac_request,
 )
 
@@ -148,3 +150,16 @@ async def agent_command_ack(
     if not cmd:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comando não encontrado.")
     return CommandAckResponse(comando_id=cmd.id, status=cmd.status)
+
+
+@router.post("/monitor/check-health")
+async def monitor_check_health(
+    db: Session = Depends(get_db),
+    _auth: bool = Depends(verify_scheduler_key),
+):
+    """Job periódico (Cloud Scheduler) para detectar agente offline (>15m) e lotes PENDENTE (>30m)."""
+    try:
+        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+    except Exception:
+        pass
+    return verificar_saude_dominio(db)

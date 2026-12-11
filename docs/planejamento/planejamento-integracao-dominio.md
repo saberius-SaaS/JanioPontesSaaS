@@ -1,6 +1,6 @@
 # Planejamento Estratégico & Arquitetural: Integração Janio Pontes SaaS ⇄ Domínio Sistemas (Thomson Reuters)
 
-> **Status:** Marco 0 Concluído & Homologado (`11/12/2026`) — Código Congelado até autorização do Marco 1  
+> **Status:** Marco 1 Concluído & Validado em Produção (`11/12/2026`) — Pronto para Marco 2  
 > **Data:** 11/12/2026 (Revisão Arquitetural, Segurança Sybase, Motor de Auditoria & Geração Automática de Obrigações)  
 > **Classificação:** Arquitetura de Sistemas, Engenharia de Dados Contábeis, Auditoria Fiscal & Segurança (P0)  
 > **Alvo:** Janio Pontes SaaS (`FastAPI` / `PostgreSQL Cloud SQL` / `Cloud Run`) ⇄ Servidor Local Domínio Sistemas (`Windows Server` / `Sybase SQL Anywhere 17`)
@@ -271,10 +271,10 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 - [x] Confirmar host definitivo de execução em produção do Windows Service: servidor **`192.168.0.3` (`dmcontabil`)** (com `JP01` / `192.168.0.51` disponível para homologação).
 
 ### Marco 1: Fundação do Agente Local, Staging com RLS & Vínculo Cadastral
-- [ ] Criar tabelas `dominio_*` com RLS em `app/models/dominio.py` e `app/core/schema_migrations.py`.
-- [ ] Implementar endpoints `/api/v1/dominio/*` (ingestão em lote Gzip/NDJSON, heartbeat, fila de comandos permitidos, assinatura HMAC + anti-replay).
-- [ ] Desenvolver o **JP Domínio Sync Agent** (Windows Service com SQLite WAL, watermark + reconciliação por hash de partição e reconexão automática).
-- [ ] Implementar vínculo `codi_emp` ⇄ `cliente_id` com validação de CNPJ e tela **"Hub Domínio & Auditoria"** no SaaS (status do agente, latência, fila de logs, sem diálogos nativos).
+- [x] Criar tabelas `dominio_*` com RLS em `app/models/dominio.py` e `app/core/schema_migrations.py`.
+- [x] Implementar endpoints `/api/v1/dominio/*` (ingestão em lote Gzip/NDJSON, heartbeat, fila de comandos permitidos, assinatura HMAC + anti-replay).
+- [x] Desenvolver o **JP Domínio Sync Agent** (Windows Service com SQLite WAL, watermark + reconciliação por hash de partição e reconexão automática).
+- [x] Implementar vínculo `codi_emp` ⇄ `cliente_id` com validação de CNPJ e tela **"Hub Domínio & Auditoria"** no SaaS (status do agente, latência, fila de logs, sem diálogos nativos).
 
 ### Marco 2: Calibração de Cadastro & Motor de Geração Automática de Obrigações
 - [ ] Implementar o painel **Divergências Cadastrais (Domínio × SaaS)** para validar regime, status e tags operacionais antes de ativar sincronização autônoma.
