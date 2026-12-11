@@ -5,7 +5,7 @@ from fastapi import Depends, HTTPException, Request, Header, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from pydantic import ValidationError
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError, TimeoutError as SATimeoutError
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -95,6 +95,8 @@ def get_user_from_cookie(request: Request, db: Session = Depends(get_db)) -> Opt
     try:
         try:
             user = _query_user()
+        except SATimeoutError:
+            raise
         except SQLAlchemyError:
             db.rollback()
             user = _query_user()

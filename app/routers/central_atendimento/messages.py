@@ -58,6 +58,7 @@ async def obter_mensagens_conversa(
     user = _obter_usuario_atual(request, db)
     _validar_permissao_conta(user, account_id, db)
     # Libera imediatamente a conexão do PostgreSQL antes de buscar mensagens no Chatwoot
+    db.close()
     # Marca a conversa como visualizada/lida no Chatwoot em background para não bloquear o carregamento das mensagens
     background_tasks.add_task(chatwoot_service.mark_conversation_as_read, conversation_id, account_id=account_id)
 
