@@ -165,13 +165,14 @@ def ensure_schema_updates():
 def _run_schema_migrations(log):
     """Verifica schema de forma read-only e aplica DDL apenas se algo estiver ausente."""
     advisory_conn = None
+    advisory_locked = False
     try:
         if _is_postgres():
             advisory_conn = engine.connect()
-            locked = advisory_conn.execute(
+            advisory_locked = bool(advisory_conn.execute(
                 text("SELECT pg_try_advisory_lock(:lid)"), {"lid": _SCHEMA_ADVISORY_LOCK_ID}
-            ).scalar()
-            if not locked:
+            ).scalar())
+            if not advisory_locked:
                 log.info("[SCHEMA] Outro container já detém o advisory lock de migração. Pulando.")
                 return
 
@@ -348,12 +349,13 @@ def _run_schema_migrations(log):
         log.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")
     finally:
         if advisory_conn is not None:
-            try:
-                advisory_conn.execute(
-                    text("SELECT pg_advisory_unlock(:lid)"), {"lid": _SCHEMA_ADVISORY_LOCK_ID}
-                )
-            except Exception:
-                pass
+            if advisory_locked:
+                try:
+                    advisory_conn.execute(
+                        text("SELECT pg_advisory_unlock(:lid)"), {"lid": _SCHEMA_ADVISORY_LOCK_ID}
+                    )
+                except Exception:
+                    pass
             try:
                 advisory_conn.close()
             except Exception:
