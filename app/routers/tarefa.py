@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 # ==============================================================================
 
 @router.get("/tarefas/simular-roteamento", response_class=JSONResponse)
-async def simular_roteamento(
+def simular_roteamento(
     request: Request,
     cliente: str = "",
     departamento: str = "",
@@ -62,7 +62,7 @@ async def simular_roteamento(
 
 
 @router.get("/revisoes", response_class=HTMLResponse)
-async def list_revisoes(
+def list_revisoes(
     request: Request,
     q: str = "",
     db: Session = Depends(get_db), 
@@ -86,7 +86,7 @@ async def list_revisoes(
 
 
 @router.get("/tarefas", response_class=HTMLResponse)
-async def list_tarefas(
+def list_tarefas(
     request: Request, 
     db: Session = Depends(get_db), 
     current_user: models.Usuario = Depends(require_login)
@@ -109,7 +109,7 @@ async def list_tarefas(
 
 
 @router.get("/tarefas/pesquisa", response_class=HTMLResponse)
-async def pesquisa_tarefas(
+def pesquisa_tarefas(
     request: Request, 
     q: str = "", 
     db: Session = Depends(get_db), 
@@ -125,7 +125,7 @@ async def pesquisa_tarefas(
 
 
 @router.post("/tarefas", response_class=HTMLResponse)
-async def create_tarefa_avulsa(
+def create_tarefa_avulsa(
     request: Request,
     cliente: str = Form(...),
     obrigacao: str = Form(...),
@@ -150,7 +150,7 @@ async def create_tarefa_avulsa(
 
 
 @router.post("/tarefas/{tarefa_id}/baixa-admin", response_class=JSONResponse)
-async def baixa_admin(
+def baixa_admin(
     tarefa_id: str,
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
@@ -209,7 +209,7 @@ async def rejeitar_revisao(
 
 
 @router.post("/tarefas/{tarefa_id}/editar-avulsa", response_class=JSONResponse)
-async def editar_tarefa_avulsa(
+def editar_tarefa_avulsa(
     request: Request,
     tarefa_id: str,
     cliente: str = Form(...),

@@ -188,14 +188,14 @@ async def interceptar_e_processar_core(
             if isinstance(m, dict) and m.get("message_type") in (1, "outgoing") and not m.get("private"):
                 c_text = str(m.get("content") or "").lower()
                 if "mais de uma empresa" in c_text and "qual dessas empresas" in c_text:
-                    ctx_crm = buscar_contexto_crm(db, phone_number)
+                    ctx_crm = await asyncio.to_thread(buscar_contexto_crm, db, phone_number)
                     if ctx_crm.multiplas_empresas:
                         aguardando_empresa = True
                         empresas_candidatas = ctx_crm.empresas
                         idx_desambig = idx_m
                 elif "registrei que o seu atendimento é referente à empresa" in c_text:
                     # Cliente já havia escolhido em turno anterior
-                    ctx_crm = buscar_contexto_crm(db, phone_number)
+                    ctx_crm = await asyncio.to_thread(buscar_contexto_crm, db, phone_number)
                     for e in ctx_crm.empresas:
                         if e.nome_exibicao.lower() in c_text:
                             empresa_escolhida_id = e.id
@@ -249,6 +249,8 @@ async def interceptar_e_processar_core(
                 sessao["ja_saudou"] = True
                 sessao["updated_at"] = agora_ts
                 triage_service._session_states[digits] = sessao
+                if hasattr(db, "close"):
+                    db.close()
                 if conversation_id:
                     await chatwoot_service.send_message_with_attachments(
                         conversation_id=conversation_id,
@@ -268,8 +270,9 @@ async def interceptar_e_processar_core(
 
     logger.info(f"[AiTriageInterceptor] Interceptando mensagem de {phone_number} (Admin={is_admin}, JaSaudou={ja_saudou}, DeptoRecente={depto_recente}, Anexo={anexo_tipo}): '{content}'")
 
-    # Executar triagem com controle de turno delegando para o service
-    result = triage_service.processar_triagem(
+    # Executar triagem com controle de turno em threadpool para não bloquear o event loop (DB + Gemini síncrono)
+    result = await asyncio.to_thread(
+        triage_service.processar_triagem,
         db=db,
         telefone=phone_number,
         mensagem=content,
@@ -282,25 +285,10 @@ async def interceptar_e_processar_core(
         depto_recente=depto_recente
     )
 
-    if result.is_reset:
-        triage_service._session_states[digits] = {
-            "conversation_id": conversation_id,
-            "ja_saudou": False,
-            "reset_at": agora_ts,
-            "updated_at": agora_ts,
-            "anexos": []
-        }
-        if conversation_id:
-            await chatwoot_service.send_message_with_attachments(
-                conversation_id=conversation_id,
-                content=result.resposta_cliente,
-                is_private=False,
-                account_id=settings.CHATWOOT_ACCOUNT_ID
-            )
-        return True
-
     if result.desambiguar_empresas:
-        ctx = buscar_contexto_crm(db, phone_number)
+        ctx = await asyncio.to_thread(buscar_contexto_crm, db, phone_number)
+        if hasattr(db, "close"):
+            db.close()
         msg_pendente = content if (content and not eh_gatilho_abertura) else None
         triage_service._session_states[digits] = {
             "conversation_id": conversation_id,
@@ -320,6 +308,26 @@ async def interceptar_e_processar_core(
                 account_id=settings.CHATWOOT_ACCOUNT_ID
             )
             await lifecycle_service.travar_bot_conta_principal(phone_number)
+        return True
+
+    if hasattr(db, "close"):
+        db.close()
+
+    if result.is_reset:
+        triage_service._session_states[digits] = {
+            "conversation_id": conversation_id,
+            "ja_saudou": False,
+            "reset_at": agora_ts,
+            "updated_at": agora_ts,
+            "anexos": []
+        }
+        if conversation_id:
+            await chatwoot_service.send_message_with_attachments(
+                conversation_id=conversation_id,
+                content=result.resposta_cliente,
+                is_private=False,
+                account_id=settings.CHATWOOT_ACCOUNT_ID
+            )
         return True
 
     if result.precisa_fallback_menu:

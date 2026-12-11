@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 import logging
 import re
@@ -55,8 +56,8 @@ async def obter_mensagens_conversa(
     """
     Retorna o histórico detalhado de mensagens de uma conversa específica após validar a permissão de área do usuário.
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     # Libera imediatamente a conexão do PostgreSQL antes de buscar mensagens no Chatwoot
     db.close()
     # Marca a conversa como visualizada/lida no Chatwoot em background para não bloquear o carregamento das mensagens
@@ -307,8 +308,8 @@ async def responder_conversa(account_id: int, conversation_id: int, request: Req
         except Exception:
             raise HTTPException(status_code=400, detail="Formato de requisição inválido")
 
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
 
     resultado = await messaging_service.enviar_mensagem_central(
@@ -338,8 +339,8 @@ async def enviar_template_conversa(
     Dispara um template oficial aprovado da Meta para o WhatsApp do cliente de uma conversa existente
     (ideal para reabertura de conversas fora da janela de 24 horas).
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
 
     if not payload.template_name:

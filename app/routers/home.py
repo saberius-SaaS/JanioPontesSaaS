@@ -25,7 +25,7 @@ async def health_check():
 
 
 @router.get("/", response_class=HTMLResponse)
-async def root(
+def root(
     request: Request, 
     departamento: str = None,
     periodo: str = None,
@@ -276,7 +276,7 @@ async def root(
 
 
 @router.get("/api/badges")
-async def get_badges(db: Session = Depends(get_db), current_user: models.Usuario = Depends(require_login)):
+def get_badges(db: Session = Depends(get_db), current_user: models.Usuario = Depends(require_login)):
     """Retorna contadores em tempo real para badges da interface."""
     revisoes = db.query(models.Tarefa).filter(
         models.Tarefa.tenant_id == current_user.tenant_id,
@@ -327,7 +327,7 @@ async def htmx_test(request: Request):
 
 
 @router.get("/atendimento", response_class=HTMLResponse)
-async def atendimento_view(request: Request, current_user: models.Usuario = Depends(require_login)):
+def atendimento_view(request: Request, current_user: models.Usuario = Depends(require_login)):
     """Tela de atendimento do Chatwoot integrado."""
     chatwoot_url = getattr(request.state, "chatwoot_base_url", "https://chat.janiopontes.com.br")
     return templates.TemplateResponse(request, "atendimento.html", {
@@ -338,7 +338,7 @@ async def atendimento_view(request: Request, current_user: models.Usuario = Depe
 
 
 @router.get("/atendimento/metricas", response_class=HTMLResponse)
-async def atendimento_metricas_view(request: Request, current_user: models.Usuario = Depends(require_login)):
+def atendimento_metricas_view(request: Request, current_user: models.Usuario = Depends(require_login)):
     """Dashboard de métricas e analytics de atendimento."""
     return templates.TemplateResponse(request, "central_atendimento/metricas_dashboard.html", {
         "request": request,
@@ -347,7 +347,7 @@ async def atendimento_metricas_view(request: Request, current_user: models.Usuar
 
 
 @router.get("/atendimento/dicionario", response_class=HTMLResponse)
-async def atendimento_dicionario_view(request: Request, current_user: models.Usuario = Depends(require_login)):
+def atendimento_dicionario_view(request: Request, current_user: models.Usuario = Depends(require_login)):
     """Dicionário de palavras-chave da triagem com IA."""
     return templates.TemplateResponse(request, "central_atendimento/dicionario.html", {
         "request": request,

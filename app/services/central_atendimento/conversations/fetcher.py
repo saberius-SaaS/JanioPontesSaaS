@@ -38,15 +38,20 @@ async def listar_conversas_operacionais(
     Lista conversas filtradas respeitando as permissões do departamento do usuário.
     Garante estabilidade visual com fallback e deduplicação estrita de atendimentos ativos.
     """
-    contas_permitidas = _obter_contas_permitidas_usuario(user, db)
-    user_name = user.nome if user else "Atendente"
-    user_is_admin = (user.nivel in ("ADMIN", "MASTER")) if user else False
-    user_id_str = str(user.id) if user else "anon"
-    tenant_id = user.tenant_id if user else None
-    mapa_telefones = obter_mapa_telefones_saas(db, tenant_id=tenant_id)
-    # Libera a conexão do pool antes das chamadas HTTP externas ao Chatwoot
-    if hasattr(db, "close"):
-        db.close()
+    def _carregar_contexto_db_e_fechar():
+        contas = _obter_contas_permitidas_usuario(user, db)
+        u_name = user.nome if user else "Atendente"
+        u_admin = (user.nivel in ("ADMIN", "MASTER")) if user else False
+        u_id = str(user.id) if user else "anon"
+        t_id = user.tenant_id if user else None
+        m_telefones = obter_mapa_telefones_saas(db, tenant_id=t_id)
+        if hasattr(db, "close"):
+            db.close()
+        return contas, u_name, u_admin, u_id, m_telefones
+
+    contas_permitidas, user_name, user_is_admin, user_id_str, mapa_telefones = await asyncio.to_thread(
+        _carregar_contexto_db_e_fechar
+    )
 
     if not contas_permitidas:
         return {

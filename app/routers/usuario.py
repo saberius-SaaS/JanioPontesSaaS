@@ -16,7 +16,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
 @router.get("/usuarios", response_class=HTMLResponse)
-async def list_usuarios_page(
+def list_usuarios_page(
     request: Request,
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin)
@@ -58,7 +58,7 @@ async def list_usuarios_page(
     })
 
 @router.post("/telemetria/ping")
-async def register_ping(
+def register_ping(
     request: Request,
     db: Session = Depends(get_db)
 ):
@@ -156,7 +156,7 @@ async def register_ping(
         return {"status": "skip", "reason": "db_error"}
 
 @router.post("/usuarios", response_class=HTMLResponse)
-async def create_usuario(
+def create_usuario(
     request: Request,
     nome: str = Form(...),
     email: str = Form(...),
@@ -186,7 +186,7 @@ async def create_usuario(
     return templates.TemplateResponse(request, "partials/usuarios_table.html", {"usuarios": usuarios})
 
 @router.put("/usuarios/{usuario_id}", response_class=HTMLResponse)
-async def update_usuario(
+def update_usuario(
     request: Request,
     usuario_id: UUID,
     nome: str = Form(...),
@@ -210,7 +210,7 @@ async def update_usuario(
     return templates.TemplateResponse(request, "partials/usuarios_table.html", {"usuarios": usuarios})
 
 @router.get("/usuarios/{usuario_id}/impersonar")
-async def impersonate_user(
+def impersonate_user(
     request: Request,
     usuario_id: UUID,
     db: Session = Depends(get_db),
@@ -259,7 +259,7 @@ async def impersonate_user(
     return response
 
 @router.get("/usuarios/stop-impersonar")
-async def stop_impersonate(request: Request, db: Session = Depends(get_db)):
+def stop_impersonate(request: Request, db: Session = Depends(get_db)):
     from fastapi.responses import RedirectResponse
     from app.core.config import settings
     from jose import jwt

@@ -11,7 +11,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
 @router.get("/historico", response_class=HTMLResponse)
-async def list_historico(
+def list_historico(
     request: Request,
     mes: str = Query(default="", description="Filtro por mes_ano"),
     q: str = Query(default="", description="Busca por cliente ou obrigacao"),
@@ -203,7 +203,7 @@ async def reenviar_historico(
     return HTMLResponse(content='<span class="text-xs font-bold text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Falha no envio</span>')
 
 @router.post("/historico/{id}/reverter")
-async def reverter_historico(
+def reverter_historico(
     id: str,
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
@@ -245,7 +245,7 @@ async def reverter_historico(
     return HTMLResponse(content='<span class="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200"><i class="fa-solid fa-rotate-left mr-1"></i>Revertida</span>')
 
 @router.get("/historico/fix-tarefas")
-async def fix_stuck_tarefas(
+def fix_stuck_tarefas(
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)
 ):
@@ -277,7 +277,7 @@ async def fix_stuck_tarefas(
     return JSONResponse(content={"message": f"Corrigidas {fixed} tarefas presas!"})
 
 @router.get("/historico/busca-debug")
-async def debug_buscar_tarefa(
+def debug_buscar_tarefa(
     q: str = Query(default="", description="Termo para buscar na obrigacao ou cliente"),
     prot: str = Query(default="", description="Busca por protocolo"),
     db: Session = Depends(get_db),
@@ -355,7 +355,7 @@ async def debug_buscar_tarefa(
     })
 
 @router.get("/historico/diag-usuario")
-async def diagnostico_usuario(
+def diagnostico_usuario(
     email: str = Query(default="", description="Email do usuario para diagnosticar"),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_login)

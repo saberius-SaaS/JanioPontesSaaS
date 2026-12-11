@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from typing import Optional, Any
 import logging
@@ -52,7 +53,7 @@ async def listar_conversas(
     """
     Lista conversas filtradas respeitando as permissões do departamento do usuário logado.
     """
-    user = _obter_usuario_atual(request, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
     return await conversation_service.listar_conversas(
         db=db,
         user=user,
@@ -67,8 +68,8 @@ async def listar_agentes_da_conta(account_id: int, request: Request, db: Session
     """
     Retorna a lista de agentes cadastrados na conta especificada do Chatwoot após validar permissão de área.
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
 
     agents = await conversation_service.listar_agentes_da_conta(account_id)
@@ -86,8 +87,8 @@ async def atribuir_agente_conversa(
     """
     Atribui ou reatribui a conversa a um agente do mesmo setor (ou desatribui se agent_id for None/0).
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
 
     sucesso = await conversation_service.atribuir_agente(account_id, conversation_id, payload.agent_id)
@@ -108,8 +109,8 @@ async def alterar_status_conversa(
     Altera o status da conversa (open, resolved, pending) com sincronização do ciclo de vida.
     Ao encerrar manualmente (status='resolved'), envia automaticamente a mensagem padrão de despedida.
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
 
     sucesso = await conversation_service.alterar_status(
@@ -135,8 +136,8 @@ async def transferir_conversa(
     """
     Transfere a conversa para outro setor (DIRETORIA, SOCIETARIO, PESSOAL, FISCAL, CONTABIL).
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
 
     target_area = payload.target_area.upper().strip()
@@ -154,7 +155,7 @@ async def limpar_conversas_expiradas_on_demand(request: Request, db: Session = D
     """
     Executa sob demanda a varredura e encerramento automático de conversas com inatividade superior a 24 horas.
     """
-    user = _obter_usuario_atual(request, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
     db.close()
 
     resultado = await lifecycle_service.executar_limpeza_conversas_expiradas(max_idle_hours=24)
@@ -176,7 +177,7 @@ async def obter_diagnostico_conversa(
     """
     Retorna auditoria e diagnóstico técnico em tempo real da conversa.
     """
-    user = _obter_usuario_atual(request, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
     db.close()
     return await diagnostic_service.diagnosticar_conversa(account_id, conversation_id, user)
 
@@ -191,7 +192,7 @@ async def recuperar_sincronizacao_conversa(
     """
     Executa ação corretiva imediata na conversa.
     """
-    user = _obter_usuario_atual(request, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
     db.close()
     resultado = await diagnostic_service.recuperar_conversa(account_id, conversation_id, user)
     _CONVERSAS_CACHE.clear()
@@ -208,8 +209,8 @@ async def obter_status_sincronizacao_conversa(
     """
     Retorna se existem mensagens pendentes da Conta 1 retidas para esta conversa.
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
     return await diagnostic_service.verificar_status_sincronizacao(account_id, conversation_id)
 
@@ -224,8 +225,8 @@ async def sincronizar_conversa_atendimento(
     """
     Executa a sincronização contextual de mensagens retidas na Conta 1 direto pelo chat.
     """
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     db.close()
 
     resultado = await diagnostic_service.sincronizar_mensagens_retidas(account_id, conversation_id, user)
@@ -249,8 +250,8 @@ async def sanitizar_conversa_atendimento(
     """
     from app.services.central_atendimento.sanitizer import conversation_sanitizer, is_admin_user
 
-    user = _obter_usuario_atual(request, db)
-    _validar_permissao_conta(user, account_id, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
+    await run_in_threadpool(_validar_permissao_conta, user, account_id, db)
     if not is_admin_user(user):
         db.close()
         raise HTTPException(
@@ -280,7 +281,7 @@ async def sanitizar_conversa_por_telefone(
     """
     from app.services.central_atendimento.sanitizer import conversation_sanitizer, is_admin_user
 
-    user = _obter_usuario_atual(request, db)
+    user = await run_in_threadpool(_obter_usuario_atual, request, db)
     if not is_admin_user(user):
         db.close()
         raise HTTPException(

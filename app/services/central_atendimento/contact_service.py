@@ -314,14 +314,23 @@ class ContactService:
         phone_target = telefone
 
         if contato_id:
-            try:
-                c_uuid = uuid.UUID(str(contato_id)) if not isinstance(contato_id, uuid.UUID) else contato_id
-                ct = db.query(Contato).filter(Contato.id == c_uuid).first()
-            except Exception:
-                ct = db.query(Contato).filter(Contato.id == contato_id).first()
-            if ct:
-                nome_target = ct.nome
-                phone_target = ct.telefone
+            def _buscar_contato_e_fechar():
+                try:
+                    c_uuid = uuid.UUID(str(contato_id)) if not isinstance(contato_id, uuid.UUID) else contato_id
+                    ct_obj = db.query(Contato).filter(Contato.id == c_uuid).first()
+                except Exception:
+                    ct_obj = db.query(Contato).filter(Contato.id == contato_id).first()
+                res_tuple = (ct_obj.nome, ct_obj.telefone) if ct_obj else (None, None)
+                if hasattr(db, "close"):
+                    db.close()
+                return res_tuple
+
+            n_ct, p_ct = await asyncio.to_thread(_buscar_contato_e_fechar)
+            if n_ct is not None or p_ct is not None:
+                nome_target = n_ct
+                phone_target = p_ct
+        elif hasattr(db, "close"):
+            db.close()
 
         if not phone_target:
             raise HTTPException(status_code=400, detail="É necessário informar o telefone ou contato_id.")

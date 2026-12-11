@@ -148,6 +148,10 @@ def require_login(request: Request, db: Session = Depends(get_db)) -> models.Usu
         from app.services.comunicacao_service import contar_pendencias_usuario
         request.state.comunicacoes_pendentes_count = contar_pendencias_usuario(db, user.tenant_id, user.id)
     except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
         request.state.comunicacoes_pendentes_count = 0
 
     return user

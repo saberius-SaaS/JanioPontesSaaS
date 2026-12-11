@@ -36,7 +36,7 @@ PAGE_SIZE = 1000
 
 
 @router.get("/clientes", response_class=HTMLResponse)
-async def list_clientes_page(
+def list_clientes_page(
     request: Request,
     page: int = Query(1, ge=1),
     db: Session = Depends(get_db),
@@ -70,7 +70,7 @@ async def list_clientes_page(
 
 
 @router.get("/clientes/search", response_class=HTMLResponse)
-async def search_clientes(
+def search_clientes(
     request: Request,
     q: str = "",
     db: Session = Depends(get_db),
@@ -91,7 +91,7 @@ async def search_clientes(
 
 
 @router.post("/clientes", response_class=HTMLResponse)
-async def create_cliente(
+def create_cliente(
     request: Request,
     cliente: str = Form(...),
     cnpj: str = Form(None),
@@ -186,7 +186,7 @@ async def create_cliente(
 
 
 @router.put("/clientes/{cliente_id}", response_class=HTMLResponse)
-async def update_cliente(
+def update_cliente(
     request: Request,
     cliente_id: UUID,
     cliente: str = Form(...),
@@ -296,7 +296,7 @@ async def update_cliente(
 
 
 @router.delete("/clientes/{cliente_id}", response_class=HTMLResponse)
-async def delete_cliente(
+def delete_cliente(
     request: Request,
     cliente_id: UUID,
     db: Session = Depends(get_db),
@@ -330,7 +330,7 @@ async def gerar_chave_portal(
 
 
 @router.get("/api/clientes/{cliente_id}/panorama")
-async def get_cliente_panorama(
+def get_cliente_panorama(
     cliente_id: UUID,
     dias: int = Query(30, ge=0),
     db: Session = Depends(get_db),
