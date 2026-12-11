@@ -127,16 +127,10 @@ class MessageRelayService:
             return True
 
         # 2. Se a mensagem chegou na Conta 1 (Principal):
-        # Ignorar opções do menu legado do Typebot SOMENTE se a IA Nativa NÃO estiver aguardando escolha numérica de desambiguação de empresa
-        digits = re.sub(r'[^0-9]', '', str(phone_number))
-        is_awaiting_company = False
-        if settings.AI_TRIAGE_ENABLED:
-            from .ai_triage_service import ai_triage_service
-            sessao = ai_triage_service._session_states.get(digits)
-            if sessao and sessao.get("stage") == "awaiting_company" and content and content.strip().isdigit():
-                is_awaiting_company = True
-
-        if not is_awaiting_company and _is_opcao_triagem(content):
+        # Quando a IA Nativa está desligada, ignorar opções numéricas/textuais do menu legado do Typebot.
+        # Quando a IA Nativa está ligada, a decisão ocorre após interceptar_e_processar (para não bloquear
+        # respostas de desambiguação de empresa como "1", mesmo se a sessão em memória tiver sido reiniciada).
+        if not settings.AI_TRIAGE_ENABLED and _is_opcao_triagem(content):
             logger.info(f"[RELAY TYPEBOT] Ignorando escolha de menu de triagem legado do Typebot: '{content}'")
             return True
 
@@ -422,6 +416,10 @@ class MessageRelayService:
                             return True
 
         # 4. Se não interceptado pela IA (clientes fora da whitelist ou IA desabilitada):
+        if _is_opcao_triagem(content):
+            logger.info(f"[RELAY TYPEBOT] Ignorando escolha de menu de triagem legado do Typebot: '{content}'")
+            return True
+
         labels = conversation.get("labels") or []
         conv_status = conversation.get("status")
 

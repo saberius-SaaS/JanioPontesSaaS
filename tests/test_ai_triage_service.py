@@ -1028,6 +1028,96 @@ def test_desambiguacao_recuperacao_resiliente_historico(db):
         ai_triage_service._session_states.clear()
 
 
+def test_relay_nao_bloqueia_opcao_numerica_apos_documento_sem_sessao_em_memoria(db):
+    """
+    Garante que o MessageRelayService não engole a resposta numérica '1' como opção legada do Typebot
+    quando AI_TRIAGE_ENABLED=True e a sessão em memória foi perdida (ex: outra instância Cloud Run),
+    recuperando também o anexo enviado antes da desambiguação.
+    """
+    from unittest.mock import patch, AsyncMock
+    from app.services.central_atendimento.relay_service import relay_service
+    from app.services.central_atendimento.ai_triage_crm_service import EmpresaContext, CRMContext
+    from app.services.central_atendimento.ai_triage_attachment_service import ai_triage_attachment_service
+    from app.core.chatwoot_service import chatwoot_service
+    from app.core.config import settings
+
+    emp1 = EmpresaContext(id="201", nome_fantasia="JP Contabilidade", razao_social="JANIO PONTES CONTABILIDADE LTDA")
+    emp2 = EmpresaContext(id="202", nome_fantasia="MaqSilva", razao_social="MAQSILVA SERV E MANUTENCAO LTDA")
+
+    phone = "+5534999301703"
+    digits = "5534999301703"
+    ai_triage_service._session_states.clear()
+    relay_service._processed_relayed_messages.clear()
+
+    payload = {
+        "id": 9998,
+        "event": "message_created",
+        "message_type": "incoming",
+        "content": "1",
+        "account": {"id": 1},
+        "sender": {"id": 99, "type": "Contact", "name": "Pedro Lucas", "phone_number": phone},
+        "conversation": {
+            "id": 1026,
+            "account_id": 1,
+            "status": "open"
+        }
+    }
+
+    mock_msgs = [
+        {
+            "id": 10,
+            "message_type": 0,
+            "private": False,
+            "content": "",
+            "attachments": [
+                {"file_type": "file", "data_url": "https://chatwoot.local/comprovante.pdf"}
+            ]
+        },
+        {
+            "id": 11,
+            "message_type": 1,
+            "private": False,
+            "content": "Identifiquei que você responde por mais de uma empresa em nossa base:\n• 1. JP Contabilidade\n• 2. MaqSilva\nSobre qual dessas empresas gostaria de falar hoje?"
+        }
+    ]
+
+    mock_db = MagicMock()
+    fake_crm = CRMContext(identificado=True, nome_contato="Pedro Lucas", empresas=[emp1, emp2])
+
+    try:
+        with patch.object(settings, "AI_TRIAGE_ENABLED", True), \
+             patch.object(settings, "AI_TRIAGE_WHITELIST_ONLY", False), \
+             patch.object(chatwoot_service, "obter_ativo_departamento", return_value=None), \
+             patch.object(chatwoot_service, "find_conversation_by_phone", new_callable=AsyncMock, return_value=None), \
+             patch.object(chatwoot_service, "find_latest_conversation_by_phone", new_callable=AsyncMock, return_value=None), \
+             patch.object(chatwoot_service, "_request", new_callable=AsyncMock) as mock_req, \
+             patch("app.services.central_atendimento.triage.interceptor.buscar_contexto_crm", return_value=fake_crm), \
+             patch.object(ai_triage_attachment_service, "baixar_conteudo_anexo", new_callable=AsyncMock, return_value=b"%PDF-1.4 fake"), \
+             patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as mock_send, \
+             patch("app.services.central_atendimento.triage.interceptor.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock):
+
+            mock_req.return_value = {"payload": mock_msgs}
+            mock_send.return_value = {"id": 1002}
+
+            resultado = asyncio.run(relay_service.processar_mensagem_incoming(payload, db=mock_db))
+
+            assert resultado is True
+            mock_send.assert_called_once()
+            msg_enviada = mock_send.call_args[1]["content"]
+            assert "JP Contabilidade" in msg_enviada
+            assert "Recebi o seu documento!" in msg_enviada
+
+            sessao_atual = ai_triage_service._session_states.get(digits)
+            assert sessao_atual is not None
+            assert sessao_atual.get("empresa_id_escolhida") == "201"
+            assert len(sessao_atual.get("anexos") or []) == 1
+            assert sessao_atual["anexos"][0]["filename"] == "comprovante.pdf"
+    finally:
+        ai_triage_service._session_states.clear()
+        relay_service._processed_relayed_messages.clear()
+
+
+
 
 
 

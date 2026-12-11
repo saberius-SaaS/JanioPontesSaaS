@@ -182,7 +182,9 @@ async def interceptar_e_processar_core(
 
     if not aguardando_empresa and not empresa_escolhida_id and payload_msgs:
         # Verifica se a última mensagem do bot solicitou desambiguação de empresas
-        for m in reversed(payload_msgs):
+        idx_desambig = None
+        for idx_m in range(len(payload_msgs) - 1, -1, -1):
+            m = payload_msgs[idx_m]
             if isinstance(m, dict) and m.get("message_type") in (1, "outgoing") and not m.get("private"):
                 c_text = str(m.get("content") or "").lower()
                 if "mais de uma empresa" in c_text and "qual dessas empresas" in c_text:
@@ -190,6 +192,7 @@ async def interceptar_e_processar_core(
                     if ctx_crm.multiplas_empresas:
                         aguardando_empresa = True
                         empresas_candidatas = ctx_crm.empresas
+                        idx_desambig = idx_m
                 elif "registrei que o seu atendimento é referente à empresa" in c_text:
                     # Cliente já havia escolhido em turno anterior
                     ctx_crm = buscar_contexto_crm(db, phone_number)
@@ -199,36 +202,69 @@ async def interceptar_e_processar_core(
                             break
                 break
 
+        # Recupera anexos enviados pelo cliente logo antes do pedido de desambiguação se a sessão em memória foi perdida
+        if aguardando_empresa and not anexos_acumulados and idx_desambig is not None:
+            for m_prev in reversed(payload_msgs[:idx_desambig]):
+                if not isinstance(m_prev, dict):
+                    continue
+                if m_prev.get("message_type") in (1, "outgoing") and not m_prev.get("private"):
+                    break
+                if m_prev.get("message_type") in (0, "incoming"):
+                    for att in ai_triage_attachment_service.extrair_metadados_anexos(m_prev):
+                        if att.get("is_documento_ou_imagem"):
+                            b = await ai_triage_attachment_service.baixar_conteudo_anexo(att)
+                            att_copy = dict(att)
+                            att_copy["bytes_content"] = b
+                            anexos_acumulados.append(att_copy)
+
+    mensagem_pendente_desambig = None
     if aguardando_empresa and empresas_candidatas:
         empresa_encontrada = _identificar_empresa_por_mensagem(content, empresas_candidatas)
         if empresa_encontrada:
             empresa_escolhida_id = empresa_encontrada.id
+            mensagem_pendente_desambig = (sessao.get("mensagem_pendente") if sessao else None) or None
             if sessao:
                 sessao.pop("stage", None)
                 sessao.pop("empresas", None)
+                sessao.pop("mensagem_pendente", None)
             else:
                 sessao = {}
             sessao["empresa_id_escolhida"] = empresa_encontrada.id
             sessao["empresa_nome"] = empresa_encontrada.nome_exibicao
+            sessao["anexos"] = anexos_acumulados
 
-            primeiro_nome = contact_name.split()[0] if contact_name and contact_name.lower() not in ("cliente whatsapp", "cliente", "desconhecido") else ""
-            saud_nome = f", {primeiro_nome}" if primeiro_nome else ""
-            resp_confirmacao = (
-                f"Perfeito{saud_nome}! Registrei que o seu atendimento é referente à empresa *{empresa_encontrada.nome_exibicao}*.\n\n"
-                f"Como posso te ajudar hoje? Conte-me em poucas palavras o que você precisa."
-            )
-            sessao["ja_saudou"] = True
-            sessao["updated_at"] = agora_ts
-            triage_service._session_states[digits] = sessao
-            if conversation_id:
-                await chatwoot_service.send_message_with_attachments(
-                    conversation_id=conversation_id,
-                    content=resp_confirmacao,
-                    is_private=False,
-                    account_id=settings.CHATWOOT_ACCOUNT_ID
-                )
-                await lifecycle_service.travar_bot_conta_principal(phone_number)
-            return True
+            if not mensagem_pendente_desambig:
+                primeiro_nome = contact_name.split()[0] if contact_name and contact_name.lower() not in ("cliente whatsapp", "cliente", "desconhecido") else ""
+                saud_nome = f", {primeiro_nome}" if primeiro_nome else ""
+                if anexos_acumulados:
+                    resp_confirmacao = (
+                        f"Perfeito{saud_nome}! Registrei que o seu atendimento é referente à empresa *{empresa_encontrada.nome_exibicao}*.\n\n"
+                        f"Recebi o seu documento! Para qual departamento você gostaria de encaminhá-lo ou do que você precisa a respeito dele?"
+                    )
+                else:
+                    resp_confirmacao = (
+                        f"Perfeito{saud_nome}! Registrei que o seu atendimento é referente à empresa *{empresa_encontrada.nome_exibicao}*.\n\n"
+                        f"Como posso te ajudar hoje? Conte-me em poucas palavras o que você precisa."
+                    )
+                sessao["ja_saudou"] = True
+                sessao["updated_at"] = agora_ts
+                triage_service._session_states[digits] = sessao
+                if conversation_id:
+                    await chatwoot_service.send_message_with_attachments(
+                        conversation_id=conversation_id,
+                        content=resp_confirmacao,
+                        is_private=False,
+                        account_id=settings.CHATWOOT_ACCOUNT_ID
+                    )
+                    await lifecycle_service.travar_bot_conta_principal(phone_number)
+                return True
+
+            # Se havia uma mensagem de demanda pendente enviada antes da desambiguação, segue para triagem com ela
+            content = mensagem_pendente_desambig
+            ja_saudou = True
+            if not anexo_tipo and anexos_acumulados:
+                primeiro_anexo = anexos_acumulados[0]
+                anexo_tipo = "documento" if primeiro_anexo.get("file_type") == "file" or str(primeiro_anexo.get("filename", "")).endswith(".pdf") else "imagem"
 
     logger.info(f"[AiTriageInterceptor] Interceptando mensagem de {phone_number} (Admin={is_admin}, JaSaudou={ja_saudou}, DeptoRecente={depto_recente}, Anexo={anexo_tipo}): '{content}'")
 
@@ -265,6 +301,7 @@ async def interceptar_e_processar_core(
 
     if result.desambiguar_empresas:
         ctx = buscar_contexto_crm(db, phone_number)
+        msg_pendente = content if (content and not eh_gatilho_abertura) else None
         triage_service._session_states[digits] = {
             "conversation_id": conversation_id,
             "ja_saudou": True,
@@ -272,7 +309,8 @@ async def interceptar_e_processar_core(
             "empresas": ctx.empresas,
             "updated_at": agora_ts,
             "anexos": anexos_acumulados,
-            "depto_recente": depto_recente
+            "depto_recente": depto_recente,
+            "mensagem_pendente": msg_pendente
         }
         if conversation_id:
             await chatwoot_service.send_message_with_attachments(
