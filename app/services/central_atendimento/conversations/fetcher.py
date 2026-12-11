@@ -44,6 +44,9 @@ async def listar_conversas_operacionais(
     user_id_str = str(user.id) if user else "anon"
     tenant_id = user.tenant_id if user else None
     mapa_telefones = obter_mapa_telefones_saas(db, tenant_id=tenant_id)
+    # Libera a conexão do pool antes das chamadas HTTP externas ao Chatwoot
+    if hasattr(db, "close"):
+        db.close()
 
     if not contas_permitidas:
         return {

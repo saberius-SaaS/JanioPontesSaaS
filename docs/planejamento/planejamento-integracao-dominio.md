@@ -1,298 +1,314 @@
-# Planejamento Estratégico & Arquitetural: Integração Janio Pontes SaaS & Domínio Sistemas (Thomson Reuters)
+# Planejamento Estratégico & Arquitetural: Integração Janio Pontes SaaS ⇄ Domínio Sistemas (Thomson Reuters)
 
-> **Status:** Documento de Planejamento Arquitetural & Roadmap Executivo (Congelamento de Código Ativo - Fase de Planejamento)  
-> **Data:** 14/11/2026 (Atualizado com Topologia Local e Módulo de Auditoria & Validação)  
-> **Classificação:** Estratégia de Produto, Arquitetura de Sistemas, Auditoria Fiscal & Segurança (P0)  
-> **Alvo:** Janio Pontes SaaS (FastAPI / PostgreSQL Cloud SQL / Cloud Run) ⇄ Servidor Local Domínio Sistemas (Windows Server / Sybase SQL Anywhere)  
-
----
-
-## 1. Sumário Executivo & Premissas Confirmadas
-
-O **Janio Pontes SaaS** é a plataforma nuclear de inteligência, CRM contábil, atendimento omnichannel (WhatsApp oficial com triagem IA) e portal do cliente da **Janio Pontes Contabilidade**. O **Domínio Sistemas (Thomson Reuters)** é o ERP contábil nuclear da operação, operando em **servidor local** com banco de dados relacional Sybase SQL Anywhere.
-
-### Premissas e Diretrizes de Engenharia:
-1. **Zero Desenvolvimento Antecipado:** Nenhum código ou migração de banco será desenvolvido antes da validação integral deste planejamento e da aprovação formal de cada etapa.
-2. **Topologia Confirmada:** Instalação em **servidor local** (rede interna da contabilidade). A integração via ONVIO API permanece como canal complementar a ser confirmado e integrado oportunamente.
-3. **Evolução Modular Sucessiva:** Cada entrega será executada sequencialmente via **Checklist Mestre**, garantindo estabilidade e zero impacto na operação ativa da Central de Atendimento e do SaaS.
-4. **Foco Expandido em Auditoria e Validação:** Além da entrega operacional de guias e cadastros, a integração atuará fortemente como **motor de auditoria preventiva, coleta fiscal analítica e validação cruzada de declarações**, antecipando inconsistências antes da transmissão ao Fisco.
+> **Status:** Marco 0 Concluído & Homologado (`11/12/2026`) — Código Congelado até autorização do Marco 1  
+> **Data:** 11/12/2026 (Revisão Arquitetural, Segurança Sybase, Motor de Auditoria & Geração Automática de Obrigações)  
+> **Classificação:** Arquitetura de Sistemas, Engenharia de Dados Contábeis, Auditoria Fiscal & Segurança (P0)  
+> **Alvo:** Janio Pontes SaaS (`FastAPI` / `PostgreSQL Cloud SQL` / `Cloud Run`) ⇄ Servidor Local Domínio Sistemas (`Windows Server` / `Sybase SQL Anywhere 17`)
 
 ---
 
-## 2. Pilares de Excelência (Elegância, Disponibilidade e Segurança)
+## 1. Visão Geral, Propósito Central & Premissas
 
-| Pilar | Diretriz Técnica e Operacional |
+O **Janio Pontes SaaS** já opera em produção como plataforma central de gestão de obrigações (`tarefas`, `regras_obrigacoes`, `protocolos`), CRM e atendimento omnichannel (WhatsApp oficial via Chatwoot multi-conta com triagem IA), Portal do Cliente, CFO Virtual (`balancetes_analise`), Planejamento Tributário e Simulador da Reforma Tributária.
+
+O **Domínio Sistemas (Thomson Reuters)** opera em **servidor local** sobre banco relacional **Sybase SQL Anywhere** como ERP contábil, fiscal e de folha de pagamento do escritório.
+
+### Propósito Central do Novo Serviço
+Conectar o SaaS diretamente ao banco de dados do Domínio em modo **estritamente leitura (`SELECT`-only)** inicialmente, habilitando dois motores de alto valor:
+1. **Motor de Geração Automática e Calibração de Obrigações:** Eliminar falhas humanas na geração mensal de tarefas (`app/core/task_engine.py`), calibrando regimes e perfis automaticamente, gerando obrigações dinâmicas por fato gerador real (retenções, movimento fiscal, eventos de folha) e evitando tarefas "fantasmas" para empresas sem movimento.
+2. **Motor de Auditoria Preventiva & Inteligência Tributária:** Auditar continuamente escrita fiscal, folha, apurações e saldos contábeis antes da transmissão das declarações ao Fisco, traduzindo inconsistências em tarefas `AUDITAR` acionáveis e alimentando automaticamente os módulos de Reforma Tributária, Planejamento Tributário e CFO Virtual sem digitação manual de balancetes em PDF.
+
+### Premissas Inegociáveis (P0)
+1. **Zero Desenvolvimento Antecipado:** Nenhum código ou alteração de schema entra em produção antes da aprovação deste plano e da execução do **Marco 0** (descoberta real de schema e homologação do acesso local).
+2. **Acesso Inicial 100% Read-Only no Sybase:** Proibição absoluta de `INSERT`, `UPDATE`, `DELETE` ou DDL no banco do Domínio. Escritas futuras, quando autorizadas (Marco 6), ocorrerão apenas via arquivos no layout oficial de importação do Domínio.
+3. **Resiliência à Infraestrutura Real do SaaS (`deploy.ps1`):** O backend roda no Cloud Run (`jp-saas-app`, `--memory=1Gi`, `--timeout=300`, `--max-instances=5`, `DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=2`). A arquitetura deve evitar conexões persistentes frágeis (WebSocket no Cloud Run), tráfego de binários pesados passando pelo FastAPI e locks no banco local.
+4. **Governança do Repositório (P0):**
+   - Novos arquivos Python em `app/` com teto rígido de **500 linhas** (meta ideal: **150–300 linhas**), padrão Facade e validação via `python .agents/scripts/audit_module_sizes.py --check`.
+   - Todas as novas tabelas no PostgreSQL com `tenant_id`, políticas de **Row-Level Security (`tenant_isolation_policy`)** em `app/core/schema_migrations.py` e timestamps via `app.core.timezone` (`agora_br`, `hoje_br`).
+   - UI alinhada ao Tailwind v4 do SaaS com **zero diálogos nativos** (`alert`/`confirm`/`prompt`), utilizando `await showConfirm()`, `await showAlert()` e `showToast()`.
+   - Testes 100% síncronos (`def test_...()` + `asyncio.run(...)`), sem requisições HTTP ou conexões Sybase reais, execução `< 0.50s` por teste e importação resiliente (`pytest.importorskip`) para dependências opcionais.
+
+---
+
+## 2. Inventário Real do SaaS & Pontos de Integração
+
+| Camada Existente | Arquivos / Tabelas Verificados no Código | Papel na Integração com o Domínio |
+| :--- | :--- | :--- |
+| **Cadastro & Roteamento** | `app/models/cliente.py` (`clientes`) | Receberá vínculo com `codi_emp` (em tabela dedicada de mapeamento), mantendo `regime`, `status`, `canal_entrega`, `perfis_ativos`, `excecoes` e `data_entrada`. |
+| **Motor de Obrigações** | `app/models/obrigacao.py`, `app/models/regra.py`, `app/core/task_engine.py` | `run_task_engine` já gera/limpa tarefas por `tenant_id + mes_ano + cliente_id + obrigacao_id` com `pg_advisory_xact_lock`, cálculo de dias úteis (`5U`, `calcular_data_complexa`) e feriados. |
+| **Fila, Protocolos & Baixa** | `app/models/tarefa.py`, `app/services/tarefa_notificacao_service.py` (`registrar_protocolo`), `app/services/tarefa/actions.py` | Recebe injeção idempotente de tarefas (`acao="AUDITAR"` ou obrigações dinâmicas por fato gerador) e execução padronizada de protocolos e histórico (`Protocolo`, `HistoricoTarefa`). |
+| **Entrega Omnichannel & PDF** | `app/services/document_delivery_service.py`, `app/core/storage_service.py` | Consolida PDFs via `pypdf`, armazena no bucket `janio-pontes-saas-docs-us` com *Signed URL v4* (7 dias) e dispara templates Meta via Chatwoot multi-conta. |
+| **Inteligência Contábil/Fiscal** | `app/models/balancete.py` (`BalanceteAnalise`), `app/models/reforma_tributaria.py`, `app/services/planejamento_tributario/` | Atualmente dependentes de upload/extração de PDF (`balancete_tax_extractor.py`). Passarão a ser alimentados por dados estruturados do Domínio com fidelidade de centavos. |
+| **Certificados & Vencimentos** | `app/models/certificado.py` (`certificados_digitais`) | Cruzamento com alertas de validade de certificado A1/A3 frente às obrigações ativas da empresa no Domínio. |
+| **Agendamentos & RLS** | `app/routers/scheduler.py`, `app/database.py`, `app/core/schema_migrations.py` | Jobs protegidos por `X-Scheduler-Key` e contexto RLS automático por sessão (`app.current_tenant` / `app.bypass_rls`). |
+
+### Gaps Identificados para Resolver Antes da Codificação
+1. **Inexistência de vínculo `codi_emp` ⇄ `cliente_id`:** `Cliente` não possui código do Domínio hoje (evitar alterar `clientes` com acoplamento rígido; usar tabela relacional `dominio_empresas_vinculo` suportando até filiais/múltiplos `codi_emp` por CNPJ ou histórico).
+2. **Ausência de `google-cloud-tasks` e de suporte estável a WebSocket no Cloud Run:** O `requirements.txt` não inclui Cloud Tasks, e o Cloud Run com `--max-instances=5` recicla containers stateless; portanto, a comunicação do agente deve ser **HTTPS Outbound-Only em lotes** + **Command Polling**, e o processamento assíncrono interno deve usar **fila transacional no PostgreSQL (`SKIP LOCKED`)**.
+3. **Dependência atual de PDF para Reforma/Planejamento/CFO Virtual:** O conector direto ao banco elimina a fragilidade de OCR/regex sobre PDFs de balancetes e apurações.
+
+---
+
+## 3. Arquitetura Híbrida Recomendada (Nuvem Cloud Run ⇄ Agente Local Sybase)
+
+```mermaid
+flowchart TD
+    subgraph Local["Servidor Local do Escritório (Windows Server)"]
+        SYBASE[("Sybase SQL Anywhere<br>(Schema bethadba — Views/SELECT Only)")]
+        AGENT["JP Domínio Sync Agent<br>(Windows Service Python)"]
+        WAL[("Spooler & Watermarks Locais<br>(SQLite em modo WAL)")]
+        WATCHER["Watcher de Guias/Holerites<br>(Marco 4 — Opcional Inicialmente)"]
+    end
+
+    subgraph GCS_Direct["Armazenamento Seguro"]
+        GCS["Google Cloud Storage<br>(janio-pontes-saas-docs-us)"]
+    end
+
+    subgraph Cloud["Janio Pontes SaaS (GCP Cloud Run — us-east1)"]
+        INGEST["API Ingestão & Polling<br>/api/v1/dominio/* (HMAC + Nonce)"]
+        QUEUE[("Cloud SQL PostgreSQL (RLS)<br>Staging Canônico + Fila SKIP LOCKED")]
+        ENG_OBRIG["Motor de Calibração &<br>Obrigações Dinâmicas"]
+        ENG_AUDIT["Motor de Auditoria<br>Preventiva & Cruzamentos"]
+        TAREFAS["Task Engine, Protocolos &<br>Módulos Tributários/CFO"]
+    end
+
+    AGENT -->|"ISOLATION LEVEL 0 + Keyset Pagination<br>Allowlist de query_id versionado"| SYBASE
+    AGENT <-->|"Checkpoints, Hash por Competência<br>e Buffer Offline"| WAL
+    WATCHER -.->|"Marco 4"| AGENT
+    AGENT -->|"HTTPS TLS 1.3 Outbound-Only<br>NDJSON + Gzip em Chunks <= 2MB"| INGEST
+    AGENT -.->|"Marco 4: Upload direto via<br>Signed PUT URL (sem passar pelo Cloud Run)"| GCS
+    INGEST --> QUEUE
+    QUEUE --> ENG_OBRIG
+    QUEUE --> ENG_AUDIT
+    ENG_OBRIG --> TAREFAS
+    ENG_AUDIT --> TAREFAS
+```
+
+### Decisões Arquiteturais e Melhores Técnicas Aplicadas
+
+1. **HTTPS Outbound-Only em Lote + Command Polling (Substituindo WebSocket/WSS):**
+   - O agente nunca abre porta no firewall do escritório (zero VPN, zero IP fixo).
+   - Em vez de WebSocket persistente (inadequado para Cloud Run stateless com reciclagem de instâncias e `DB_POOL_SIZE=2`), o agente opera por **Push em Lotes Comprimidos (NDJSON + Gzip, chunks <= 2 MB)** + **Heartbeat/Command Pull periódico** (ex.: a cada 60s no expediente) para receber comandos tipados da nuvem (`SYNC_EMPRESA`, `REPROCESSAR_COMPETENCIA`, `COLETE_SAUDE`).
+2. **Signed PUT URL Direto ao GCS (Proteção de Memória do Cloud Run):**
+   - Quando houver captura de PDFs (Marco 4), o agente solicita ao SaaS uma **Signed URL de escrita (`PUT`)** e envia o arquivo diretamente para `janio-pontes-saas-docs-us`, gravando apenas metadados e caminho do blob no Cloud Run (`--memory=1Gi`).
+3. **Fila Transacional no PostgreSQL (`FOR UPDATE SKIP LOCKED`):**
+   - A ingestão de dados grava rapidamente no staging transacional e retorna `202 Accepted` em milissegundos, liberando a conexão do Cloud SQL. Workers acionados em background ou via Cloud Scheduler (`app/routers/scheduler.py`) processam os lotes sem timeouts de 300s e sem dependência imediata de Cloud Tasks.
+
+---
+
+## 4. Engenharia de Extração Segura no Sybase SQL Anywhere (Read-Only)
+
+Acessar um ERP em produção simultânea com dezenas de colaboradores exige técnicas específicas para evitar **locks**, **leituras sujas (dirty reads)** e **perda de exclusões/reimportações**:
+
+### 4.1 Descoberta de Schema Antes de Qualquer Query (Marco 0)
+- Versões e módulos contratados no Domínio Sistemas alteram colunas e tabelas disponíveis em `bethadba`.
+- O Marco 0 executará um **Script de Introspecção Read-Only** sobre `SYSTABLE`, `SYSCOLUMN`, `SYSINDEX` e `SYSFOREIGNKEY` do Sybase real do escritório para:
+  1. Confirmar nomes exatos das tabelas/colunas de Cadastro (`geempre`, parâmetros fiscais/tributários), Escrita Fiscal (`efentradas`, `efsaidas`, `efservicos`, itens/impostos, apurações), Folha (`foempregados`, lançamentos/bases/rescisões/férias) e Contabilidade (`ctlancto`, `ctcontas`, saldos).
+  2. Verificar compatibilidade **32-bit vs 64-bit** do ambiente Windows Server, escolhendo entre o driver nativo **`sqlanydb`** (preferencial por estabilidade e performance) ou **`pyodbc` + SQL Anywhere ODBC Driver** na mesma arquitetura do runtime Python.
+  3. Gerar um **Contrato de Consultas Versionado (`queries_catalog`)** onde cada consulta possui `query_id` fixo, colunas explícitas (nunca `SELECT *`) e validação de tipo.
+
+### 4.2 Proteção Anti-Lock & Anti-Dirty-Read
+- **Usuário Sybase Restrito + Views Read-Only:** Criar usuário dedicado exclusivamente com `SELECT` em **VIEWs `READ ONLY`** ou nas tabelas estritamente necessárias do schema `bethadba`, sem papéis administrativos (`DBA`/`RESOURCE`).
+- **Isolamento Combinado (`ISOLATION LEVEL 0` + Janela de Estabilização):**
+  - Toda sessão do agente inicia com `SET TEMPORARY OPTION ISOLATION_LEVEL = 0` (`READ UNCOMMITTED`) para **jamais gerar shared locks** que travem fechamentos fiscais ou folha no escritório.
+  - **Mitigação de Dirty Read:** Como `READ UNCOMMITTED` pode enxergar transações abertas de um operador digitando no momento exato da coleta, aplica-se uma **Janela de Estabilização (*Settle Window*)** de 10–15 minutos para movimentos recentes e **dupla verificação por hash no ciclo seguinte** antes de disparar alertas definitivos ou baixas automáticas.
+- **Paginação por Keyset + Limites:** Proibido `OFFSET` em tabelas extensas. Usar paginação por cursor (`WHERE pk > :ultimo_id ORDER BY pk` com `TOP N`), `QUERY_TIMEOUT` rígido por consulta e agendamento de cargas pesadas (itens analíticos) fora do horário de pico (almoço `12:00–13:00` e noturno após `17:30`).
+
+### 4.3 Extração Incremental Híbrida (CDC via `audados` + Reconciliação por Hash)
+- A introspecção do schema `bethadba` confirmou que as tabelas operacionais (`efentradas`, `efsaidas`, `ctlancto`, etc.) não possuem coluna `updated_at`, mas o Domínio mantém em tempo real o log **`bethadba.audados`** (`sequencial` PK indexado, `table_id`, `codi_emp`, `data_hora`) com as **10 tabelas centrais ativas** em `aufiltrotabelas`.
+- **Técnica de Duas Camadas:**
+  1. **Sensor CDC Rápido (`audados`):** Lê `WHERE sequencial > :ultimo_seq` para identificar instantaneamente quais `(codi_emp, table_id)` sofreram inclusão, alteração ou exclusão (com *Settle Window* anti-*dirty read*).
+  2. **Reconciliação por Assinatura de Partição (`codi_emp` + `mes_ano`):** Periodicamente, o agente calcula agregações leves indexadas (`COUNT(*)`, `SUM(valor)`, `MAX(pk)`) por empresa/competência e compara com o hash salvo no SQLite local (`WAL`). Se houver divergência, reenvia apenas aquela partição para **substituição idempotente (`Upsert/Replace`)** no SaaS.
+
+---
+
+## 5. Segurança, Zero Trust & Conformidade LGPD (P0)
+
+| Vetor de Risco | Técnica de Blindagem Adotada |
 | :--- | :--- |
-| **Elegância (UI/UX)** | • Painel "Hub Domínio & Auditoria" perfeitamente harmonizado com o Tailwind moderno do SaaS.<br>• Telas intuitivas com dashboards de conformidade fiscal, alertas visuais graduados (*Crítico, Alerta, Informativo*) e filtros rápidos por cliente/período.<br>• Zero diálogos nativos do navegador: todas as confirmações e avisos utilizam modais assíncronos (`await showConfirm`) e notificações toast fluidas (`showToast`).<br>• Relatórios de auditoria e divergências exportáveis em PDF executivo para apresentação e orientação ao cliente. |
-| **Disponibilidade & Resiliência** | • **Desacoplamento Assíncrono Total:** O SaaS em nuvem (GCP Cloud Run) opera 24/7 de forma independente da disponibilidade da rede física ou do servidor local do escritório.<br>• Comunicação baseada em mensageria, eventos e filas resilientes (*Cloud Tasks* e *Background Jobs*).<br>• Tolerância a quedas de link de internet no escritório com armazenamento local seguro em buffer (*Spooler*) e sincronização retroativa automática com *Exponential Backoff*. |
-| **Segurança & LGPD (P0)** | • **Conexão Outbound-Only:** O agente de integração local comunica-se exclusivamente com a nuvem na direção de saída (porta 443 HTTPS/WSS). Zero portas abertas no firewall do escritório e zero necessidade de IP fixo/VPN.<br>• **Acesso Estritamente Read-Only no Domínio:** Usuário do banco local Sybase configurado unicamente com permissão `SELECT` em tabelas e visões autorizadas. Proibição absoluta de comandos `INSERT`, `UPDATE` ou `DELETE` diretamente no banco do ERP.<br>• **Criptografia e RLS:** Tráfego TLS 1.3 ponta a ponta, dados armazenados protegidos pelo *Row-Level Security* (RLS) no PostgreSQL e credenciais salvas no Google Secret Manager. |
+| **Execução remota de SQL** | **Proibição total de SQL dinâmico:** o SaaS nunca envia strings SQL. Só envia `query_id` da allowlist pré-compilada no agente. |
+| **Roubo de credencial ou replay** | **Assinatura HMAC-SHA256 + Timestamp + Nonce** (ou chave assimétrica **Ed25519** por agente) no cabeçalho das requisições HTTPS. Chaves no **Google Secret Manager** (GCP) e protegidas por **Windows DPAPI / Credential Manager** no servidor local. |
+| **Colisão homônima / Tenant Leak** | Toda tabela staging/analítica no PostgreSQL usa `tenant_id` + **RLS (`tenant_isolation_policy`)**. Vínculo `codi_emp` exige validação cruzada por **CNPJ/CPF normalizado** antes de associar a `clientes.id`. |
+| **Exposição de PII (Salários/CPFs)** | Princípio da **Minimização de Dados**: auditorias e geração de obrigações utilizam **apenas agregados por empresa/competência/rubrica**. Dados nominais de colaboradores só entram na Fase do Portal (Marco 5) com criptografia em repouso e controle estrito de acesso. Logs jamais registram dados pessoais ou valores individuais. |
+| **Queda de agente ou link** | **Spooler SQLite (WAL)** local garante idempotência (`batch_uuid` + `checksum_payload`). Se o agente ficar > 15 min sem heartbeat no expediente (`08:00–17:00 BRT`), o SaaS dispara alerta interno aos administradores. |
 
 ---
 
-## 3. Matriz de Riscos Operacionais, Mitigações Técnicas & Blindagem em Produção Ativa (P0)
+## 6. Modelagem Canônica Compacta no SaaS (Camadas Silver/Gold)
 
-Como a **Central de Atendimento e o gerenciador de tarefas já estão em plena operação com clientes e colaboradores reais**, esta integração é classificada como **operação de nível crítico (P0)**. A estabilidade, a integridade dos dados e o silêncio operacional dos canais ativos são prioridades absolutas.
+Para preservar performance, custos no Cloud SQL e modularidade, o SaaS **não replica 1:1** todas as tabelas cruas do Sybase. Persiste apenas um **Modelo Canônico Orientado a Decisão**:
 
-### 3.1 Mapeamento de Riscos Reais e Mecanismos de Blindagem
+1. **Controle & Telemetria:**
+   - `dominio_agentes`: registro do agente local, versão, chave pública/secret_id, último heartbeat, versão do schema Sybase detectado e status (`ONLINE`, `DEGRADADO`, `OFFLINE`).
+   - `dominio_sync_lotes`: log idempotente (`batch_uuid`, `query_id`, `competencia`, `particao_hash`, `status`, `tempo_ms`, `erro`).
+   - `dominio_empresas_vinculo`: mapeamento `tenant_id` + `cliente_id` ⇄ `codi_emp` + `cnpj` + `situacao_dominio` + `regime_dominio` + flag `bloquear_sobrescrita_manual` (impede que o sync desfaça exceções cadastradas pelo admin no SaaS).
+2. **Camada Fiscal, Folha & Contábil Analítica (Compacta):**
+   - `dominio_fiscal_resumo_tributario`: agregação analítica por `(tenant_id, cliente_id, competencia, tipo_op, modelo_doc, cfop, cst_csosn, ncm, aliquota)` contendo `qtd_docs`, `valor_contabil`, `base_calculo`, `valor_icms`, `valor_icms_st`, `valor_ipi`, `valor_pis`, `valor_cofins`, `valor_iss`, `retencoes`. *(Reduz em > 95% o volume de linhas no Cloud SQL sem perder precisão para auditoria tributária e Reforma Tributária!)*
+   - `dominio_apuracoes_fiscais`: valores apurados por tributo/código de receita (`DAS`, `ICMS`, `ICMS-ST`, `PIS`, `COFINS`, `ISS`, `IRPJ`, `CSLL`, `IRRF/CSRF`), status de fechamento no ERP e hash da competência.
+   - `dominio_folha_resumo`: indicadores mensais sem exposição nominal de salários (`qtd_ativos`, `qtd_admissoes`, `qtd_rescisoes`, `qtd_ferias`, `possui_prolabore`, `total_proventos`, `base_inss`, `valor_inss`, `base_fgts`, `valor_fgts`).
+   - `dominio_contabil_saldos`: balancete estruturado por conta/grupo (`receita_bruta`, `deducoes`, `impostos_a_recolher`, `caixa_equivalentes`, `patrimonio`, etc.) para auditoria cruzada e alimentação automática de `balancetes_analise` (`BalanceteAnalise`), `clientes_dossies_reforma` e `PlanejamentoTributarioService`.
+3. **Camada de Auditoria & Governança:**
+   - `dominio_audit_achados`: divergências detectadas (`regra_codigo`, `severidade`, `competencia`, `impacto_financeiro_estimado`, `explicacao_tecnica_json`, `evidencia_docs_json`, `status`: `ABERTO | EM_TRATAMENTO | RESOLVIDO_AUTO | SILENCIADO`, `tarefa_id`).
+   - `dominio_audit_silenciamentos`: whitelist auditável para evitar falsos positivos recorrentes (`cliente_id`, `regra_codigo`, `motivo`, `valido_ate`, `aprovado_por`).
 
-| # | Risco Operacional Real | Impacto Potencial | Mecanismo Técnico de Blindagem (P0) |
+---
+
+## 7. Os Dois Motores Centrais do Serviço
+
+### 7.1 Motor 1 — Geração Automática e Calibração Inteligente de Obrigações (`DominioObrigacoesEngine`)
+
+Atua em **3 níveis complementares** sobre `app/core/task_engine.py` e `app/models/tarefa.py`:
+
+1. **Nível 1 — Calibração Preventiva de Carteira & Eliminação de Tarefas Fantasmas:**
+   - Sincroniza `status` real no Domínio (`ATIVA`, `SUSPENSA`, `INATIVA`, `BAIXADA`) e `regime` vigente na competência (`SIMPLES`, `PRESUMIDO`, `REAL`, `MEI`).
+   - Deriva automaticamente sinais operacionais reais do banco para compor `perfis_ativos`:
+     - *Tem empregados ativos ou pró-labore na Folha?* ➔ Ativa/desativa obrigações de DP (`eSocial`, `DCTFWeb`, `FGTS Digital`, `Folha`).
+     - *Teve movimento fiscal (entradas/saídas/serviços)?* ➔ Diferencia empresa **Com Movimento** vs **Sem Movimento**, calibrando `SPED Fiscal`, `EFD-Contribuições`, `DAPI/GIA`, `PGDAS`.
+   - **Segurança Operacional (Diff Preview):** Na Fase Inicial, alterações cadastrais sugeridas pelo Domínio ficam em uma fila **"Divergências Cadastrais Domínio × SaaS"** para aprovação em 1 clique pelo gestor antes de assumir modo automático, respeitando clientes marcados com trava manual (`bloquear_sobrescrita_manual`).
+
+2. **Nível 2 — Geração Dinâmica por Fato Gerador (Event-Driven Obligations):**
+   - Obrigações eventuais ou condicionais deixam de depender de memória humana ao longo do mês:
+     - **Nota de serviço tomada/prestada com retenção (IRRF, CSRF, INSS)** detectada na escrita fiscal ➔ Gera automaticamente a tarefa de **EFD-Reinf / DCTFWeb** (ou alerta complementar) na competência correspondente caso o cliente não possua a tarefa ativa.
+     - **Admissão, rescisão ou aviso de férias** registrado no módulo Folha ➔ Gera obrigação específica de DP com prazo calculado via `calcular_data_complexa` / regras trabalhistas.
+     - **Apuração de ICMS-ST, DIFAL ou parcelamento novo** ➔ Injeta tarefa de conferência/guia avulsa com `id_controle` determinístico (impedindo duplicidade).
+
+3. **Nível 3 — Conferência de Conclusão & Auto-Baixa Read-Only:**
+   - Quando as tabelas do Domínio registrarem encerramento formal da apuração/competência ou geração de arquivo/guia oficial, o SaaS cruza pela **Tripla Chave Estrita**:
+     $$\text{cliente\_id (via codi\_emp)} + \text{obrigacao\_id} + \text{mes\_ano}$$
+   - Inicialmente marca apenas **Badge de Evidência ("Apurado no Domínio")** na fila do analista. Após homologação em **Shadow Mode**, pode acionar `registrar_protocolo()` e avançar o fluxo com segurança.
+
+---
+
+### 7.2 Motor 2 — Motor de Auditoria Preventiva & Explicabilidade (`DominioAuditEngine`)
+
+Executa regras declarativas versionadas por competência, com **cálculo de impacto financeiro em R$** e **fechamento automático de loop**:
+
+#### Catálogo Inicial de Regras de Alta Prioridade
+1. **Simples Nacional (Otimização e Prevenção de Bitributação):**
+   - **Monofásicos PIS/COFINS sem segregação:** Cruzamento de NCMs monofásicos (bebidas frias, autopeças, farmácia/perfumaria, autocar/pneus, combustíveis) × CSOSN/CST × valor segregado na apuração PGDAS.
+   - **ICMS-ST sem segregação:** Vendas com CFOP `5405`/`5403`/`6404` ou CSOSN `500` apuradas como tributação integral de ICMS no DAS.
+   - **Monitor de Fator R & Sublimite:** Cálculo contínuo de `Folha 12M / RBT12` (alerta preventivo quando próximo da faixa crítica de `28%`) e proximidade de sublimite (`R$ 3,6M`) ou teto (`R$ 4,8M`).
+2. **Lucro Presumido & Lucro Real:**
+   - **Incoerência CFOP × CST/Alíquota:** Ex.: CFOP de venda tributada com CST de isenção/imunidade sem parametrização esperada, ou apropriação de crédito de PIS/COFINS/ICMS em NCM/CFOP vedado.
+   - **Notas Canceladas/Denegadas na Apuração:** Confronto de status da nota fiscal no Domínio (e XML/SEFAZ quando disponível) com os valores somados na apuração.
+3. **Auditoria Cruzada Inter-Módulos (Diferencial Estratégico):**
+   - **Escrita Fiscal ⇄ Contabilidade:** Confronto entre **Receita Bruta Fiscal** (`dominio_fiscal_resumo_tributario`) e **Receita Bruta Contábil** (`dominio_contabil_saldos` / `BalanceteAnalise`), além de confronto entre saldo de **"Impostos a Recolher"** no Passivo Contábil e as guias apuradas na Escrita Fiscal.
+   - **Escrita Fiscal ⇄ Folha ⇄ DCTFWeb/EFD-Reinf:** Conferência entre bases de INSS/FGTS da Folha e retenções de serviços na Escrita Fiscal antes da confissão de débito.
+   - **Domínio ⇄ SaaS (Cobertura de Obrigações):** Empresa com movimentação fiscal ou folha no Domínio sem tarefa correspondente na tabela `tarefas` do SaaS para a competência.
+
+#### Fluxo de Ação Inteligente (Zero Poluição de Fila)
+- Cada divergência `CRITICO` cria ou atualiza (de forma idempotente) **1 tarefa consolidada** com `acao = "AUDITAR"`, `nivel = 5`, `departamento = "FISCAL" | "CONTABIL" | "PESSOAL"` e `notas_validacao` contendo: *Regra violada, valor em risco/economia estimado (R$), lista objetiva das notas/contas divergentes e instrução de correção*.
+- **Auto-Resolução:** Se o analista corrigir o lançamento no Domínio, na sincronização seguinte o motor detecta que a inconsistência desapareceu e atualiza `dominio_audit_achados.status = "RESOLVIDO_AUTO"`, registrando evidência na tarefa.
+- **Gestão de Exceções:** Falsos positivos homologados recebem registro em `dominio_audit_silenciamentos` com justificativa obrigatória e validade, preservando a confiança da equipe nos alertas.
+
+---
+
+## 8. Matriz de Riscos & Protocolo de Implantação Segura (*Shadow Mode*)
+
+| # | Risco Real | Impacto | Blindagem Obrigatória (P0) |
 | :---: | :--- | :--- | :--- |
-| **R1** | **Concorrência e Locks no Sybase do Domínio** | Consultas pesadas na escrita fiscal concorrendo com os operadores locais durante o fechamento de folhas ou apuração de tributos, causando lentidão no ERP do escritório. | • Consultas locais executadas com isolamento estrito **`READ UNCOMMITTED` / Snapshot Isolation** (zero bloqueio de linhas/tabelas).<br>• Cargas analíticas pesadas (itens de notas) agendadas para janelas de baixo uso (almoço ou após 18h).<br>• Leitura estritamente incremental baseada em data de alteração/timestamp (lê apenas deltas novos). |
-| **R2** | **Disparos Indesejados no WhatsApp de Clientes Reais** | O conector capturar guias históricas ou com falsos positivos e disparar mensagens automáticas pelo WhatsApp oficial (`+553433186219`), gerando ruído e risco de bloqueio da Meta. | • **Feature Flag de Silêncio:** O canal de envio WhatsApp nasce desativado por padrão.<br>• **Modo Shadow / Dry-Run Obrigatório:** O sistema processa, armazena e gera protocolos internos sem despachar nenhuma mensagem real.<br>• **Aprovação Manual Prévia:** O primeiro lote de guias reais exige acionamento assistido com `await showConfirm()`. |
-| **R3** | **Baixa Indevida de Tarefas (Falso Concluído)** | Associação incorreta de uma guia a uma empresa homônima ou obrigação divergente, avançando a tarefa para `ENTREGUE` sem que o tributo real tenha sido recolhido. | • Validação por **Tripla Chave Estrita**: Código Empresa (`codi_emp`) + Código da Obrigação (`obrigacao_id`) + Competência exata (`mes_ano`).<br>• Em qualquer divergência de valor, código da receita ou competência, a tarefa **não é baixada** e é gerado um alerta de conferência humana. |
-| **R4** | **Envio Cruzado ou Exposição de Dados Sensíveis (LGPD)** | Envio de holerite ou dados fiscais para o cliente/colaborador errado ou vazamento de dados em trânsito. | • Tráfego criptografado com TLS 1.3 ponta a ponta e token rotativo de serviço.<br>• Segregação física de pastas no Cloud Storage (`janio-pontes-saas-docs-us/tenants/{id}/clientes/{id}`).<br>• Validação cruzada obrigatória de CNPJ/CPF antes de disponibilizar qualquer documento no Portal ou WhatsApp. |
-| **R5** | **Instabilidade por Queda de Internet no Servidor Local** | Queda do link de internet do escritório ou reinicialização do Windows Server durante a sincronização de lotes. | • **Controle Estrito de Idempotência:** Cada pacote recebe um UUID Hash único. Se o agente reenviar o pacote após reconectar, o SaaS descarta duplicidades.<br>• **Spooler Local:** O agente grava os eventos em arquivo local de contingência até a confirmação de entrega (*ACK*) pelo SaaS. |
-| **R6** | **Poluição da Fila Diária dos Colaboradores** | Sincronização cadastral gerar centenas de tarefas desnecessárias para empresas inativas, suspensas ou baixadas. | • Filtro estrito: apenas empresas com status `ATIVO` no Domínio são sincronizadas.<br>• Geração de grade de tarefas baseada estritamente no regime tributário confirmado. |
-
----
-
-### 3.2 O Protocolo de Implantação Segura: "Piloto Silencioso" (*Shadow Mode*)
-
-Nenhuma funcionalidade de entrega externa ou auto-baixa entra em produção de forma súbita. A engenharia segue obrigatoriamente as 4 etapas de transição segura:
+| **R1** | **Locks no Sybase em horário comercial** | Lentidão ou travamento de operadores na folha/fiscal. | Usuário `SELECT`-only + `ISOLATION LEVEL 0` + `QUERY_TIMEOUT` + Keyset Pagination + cargas pesadas fora do horário de pico. |
+| **R2** | **Falsos positivos por *Dirty Read*** | Alerta de auditoria ou geração de obrigação sobre lançamento inacabado. | *Settle Window* (10–15 min) + confirmação por checksum no ciclo seguinte antes de gerar tarefa crítica/auto-baixa. |
+| **R3** | **Memória/Timeout no Cloud Run (`1Gi` / `300s`)** | Erro 503 ou OOM durante lotes grandes ou upload de PDFs. | Chunks NDJSON+Gzip `<= 2MB`, processamento assíncrono via fila PostgreSQL (`SKIP LOCKED`) e Signed PUT URL direto ao GCS para arquivos. |
+| **R4** | **Disparo indevido em WhatsApp / Baixa errada** | Ruído com clientes reais ou tarefa marcada como `ENTREGUE` sem guia real. | Feature flags desligadas por padrão, Tripla Chave estrita e **4 Etapas de Shadow Mode** obrigatórias. |
+| **R5** | **Sobrescrita de exceções cadastrais do SaaS** | Automação reativar obrigação que o admin desativou manualmente. | Flag `bloquear_sobrescrita_manual` por cliente e fila inicial de aprovação (*Diff Preview*). |
 
 ```mermaid
 flowchart LR
-    E1["Etapa 1: Modo Silencioso<br>(Coleta & Auditoria Interna)"]
-    E2["Etapa 2: Shadow Mode<br>(Conferência Lado a Lado)"]
-    E3["Etapa 3: Piloto Restrito<br>(1 a 3 Empresas Controladas)"]
-    E4["Etapa 4: Produção Geral<br>(Virada Gradual com Monitoramento)"]
+    E1["Etapa 1: Modo Silencioso<br>(Coleta Read-Only + Auditoria Interna)"]
+    E2["Etapa 2: Shadow Mode<br>(Conferência Lado a Lado 1 Ciclo)"]
+    E3["Etapa 3: Piloto Controlado<br>(1 a 3 Empresas do Escritório)"]
+    E4["Etapa 4: Produção Gradual<br>(Fiscal ➔ DP ➔ Contábil)"]
 
-    E1 -->|Validação 100% de Leitura| E2
-    E2 -->|Taxa de Acerto = 100%| E3
-    E3 -->|Homologação pela Liderança| E4
-```
-
-1. **Etapa 1 — Modo Silencioso (*Dry-Run*):** O agente coleta dados, o SaaS processa a auditoria fiscal e cataloga as guias no banco de dados, mas **nenhuma mensagem externa é disparada e nenhuma tarefa ativa é alterada**.
-2. **Etapa 2 — Conferência Lado a Lado (*Shadow Mode*):** Durante 1 ciclo mensal completo, a liderança compara os relatórios do SaaS contra o fechamento manual realizado pelos analistas, validando precisão de centavos e integridade de datas.
-3. **Etapa 3 — Piloto Restrito Homologado:** Ativação da auto-baixa e disparos apenas para 1 a 3 empresas selecionadas da própria contabilidade.
-4. **Etapa 4 — Virada Gradual para Toda a Carteira:** Expansão progressiva por departamento (Fiscal ➔ DP ➔ Contábil), com monitoramento em tempo real no painel de SLAs.
-
----
-
-## 4. Topologia Arquitetural Híbrida (Nuvem ⇄ Servidor Local)
-
-```mermaid
-flowchart TD
-    subgraph Nuvem_GCP["Janio Pontes SaaS (Google Cloud Platform)"]
-        API_GW["API Gateway / Endpoints /api/v1/dominio/*"]
-        SRV_APP["Cloud Run: FastAPI Backend"]
-        SRV_DB[("Cloud SQL: PostgreSQL (RLS Ativo)")]
-        SRV_STORAGE["Cloud Storage: janio-pontes-saas-docs-us"]
-        SRV_TASKS["Cloud Tasks / Worker Queue"]
-        ENG_AUDIT["Motor de Auditoria & Validação Cruzada"]
-    end
-
-    subgraph Canal_Seguro["Camada de Transporte Criptografada"]
-        TLS["Túnel Outbound HTTPS / WSS Seguro (TLS 1.3 / mTLS)"]
-        AUTH["Autenticação por Chave de Serviço Rotativa + JWT"]
-    end
-
-    subgraph Servidor_Local["Servidor Local do Escritório (Windows Server)"]
-        AGENT["Janio Pontes Sync Agent (Windows Service)"]
-        DB_SYBASE[("Sybase SQL Anywhere 17 (Banco Domínio)")]
-        LOCAL_SPOOL["Spooler / Buffer Local de Contingência"]
-        WATCHER["Spooler Watcher (PDFs de Guias e Relatórios)"]
-    end
-
-    AGENT -->|Lê dados via ODBC / SQL Read-Only| DB_SYBASE
-    AGENT -->|Monitora pastas de relatórios/guias| WATCHER
-    AGENT -->|Armazena em fila local se sem internet| LOCAL_SPOOL
-    LOCAL_SPOOL --> AGENT
-    AGENT -->|Conexão Ativa Outbound 443| TLS
-    TLS --> AUTH --> API_GW
-    API_GW --> SRV_APP
-    SRV_APP <--> SRV_DB
-    SRV_APP --> SRV_STORAGE
-    SRV_APP --> SRV_TASKS
-    SRV_APP <--> ENG_AUDIT
+    E1 -->|"Schema e Checksums 100% Validados"| E2
+    E2 -->|"Divergência = 0 centavos"| E3
+    E3 -->|"Homologação da Liderança"| E4
 ```
 
 ---
 
-## 5. Casos de Uso Estratégicos & Ganhos de Produção
+## 9. Estrutura Modular Alvo & Estratégia de Qualidade (Regra P0)
 
-### 🔍 Módulo A: Auditoria, Coleta Fiscal Analítica & Validação Cruzada (NOVO)
-
-Este módulo posiciona o Janio Pontes SaaS como um verdadeiro **Auditor Fiscal e Tributário Inteligente**, prevenindo autuações e identificando oportunidades antes que qualquer obrigação seja enviada.
-
-#### A.1 Coleta Contínua de Dados da Escrita Fiscal
-- **Como funciona:** O agente local extrai periodicamente os dados brutos e analíticos da escrita fiscal do Domínio:
-  - Documentos de entrada e saída (NF-e, NFC-e, NFS-e, CT-e, Cupons).
-  - Detalhamento de itens de notas fiscais: CFOPs, CSTs/CSOSNs, NCMs, bases de cálculo, alíquotas e valores de ICMS, ICMS-ST, IPI, PIS e COFINS.
-  - Registro de apuração de ISS por tomador/prestador e retenções federais na fonte (IRRF, CSRF, PCC).
-- **Ganhos:**
-  - Base analítica centralizada no SaaS para gerar painéis executivos de faturamento e composição de receitas.
-  - Alimentação automática dos simuladores da **Reforma Tributária** já existentes no SaaS com dados reais e atualizados sem necessidade de upload manual de balancetes em PDF.
-
-#### A.2 Auditoria de Inconformidades Fiscais & Recuperação Tributária
-- **Validação de Produtos Monofásicos e ST no Simples Nacional:** Identificação automática de itens tributados como monofásicos (PIS/COFINS) ou substituídos (ICMS) escriturados incorretamente como tributação normal, evitando que o cliente pague imposto em duplicidade no PGDAS.
-- **Auditoria de NCMs e Alíquotas Inconsistentes:** Cruzamento de NCM x Alíquotas com as regras vigentes da legislação estadual e federal.
-- **Detecção de Notas Inidôneas ou Canceladas:** Confronto de notas escrituradas no Domínio com o repositório da SEFAZ para evitar créditos indevidos de ICMS/IPI.
-
-#### A.3 Validação Cruzada de Declarações Acessórias (Pré-Envio)
-- **SPED Fiscal (EFD ICMS/IPI) ⇄ Apuração Interna:** Validação prévia de saldos devedores/credores, estornos de crédito, notas fiscais com divergência de escrituração e consistência com a DAPI/GIA estadual.
-- **SPED Contribuições ⇄ EFD-Reinf ⇄ DCTFWeb:** Conferência automática da base de cálculo de PIS/COFINS e das retenções sobre notas de serviço tomadas/prestadas, eliminando diferenças que geram pendências na malha fina da Receita Federal.
-- **eSocial / Folha ⇄ DCTFWeb Previdenciária ⇄ FGTS Digital:** Cruzamento analítico do total de proventos, INSS patronal, INSS segurados e bases de FGTS apuradas no módulo Folha contra os débitos confessados na DCTFWeb e guias emitidas.
-- **PGDAS-D ⇄ Faturamento Real ⇄ Extratos Bancários:** Verificação da coerência entre o faturamento declarado no Simples Nacional, os documentos fiscais emitidos e o fluxo financeiro.
-
-#### A.4 Auditoria Cruzada Fiscal ⇄ Contábil
-- **Receita Bruta Fiscal vs. DRE Contábil:** Identificação de divergências de competência entre a escrituração fiscal e o reconhecimento de receitas na contabilidade.
-- **Conferência de Provisões e Impostos a Recolher:** Validação de se os saldos do razão contábil das contas de "Impostos a Recolher" (IRPJ, CSLL, PIS, COFINS, Simples, ICMS, ISS) batem centavo a centavo com as guias apuradas na escrita fiscal.
+Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes.py --check`):
+- **SaaS Backend (`app/`):**
+  - `app/models/dominio.py` (modelos SQLAlchemy com `TenantMixin` e JSONB/JSON compatível com SQLite de testes).
+  - `app/schemas/dominio.py` (contratos Pydantic v2 estritos para ingestão em lote, comandos e achados).
+  - `app/services/dominio/` (pacote modular com Facade em `__init__.py`):
+    - `ingestion_service.py` (validação HMAC, idempotência por `batch_uuid`, persistência staging).
+    - `sync_cadastro_service.py` (vínculo `codi_emp`, diff preview e calibração de perfis).
+    - `obrigacoes_dinamicas_service.py` (gatilhos por fato gerador e ponte com `task_engine.py`).
+    - `audit_engine.py` + `audit_rules_simples.py` + `audit_rules_lucro.py` + `audit_rules_cruzado.py`.
+    - `integration_modules_service.py` (alimentação de `BalanceteAnalise`, `ClienteDossieReforma` e `PlanejamentoTributarioService`).
+  - `app/routers/dominio/` (`agent_api.py`, `admin_routes.py`, `auditoria_routes.py`, `obrigacoes_routes.py`).
+- **Agente Local (Diretório/Repositório separado para Windows Server — `agent_dominio/`):**
+  - `sybase_discovery.py`, `sybase_reader.py`, `queries_catalog.py`, `local_spooler.py` (SQLite WAL), `cloud_client.py` (HTTPS + Gzip + HMAC), `windows_service.py`.
+- **Testes Automatizados (`tests/`):**
+  - 100% síncronos (`def test_...()` + `asyncio.run(...)`), `< 0.50s` por teste, zero chamadas reais de rede ou Sybase (mockando cliente/sessão Sybase e `httpx`), cobrindo idempotência, RLS cross-tenant, prevenção de dirty-read, regras tributárias (centavos) e geração dinâmica de tarefas.
 
 ---
 
-### 📦 Módulo B: Sincronização Cadastral Unificada (Single Source of Truth)
-- **Vínculo `cliente_id` ⇄ `codi_emp`:** Associação definitiva de cada empresa no SaaS ao seu código respectivo no Domínio.
-- **Sincronização Contínua:** Ingestão de razão social, CNPJ, regime tributário (Simples, Presumido, Real, MEI), CNAEs, inscrições, quadro societário (QSA) e contatos fiscais/administrativos.
-- **Impacto Direto na Central de Atendimento:** O atendente virtual de IA reconhece o cliente no WhatsApp de imediato pelo telefone e já sabe seu regime, faturamento e responsável legal.
+## 10. Checklist Mestre de Execução Sucessiva
+
+### Marco 0: Descoberta Real do Banco Sybase & Especificação de Segurança (Pré-Requisito)
+
+#### Dados de Conexão Local Confirmados & Validados (11/12/2026)
+- **SGBD / Build Real:** `SAP SQL Anywhere 17.0.11.7312` (`db=contabil`, `server=dmcontabil`)
+- **Rede & Drivers Locais Validados:** TCP `192.168.0.3:2638` acessível; driver ODBC **64-bit** `{SQL Anywhere 17}` (conexão DSN-less) e DSN de Sistema **32-bit** `Contabil` (`Desconexão Automática: Ativa`) ambos validados com sucesso.
+- **Usuário Read-Only Configurado:** `INTEGRA_SAAS` (role `_somenteconsulta` + `ISOLATION LEVEL 0` validados).
+- **Armazenamento Seguro das Credenciais (Fora do Git/Drive):** Salvas com criptografia **Windows DPAPI** em `%LOCALAPPDATA%\JanioPontesSaaS\dominio_sybase_cred.xml`, metadados em `%LOCALAPPDATA%\JanioPontesSaaS\dominio_config.json` e registro no **Windows Credential Manager** (`JanioPontesSaaS:Dominio:Sybase`).
+- **Volumetria Base Observada:** `bethadba` possui 4.877 tabelas base (`geempre`: 316 | `efentradas`: 314.655 | `efsaidas`: 1.307.259 | `foempregados`: 9.530 | `ctlancto`: 3.886.775) — confirmando obrigatoriedade de *Keyset Pagination*, *Watermark + Hash* e cargas incrementais.
+- **Achado de Segurança (Hardening Futuro):** A role padrão `_somenteconsulta` concede `SELECT` em 5.640 objetos e herda `INSERT/UPDATE/DELETE` em 38 tabelas específicas do ERP (ex.: `FO*`, `PO*`, `geconexoesativas`, `USR_FILTROS`, `DSDBA.SYSUSERPERM*`). O agente bloqueará qualquer escrita na camada de aplicação (allowlist `SELECT`), recomendando-se posterior `REVOKE` ou view dedicada para blindagem total no SGBD.
+
+- **Contrato de Schema Verificado (Marco 0):** [`dominio-schema-contrato.md`](dominio-schema-contrato.md) (tabelas, PKs, índices, mapeamento de `RFED_PAR` validado com SPED ECF, views nativas `EFVIMPOSTOS_A_PAGAR`/`EFVDARF_IRRF`/`FOVGUIAINSS` e CDC via `audados`).
+- **Protocolo do Agente & Catálogo `query_id` (Marco 0):** [`dominio-protocolo-agente.md`](dominio-protocolo-agente.md) (HMAC-SHA256 + anti-replay, chunks NDJSON+Gzip, endpoints `/api/v1/dominio/*` e queries `Q01`–`Q08` benchmarkadas no SQL Anywhere 17).
+
+#### Checklist do Marco 0
+- [x] Identificar versão exata do SGBD (`17.0.11.7312`), host/porta (`192.168.0.3:2638`), servidor (`dmcontabil`), banco (`contabil`) e DSN (`Contabil`).
+- [x] Confirmar arquitetura **32-bit vs 64-bit** dos drivers ODBC `SQL Anywhere 17` (ambas disponíveis na máquina local; Python 64-bit usará conexão DSN-less `{SQL Anywhere 17}`).
+- [x] Validar usuário `INTEGRA_SAAS`, aplicação de `ISOLATION LEVEL 0` e auditoria de permissões em `SYS.SYSTABLEPERM` / `SYS.SYSROLEGRANTS`.
+- [x] Executar script read-only de introspecção (`SYSTABLE`, `SYSCOLUMN`, `SYSIDX`, `autabelas`, `EFPARAMETRO_VIGENCIA`, `CTSPED_ECF_OD`) e consolidar o contrato de dados em [`dominio-schema-contrato.md`](dominio-schema-contrato.md).
+- [x] Definir e benchmarkar contrato de autenticação do agente (HMAC-SHA256 + timestamp/nonce) e catálogo inicial de `query_id` (`Q01`–`Q08`) em [`dominio-protocolo-agente.md`](dominio-protocolo-agente.md).
+- [x] Confirmar host definitivo de execução em produção do Windows Service: servidor **`192.168.0.3` (`dmcontabil`)** (com `JP01` / `192.168.0.51` disponível para homologação).
+
+### Marco 1: Fundação do Agente Local, Staging com RLS & Vínculo Cadastral
+- [ ] Criar tabelas `dominio_*` com RLS em `app/models/dominio.py` e `app/core/schema_migrations.py`.
+- [ ] Implementar endpoints `/api/v1/dominio/*` (ingestão em lote Gzip/NDJSON, heartbeat, fila de comandos permitidos, assinatura HMAC + anti-replay).
+- [ ] Desenvolver o **JP Domínio Sync Agent** (Windows Service com SQLite WAL, watermark + reconciliação por hash de partição e reconexão automática).
+- [ ] Implementar vínculo `codi_emp` ⇄ `cliente_id` com validação de CNPJ e tela **"Hub Domínio & Auditoria"** no SaaS (status do agente, latência, fila de logs, sem diálogos nativos).
+
+### Marco 2: Calibração de Cadastro & Motor de Geração Automática de Obrigações
+- [ ] Implementar o painel **Divergências Cadastrais (Domínio × SaaS)** para validar regime, status e tags operacionais antes de ativar sincronização autônoma.
+- [ ] Integrar sinais operacionais reais (Folha ativa / Movimento fiscal / Retenções) com `app/core/task_engine.py`, eliminando tarefas fantasmas e respeitando `bloquear_sobrescrita_manual`.
+- [ ] Implementar gatilhos dinâmicos por **Fato Gerador** (ex.: nota tomada com retenção ➔ EFD-Reinf/DCTFWeb; eventos de Folha; ICMS-ST/DIFAL) com `id_controle` idempotente.
+- [ ] Implementar **Nível de Evidência Read-Only** cruzando fechamentos no banco do Domínio com a fila de `tarefas` via Tripla Chave (somente indicador visual na etapa inicial).
+
+### Marco 3: Motor de Auditoria Preventiva, Integração Tributária & Tarefas `AUDITAR`
+- [ ] Ativar pipeline de coleta analítica compacta (`dominio_fiscal_resumo_tributario`, `dominio_apuracoes_fiscais`, `dominio_folha_resumo`, `dominio_contabil_saldos`) com *Settle Window* anti-dirty-read.
+- [ ] Implementar regras declarativas de auditoria: Simples Nacional (monofásicos, ST, Fator R, sublimites), Lucro Presumido/Real (CFOP × CST, créditos, notas canceladas) e Cruzamentos (Fiscal × Contábil, Folha × Retenções, Domínio × SaaS).
+- [ ] Implementar abertura idempotente e auto-resolução de tarefas `acao="AUDITAR"` com explicabilidade financeira em `notas_validacao` e sistema de silenciamento homologado de falsos positivos.
+- [ ] Conectar os saldos e faturamentos validados do Domínio diretamente a `BalanceteAnalise` (CFO Virtual), `ClienteDossieReforma` (Reforma Tributária) e `PlanejamentoTributarioService`.
+- [ ] Dashboard de Auditoria Fiscal e exportação de Relatório Executivo em PDF (ReportLab) com identidade visual do escritório.
+
+### Marco 4: Captura de Guias (Watcher + GCS Direto) & Entrega Omnichannel (*Shadow Mode*)
+- [ ] Implementar Watcher de PDFs de guias no agente local + parser de linha digitável, PIX Copia e Cola, vencimento e valor.
+- [ ] Implementar fluxo de **Signed PUT URL** para upload direto do agente ao bucket `janio-pontes-saas-docs-us` (sem sobrecarregar o Cloud Run).
+- [ ] Conectar à rotina `registrar_protocolo()` (`app/services/tarefa_notificacao_service.py`) e `DocumentDeliveryService` sob rigoroso **Shadow Mode** (Silencioso ➔ Lado a Lado ➔ Piloto 1–3 empresas ➔ Produção gradual).
+
+### Marco 5: Folha de Pagamento & Autoatendimento Seguro no Portal do Cliente
+- [ ] Ingestão segura de holerites, férias e informes de rendimentos com segregação física no GCS e controle estrito por empresa/CPF/LGPD.
+- [ ] Disponibilização no Portal do Cliente e autoatendimento autenticado via Central de Atendimento IA.
+
+### Marco 6: Conciliação Bancária & Exportação Layout Oficial Domínio (Importação Assistida)
+- [ ] Classificação contábil com IA no SaaS a partir de extratos bancários e histórico de plano de contas lido do Domínio.
+- [ ] Validação pré-importação contra contas ativas lidas do Sybase e geração de arquivo `.txt` no **Layout Oficial de Importação Contábil do Domínio** (mantendo o banco Sybase protegido de escrita direta).
 
 ---
 
-### 🚀 Módulo C: Hub de Distribuição Proativa de Guias e Tributos
-- **Captura e Catalogação de Guias:** O watcher do agente intercepta guias geradas no Domínio (DAS, DCTFWeb, FGTS Digital, ICMS, ISS, Parcelamentos).
-- **Extração Inteligente de Metadados:** Competência, Vencimento, Código da Receita, Linha Digitável, Código PIX Copia e Cola e Valor.
-- **Distribuição Omnichannel Elegante:**
-  - Envio automático no WhatsApp do cliente com texto acolhedor, PDF em anexo e botão facilitado de PIX.
-  - Publicação automática na área financeira do Portal do Cliente.
-  - Baixa automática da obrigação no checklist de tarefas do escritório.
+## 11. Estado Atual & Próximo Passo (Marco 0 Concluído)
 
----
+O **Marco 0 está 100% finalizado e validado**:
+- Conexão local, usuário `INTEGRA_SAAS`, isolamento `ISOLATION LEVEL 0` e armazenamento seguro (Windows DPAPI + Credential Manager) homologados.
+- Dicionário `bethadba`, CDC via `audados` e mapeamento de regimes (`RFED_PAR`) consolidados em [`dominio-schema-contrato.md`](dominio-schema-contrato.md).
+- Protocolo Zero Trust (HMAC-SHA256 + anti-replay), catálogo `Q01`–`Q08` benchmarkado e host definitivo (`192.168.0.3`) definidos em [`dominio-protocolo-agente.md`](dominio-protocolo-agente.md).
 
-### 👥 Módulo D: Folha de Pagamento & Autoatendimento
-- Ingestão organizada de recibos de pagamento (holerites), avisos de férias, recibos de 13º e informes de rendimentos.
-- Disponibilização no Portal do Cliente com divisão por empresa e funcionário (CPF/Matrícula).
-- Possibilidade de envio seguro de holerites para os colaboradores autorizados via canal oficial da contabilidade.
-
----
-
-### 📊 Módulo E: Conciliação Bancária & Lançamentos Contábeis
-- Pré-classificação contábil com IA no SaaS (com base em extratos OFX e histórico do cliente).
-- Geração de lotes prontos no **Layout Oficial de Importação Contábil do Domínio** (data, conta débito, conta crédito, valor, histórico padrão e documento).
-- O profissional contábil apenas valida e importa o lote no Domínio, economizando dias de digitação.
-
----
-
-### ⏱️ Módulo F: Integração Nuclear com o Gerenciador de Tarefas do SaaS
-
-O gerenciador de tarefas do SaaS (**`DB_TAREFAS`**, **`DB_PROTOCOLOS`**, **`DB_HISTORICO`**) já se encontra em plena operação diária no escritório, controlando a esteira operacional por competência (`mes_ano`), departamento (*CONTABIL, FISCAL, PESSOAL, SOCIETARIO*) e ações (*ENVIAR, ARQUIVAR, AUDITAR, COMUNICAR*).
-
-A integração com o Domínio conecta-se diretamente a essa esteira em **4 Pontes Estratégicas**, sem alterar a rotina já assimilada pela equipe:
-
-```mermaid
-flowchart TD
-    subgraph Dominio_Local["ERP Domínio Sistemas (Local)"]
-        D_ROT["Conclusão de Rotina (DAS, DCTFWeb, Folha Fechada)"]
-        D_CAD["Alteração Cadastral / Mudança de Regime Tributário"]
-    end
-
-    subgraph SaaS_Engine["Janio Pontes SaaS: Motor de Tarefas"]
-        P1["Ponte 1: Calibração da Grade de Obrigações"]
-        P2["Ponte 2: Auto-Baixa da Tarefa (status: ENTREGUE)"]
-        P3["Ponte 3: Despacho Omnichannel (Protocolo + WPP + Portal)"]
-        P4["Ponte 4: Injeção de Tarefas de Auditoria (acao: AUDITAR)"]
-    end
-
-    subgraph SaaS_Fila["Fila Operacional & Protocolos"]
-        T_FILA["DB_TAREFAS: Fila do Analista Responsável"]
-        T_PROT["DB_PROTOCOLOS: Protocolo Oficial Gerado"]
-        T_HIST["DB_HISTORICO: Arquivo Permanente"]
-    end
-
-    D_CAD --> P1 --> T_FILA
-    D_ROT --> P2 --> T_FILA
-    P2 --> T_PROT --> T_HIST
-    T_PROT --> P3
-    D_ROT -.->|Inconsistência Detectada| P4 --> T_FILA
-```
-
-#### F.1 Ponte 1 — Calibração Automática da Fila de Trabalho (Geração Sem Falhas)
-- O motor de tarefas do SaaS consulta o regime tributário ativo da empresa no Domínio (Simples Nacional, Presumido, Real, MEI).
-- Se uma empresa migra de regime no Domínio, o SaaS recalibra automaticamente o catálogo de obrigações daquele cliente para as próximas competências (adicionando ou suspendendo tarefas como EFD-Contribuições, DCTF e SPED Fiscal), eliminando esquecimentos humanos na geração da grade mensal.
-
-#### F.2 Ponte 2 — Baixa e Conclusão Automática da Tarefa (Auto-Resolve)
-- O analista apura o imposto ou encerra a folha dentro do Domínio.
-- O conector local detecta o evento de fechamento e localiza a tarefa correspondente no SaaS cruzando:
-  $$\text{Código Empresa (codi\_emp)} + \text{Competência (mes\_ano)} + \text{Código Obrigação (obrigacao\_id)}$$
-- O SaaS aciona a rotina nativa `registrar_protocolo()`, vincula o arquivo capturado, preenche o número de protocolo oficial e avança o status da tarefa para **`ENTREGUE`**, arquivando em `historico_tarefas`.
-- **Resultado:** Eliminação de 100% da digitação dupla e do checklist manual de conclusão de tarefas.
-
-#### F.3 Ponte 3 — Despacho Omnichannel Automático para Ação `ENVIAR`
-- Para tarefas com ação **`ENVIAR`** (guias de tributos, holerites e relatórios externos):
-  - A geração do protocolo dispara o upload seguro para o Cloud Storage (`janio-pontes-saas-docs-us`).
-  - O sistema envia a notificação no WhatsApp do cliente através da Central de Atendimento (com PDF, linha digitável e PIX Copia e Cola).
-  - O documento é disponibilizado na aba financeira do Portal do Cliente.
-  - O registro em `protocolos` recebe data/hora de entrega e confirmação de envio (`status_envio = "ENVIADO"`).
-
-#### F.4 Ponte 4 — Injeção Proativa de Tarefas de Auditoria (`acao = "AUDITAR"`)
-- Quando o motor de auditoria fiscal identificar qualquer inconformidade grave nos dados do Domínio (ex: produtos monofásicos escriturados incorretamente no PGDAS, NCM com alíquota divergente ou retenção não confessada na DCTFWeb):
-  - O SaaS injeta automaticamente uma **nova Tarefa** na fila de trabalho:
-    - **Departamento:** `FISCAL` ou `CONTABIL`
-    - **Ação:** `AUDITAR`
-    - **Nível de Prioridade:** `5` (Crítico)
-    - **Notas de Validação:** Detalhamento exato da divergência encontrada pelo motor para correção antes do envio ao Fisco.
-    - **Responsável:** O analista responsável pela carteira daquele cliente.
-
----
-
-## 6. Checklist Mestre de Desenvolvimento Sucessivo
-
-Este checklist norteia todo o ciclo de engenharia do projeto. Cada marco só é iniciado após a conclusão, homologação e aprovação formal do marco anterior, respeitando estritamente o **Protocolo de Shadow Mode**.
-
-### Marco 0: Especificação Técnica do Agente Local & Banco Sybase
-- [ ] Mapeamento das versões do Windows Server e do Sybase SQL Anywhere no servidor do escritório.
-- [ ] Levantamento do dicionário de dados do Domínio (tabelas `bethadba.geempre`, `bethadba.efentradas`, `bethadba.efsaidas`, `bethadba.foempregados`, etc.).
-- [ ] Criação do usuário de banco com privilégio estrito `SELECT` (Read-Only com isolamento Snapshot / `READ UNCOMMITTED`) e homologação de conexão ODBC local.
-- [ ] Definição do protocolo de comunicação segura outbound do agente (HTTPS/WebSocket com mTLS ou token JWT rotativo).
-- [ ] Especificação do formato de mensagens JSON/Protobuf entre o agente e o SaaS com controle de idempotência.
-
-### Marco 1: Infraestrutura no SaaS & Mapeamento Cadastral e de Tarefas
-- [ ] Criação das tabelas de integração no PostgreSQL do SaaS (`dominio_config`, `dominio_mapeamento_empresas`, `dominio_sync_log`).
-- [ ] Mapeamento bidirecional entre o catálogo de `obrigacoes` do SaaS e os códigos de apuração do Domínio.
-- [ ] Implementação do serviço de ingestão e autenticação do agente no backend FastAPI (`/api/v1/dominio/*`).
-- [ ] Desenvolvimento do **Janio Pontes Sync Agent** (Windows Service) com inicialização automática, reconexão e health check.
-- [ ] Validação do fluxo de sincronização cadastral (Domínio ➔ SaaS) e calibração automática da grade de tarefas por regime tributário (apenas empresas `ATIVAS`).
-- [ ] Desenvolvimento da tela de configuração e status no SaaS: "Hub de Integração Domínio" (status do agente, latência e estatísticas).
-
-### Marco 2: Motor de Auditoria e Coleta Fiscal Analítica + Tarefas "AUDITAR"
-- [ ] Criação do pipeline de extração de documentos fiscais e itens de notas da escrita fiscal do Domínio.
-- [ ] Implementação dos motores de auditoria no SaaS:
-  - [ ] Regra 1: Monofásicos e ST no Simples Nacional (detecção de créditos e segregação incorreta).
-  - [ ] Regra 2: Cruzamento de NCM x CST x Alíquotas aplicadas.
-  - [ ] Regra 3: Validação de consistência do SPED Fiscal (EFD ICMS/IPI).
-  - [ ] Regra 4: Validação cruzada EFD-Reinf ⇄ SPED Contribuições ⇄ DCTFWeb.
-- [ ] **Gatilho de Abertura Automática de Tarefas:** Criação automática de tarefas com ação `AUDITAR` (nível 5) na fila do analista fiscal sempre que o motor detectar inconformidades pré-envio.
-- [ ] Dashboard de Auditoria Fiscal no SaaS: exibição de apontamentos, inconsistências e valor potencial de economia/risco.
-- [ ] Exportação do Relatório Executivo de Auditoria em PDF com a identidade visual da Janio Pontes Contabilidade.
-
-### Marco 3: Pipeline de Guias & Tributos + Auto-Baixa com Protocolo de Shadow Mode
-- [ ] Criação do watcher de arquivos no agente para captura de guias emitidas no Domínio.
-- [ ] Parser inteligente de tributos (extração de valor, vencimento, código de barras e chave PIX).
-- [ ] Upload seguro dos PDFs para o Google Cloud Storage (`janio-pontes-saas-docs-us`) com segregação estrita por tenant e cliente.
-- [ ] **Integração com `app/routers/tarefa.py`:** Chamada do serviço `registrar_protocolo()` com validação por Tripla Chave (`codi_emp` + `obrigacao_id` + `mes_ano`).
-- [ ] **Gate de Segurança (Dry-Run Obrigatório):** Teste de 1 ciclo completo em modo silencioso (conferência lado a lado sem disparos reais e sem alteração na fila ativa).
-- [ ] Ativação do piloto restrito (1 a 3 empresas da própria contabilidade) para validação da entrega WhatsApp com PIX Copia e Cola e publicação no Portal do Cliente.
-- [ ] Liberação gradual para a carteira de clientes após aprovação formal da liderança.
-
-### Marco 4: Módulo de Folha de Pagamento & Autoatendimento + Tarefas DP
-- [ ] Extração de holerites, recibos de férias e informes de rendimentos do módulo Folha.
-- [ ] Auto-baixa das tarefas do Departamento Pessoal com anexo dos recibos e geração de protocolos.
-- [ ] Indexação por empresa, competência e CPF/matrícula no Portal do Cliente com controle de visibilidade.
-- [ ] Habilitação de autoatendimento na Central de Atendimento com IA para solicitações de holerites com autenticação cadastral segura.
-
-### Marco 5: Exportador Contábil & Conciliação Inteligente + Tarefas Contábeis
-- [ ] Implementação das regras de classificação prévia de extratos bancários (OFX) com IA no SaaS.
-- [ ] Geração de arquivos no layout oficial de importação do Domínio Contábil.
-- [ ] Módulo de validação pré-importação (conferência de contas de débito/crédito ativas no plano de contas do Domínio).
-- [ ] Auditoria contábil cruzada: conciliação de faturamento fiscal vs. receita DRE contábil.
-- [ ] Baixa automática de tarefas de conciliação e balancete contábil.
-
-### Marco 6: Monitor de Prazos Globais, SLAs & Sincronização de Honorários
-- [ ] Leitura periódica do status de rotinas concluídas no Domínio para atualização em tempo real do painel de SLAs da liderança.
-- [ ] Sincronização com o módulo de Honorários (quando aplicável): sincronização de faturamentos e status financeiro no Portal do Cliente.
-- [ ] Auditoria final de desempenho, testes automatizados e homologação global do sistema integrado.
-
----
-
-## 7. Próxima Etapa Operacional
-
-Como o código está congelado até sua autorização, a próxima ação recomendada é realizar o alinhamento técnico do **Marco 0** (verificação da infraestrutura do servidor local do escritório, versão do banco Sybase e permissões de rede).
+**Congelamento ativo:** Nenhuma alteração de código foi executada. O projeto aguarda sua autorização futura para iniciar o **Marco 1** (tabelas `dominio_*` com RLS, endpoints `/api/v1/dominio/*`, Windows Service em `192.168.0.3` e tela "Hub Domínio & Auditoria").

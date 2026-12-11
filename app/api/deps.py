@@ -3,8 +3,9 @@ from typing import Optional
 
 from fastapi import Depends, HTTPException, Request, Header, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import jwt
+from jose import jwt, JWTError
 from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -80,31 +81,45 @@ def get_user_from_cookie(request: Request, db: Session = Depends(get_db)) -> Opt
         user_id = payload.get("sub")
         if not user_id:
             return None
-        # Bypass RLS para buscar o usuário pelo ID do JWT (ainda não temos tenant_id)
+    except JWTError:
+        return None
+
+    def _query_user():
         db.info["bypass_rls"] = True
         try:
             db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-        except Exception:
-            pass
-        user = db.query(models.Usuario).filter(models.Usuario.id == user_id).first()
-        if user:
-            # Impersonation support (cleanup)
-            is_imp = payload.get("is_impersonating")
-            if is_imp:
-                user.is_impersonating = True
-                user.real_admin_id = payload.get("real_admin_id")
+        except SQLAlchemyError:
+            db.rollback()
+        return db.query(models.Usuario).filter(models.Usuario.id == user_id).first()
 
-            # Agora que temos o tenant, ativa o isolamento correto para as queries seguintes
-            db.info["bypass_rls"] = False
-            db.info["tenant_id"] = str(user.tenant_id)
-            try:
-                db.execute(text(f"SET LOCAL app.current_tenant = '{str(user.tenant_id)}';"))
-                db.execute(text("SET LOCAL app.bypass_rls = 'off';"))
-            except Exception:
-                pass
-        return user
-    except Exception:
-        return None
+    try:
+        try:
+            user = _query_user()
+        except SQLAlchemyError:
+            db.rollback()
+            user = _query_user()
+    except SQLAlchemyError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco de dados temporariamente indisponível. Recarregue a página em instantes."
+        )
+
+    if user:
+        # Impersonation support (cleanup)
+        is_imp = payload.get("is_impersonating")
+        if is_imp:
+            user.is_impersonating = True
+            user.real_admin_id = payload.get("real_admin_id")
+
+        # Agora que temos o tenant, ativa o isolamento correto para as queries seguintes
+        db.info["bypass_rls"] = False
+        db.info["tenant_id"] = str(user.tenant_id)
+        try:
+            db.execute(text(f"SET LOCAL app.current_tenant = '{str(user.tenant_id)}';"))
+            db.execute(text("SET LOCAL app.bypass_rls = 'off';"))
+        except SQLAlchemyError:
+            db.rollback()
+    return user
 
 
 def require_login(request: Request, db: Session = Depends(get_db)) -> models.Usuario:
