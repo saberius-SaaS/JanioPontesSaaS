@@ -37,8 +37,7 @@ async def check_overdue_tasks(
 
     tarefas_atrasadas = db.query(models.Tarefa).filter(
         models.Tarefa.vencimento < today,
-        models.Tarefa.status != 'ENTREGUE',
-        models.Tarefa.status != 'ATRASADO'
+        models.Tarefa.status.notin_(['ENTREGUE', 'ATRASADO', 'REVISAO'])
     ).all()
 
     contador = 0

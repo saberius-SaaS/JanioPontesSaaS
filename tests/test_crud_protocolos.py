@@ -88,6 +88,48 @@ class TestSchedulerEndpoints:
         assert data["status"] == "success"
         assert "updated_count" in data
 
+    def test_check_overdue_preserva_tarefas_em_revisao(self, client, db):
+        from datetime import timedelta
+        import uuid
+        from app import models
+        from app.core.timezone import hoje_br
+
+        tenant_id = uuid.uuid4()
+        ontem = hoje_br() - timedelta(days=1)
+        cli = models.Cliente(tenant_id=tenant_id, cliente="Cliente Revisao Teste")
+        obrig = models.Obrigacao(tenant_id=tenant_id, nome="Obrigacao Revisao Teste")
+        db.add_all([cli, obrig])
+        db.flush()
+
+        t_revisao = models.Tarefa(
+            tenant_id=tenant_id,
+            mes_ano="12/2026",
+            cliente_id=cli.id,
+            obrigacao_id=obrig.id,
+            vencimento=ontem,
+            status="REVISAO",
+            protocolo="PRT-REV-001",
+            id_controle=f"ctrl-{uuid.uuid4().hex[:8]}"
+        )
+        t_pendente = models.Tarefa(
+            tenant_id=tenant_id,
+            mes_ano="12/2026",
+            cliente_id=cli.id,
+            obrigacao_id=obrig.id,
+            vencimento=ontem,
+            status="PENDENTE",
+            id_controle=f"ctrl-{uuid.uuid4().hex[:8]}"
+        )
+        db.add_all([t_revisao, t_pendente])
+        db.commit()
+
+        response = client.post("/scheduler/check-overdue")
+        assert response.status_code == 200
+        db.refresh(t_revisao)
+        db.refresh(t_pendente)
+        assert t_revisao.status == "REVISAO"
+        assert t_pendente.status == "ATRASADO"
+
     def test_daily_report_retorna_200(self, client):
         response = client.post("/scheduler/daily-report")
         assert response.status_code == 200

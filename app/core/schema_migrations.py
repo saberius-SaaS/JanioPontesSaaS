@@ -344,6 +344,27 @@ def _run_schema_migrations(log):
         except Exception as e:
             log.warning(f"[SCHEMA] Erro ao verificar/criar tabelas do Módulo Financeiro: {e}")
 
+        try:
+            with engine.begin() as conn:
+                if _is_postgres():
+                    conn.execute(text("SET LOCAL app.bypass_rls = 'on';"))
+                res = conn.execute(text("""
+                    UPDATE tarefas
+                    SET status = 'REVISAO'
+                    WHERE status = 'ATRASADO'
+                      AND protocolo IS NOT NULL
+                      AND EXISTS (
+                          SELECT 1 FROM protocolos p
+                          WHERE p.tenant_id = tarefas.tenant_id
+                            AND p.protocolo = tarefas.protocolo
+                            AND p.status_envio = 'REVISAO'
+                      )
+                """))
+                if res.rowcount:
+                    log.info(f"[SCHEMA] Restauradas {res.rowcount} tarefa(s) em REVISAO sobrescritas por check-overdue.")
+        except Exception as e:
+            log.warning(f"[SCHEMA] Erro ao restaurar tarefas em REVISAO: {e}")
+
         log.info("[SCHEMA] Verificação de schema concluída com sucesso (sem locks desnecessários).")
     except Exception as e:
         log.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")
