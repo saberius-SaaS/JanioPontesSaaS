@@ -365,6 +365,52 @@ def _run_schema_migrations(log):
         except Exception as e:
             log.warning(f"[SCHEMA] Erro ao restaurar tarefas em REVISAO: {e}")
 
+        try:
+            from app.models.dominio import (
+                DominioAgente,
+                DominioComando,
+                DominioSyncLote,
+                DominioEmpresaVinculo,
+                DominioFiscalResumoTributario,
+                DominioApuracaoFiscal,
+                DominioFolhaResumo,
+                DominioContabilSaldo,
+                DominioAuditAchado,
+                DominioAuditSilenciamento,
+            )
+            _create_tables_if_missing(
+                log,
+                [
+                    DominioAgente,
+                    DominioComando,
+                    DominioSyncLote,
+                    DominioEmpresaVinculo,
+                    DominioFiscalResumoTributario,
+                    DominioApuracaoFiscal,
+                    DominioFolhaResumo,
+                    DominioContabilSaldo,
+                    DominioAuditAchado,
+                    DominioAuditSilenciamento,
+                ],
+            )
+            with engine.connect() as conn:
+                for tbl in (
+                    "dominio_agentes",
+                    "dominio_comandos",
+                    "dominio_sync_lotes",
+                    "dominio_empresas_vinculo",
+                    "dominio_fiscal_resumo_tributario",
+                    "dominio_apuracoes_fiscais",
+                    "dominio_folha_resumo",
+                    "dominio_contabil_saldos",
+                    "dominio_audit_achados",
+                    "dominio_audit_silenciamentos",
+                ):
+                    _ensure_rls_and_policy(conn, tbl)
+                conn.commit()
+        except Exception as e:
+            log.warning(f"[SCHEMA] Erro ao verificar/criar tabelas da Integração Domínio: {e}")
+
         log.info("[SCHEMA] Verificação de schema concluída com sucesso (sem locks desnecessários).")
     except Exception as e:
         log.warning(f"[SCHEMA] Não foi possível verificar/criar colunas: {e}")

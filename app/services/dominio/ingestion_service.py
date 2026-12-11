@@ -1,0 +1,180 @@
+"""
+Serviço de Ingestão, Heartbeat e Command Polling do JP Domínio Sync Agent.
+"""
+from typing import List, Optional, Tuple
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.timezone import agora_br
+from app.models.dominio import DominioAgente, DominioComando, DominioSyncLote
+from app.schemas.dominio import (
+    ALLOWED_COMMANDS,
+    ALLOWED_QUERY_IDS,
+    ComandoOut,
+    CommandAckRequest,
+    HeartbeatRequest,
+    IngestRequest,
+)
+from app.services.dominio.vinculo_service import auto_vincular_por_lote_cadastro
+
+
+def registrar_heartbeat(
+    db: Session,
+    agente: DominioAgente,
+    payload: HeartbeatRequest,
+) -> Tuple[DominioAgente, List[ComandoOut]]:
+    """Atualiza telemetria do agente e entrega comandos pendentes em fila."""
+    agora = agora_br()
+    if payload.hostname:
+        agente.hostname = payload.hostname
+    if payload.versao_agente:
+        agente.versao_agente = payload.versao_agente
+    if payload.versao_sybase:
+        agente.versao_sybase = payload.versao_sybase
+
+    agente.status_sybase = payload.status_sybase
+    agente.status = "ONLINE" if payload.status_sybase == "OK" else "DEGRADADO"
+    agente.latencia_ms = payload.latencia_ms
+    agente.ultimo_seq_audados = payload.ultimo_seq_audados
+    agente.fila_spooler = payload.fila_spooler
+    agente.ultimo_heartbeat_em = agora
+    if payload.metadados is not None:
+        agente.metadados_json = payload.metadados
+
+    comandos = (
+        db.execute(
+            select(DominioComando)
+            .where(
+                DominioComando.tenant_id == agente.tenant_id,
+                DominioComando.agente_id == agente.id,
+                DominioComando.status == "PENDENTE",
+            )
+            .order_by(DominioComando.criado_em.asc())
+            .limit(10)
+        )
+        .scalars()
+        .all()
+    )
+
+    pendentes: List[ComandoOut] = []
+    for cmd in comandos:
+        cmd.status = "ENTREGUE"
+        cmd.entregue_em = agora
+        pendentes.append(
+            ComandoOut(
+                id=cmd.id,
+                comando=cmd.comando,
+                parametros=cmd.parametros_json,
+                criado_em=cmd.criado_em,
+            )
+        )
+
+    db.commit()
+    db.refresh(agente)
+    return agente, pendentes
+
+
+def ingerir_lote(
+    db: Session,
+    agente: DominioAgente,
+    payload: IngestRequest,
+) -> Tuple[DominioSyncLote, bool]:
+    """Persiste lote em staging de forma estritamente idempotente por (tenant_id, batch_uuid)."""
+    if payload.query_id not in ALLOWED_QUERY_IDS:
+        raise ValueError(f"query_id não permitido na allowlist: {payload.query_id}")
+
+    existente = (
+        db.execute(
+            select(DominioSyncLote).where(
+                DominioSyncLote.tenant_id == agente.tenant_id,
+                DominioSyncLote.batch_uuid == payload.batch_uuid,
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if existente:
+        return existente, True
+
+    lote = DominioSyncLote(
+        tenant_id=agente.tenant_id,
+        agente_id=agente.id,
+        batch_uuid=payload.batch_uuid,
+        query_id=payload.query_id,
+        competencia=payload.competencia,
+        particao_hash=payload.particao_hash,
+        qtd_registros=len(payload.records),
+        payload_json=payload.records,
+        status="PENDENTE",
+        tempo_ms=payload.tempo_ms,
+    )
+    db.add(lote)
+    db.flush()
+
+    if payload.query_id == "Q02_EMPRESAS_CADASTRO_REGIME" and payload.records:
+        auto_vincular_por_lote_cadastro(db, agente.tenant_id, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+
+    db.commit()
+    db.refresh(lote)
+    return lote, False
+
+
+def confirmar_comando(
+    db: Session,
+    agente: DominioAgente,
+    comando_id: uuid.UUID,
+    ack: CommandAckRequest,
+) -> Optional[DominioComando]:
+    """Registra conclusão ou erro de um comando entregue ao agente."""
+    cmd = (
+        db.execute(
+            select(DominioComando).where(
+                DominioComando.id == comando_id,
+                DominioComando.tenant_id == agente.tenant_id,
+                DominioComando.agente_id == agente.id,
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if not cmd:
+        return None
+
+    cmd.status = ack.status
+    cmd.concluido_em = agora_br()
+    cmd.resultado_json = ack.resultado
+    cmd.erro_mensagem = ack.erro_mensagem
+    db.commit()
+    db.refresh(cmd)
+    return cmd
+
+
+def enfileirar_comando(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    agente_id: uuid.UUID,
+    comando: str,
+    parametros: Optional[dict] = None,
+    solicitado_por: Optional[str] = None,
+) -> DominioComando:
+    """Enfileira comando tipado da allowlist para entrega no próximo heartbeat."""
+    if comando not in ALLOWED_COMMANDS:
+        raise ValueError(f"Comando não permitido: {comando}")
+
+    cmd = DominioComando(
+        tenant_id=tenant_id,
+        agente_id=agente_id,
+        comando=comando,
+        parametros_json=parametros,
+        status="PENDENTE",
+        solicitado_por=solicitado_por,
+    )
+    db.add(cmd)
+    db.commit()
+    db.refresh(cmd)
+    return cmd

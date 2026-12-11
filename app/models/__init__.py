@@ -43,6 +43,18 @@ from app.models.mei import (
     MeiRelatorioMensal,
     MeiRegraClassificacao
 )
+from app.models.dominio import (
+    DominioAgente,
+    DominioComando,
+    DominioSyncLote,
+    DominioEmpresaVinculo,
+    DominioFiscalResumoTributario,
+    DominioApuracaoFiscal,
+    DominioFolhaResumo,
+    DominioContabilSaldo,
+    DominioAuditAchado,
+    DominioAuditSilenciamento,
+)
 
 __all__ = [
     "Base",
@@ -97,7 +109,17 @@ __all__ = [
     "MeiControleAnual",
     "MeiMovimentacaoCaixa",
     "MeiRelatorioMensal",
-    "MeiRegraClassificacao"
+    "MeiRegraClassificacao",
+    "DominioAgente",
+    "DominioComando",
+    "DominioSyncLote",
+    "DominioEmpresaVinculo",
+    "DominioFiscalResumoTributario",
+    "DominioApuracaoFiscal",
+    "DominioFolhaResumo",
+    "DominioContabilSaldo",
+    "DominioAuditAchado",
+    "DominioAuditSilenciamento",
 ]
 
 

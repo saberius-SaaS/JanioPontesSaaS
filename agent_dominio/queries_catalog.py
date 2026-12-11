@@ -1,0 +1,153 @@
+"""
+Catálogo oficial versionado (allowlist) de consultas Read-Only no Sybase SQL Anywhere 17 (bethadba).
+Proibido SQL dinâmico: apenas query_ids registrados neste módulo podem ser executados.
+"""
+from dataclasses import dataclass
+from typing import Dict
+
+
+@dataclass(frozen=True)
+class QuerySpec:
+    query_id: str
+    sql: str
+    timeout_seconds: int = 15
+    description: str = ""
+
+
+QUERIES_CATALOG: Dict[str, QuerySpec] = {
+    "Q01_CDC_AUDADOS_DELTAS": QuerySpec(
+        query_id="Q01_CDC_AUDADOS_DELTAS",
+        timeout_seconds=15,
+        description="Sensor CDC incremental via bethadba.audados (10 tabelas centrais).",
+        sql=(
+            "SELECT TOP 500 sequencial, table_id, codi_emp, data_hora "
+            "FROM bethadba.audados "
+            "WHERE sequencial > ? "
+            "AND table_id IN (1000, 2175, 2047, 2049, 2056, 2058, 2070, 3021, 2010, 2003) "
+            "ORDER BY sequencial ASC"
+        ),
+    ),
+    "Q02_EMPRESAS_CADASTRO_REGIME": QuerySpec(
+        query_id="Q02_EMPRESAS_CADASTRO_REGIME",
+        timeout_seconds=15,
+        description="Cadastro de empresas ativas/especiais, módulos e regime vigente.",
+        sql=(
+            "SELECT e.codi_emp, e.nome_emp, e.cgce_emp, e.stat_emp, "
+            "e.uefi, e.ucta, e.ufol, "
+            "COALESCE(ef.RFED_PAR, fo.REGIME_TRIBUTARIO) AS regime_dominio "
+            "FROM bethadba.geempre e "
+            "LEFT JOIN bethadba.EFPARAMETRO_VIGENCIA ef "
+            "  ON ef.codi_emp = e.codi_emp "
+            "  AND ef.VIGENCIA_PAR = ("
+            "    SELECT MAX(ef2.VIGENCIA_PAR) FROM bethadba.EFPARAMETRO_VIGENCIA ef2 "
+            "    WHERE ef2.codi_emp = e.codi_emp"
+            "  ) "
+            "LEFT JOIN bethadba.FOVIGENCIA_REGIME fo "
+            "  ON fo.CODI_EMP = e.codi_emp "
+            "  AND fo.DATA_INICIO = ("
+            "    SELECT MAX(fo2.DATA_INICIO) FROM bethadba.FOVIGENCIA_REGIME fo2 "
+            "    WHERE fo2.CODI_EMP = e.codi_emp"
+            "  ) "
+            "WHERE e.stat_emp IN ('A', 'M') "
+            "ORDER BY e.codi_emp ASC"
+        ),
+    ),
+    "Q03_SINAIS_COMPETENCIA": QuerySpec(
+        query_id="Q03_SINAIS_COMPETENCIA",
+        timeout_seconds=15,
+        description="Sinais de movimento fiscal e folha por empresa na competência.",
+        sql=(
+            "SELECT codi_emp, "
+            "SUM(qtd_ent) AS qtd_entradas, SUM(qtd_sai) AS qtd_saidas, "
+            "SUM(qtd_srv) AS qtd_servicos, SUM(qtd_fol) AS qtd_folha "
+            "FROM ("
+            "  SELECT codi_emp, COUNT(*) AS qtd_ent, 0 AS qtd_sai, 0 AS qtd_srv, 0 AS qtd_fol "
+            "  FROM bethadba.efentradas WHERE data_ent BETWEEN ? AND ? GROUP BY codi_emp "
+            "  UNION ALL "
+            "  SELECT codi_emp, 0, COUNT(*), 0, 0 "
+            "  FROM bethadba.efsaidas WHERE data_sai BETWEEN ? AND ? GROUP BY codi_emp "
+            "  UNION ALL "
+            "  SELECT codi_emp, 0, 0, COUNT(*), 0 "
+            "  FROM bethadba.efservicos WHERE data_ser BETWEEN ? AND ? GROUP BY codi_emp "
+            "  UNION ALL "
+            "  SELECT codi_emp, 0, 0, 0, COUNT(*) "
+            "  FROM bethadba.fomovtoserv WHERE competencia = ? AND simulacao = 0 GROUP BY codi_emp"
+            ") s GROUP BY codi_emp"
+        ),
+    ),
+    "Q04_FISCAL_RESUMO_TRIBUTARIO": QuerySpec(
+        query_id="Q04_FISCAL_RESUMO_TRIBUTARIO",
+        timeout_seconds=15,
+        description="Resumo tributário de saídas por CFOP/CST/NCM filtrando codi_emp.",
+        sql=(
+            "SELECT s.codi_emp, 'SAIDA' AS tipo_op, m.cfop, m.cst, p.ncm, "
+            "COUNT(*) AS qtd_docs, SUM(m.valor_msp) AS valor_contabil, "
+            "SUM(m.base_icms_msp) AS base_calculo, SUM(m.valor_icms_msp) AS valor_icms "
+            "FROM bethadba.efmvspro m "
+            "JOIN bethadba.efsaidas s ON s.codi_emp = m.codi_emp AND s.codi_sai = m.codi_sai "
+            "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
+            "WHERE m.codi_emp = ? AND m.data_msp BETWEEN ? AND ? "
+            "GROUP BY s.codi_emp, m.cfop, m.cst, p.ncm"
+        ),
+    ),
+    "Q05_APURACOES_GUIAS": QuerySpec(
+        query_id="Q05_APURACOES_GUIAS",
+        timeout_seconds=15,
+        description="Saldos apurados de impostos por empresa/competência.",
+        sql=(
+            "SELECT CODI_EMP AS codi_emp, IMPOSTO AS tributo, "
+            "SUM(VALOR_IMPOSTO) AS valor_apurado, MAX(DATA_VENCIMENTO) AS vencimento "
+            "FROM bethadba.EFVIMPOSTOS_A_PAGAR "
+            "WHERE CODI_EMP = ? AND COMPETENCIA = ? "
+            "GROUP BY CODI_EMP, IMPOSTO"
+        ),
+    ),
+    "Q06_CONTABIL_SALDOS_MES": QuerySpec(
+        query_id="Q06_CONTABIL_SALDOS_MES",
+        timeout_seconds=15,
+        description="Saldos mensais agregados por conta analítica ativa.",
+        sql=(
+            "SELECT c.codi_emp, c.codi_cta AS codigo_conta, c.clas_cta AS classificacao, "
+            "c.nome_cta AS nome_conta, "
+            "SUM(CASE WHEN l.cdeb_lan = c.codi_cta THEN l.vlor_lan ELSE 0 END) AS debitos, "
+            "SUM(CASE WHEN l.ccre_lan = c.codi_cta THEN l.vlor_lan ELSE 0 END) AS creditos "
+            "FROM bethadba.ctcontas c "
+            "JOIN bethadba.ctlancto l ON l.codi_emp = c.codi_emp "
+            "  AND (l.cdeb_lan = c.codi_cta OR l.ccre_lan = c.codi_cta) "
+            "WHERE c.codi_emp = ? AND c.tipo_cta = 'A' AND c.SITUACAO_CTA = 'A' "
+            "AND l.data_lan BETWEEN ? AND ? "
+            "GROUP BY c.codi_emp, c.codi_cta, c.clas_cta, c.nome_cta"
+        ),
+    ),
+    "Q07_FOLHA_AGREGADA_MES": QuerySpec(
+        query_id="Q07_FOLHA_AGREGADA_MES",
+        timeout_seconds=15,
+        description="Indicadores agregados de folha sem PII nominal.",
+        sql=(
+            "SELECT codi_emp, COUNT(DISTINCT i_empregados) AS qtd_ativos, "
+            "SUM(valor_cal) AS total_proventos "
+            "FROM bethadba.fomovtoserv "
+            "WHERE codi_emp = ? AND competencia = ? AND simulacao = 0 "
+            "GROUP BY codi_emp"
+        ),
+    ),
+    "Q08_CHECK_PARTICAO_HASH": QuerySpec(
+        query_id="Q08_CHECK_PARTICAO_HASH",
+        timeout_seconds=15,
+        description="Reconciliação leve por contagem/soma/MAX(pk) por empresa e competência.",
+        sql=(
+            "SELECT codi_emp, COUNT(*) AS qtd_saidas, "
+            "COALESCE(SUM(vcon_sai), 0) AS soma_saidas, COALESCE(MAX(codi_sai), 0) AS max_pk "
+            "FROM bethadba.efsaidas "
+            "WHERE codi_emp = ? AND data_sai BETWEEN ? AND ? "
+            "GROUP BY codi_emp"
+        ),
+    ),
+}
+
+
+def get_query_spec(query_id: str) -> QuerySpec:
+    spec = QUERIES_CATALOG.get(query_id)
+    if not spec:
+        raise ValueError(f"query_id não autorizado na allowlist: {query_id}")
+    return spec
