@@ -250,10 +250,6 @@ async function previsualizarExtratoOfx() {
     const formData = new FormData();
     if (selConta?.value) formData.append('conta_bancaria_id', selConta.value);
     formData.append('arquivo', arquivo);
-    if (isTit) {
-        const fornArq = document.getElementById('legado-forn-arquivo')?.files?.[0];
-        if (fornArq) formData.append('arquivo_fornecedores', fornArq);
-    }
     box.className = 'text-xs rounded-lg p-2.5 border bg-slate-50 border-slate-200 text-slate-600';
     box.classList.remove('hidden');
     box.textContent = 'Analisando arquivo OFX...';
@@ -294,10 +290,6 @@ async function importarExtrato(e) {
     const formData = new FormData();
     formData.append('conta_bancaria_id', document.getElementById('ofx-conta').value);
     formData.append('arquivo', arquivo);
-    if (isTit) {
-        const fornArq = document.getElementById('legado-forn-arquivo')?.files?.[0];
-        if (fornArq) formData.append('arquivo_fornecedores', fornArq);
-    }
     try {
         const resp = await fetch('/api/financeiro/gerencial/importar-extrato', {
             method: 'POST',
