@@ -302,6 +302,13 @@ async function importarExtrato(e) {
             `${data.importadas} movimentações importadas (${data.duplicadas || 0} duplicadas ignoradas).`,
             'success'
         );
+        if (data.saldo_extrato !== null && data.saldo_extrato !== undefined && Math.abs(Number(data.diferenca_saldo || 0)) >= 0.01) {
+            showToast(
+                'Atenção: Saldo Divergente do OFX',
+                `Sistema: ${formatarMoeda(data.saldo_sistema)} · Extrato OFX: ${formatarMoeda(data.saldo_extrato)} (diferença de ${formatarMoeda(data.diferenca_saldo)}). Verifique saldo inicial ou lançamentos duplicados/anteriores.`,
+                'warning'
+            );
+        }
         e.target.reset();
         const lbl = document.getElementById('ofx-arquivo-nome');
         if (lbl) lbl.textContent = 'Itaú, CEF e outros bancos';

@@ -122,6 +122,36 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
         for row in agregados
     }
 
+    contas_com_data_inicial = [
+        c for c in contas if isinstance(getattr(c, "saldo_inicial_data", None), date)
+    ]
+    mapa_pos_data: Dict[UUID, tuple[float, float]] = {}
+    if contas_com_data_inicial:
+        for c in contas_com_data_inicial:
+            agg_pos = (
+                db.query(
+                    func.coalesce(
+                        func.sum(case((FinanceiroMovimentacao.tipo == "entrada", FinanceiroMovimentacao.valor), else_=0)),
+                        0,
+                    ).label("entradas"),
+                    func.coalesce(
+                        func.sum(case((FinanceiroMovimentacao.tipo == "saida", FinanceiroMovimentacao.valor), else_=0)),
+                        0,
+                    ).label("saidas"),
+                )
+                .filter(
+                    FinanceiroMovimentacao.tenant_id == tenant_id,
+                    FinanceiroMovimentacao.conta_bancaria_id == c.id,
+                    FinanceiroMovimentacao.data_competencia >= c.saldo_inicial_data,
+                )
+                .first()
+            )
+            if agg_pos is not None:
+                mapa_pos_data[c.id] = (
+                    float(getattr(agg_pos, "entradas", 0) or 0),
+                    float(getattr(agg_pos, "saidas", 0) or 0),
+                )
+
     resultado: List[Dict] = []
     for c in contas:
         agg = mapa.get(
@@ -136,7 +166,11 @@ def calcular_saldos_contas(db: Session, tenant_id: UUID) -> List[Dict]:
             },
         )
         saldo_inicial = float(c.saldo_inicial or 0)
-        saldo_atual = round(saldo_inicial + agg["entradas"] - agg["saidas"], 2)
+        if c.id in mapa_pos_data:
+            ent_calc, sai_calc = mapa_pos_data[c.id]
+        else:
+            ent_calc, sai_calc = agg["entradas"], agg["saidas"]
+        saldo_atual = round(saldo_inicial + ent_calc - sai_calc, 2)
         resultado.append(
             {
                 "id": str(c.id),

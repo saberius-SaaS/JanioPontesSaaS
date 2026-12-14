@@ -230,10 +230,16 @@ def calcular_duplicadas_ofx(
 ) -> tuple[List[Dict], int]:
     """Filtra transações inéditas e contabiliza duplicadas por FITID e assinatura."""
     ids_candidatos = [t["identificador_externo"] for t in transacoes if t.get("identificador_externo")]
-    existentes: set[str] = set()
+    existentes_fitid_validos: set[tuple] = set()
+    existentes_legado: set[str] = set()
     if ids_candidatos:
         rows = (
-            db.query(FinanceiroMovimentacao.identificador_externo)
+            db.query(
+                FinanceiroMovimentacao.identificador_externo,
+                FinanceiroMovimentacao.data_competencia,
+                FinanceiroMovimentacao.tipo,
+                FinanceiroMovimentacao.valor,
+            )
             .filter(
                 FinanceiroMovimentacao.tenant_id == tenant_id,
                 FinanceiroMovimentacao.conta_bancaria_id == conta_bancaria_id,
@@ -242,9 +248,19 @@ def calcular_duplicadas_ofx(
             .all()
         )
         for row in rows:
-            val = row[0] if isinstance(row, (tuple, list)) else getattr(row, "identificador_externo", None)
-            if isinstance(val, str) and val:
-                existentes.add(val)
+            if isinstance(row, (tuple, list)) and len(row) == 1:
+                if isinstance(row[0], str) and row[0]:
+                    existentes_legado.add(row[0])
+                continue
+            if isinstance(row, (tuple, list)) and len(row) >= 4:
+                val, d_val, t_val, v_val = row[0], row[1], row[2], row[3]
+            else:
+                val = getattr(row, "identificador_externo", None)
+                d_val = getattr(row, "data_competencia", None)
+                t_val = getattr(row, "tipo", None)
+                v_val = getattr(row, "valor", None)
+            if isinstance(val, str) and val and d_val and t_val and v_val is not None:
+                existentes_fitid_validos.add((val, d_val, str(t_val), Decimal(str(v_val))))
 
     datas = [t["data"] for t in transacoes]
     existentes_assinaturas: dict[tuple, int] = {}
@@ -281,10 +297,14 @@ def calcular_duplicadas_ofx(
         ext_id = item["identificador_externo"]
         sig = (item["data"], item["tipo"], item["valor"], item["descricao"].strip().lower())
         ocorrencias_arquivo[sig] = ocorrencias_arquivo.get(sig, 0) + 1
-        if ext_id in existentes or ocorrencias_arquivo[sig] <= existentes_assinaturas.get(sig, 0):
+        fitid_key = (ext_id, item["data"], item["tipo"], item["valor"])
+        if (
+            ext_id in existentes_legado
+            or fitid_key in existentes_fitid_validos
+            or ocorrencias_arquivo[sig] <= existentes_assinaturas.get(sig, 0)
+        ):
             duplicadas += 1
             continue
-        existentes.add(ext_id)
         novas.append(item)
     return novas, duplicadas
 
@@ -344,10 +364,26 @@ def importar_ofx_detalhado(
             )
         )
     db.commit()
+
+    saldo_sistema: Optional[float] = None
+    saldo_extrato = metadados.get("ledger_bal")
+    diferenca_saldo: Optional[float] = None
+    if conta_obj and isinstance(getattr(conta_obj, "saldo_inicial", None), (int, float, Decimal)):
+        from app.services.financeiro.movimentacoes_service import calcular_saldos_contas
+
+        saldos = calcular_saldos_contas(db=db, tenant_id=tenant_id)
+        conta_res = next((s for s in saldos if s["id"] == str(conta_bancaria_id)), None)
+        if conta_res is not None:
+            saldo_sistema = conta_res["saldo_atual"]
+            if saldo_extrato is not None:
+                diferenca_saldo = round(saldo_sistema - float(saldo_extrato), 2)
+
     return {
         "importadas": len(novas),
         "duplicadas": duplicadas,
-        "saldo_extrato": metadados.get("ledger_bal"),
+        "saldo_extrato": saldo_extrato,
+        "saldo_sistema": saldo_sistema,
+        "diferenca_saldo": diferenca_saldo,
         "bank_id": metadados.get("bank_id"),
         "acct_id": metadados.get("acct_id"),
     }
