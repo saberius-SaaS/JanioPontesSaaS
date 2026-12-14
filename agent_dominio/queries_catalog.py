@@ -34,8 +34,8 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         description="Cadastro de empresas ativas/especiais, módulos e regime vigente.",
         sql=(
             "SELECT e.codi_emp, e.nome_emp, e.cgce_emp, e.stat_emp, "
-            "e.uefi, e.ucta, e.ufol, "
-            "COALESCE(ef.RFED_PAR, fo.REGIME_TRIBUTARIO) AS regime_dominio "
+            "e.uefi_emp AS uefi, e.ucta_emp AS ucta, e.ufol_emp AS ufol, "
+            "COALESCE(ef.RFED_PAR, fo.REGIME_FEDERAL) AS regime_dominio "
             "FROM bethadba.geempre e "
             "LEFT JOIN bethadba.EFPARAMETRO_VIGENCIA ef "
             "  ON ef.codi_emp = e.codi_emp "
@@ -45,8 +45,8 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "  ) "
             "LEFT JOIN bethadba.FOVIGENCIA_REGIME fo "
             "  ON fo.CODI_EMP = e.codi_emp "
-            "  AND fo.DATA_INICIO = ("
-            "    SELECT MAX(fo2.DATA_INICIO) FROM bethadba.FOVIGENCIA_REGIME fo2 "
+            "  AND fo.COMPETENCIA = ("
+            "    SELECT MAX(fo2.COMPETENCIA) FROM bethadba.FOVIGENCIA_REGIME fo2 "
             "    WHERE fo2.CODI_EMP = e.codi_emp"
             "  ) "
             "WHERE e.stat_emp IN ('A', 'M') "

@@ -94,7 +94,10 @@ class SybaseReader:
             cur = conn.cursor()
             cur.execute("SET TEMPORARY OPTION ISOLATION_LEVEL = 0")
             if hasattr(conn, "timeout"):
-                conn.timeout = spec.timeout_seconds
+                try:
+                    conn.timeout = spec.timeout_seconds
+                except Exception:
+                    pass
             cur.execute(spec.sql, params)
             columns = [desc[0].lower() for desc in cur.description] if cur.description else []
             rows = [dict(zip(columns, row)) for row in cur.fetchall()]
