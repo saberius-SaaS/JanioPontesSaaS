@@ -45,7 +45,7 @@ _default_nonce_store = NonceReplayStore()
 
 def get_dominio_hmac_secret() -> str:
     """Obtém a chave HMAC configurada via Secret Manager/env."""
-    return os.getenv("DOMINIO_AGENT_HMAC_SECRET", "")
+    return os.getenv("DOMINIO_AGENT_HMAC_SECRET", "").strip()
 
 
 def compute_canonical_signature(
