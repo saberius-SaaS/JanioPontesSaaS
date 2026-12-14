@@ -15,14 +15,18 @@ def normalizar_regime_dominio(regime_bruto: Optional[str]) -> Optional[str]:
     if not regime_bruto:
         return None
     val = str(regime_bruto).strip().upper()
-    if "SIMPLES" in val or val in ("SN", "1"):
-        return "SIMPLES"
-    if "PRESUMIDO" in val or val in ("LP", "2"):
-        return "LUCRO PRESUMIDO"
-    if "REAL" in val or val in ("LR", "3"):
-        return "LUCRO REAL"
     if "MEI" in val:
         return "MEI"
+    if "SIMPLES" in val or val in ("SN", "2"):
+        return "SIMPLES NACIONAL"
+    if "PRESUMIDO" in val or val in ("LP", "5"):
+        return "LUCRO PRESUMIDO"
+    if "REAL" in val or val in ("LR", "1", "3"):
+        return "LUCRO REAL"
+    if "FISICA" in val or "FÍSICA" in val or val in ("PF", "8"):
+        return "PESSOA FISICA"
+    if "ISENT" in val or "IMUNE" in val or val == "9":
+        return "ISENTO/IMUNE"
     return val
 
 
@@ -74,11 +78,12 @@ def listar_divergencias_cadastrais(db: Session, tenant_id: uuid.UUID) -> List[Di
         regime_dom = normalizar_regime_dominio(v.regime_dominio)
         status_saas = (cliente.status or "").strip().upper()
         regime_saas = (cliente.regime or "").strip().upper()
+        regime_saas_norm = normalizar_regime_dominio(regime_saas) or regime_saas
 
         diffs: List[str] = []
         if status_dom and status_dom != status_saas:
             diffs.append(f"Status: SaaS={status_saas or '-'} -> Domínio={status_dom}")
-        if regime_dom and regime_dom != regime_saas:
+        if regime_dom and regime_dom != regime_saas_norm:
             diffs.append(f"Regime: SaaS={regime_saas or '-'} -> Domínio={regime_dom}")
 
         if diffs:
