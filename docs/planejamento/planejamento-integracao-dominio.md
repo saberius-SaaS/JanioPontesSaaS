@@ -1,6 +1,6 @@
 # Planejamento Estratégico & Arquitetural: Integração Janio Pontes SaaS ⇄ Domínio Sistemas (Thomson Reuters)
 
-> **Status:** Marco 2 Concluído & Validado em Produção (`11/12/2026` — Shadow Mode & Acesso Exclusivo ADMIN) — Executando Marco 3  
+> **Status:** Marcos 1, 2 e 3 Concluídos & Validados (`11/12/2026` — Shadow Mode & Acesso Exclusivo ADMIN) — Pausado para Homologação antes do Marco 4  
 > **Data:** 11/12/2026 (Revisão Arquitetural, Segurança Sybase, Motor de Auditoria & Geração Automática de Obrigações)  
 > **Classificação:** Arquitetura de Sistemas, Engenharia de Dados Contábeis, Auditoria Fiscal & Segurança (P0)  
 > **Alvo:** Janio Pontes SaaS (`FastAPI` / `PostgreSQL Cloud SQL` / `Cloud Run`) ⇄ Servidor Local Domínio Sistemas (`Windows Server` / `Sybase SQL Anywhere 17`)
@@ -283,11 +283,11 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 - [x] Implementar **Nível de Evidência Read-Only** cruzando fechamentos no banco do Domínio com a fila de `tarefas` via Tripla Chave (somente indicador visual na etapa inicial).
 
 ### Marco 3: Motor de Auditoria Preventiva, Integração Tributária & Tarefas `AUDITAR`
-- [ ] Ativar pipeline de coleta analítica compacta (`dominio_fiscal_resumo_tributario`, `dominio_apuracoes_fiscais`, `dominio_folha_resumo`, `dominio_contabil_saldos`) com *Settle Window* anti-dirty-read.
-- [ ] Implementar regras declarativas de auditoria: Simples Nacional (monofásicos, ST, Fator R, sublimites), Lucro Presumido/Real (CFOP × CST, créditos, notas canceladas) e Cruzamentos (Fiscal × Contábil, Folha × Retenções, Domínio × SaaS).
-- [ ] Implementar abertura idempotente e auto-resolução de tarefas `acao="AUDITAR"` com explicabilidade financeira em `notas_validacao` e sistema de silenciamento homologado de falsos positivos.
-- [ ] Conectar os saldos e faturamentos validados do Domínio diretamente a `BalanceteAnalise` (CFO Virtual), `ClienteDossieReforma` (Reforma Tributária) e `PlanejamentoTributarioService`.
-- [ ] Dashboard de Auditoria Fiscal e exportação de Relatório Executivo em PDF (ReportLab) com identidade visual do escritório.
+- [x] Ativar pipeline de coleta analítica compacta (`dominio_fiscal_resumo_tributario`, `dominio_apuracoes_fiscais`, `dominio_folha_resumo`, `dominio_contabil_saldos`) com *Settle Window* anti-dirty-read.
+- [x] Implementar regras declarativas de auditoria: Simples Nacional (monofásicos, ST, Fator R, sublimites), Lucro Presumido/Real (CFOP × CST, créditos, notas canceladas) e Cruzamentos (Fiscal × Contábil, Folha × Retenções, Domínio × SaaS).
+- [x] Implementar abertura idempotente e auto-resolução de achados (em Shadow Mode, sem criar tarefas `AUDITAR` na fila ativa) com explicabilidade financeira e sistema de silenciamento homologado de falsos positivos.
+- [x] Conectar os saldos e faturamentos validados do Domínio diretamente a `BalanceteAnalise` (CFO Virtual) e `ClienteDossieReforma` (Reforma Tributária) via opt-in `ADMIN`.
+- [x] Dashboard de Auditoria Fiscal e exportação de Relatório Executivo em PDF (ReportLab) com identidade visual do escritório.
 
 ### Marco 4: Captura de Guias (Watcher + GCS Direto) & Entrega Omnichannel (*Shadow Mode*)
 - [ ] Implementar Watcher de PDFs de guias no agente local + parser de linha digitável, PIX Copia e Cola, vencimento e valor.
@@ -304,11 +304,17 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 
 ---
 
-## 11. Estado Atual & Próximo Passo (Marco 0 Concluído)
+## 11. Estado Atual & Guia de Homologação do Agente (Complemento Pós-Marco 3)
 
-O **Marco 0 está 100% finalizado e validado**:
-- Conexão local, usuário `INTEGRA_SAAS`, isolamento `ISOLATION LEVEL 0` e armazenamento seguro (Windows DPAPI + Credential Manager) homologados.
-- Dicionário `bethadba`, CDC via `audados` e mapeamento de regimes (`RFED_PAR`) consolidados em [`dominio-schema-contrato.md`](dominio-schema-contrato.md).
-- Protocolo Zero Trust (HMAC-SHA256 + anti-replay), catálogo `Q01`–`Q08` benchmarkado e host definitivo (`192.168.0.3`) definidos em [`dominio-protocolo-agente.md`](dominio-protocolo-agente.md).
+Os **Marcos 1, 2 e 3 estão concluídos, testados e publicados** em **Shadow Mode** (`DOMINIO_AUTONOMOUS_MUTATIONS=false`) e acesso **exclusivo `ADMIN`** em `/dominio-hub` — garantindo **zero impacto** no gestor de tarefas, cadastros ou atendimentos em produção.
 
-**Congelamento ativo:** Nenhuma alteração de código foi executada. O projeto aguarda sua autorização futura para iniciar o **Marco 1** (tabelas `dominio_*` com RLS, endpoints `/api/v1/dominio/*`, Windows Service em `192.168.0.3` e tela "Hub Domínio & Auditoria").
+### Passo a Passo Didático de Homologação (Antes do Marco 4)
+1. **Menu no SaaS (`ADMIN`):** Acesse **Administração → Hub Domínio** (`/dominio-hub`), clique em **Cadastrar Agente** (ex.: `JP01 Homologacao`) e guarde o UUID gerado (`DOMINIO_AGENT_ID`).
+2. **Segredo HMAC:** Garanta que `DOMINIO_AGENT_HMAC_SECRET` esteja configurado no **Google Secret Manager** do Cloud Run e com o mesmo valor na máquina local (via Windows Credential Manager / DPAPI).
+3. **Teste Controlado na Estação `JP01` (`192.168.0.51`):**
+   - Em ambiente Python 64-bit com `pyodbc` + `httpx`, configure `JP_SAAS_BASE_URL`, `DOMINIO_AGENT_ID`, `DOMINIO_AGENT_HMAC_SECRET`, `SYBASE_HOST=192.168.0.3`, `SYBASE_UID=INTEGRA_SAAS` e `SYBASE_PWD`.
+   - Execute 1 ciclo isolado: `python -m agent_dominio.windows_service --once`.
+   - No `/dominio-hub`, clique em **Sync Cadastro** (`SYNC_CADASTRO`) e execute `--once` novamente para baixar `Q02_EMPRESAS_CADASTRO_REGIME` e validar os vínculos por CNPJ, divergências cadastrais e lotes recebidos.
+4. **Implantação Contínua no Servidor `192.168.0.3` (`dmcontabil`):**
+   - Após validar em `JP01`, copie `agent_dominio/` para `192.168.0.3`, replique a credencial DPAPI na conta do serviço e execute continuamente (`python -m agent_dominio.windows_service --interval 60`) via Windows Service ou Tarefa Agendada (`BELOW_NORMAL`), mantendo `ReadOnly=YES;` e `ISOLATION_LEVEL=0`.
+   - Somente após validar números reais de auditoria e estabilidade do agente em produção silenciosa avançar para o **Marco 4** (que passa a interagir com entregas/protocolos).

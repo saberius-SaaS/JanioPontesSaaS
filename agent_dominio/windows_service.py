@@ -2,13 +2,28 @@
 Ponto de entrada do Windows Service (JP Domínio Sync Agent) e modo CLI para homologação.
 """
 import argparse
+import ctypes
 import os
+import sys
 import time
 
 from agent_dominio.cloud_client import DominioCloudClient
 from agent_dominio.local_spooler import LocalSpooler
+from agent_dominio.safety_guard import SybaseSafetyGuard
 from agent_dominio.sybase_reader import SybaseReader
 from agent_dominio.sync_runner import DominioSyncRunner
+
+
+def set_below_normal_priority() -> bool:
+    """Define prioridade BELOW_NORMAL no Windows para não competir com o ERP."""
+    if sys.platform != "win32":
+        return False
+    try:
+        below_normal = 0x00004000
+        handle = ctypes.windll.kernel32.GetCurrentProcess()
+        return bool(ctypes.windll.kernel32.SetPriorityClass(handle, below_normal))
+    except Exception:
+        return False
 
 
 def build_runner_from_env() -> DominioSyncRunner:
@@ -20,6 +35,11 @@ def build_runner_from_env() -> DominioSyncRunner:
         os.path.join(os.getenv("LOCALAPPDATA", "."), "JanioPontesSaaS", "dominio_spool.db"),
     )
 
+    guard = SybaseSafetyGuard(
+        max_latency_ms=int(os.getenv("DOMINIO_MAX_LATENCY_MS", "800")),
+        cooldown_seconds=int(os.getenv("DOMINIO_COOLDOWN_SECONDS", "300")),
+        throttle_seconds=float(os.getenv("DOMINIO_THROTTLE_SECONDS", "0.75")),
+    )
     reader = SybaseReader(
         host=os.getenv("SYBASE_HOST", "192.168.0.3"),
         port=int(os.getenv("SYBASE_PORT", "2638")),
@@ -27,10 +47,11 @@ def build_runner_from_env() -> DominioSyncRunner:
         db_name=os.getenv("SYBASE_DB", "contabil"),
         uid=os.getenv("SYBASE_UID", "INTEGRA_SAAS"),
         pwd=os.getenv("SYBASE_PWD", ""),
+        safety_guard=guard,
     )
     spooler = LocalSpooler(spool_path)
     client = DominioCloudClient(base_url=base_url, agent_id=agent_id, hmac_secret=hmac_secret)
-    return DominioSyncRunner(reader=reader, spooler=spooler, client=client)
+    return DominioSyncRunner(reader=reader, spooler=spooler, client=client, safety_guard=guard)
 
 
 def main() -> None:
@@ -39,6 +60,7 @@ def main() -> None:
     parser.add_argument("--interval", type=int, default=60, help="Intervalo em segundos entre ciclos.")
     args = parser.parse_args()
 
+    set_below_normal_priority()
     runner = build_runner_from_env()
     if args.once:
         print(runner.run_cycle())

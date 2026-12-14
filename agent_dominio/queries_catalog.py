@@ -12,6 +12,7 @@ class QuerySpec:
     sql: str
     timeout_seconds: int = 15
     description: str = ""
+    is_heavy: bool = False
 
 
 QUERIES_CATALOG: Dict[str, QuerySpec] = {
@@ -55,6 +56,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
     "Q03_SINAIS_COMPETENCIA": QuerySpec(
         query_id="Q03_SINAIS_COMPETENCIA",
         timeout_seconds=15,
+        is_heavy=True,
         description="Sinais de movimento fiscal e folha por empresa na competência.",
         sql=(
             "SELECT codi_emp, "
@@ -78,6 +80,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
     "Q04_FISCAL_RESUMO_TRIBUTARIO": QuerySpec(
         query_id="Q04_FISCAL_RESUMO_TRIBUTARIO",
         timeout_seconds=15,
+        is_heavy=True,
         description="Resumo tributário de saídas por CFOP/CST/NCM filtrando codi_emp.",
         sql=(
             "SELECT s.codi_emp, 'SAIDA' AS tipo_op, m.cfop, m.cst, p.ncm, "
@@ -93,6 +96,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
     "Q05_APURACOES_GUIAS": QuerySpec(
         query_id="Q05_APURACOES_GUIAS",
         timeout_seconds=15,
+        is_heavy=True,
         description="Saldos apurados de impostos por empresa/competência.",
         sql=(
             "SELECT CODI_EMP AS codi_emp, IMPOSTO AS tributo, "
@@ -105,6 +109,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
     "Q06_CONTABIL_SALDOS_MES": QuerySpec(
         query_id="Q06_CONTABIL_SALDOS_MES",
         timeout_seconds=15,
+        is_heavy=True,
         description="Saldos mensais agregados por conta analítica ativa.",
         sql=(
             "SELECT c.codi_emp, c.codi_cta AS codigo_conta, c.clas_cta AS classificacao, "
@@ -122,6 +127,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
     "Q07_FOLHA_AGREGADA_MES": QuerySpec(
         query_id="Q07_FOLHA_AGREGADA_MES",
         timeout_seconds=15,
+        is_heavy=True,
         description="Indicadores agregados de folha sem PII nominal.",
         sql=(
             "SELECT codi_emp, COUNT(DISTINCT i_empregados) AS qtd_ativos, "
@@ -134,6 +140,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
     "Q08_CHECK_PARTICAO_HASH": QuerySpec(
         query_id="Q08_CHECK_PARTICAO_HASH",
         timeout_seconds=15,
+        is_heavy=True,
         description="Reconciliação leve por contagem/soma/MAX(pk) por empresa e competência.",
         sql=(
             "SELECT codi_emp, COUNT(*) AS qtd_saidas, "

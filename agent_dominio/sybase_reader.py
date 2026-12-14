@@ -6,11 +6,15 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from agent_dominio.queries_catalog import get_query_spec
+from agent_dominio.safety_guard import SybaseSafetyGuard
 
 try:
     import pyodbc
 except ImportError:
     pyodbc = None
+
+
+_FORBIDDEN_SQL_TOKENS = ("INSERT ", "UPDATE ", "DELETE ", "DROP ", "ALTER ", "TRUNCATE ", "GRANT ", "REVOKE ")
 
 
 class SybaseReader:
@@ -27,6 +31,7 @@ class SybaseReader:
         pwd: str = "",
         driver: str = "{SQL Anywhere 17}",
         connection_factory=None,
+        safety_guard: Optional[SybaseSafetyGuard] = None,
     ):
         self.host = host
         self.port = port
@@ -36,6 +41,7 @@ class SybaseReader:
         self.pwd = pwd
         self.driver = driver
         self._connection_factory = connection_factory
+        self.safety_guard = safety_guard
 
     def build_connection_string(self) -> str:
         return (
@@ -74,6 +80,14 @@ class SybaseReader:
     def execute_query(self, query_id: str, params: Tuple[Any, ...] = ()) -> Tuple[List[Dict[str, Any]], int]:
         """Executa um query_id autorizado da allowlist com ISOLATION_LEVEL = 0."""
         spec = get_query_spec(query_id)
+        sql_upper = spec.sql.lstrip().upper()
+        if not sql_upper.startswith("SELECT ") or any(tok in sql_upper for tok in _FORBIDDEN_SQL_TOKENS):
+            raise ValueError(f"Consulta bloqueada por política read-only: {query_id}")
+        if self.safety_guard is not None and spec.is_heavy:
+            if self.safety_guard.is_circuit_open():
+                raise RuntimeError("Circuit breaker aberto: Sybase sob latência elevada ou indisponível.")
+            if not self.safety_guard.is_heavy_window_open():
+                raise RuntimeError("Consulta pesada bloqueada no horário comercial (07:30-18:30 Seg-Sex).")
         t0 = time.perf_counter()
         conn = self._connect()
         try:

@@ -78,9 +78,9 @@ async def pagina_dominio_hub(
     ).scalars().all()
 
     return templates.TemplateResponse(
+        request,
         "dominio_hub.html",
         {
-            "request": request,
             "user": current_user,
             "agentes": agentes,
             "lotes": lotes,
