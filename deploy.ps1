@@ -145,7 +145,8 @@ $ENV_VARS = @(
     "EXPEDIENTE_TARDE_INICIO=13:00",
     "EXPEDIENTE_TARDE_FIM=17:00",
     "OMIE_APP_KEY=1493817839514",
-    "OMIE_APP_SECRET=37f1fe5d1627f68d83dea2fb195fe55d"
+    "OMIE_APP_SECRET=37f1fe5d1627f68d83dea2fb195fe55d",
+    "DOMINIO_AUTONOMOUS_MUTATIONS=false"
 ) -join ","
 
 $IMAGE_URI = "us-east1-docker.pkg.dev/${GCP_PROJECT}/cloud-run-source-deploy/${CLOUDRUN_SVC}:latest"
@@ -166,7 +167,7 @@ gcloud run deploy ${CLOUDRUN_SVC} `
     --memory=1Gi `
     --timeout=300 `
     --set-env-vars="$ENV_VARS" `
-    --set-secrets="DB_PASSWORD=JPSAAS_DB_PASSWORD:latest,SECRET_KEY=JPSAAS_SECRET_KEY:latest,GOOGLE_CLIENT_SECRET=JPSAAS_GOOGLE_CLIENT_SECRET:latest,/secrets/credentials.json=JPSAAS_GCP_CREDENTIALS:latest" `
+    --set-secrets="DB_PASSWORD=JPSAAS_DB_PASSWORD:latest,SECRET_KEY=JPSAAS_SECRET_KEY:latest,GOOGLE_CLIENT_SECRET=JPSAAS_GOOGLE_CLIENT_SECRET:latest,/secrets/credentials.json=JPSAAS_GCP_CREDENTIALS:latest,DOMINIO_AGENT_HMAC_SECRET=DOMINIO_AGENT_HMAC_SECRET:latest" `
     --add-cloudsql-instances="jp-saas-producao:us-east1:jpsaas-db-us" `
     --cpu-boost `
     --quiet
