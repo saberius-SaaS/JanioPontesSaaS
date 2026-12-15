@@ -307,3 +307,34 @@ def test_diagnostico_saude_retorna_conexoes_ativas_e_schema_aceita_previa(tmp_pa
     assert ack_kwargs["resultado"]["conexoes_ativas"] == 9
     assert ack_kwargs["resultado"]["heavy_window_open"] is False
     assert ack_kwargs["resultado"]["circuit_open"] is False
+
+
+def test_dominio_hub_filtra_competencia_e_executa_auditoria_lote(client):
+    from app.api.deps import require_login
+    from app.main import app
+    from app.models.usuario import Usuario
+
+    original_override = app.dependency_overrides.get(require_login)
+    try:
+        app.dependency_overrides[require_login] = lambda: Usuario(
+            id=uuid.uuid4(),
+            tenant_id=uuid.uuid4(),
+            email="admin@janiopontes.com.br",
+            nome="Admin Teste",
+            ativo=True,
+            nivel="ADMIN",
+        )
+        r_hub = client.get("/dominio-hub?competencia=11/2026")
+        assert r_hub.status_code == 200
+        assert "11/2026" in r_hub.text
+
+        r_lote = client.post("/api/v1/dominio/hub/auditoria/executar-lote", json={"competencia": "11/2026"})
+        assert r_lote.status_code == 200
+        data = r_lote.json()
+        assert data["competencia"] == "11/2026"
+        assert "empresas_avaliadas" in data
+    finally:
+        if original_override is not None:
+            app.dependency_overrides[require_login] = original_override
+        else:
+            app.dependency_overrides.pop(require_login, None)

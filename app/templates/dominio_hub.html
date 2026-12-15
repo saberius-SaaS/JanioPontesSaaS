@@ -246,11 +246,20 @@
 
   <!-- Auditoria Preventiva & Relatório Executivo (Marco 3) -->
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-      <h2 class="text-sm font-bold text-slate-800">Auditoria Preventiva (Shadow Mode)</h2>
-      <a href="/api/v1/dominio/hub/auditoria/pdf?competencia={{ mes_atual }}" target="_blank" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold no-underline">
-        <i class="fa-solid fa-file-pdf mr-1"></i> Exportar PDF ({{ mes_atual }})
-      </a>
+    <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-sm font-bold text-slate-800">Auditoria Preventiva (Shadow Mode — {{ competencia_ativa }})</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="hubCompInput" type="text" value="{{ competencia_ativa }}" class="w-24 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-mono" placeholder="MM/AAAA">
+        <button onclick="filtrarCompetenciaHub()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">
+          Carregar
+        </button>
+        <button onclick="executarAuditoriaLote()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
+          Executar Auditoria (Lote)
+        </button>
+        <a href="/api/v1/dominio/hub/auditoria/pdf?competencia={{ competencia_ativa }}" target="_blank" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold no-underline">
+          <i class="fa-solid fa-file-pdf mr-1"></i> Exportar PDF ({{ competencia_ativa }})
+        </a>
+      </div>
     </div>
     <div class="overflow-x-auto max-h-72">
       <table class="w-full text-left text-xs">
@@ -578,6 +587,37 @@ async function aprovarCalibracao(vinculoId) {
   }
   showToast('Calibrado', `Regime: ${data.regime || '-'} | Status: ${data.status || '-'}`, 'success');
   setTimeout(() => location.reload(), 500);
+}
+
+function filtrarCompetenciaHub() {
+  const comp = (document.getElementById('hubCompInput')?.value || '').trim();
+  if (!/^\d{2}\/\d{4}$/.test(comp)) {
+    showToast('Atenção', 'Informe a competência no formato MM/AAAA (ex: 11/2026).', 'warning');
+    return;
+  }
+  window.location.href = `/dominio-hub?competencia=${encodeURIComponent(comp)}`;
+}
+
+async function executarAuditoriaLote() {
+  const comp = (document.getElementById('hubCompInput')?.value || '').trim();
+  if (!/^\d{2}\/\d{4}$/.test(comp)) {
+    showToast('Atenção', 'Informe a competência no formato MM/AAAA.', 'warning');
+    return;
+  }
+  const ok = await showConfirm(`Executar auditoria preventiva (Shadow Mode) para todas as empresas vinculadas na competência ${comp}?`, 'Auditoria em Lote');
+  if (!ok) return;
+  const resp = await fetch('/api/v1/dominio/hub/auditoria/executar-lote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ competencia: comp })
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    showToast('Erro', data.detail || 'Falha ao executar auditoria em lote.', 'error');
+    return;
+  }
+  showToast('Auditoria Concluída', `${data.empresas_avaliadas} empresas avaliadas · ${data.achados_abertos} achado(s) aberto(s).`, 'success');
+  setTimeout(() => { window.location.href = `/dominio-hub?competencia=${encodeURIComponent(comp)}`; }, 700);
 }
 </script>
 {% endblock %}

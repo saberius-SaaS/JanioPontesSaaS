@@ -1,6 +1,8 @@
 """
 Rotas administrativas do Hub Domínio & Auditoria no SaaS.
 """
+import re
+from typing import Optional
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -44,6 +46,7 @@ def _require_admin(user: Usuario) -> None:
 @router.get("/dominio-hub", response_class=HTMLResponse)
 async def pagina_dominio_hub(
     request: Request,
+    competencia: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
@@ -69,12 +72,13 @@ async def pagina_dominio_hub(
     saude_dominio = verificar_saude_dominio(db, tenant_id=tid)
     divergencias = listar_divergencias_cadastrais(db, tid)
     mes_atual = hoje_br().strftime("%m/%Y")
-    evidencias = verificar_evidencias_read_only(db, tid, mes_atual)
+    comp_ativa = competencia.strip() if competencia and re.fullmatch(r"\d{2}/\d{4}", competencia.strip()) else mes_atual
+    evidencias = verificar_evidencias_read_only(db, tid, comp_ativa)
     achados = db.execute(
         select(DominioAuditAchado)
-        .where(DominioAuditAchado.tenant_id == tid)
+        .where(DominioAuditAchado.tenant_id == tid, DominioAuditAchado.competencia == comp_ativa)
         .order_by(desc(DominioAuditAchado.criado_em))
-        .limit(30)
+        .limit(50)
     ).scalars().all()
 
     return templates.TemplateResponse(
@@ -92,6 +96,7 @@ async def pagina_dominio_hub(
             "evidencias": evidencias,
             "achados": achados,
             "mes_atual": mes_atual,
+            "competencia_ativa": comp_ativa,
         },
     )
 

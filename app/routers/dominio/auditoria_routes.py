@@ -7,10 +7,12 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_login
 from app.database import get_db
+from app.models.dominio import DominioEmpresaVinculo
 from app.models.usuario import Usuario
 from app.services.dominio import (
     alimentar_cfo_e_reforma_por_dominio,
@@ -33,6 +35,10 @@ def _require_admin(user: Usuario) -> None:
 class ExecutarAuditoriaRequest(BaseModel):
     cliente_id: uuid.UUID
     competencia: str = Field(..., max_length=10)
+
+
+class ExecutarAuditoriaLoteRequest(BaseModel):
+    competencia: str = Field(..., pattern=r"^\d{2}/\d{4}$")
 
 
 class SilenciarAchadoRequest(BaseModel):
@@ -59,6 +65,36 @@ async def executar_auditoria_cliente(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/auditoria/executar-lote")
+async def executar_auditoria_lote(
+    payload: ExecutarAuditoriaLoteRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    """Executa auditoria preventiva (Shadow Mode) para todas as empresas vinculadas do tenant na competência."""
+    _require_admin(current_user)
+    vinculos = db.execute(
+        select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == current_user.tenant_id)
+    ).scalars().all()
+    avaliadas = 0
+    total_achados = 0
+    for v in vinculos:
+        res = executar_auditoria_preventiva(
+            db,
+            tenant_id=current_user.tenant_id,
+            cliente_id=v.cliente_id,
+            competencia=payload.competencia,
+            criar_tarefas_auditar=False,
+        )
+        avaliadas += 1
+        total_achados += int(res.get("achados_abertos", 0) or 0)
+    return {
+        "competencia": payload.competencia,
+        "empresas_avaliadas": avaliadas,
+        "achados_abertos": total_achados,
+    }
 
 
 @router.post("/auditoria/silenciar")
@@ -97,6 +133,36 @@ async def integrar_cfo_reforma_cliente(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/auditoria/executar-lote")
+async def executar_auditoria_lote(
+    payload: ExecutarAuditoriaLoteRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    """Executa auditoria preventiva (Shadow Mode) para todas as empresas vinculadas do tenant na competência."""
+    _require_admin(current_user)
+    vinculos = db.execute(
+        select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == current_user.tenant_id)
+    ).scalars().all()
+    avaliadas = 0
+    total_achados = 0
+    for v in vinculos:
+        res = executar_auditoria_preventiva(
+            db,
+            tenant_id=current_user.tenant_id,
+            cliente_id=v.cliente_id,
+            competencia=payload.competencia,
+            criar_tarefas_auditar=False,
+        )
+        avaliadas += 1
+        total_achados += int(res.get("achados_abertos", 0) or 0)
+    return {
+        "competencia": payload.competencia,
+        "empresas_avaliadas": avaliadas,
+        "achados_abertos": total_achados,
+    }
 
 
 @router.get("/auditoria/pdf")
