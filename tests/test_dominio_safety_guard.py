@@ -134,3 +134,94 @@ def test_dominio_hub_renderiza_para_admin(client):
             app.dependency_overrides[require_login] = original_override
         else:
             app.dependency_overrides.pop(require_login, None)
+
+
+def test_sync_competencia_executa_q03_a_q07_na_janela_noturna_com_throttle(tmp_path, monkeypatch):
+    spooler = LocalSpooler(os.path.join(str(tmp_path), "spool.db"))
+    pausas = []
+    guard = SybaseSafetyGuard(throttle_seconds=0.5, sleep_fn=lambda s: pausas.append(s))
+    monkeypatch.setattr(guard, "is_heavy_window_open", lambda now=None: True)
+
+    reader = SybaseReader(connection_factory=MagicMock(), safety_guard=guard)
+    monkeypatch.setattr(reader, "check_health", lambda: ("OK", 50, "17.0.11.7312"))
+
+    chamadas = []
+
+    def fake_execute_query(query_id, params=()):
+        chamadas.append((query_id, params))
+        if query_id == "Q01_CDC_AUDADOS_DELTAS":
+            return [], 5
+        if query_id == "Q03_SINAIS_COMPETENCIA":
+            return [
+                {"codi_emp": 10, "qtd_entradas": 2, "qtd_saidas": 5, "qtd_servicos": 0, "qtd_folha": 3},
+                {"codi_emp": 20, "qtd_entradas": 0, "qtd_saidas": 0, "qtd_servicos": 0, "qtd_folha": 0},
+            ], 20
+        return [{"codi_emp": params[0], "valor": 100}], 10
+
+    monkeypatch.setattr(reader, "execute_query", fake_execute_query)
+
+    client = MagicMock(spec=DominioCloudClient)
+    client.send_heartbeat.return_value = {
+        "comandos_pendentes": [
+            {"id": "cmd-comp", "comando": "SYNC_COMPETENCIA", "parametros": {"competencia": "11/2026"}}
+        ]
+    }
+    runner = DominioSyncRunner(reader=reader, spooler=spooler, client=client, safety_guard=guard)
+    res = runner.run_cycle()
+
+    assert res["comandos_executados"] == 1
+    assert res["heavy_window_open"] is True
+    # Empresa 10: Q04, Q05, Q06, Q07; Empresa 20 (sem saídas/folha): Q05, Q06
+    qids = [c[0] for c in chamadas]
+    assert "Q03_SINAIS_COMPETENCIA" in qids
+    assert qids.count("Q04_FISCAL_RESUMO_TRIBUTARIO") == 1
+    assert qids.count("Q05_APURACOES_GUIAS") == 2
+    assert qids.count("Q06_CONTABIL_SALDOS_MES") == 2
+    assert qids.count("Q07_FOLHA_AGREGADA_MES") == 1
+    assert len(pausas) == 6
+
+    # Garante que todos os lotes foram enviados com competencia="11/2026"
+    competencias_enviadas = {call.kwargs["competencia"] for call in client.push_batch.call_args_list}
+    assert competencias_enviadas == {"11/2026"}
+    ack_kwargs = client.ack_command.call_args.kwargs
+    assert ack_kwargs["status"] == "CONCLUIDO"
+    assert ack_kwargs["resultado"]["empresas_processadas"] == 2
+    assert ack_kwargs["resultado"]["interrompido_seguranca"] is False
+
+
+def test_sync_competencia_filtra_codi_emp_e_para_se_circuit_abrir(tmp_path, monkeypatch):
+    spooler = LocalSpooler(os.path.join(str(tmp_path), "spool.db"))
+    guard = SybaseSafetyGuard(throttle_seconds=0)
+    monkeypatch.setattr(guard, "is_heavy_window_open", lambda now=None: True)
+
+    reader = SybaseReader(connection_factory=MagicMock(), safety_guard=guard)
+    monkeypatch.setattr(reader, "check_health", lambda: ("OK", 50, "17.0.11.7312"))
+
+    def fake_execute_query(query_id, params=()):
+        if query_id == "Q03_SINAIS_COMPETENCIA":
+            return [
+                {"codi_emp": 10, "qtd_saidas": 1, "qtd_folha": 0},
+                {"codi_emp": 20, "qtd_saidas": 1, "qtd_folha": 0},
+            ], 15
+        if query_id == "Q01_CDC_AUDADOS_DELTAS":
+            return [], 5
+        # Abre circuit breaker durante a primeira empresa
+        guard.record_health("ERRO", None)
+        return [], 10
+
+    monkeypatch.setattr(reader, "execute_query", fake_execute_query)
+
+    client = MagicMock(spec=DominioCloudClient)
+    client.send_heartbeat.return_value = {
+        "comandos_pendentes": [
+            {"id": "cmd-2", "comando": "SYNC_COMPETENCIA", "parametros": {"competencia": "2026-11", "codi_emp": 10}}
+        ]
+    }
+    runner = DominioSyncRunner(reader=reader, spooler=spooler, client=client, safety_guard=guard)
+    res = runner.run_cycle()
+
+    assert res["comandos_executados"] == 1
+    ack_kwargs = client.ack_command.call_args.kwargs
+    assert ack_kwargs["resultado"]["competencia"] == "11/2026"
+    assert ack_kwargs["resultado"]["sinais"] == 1
+    assert ack_kwargs["resultado"]["empresas_processadas"] == 1

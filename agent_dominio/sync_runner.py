@@ -1,15 +1,16 @@
 """
 Orquestrador de ciclo de sincronização do JP Domínio Sync Agent.
 """
+import calendar
 import json
 import socket
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from agent_dominio import __version__
 from agent_dominio.cloud_client import DominioCloudClient
 from agent_dominio.local_spooler import LocalSpooler
-from agent_dominio.safety_guard import SybaseSafetyGuard
+from agent_dominio.safety_guard import SybaseSafetyGuard, now_brt
 from agent_dominio.sybase_reader import SybaseReader
 
 
@@ -106,7 +107,17 @@ class DominioSyncRunner:
             elif nome == "DIAGNOSTICO_SAUDE":
                 st, lat, ver = self.reader.check_health()
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado={"status_sybase": st, "latencia_ms": lat, "versao": ver})
-            elif nome in ("SYNC_COMPETENCIA", "RECONCILIAR_PARTICAO"):
+            elif nome == "SYNC_COMPETENCIA":
+                if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
+                    self.client.ack_command(
+                        cmd_id,
+                        status="CONCLUIDO",
+                        resultado={"deferred": True, "motivo": "Proteção operacional ativa (janela comercial ou circuit breaker)."},
+                    )
+                    return
+                resumo = self._run_sync_competencia(cmd.get("parametros") or {})
+                self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=resumo)
+            elif nome == "RECONCILIAR_PARTICAO":
                 if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
                     self.client.ack_command(
                         cmd_id,
@@ -120,10 +131,85 @@ class DominioSyncRunner:
         except Exception as exc:
             self.client.ack_command(cmd_id, status="ERRO", erro_mensagem=str(exc))
 
-    def _enqueue_in_chunks(self, query_id: str, rows: List[Dict[str, Any]], chunk_size: int = 250) -> None:
+    @staticmethod
+    def _parse_competencia(parametros: Dict[str, Any]) -> Tuple[str, str, str]:
+        """Normaliza competência (MM/YYYY ou YYYY-MM) em (MM/YYYY, data_ini, data_fim)."""
+        raw = str(parametros.get("competencia") or "").strip()
+        if "/" in raw and len(raw.split("/")) == 2:
+            mm_s, yyyy_s = raw.split("/", 1)
+            mes, ano = int(mm_s), int(yyyy_s)
+        elif "-" in raw and len(raw.split("-")) == 2:
+            yyyy_s, mm_s = raw.split("-", 1)
+            ano, mes = int(yyyy_s), int(mm_s)
+        else:
+            dt = now_brt()
+            ano, mes = dt.year, dt.month
+        ultimo_dia = calendar.monthrange(ano, mes)[1]
+        return f"{mes:02d}/{ano}", f"{ano:04d}-{mes:02d}-01", f"{ano:04d}-{mes:02d}-{ultimo_dia:02d}"
+
+    def _run_sync_competencia(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
+        """Executa Q03-Q07 na janela segura com throttle e verificação contínua do circuit breaker."""
+        comp_str, data_ini, data_fim = self._parse_competencia(parametros)
+        filtro_codi = parametros.get("codi_emp")
+        filtro_codi_int = int(filtro_codi) if filtro_codi is not None else None
+
+        sinais, _ = self.reader.execute_query(
+            "Q03_SINAIS_COMPETENCIA",
+            (data_ini, data_fim, data_ini, data_fim, data_ini, data_fim, data_ini),
+        )
+        if filtro_codi_int is not None:
+            sinais = [s for s in sinais if int(s.get("codi_emp") or 0) == filtro_codi_int]
+        if sinais:
+            self._enqueue_in_chunks("Q03_SINAIS_COMPETENCIA", sinais, competencia=comp_str)
+
+        empresas_processadas = 0
+        interrompido = False
+        for sinal in sinais:
+            if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
+                interrompido = True
+                break
+            codi_emp = int(sinal["codi_emp"])
+            if int(sinal.get("qtd_saidas") or 0) > 0:
+                self.safety_guard.throttle()
+                q04, _ = self.reader.execute_query("Q04_FISCAL_RESUMO_TRIBUTARIO", (codi_emp, data_ini, data_fim))
+                if q04:
+                    self._enqueue_in_chunks("Q04_FISCAL_RESUMO_TRIBUTARIO", q04, competencia=comp_str)
+
+            self.safety_guard.throttle()
+            q05, _ = self.reader.execute_query("Q05_APURACOES_GUIAS", (codi_emp, data_ini))
+            if q05:
+                self._enqueue_in_chunks("Q05_APURACOES_GUIAS", q05, competencia=comp_str)
+
+            self.safety_guard.throttle()
+            q06, _ = self.reader.execute_query("Q06_CONTABIL_SALDOS_MES", (codi_emp, data_ini, data_fim))
+            if q06:
+                self._enqueue_in_chunks("Q06_CONTABIL_SALDOS_MES", q06, competencia=comp_str)
+
+            if int(sinal.get("qtd_folha") or 0) > 0:
+                self.safety_guard.throttle()
+                q07, _ = self.reader.execute_query("Q07_FOLHA_AGREGADA_MES", (codi_emp, data_ini))
+                if q07:
+                    self._enqueue_in_chunks("Q07_FOLHA_AGREGADA_MES", q07, competencia=comp_str)
+
+            empresas_processadas += 1
+
+        return {
+            "competencia": comp_str,
+            "sinais": len(sinais),
+            "empresas_processadas": empresas_processadas,
+            "interrompido_seguranca": interrompido,
+        }
+
+    def _enqueue_in_chunks(
+        self,
+        query_id: str,
+        rows: List[Dict[str, Any]],
+        chunk_size: int = 250,
+        competencia: Optional[str] = None,
+    ) -> None:
         for idx in range(0, len(rows), chunk_size):
             chunk = rows[idx : idx + chunk_size]
-            self.spooler.enqueue_batch(query_id=query_id, records=chunk)
+            self.spooler.enqueue_batch(query_id=query_id, records=chunk, competencia=competencia)
 
     def flush_spooler(self, limit: int = 20) -> int:
         enviados = 0
