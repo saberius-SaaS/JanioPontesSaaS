@@ -75,16 +75,16 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "SUM(qtd_srv) AS qtd_servicos, SUM(qtd_fol) AS qtd_folha "
             "FROM ("
             "  SELECT codi_emp, COUNT(*) AS qtd_ent, 0 AS qtd_sai, 0 AS qtd_srv, 0 AS qtd_fol "
-            "  FROM bethadba.efentradas WHERE data_ent BETWEEN ? AND ? GROUP BY codi_emp "
+            "  FROM bethadba.efentradas WHERE DATA_ENTRADA BETWEEN ? AND ? GROUP BY codi_emp "
             "  UNION ALL "
             "  SELECT codi_emp, 0, COUNT(*), 0, 0 "
-            "  FROM bethadba.efsaidas WHERE data_sai BETWEEN ? AND ? GROUP BY codi_emp "
+            "  FROM bethadba.efsaidas WHERE DATA_SAIDA BETWEEN ? AND ? GROUP BY codi_emp "
             "  UNION ALL "
             "  SELECT codi_emp, 0, 0, COUNT(*), 0 "
-            "  FROM bethadba.efservicos WHERE data_ser BETWEEN ? AND ? GROUP BY codi_emp "
+            "  FROM bethadba.efservicos WHERE DATA_SERVICO BETWEEN ? AND ? GROUP BY codi_emp "
             "  UNION ALL "
             "  SELECT codi_emp, 0, 0, 0, COUNT(*) "
-            "  FROM bethadba.fomovtoserv WHERE competencia = ? AND simulacao = 0 GROUP BY codi_emp"
+            "  FROM bethadba.fomovtoserv WHERE data = ? AND SIMULACAO = 0 GROUP BY codi_emp"
             ") s GROUP BY codi_emp"
         ),
     ),
@@ -94,14 +94,14 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         is_heavy=True,
         description="Resumo tributário de saídas por CFOP/CST/NCM filtrando codi_emp.",
         sql=(
-            "SELECT s.codi_emp, 'SAIDA' AS tipo_op, m.cfop, m.cst, p.ncm, "
-            "COUNT(*) AS qtd_docs, SUM(m.valor_msp) AS valor_contabil, "
-            "SUM(m.base_icms_msp) AS base_calculo, SUM(m.valor_icms_msp) AS valor_icms "
+            "SELECT s.codi_emp, 'SAIDA' AS tipo_op, m.cfop_msp AS cfop, m.cst_msp AS cst, p.cncm_pdi AS ncm, "
+            "COUNT(*) AS qtd_docs, SUM(m.VALOR_CONTABIL_MSP) AS valor_contabil, "
+            "SUM(m.bicms_msp) AS base_calculo, SUM(m.valor_icms_msp) AS valor_icms "
             "FROM bethadba.efmvspro m "
             "JOIN bethadba.efsaidas s ON s.codi_emp = m.codi_emp AND s.codi_sai = m.codi_sai "
             "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
             "WHERE m.codi_emp = ? AND m.data_msp BETWEEN ? AND ? "
-            "GROUP BY s.codi_emp, m.cfop, m.cst, p.ncm"
+            "GROUP BY s.codi_emp, m.cfop_msp, m.cst_msp, p.cncm_pdi"
         ),
     ),
     "Q05_APURACOES_GUIAS": QuerySpec(
@@ -111,7 +111,8 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         description="Saldos apurados de impostos por empresa/competência.",
         sql=(
             "SELECT CODI_EMP AS codi_emp, IMPOSTO AS tributo, "
-            "SUM(VALOR_IMPOSTO) AS valor_apurado, MAX(DATA_VENCIMENTO) AS vencimento "
+            "SUM(CASE WHEN COALESCE(SALDO, 0) > 0 THEN SALDO ELSE COALESCE(PRINCIPAL, 0) END) AS valor_apurado, "
+            "MAX(VENCTO) AS vencimento "
             "FROM bethadba.EFVIMPOSTOS_A_PAGAR "
             "WHERE CODI_EMP = ? AND COMPETENCIA = ? "
             "GROUP BY CODI_EMP, IMPOSTO"
@@ -144,7 +145,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "SELECT codi_emp, COUNT(DISTINCT i_empregados) AS qtd_ativos, "
             "SUM(valor_cal) AS total_proventos "
             "FROM bethadba.fomovtoserv "
-            "WHERE codi_emp = ? AND competencia = ? AND simulacao = 0 "
+            "WHERE codi_emp = ? AND data = ? AND SIMULACAO = 0 "
             "GROUP BY codi_emp"
         ),
     ),
@@ -157,7 +158,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "SELECT codi_emp, COUNT(*) AS qtd_saidas, "
             "COALESCE(SUM(vcon_sai), 0) AS soma_saidas, COALESCE(MAX(codi_sai), 0) AS max_pk "
             "FROM bethadba.efsaidas "
-            "WHERE codi_emp = ? AND data_sai BETWEEN ? AND ? "
+            "WHERE codi_emp = ? AND DATA_SAIDA BETWEEN ? AND ? "
             "GROUP BY codi_emp"
         ),
     ),
