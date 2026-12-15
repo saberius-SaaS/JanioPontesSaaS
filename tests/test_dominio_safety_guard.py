@@ -225,3 +225,85 @@ def test_sync_competencia_filtra_codi_emp_e_para_se_circuit_abrir(tmp_path, monk
     assert ack_kwargs["resultado"]["competencia"] == "11/2026"
     assert ack_kwargs["resultado"]["sinais"] == 1
     assert ack_kwargs["resultado"]["empresas_processadas"] == 1
+
+
+def test_previa_sync_competencia_roda_apenas_q03_sem_enviar_lotes(tmp_path, monkeypatch):
+    spooler = LocalSpooler(os.path.join(str(tmp_path), "spool.db"))
+    guard = SybaseSafetyGuard(throttle_seconds=0)
+    monkeypatch.setattr(guard, "is_heavy_window_open", lambda now=None: True)
+
+    reader = SybaseReader(connection_factory=MagicMock(), safety_guard=guard)
+    monkeypatch.setattr(reader, "check_health", lambda: ("OK", 42, "17.0.11.7312"))
+    monkeypatch.setattr(reader, "check_active_connections", lambda: 14)
+
+    chamadas = []
+
+    def fake_execute_query(query_id, params=()):
+        chamadas.append(query_id)
+        if query_id == "Q03_SINAIS_COMPETENCIA":
+            return [
+                {"codi_emp": 10, "qtd_entradas": 4, "qtd_saidas": 8, "qtd_servicos": 1, "qtd_folha": 5},
+                {"codi_emp": 20, "qtd_entradas": 1, "qtd_saidas": 0, "qtd_servicos": 0, "qtd_folha": 0},
+            ], 25
+        return [], 5
+
+    monkeypatch.setattr(reader, "execute_query", fake_execute_query)
+
+    client = MagicMock(spec=DominioCloudClient)
+    client.send_heartbeat.return_value = {
+        "comandos_pendentes": [
+            {"id": "cmd-prev", "comando": "PREVIA_SYNC_COMPETENCIA", "parametros": {"competencia": "11/2026"}}
+        ]
+    }
+    runner = DominioSyncRunner(reader=reader, spooler=spooler, client=client, safety_guard=guard)
+    res = runner.run_cycle()
+
+    assert res["comandos_executados"] == 1
+    assert res["lotes_enviados"] == 0
+    assert "Q03_SINAIS_COMPETENCIA" in chamadas
+    assert not any(q in chamadas for q in ("Q04_FISCAL_RESUMO_TRIBUTARIO", "Q05_APURACOES_GUIAS", "Q06_CONTABIL_SALDOS_MES", "Q07_FOLHA_AGREGADA_MES"))
+    assert client.push_batch.call_count == 0
+
+    ack_kwargs = client.ack_command.call_args.kwargs
+    assert ack_kwargs["status"] == "CONCLUIDO"
+    prev = ack_kwargs["resultado"]
+    assert prev["competencia"] == "11/2026"
+    assert prev["conexoes_sybase_ativas"] == 14
+    assert prev["empresas_com_sinais"] == 2
+    assert prev["empresas_com_saidas"] == 1
+    assert prev["empresas_com_folha"] == 1
+    assert prev["estimativa_queries_q04_q07"] == 6
+    assert prev["amostra_top_empresas"][0]["codi_emp"] == 10
+
+
+def test_diagnostico_saude_retorna_conexoes_ativas_e_schema_aceita_previa(tmp_path, monkeypatch):
+    from app.schemas.dominio import ComandoCreateRequest
+
+    req = ComandoCreateRequest(
+        agente_id=uuid.uuid4(),
+        comando="PREVIA_SYNC_COMPETENCIA",
+        parametros={"competencia": "11/2026"},
+    )
+    assert req.comando == "PREVIA_SYNC_COMPETENCIA"
+
+    spooler = LocalSpooler(os.path.join(str(tmp_path), "spool.db"))
+    guard = SybaseSafetyGuard(throttle_seconds=0)
+    monkeypatch.setattr(guard, "is_heavy_window_open", lambda now=None: False)
+
+    reader = SybaseReader(connection_factory=MagicMock(), safety_guard=guard)
+    monkeypatch.setattr(reader, "check_health", lambda: ("OK", 35, "17.0.11.7312"))
+    monkeypatch.setattr(reader, "check_active_connections", lambda: 9)
+    monkeypatch.setattr(reader, "execute_query", lambda qid, params=(): ([], 5))
+
+    client = MagicMock(spec=DominioCloudClient)
+    client.send_heartbeat.return_value = {
+        "comandos_pendentes": [{"id": "cmd-saude", "comando": "DIAGNOSTICO_SAUDE"}]
+    }
+    runner = DominioSyncRunner(reader=reader, spooler=spooler, client=client, safety_guard=guard)
+    runner.run_cycle()
+
+    ack_kwargs = client.ack_command.call_args.kwargs
+    assert ack_kwargs["status"] == "CONCLUIDO"
+    assert ack_kwargs["resultado"]["conexoes_ativas"] == 9
+    assert ack_kwargs["resultado"]["heavy_window_open"] is False
+    assert ack_kwargs["resultado"]["circuit_open"] is False

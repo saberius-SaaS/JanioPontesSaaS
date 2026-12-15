@@ -77,6 +77,27 @@ class SybaseReader:
         finally:
             conn.close()
 
+    def check_active_connections(self) -> Optional[int]:
+        """Consulta quantidade de conexões ativas no Sybase (read-only), retornando None se indisponível."""
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SET TEMPORARY OPTION ISOLATION_LEVEL = 0")
+            for sql in (
+                "SELECT COUNT(*) FROM bethadba.geconexoesativas",
+                "SELECT COUNT(*) FROM sa_conn_info()",
+            ):
+                try:
+                    cur.execute(sql)
+                    row = cur.fetchone()
+                    if row is not None and row[0] is not None:
+                        return int(row[0])
+                except Exception:
+                    continue
+            return None
+        finally:
+            conn.close()
+
     def execute_query(self, query_id: str, params: Tuple[Any, ...] = ()) -> Tuple[List[Dict[str, Any]], int]:
         """Executa um query_id autorizado da allowlist com ISOLATION_LEVEL = 0."""
         spec = get_query_spec(query_id)

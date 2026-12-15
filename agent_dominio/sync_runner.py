@@ -106,7 +106,29 @@ class DominioSyncRunner:
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado={"registros": len(rows), "tempo_ms": elapsed_ms})
             elif nome == "DIAGNOSTICO_SAUDE":
                 st, lat, ver = self.reader.check_health()
-                self.client.ack_command(cmd_id, status="CONCLUIDO", resultado={"status_sybase": st, "latencia_ms": lat, "versao": ver})
+                conexoes = self._safe_active_connections()
+                self.client.ack_command(
+                    cmd_id,
+                    status="CONCLUIDO",
+                    resultado={
+                        "status_sybase": st,
+                        "latencia_ms": lat,
+                        "versao": ver,
+                        "conexoes_ativas": conexoes,
+                        "heavy_window_open": self.safety_guard.is_heavy_window_open(),
+                        "circuit_open": self.safety_guard.is_circuit_open(),
+                    },
+                )
+            elif nome == "PREVIA_SYNC_COMPETENCIA":
+                if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
+                    self.client.ack_command(
+                        cmd_id,
+                        status="CONCLUIDO",
+                        resultado={"deferred": True, "motivo": "Proteção operacional ativa (janela comercial ou circuit breaker)."},
+                    )
+                    return
+                previa = self._run_previa_sync_competencia(cmd.get("parametros") or {})
+                self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=previa)
             elif nome == "SYNC_COMPETENCIA":
                 if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
                     self.client.ack_command(
@@ -146,6 +168,68 @@ class DominioSyncRunner:
             ano, mes = dt.year, dt.month
         ultimo_dia = calendar.monthrange(ano, mes)[1]
         return f"{mes:02d}/{ano}", f"{ano:04d}-{mes:02d}-01", f"{ano:04d}-{mes:02d}-{ultimo_dia:02d}"
+
+    def _safe_active_connections(self) -> Optional[int]:
+        probe = getattr(self.reader, "check_active_connections", None)
+        if not callable(probe):
+            return None
+        try:
+            return probe()
+        except Exception:
+            return None
+
+    def _run_previa_sync_competencia(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
+        """Executa apenas Q03_SINAIS_COMPETENCIA (sem gravar lotes) para prévia de volume e uso no Hub."""
+        comp_str, data_ini, data_fim = self._parse_competencia(parametros)
+        filtro_codi = parametros.get("codi_emp")
+        filtro_codi_int = int(filtro_codi) if filtro_codi is not None else None
+
+        sinais, lat_q03_ms = self.reader.execute_query(
+            "Q03_SINAIS_COMPETENCIA",
+            (data_ini, data_fim, data_ini, data_fim, data_ini, data_fim, data_ini),
+        )
+        if filtro_codi_int is not None:
+            sinais = [s for s in sinais if int(s.get("codi_emp") or 0) == filtro_codi_int]
+
+        emp_entradas = sum(1 for s in sinais if int(s.get("qtd_entradas") or 0) > 0)
+        emp_saidas = sum(1 for s in sinais if int(s.get("qtd_saidas") or 0) > 0)
+        emp_servicos = sum(1 for s in sinais if int(s.get("qtd_servicos") or 0) > 0)
+        emp_folha = sum(1 for s in sinais if int(s.get("qtd_folha") or 0) > 0)
+        estimativa_queries = emp_saidas + (2 * len(sinais)) + emp_folha
+
+        top_empresas = sorted(
+            sinais,
+            key=lambda s: (
+                int(s.get("qtd_entradas") or 0)
+                + int(s.get("qtd_saidas") or 0)
+                + int(s.get("qtd_servicos") or 0)
+                + int(s.get("qtd_folha") or 0)
+            ),
+            reverse=True,
+        )[:10]
+
+        return {
+            "competencia": comp_str,
+            "codi_emp_filtro": filtro_codi_int,
+            "latencia_q03_ms": lat_q03_ms,
+            "conexoes_sybase_ativas": self._safe_active_connections(),
+            "empresas_com_sinais": len(sinais),
+            "empresas_com_entradas": emp_entradas,
+            "empresas_com_saidas": emp_saidas,
+            "empresas_com_servicos": emp_servicos,
+            "empresas_com_folha": emp_folha,
+            "estimativa_queries_q04_q07": estimativa_queries,
+            "amostra_top_empresas": [
+                {
+                    "codi_emp": int(s["codi_emp"]),
+                    "entradas": int(s.get("qtd_entradas") or 0),
+                    "saidas": int(s.get("qtd_saidas") or 0),
+                    "servicos": int(s.get("qtd_servicos") or 0),
+                    "folha": int(s.get("qtd_folha") or 0),
+                }
+                for s in top_empresas
+            ],
+        }
 
     def _run_sync_competencia(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
         """Executa Q03-Q07 na janela segura com throttle e verificação contínua do circuit breaker."""

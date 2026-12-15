@@ -21,6 +21,7 @@ ALLOWED_QUERY_IDS = (
 ALLOWED_COMMANDS = (
     "SYNC_CADASTRO",
     "SYNC_COMPETENCIA",
+    "PREVIA_SYNC_COMPETENCIA",
     "RECONCILIAR_PARTICAO",
     "DIAGNOSTICO_SAUDE",
 )
@@ -89,6 +90,7 @@ class ComandoCreateRequest(BaseModel):
     comando: Literal[
         "SYNC_CADASTRO",
         "SYNC_COMPETENCIA",
+        "PREVIA_SYNC_COMPETENCIA",
         "RECONCILIAR_PARTICAO",
         "DIAGNOSTICO_SAUDE",
     ]
