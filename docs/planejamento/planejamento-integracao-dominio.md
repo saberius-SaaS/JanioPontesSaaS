@@ -57,7 +57,7 @@ flowchart TD
         SYBASE[("Sybase SQL Anywhere<br>(Schema bethadba — Views/SELECT Only)")]
         AGENT["JP Domínio Sync Agent<br>(Windows Service Python)"]
         WAL[("Spooler & Watermarks Locais<br>(SQLite em modo WAL)")]
-        WATCHER["Watcher de Guias/Holerites<br>(Marco 4 — Opcional Inicialmente)"]
+        WATCHER["Watcher de Guias/Holerites<br>(Marco 7 — Fase Cliente)"]
     end
 
     subgraph GCS_Direct["Armazenamento Seguro"]
@@ -74,9 +74,9 @@ flowchart TD
 
     AGENT -->|"ISOLATION LEVEL 0 + Keyset Pagination<br>Allowlist de query_id versionado"| SYBASE
     AGENT <-->|"Checkpoints, Hash por Competência<br>e Buffer Offline"| WAL
-    WATCHER -.->|"Marco 4"| AGENT
+    WATCHER -.->|"Marco 7"| AGENT
     AGENT -->|"HTTPS TLS 1.3 Outbound-Only<br>NDJSON + Gzip em Chunks <= 2MB"| INGEST
-    AGENT -.->|"Marco 4: Upload direto via<br>Signed PUT URL (sem passar pelo Cloud Run)"| GCS
+    AGENT -.->|"Marco 7: Upload direto via<br>Signed PUT URL (sem passar pelo Cloud Run)"| GCS
     INGEST --> QUEUE
     QUEUE --> ENG_OBRIG
     QUEUE --> ENG_AUDIT
@@ -90,7 +90,7 @@ flowchart TD
    - O agente nunca abre porta no firewall do escritório (zero VPN, zero IP fixo).
    - Em vez de WebSocket persistente (inadequado para Cloud Run stateless com reciclagem de instâncias e `DB_POOL_SIZE=2`), o agente opera por **Push em Lotes Comprimidos (NDJSON + Gzip, chunks <= 2 MB)** + **Heartbeat/Command Pull periódico** (ex.: a cada 60s no expediente) para receber comandos tipados da nuvem (`SYNC_EMPRESA`, `REPROCESSAR_COMPETENCIA`, `COLETE_SAUDE`).
 2. **Signed PUT URL Direto ao GCS (Proteção de Memória do Cloud Run):**
-   - Quando houver captura de PDFs (Marco 4), o agente solicita ao SaaS uma **Signed URL de escrita (`PUT`)** e envia o arquivo diretamente para `janio-pontes-saas-docs-us`, gravando apenas metadados e caminho do blob no Cloud Run (`--memory=1Gi`).
+   - Quando houver captura de PDFs (Marco 7), o agente solicita ao SaaS uma **Signed URL de escrita (`PUT`)** e envia o arquivo diretamente para `janio-pontes-saas-docs-us`, gravando apenas metadados e caminho do blob no Cloud Run (`--memory=1Gi`).
 3. **Fila Transacional no PostgreSQL (`FOR UPDATE SKIP LOCKED`):**
    - A ingestão de dados grava rapidamente no staging transacional e retorna `202 Accepted` em milissegundos, liberando a conexão do Cloud SQL. Workers acionados em background ou via Cloud Scheduler (`app/routers/scheduler.py`) processam os lotes sem timeouts de 300s e sem dependência imediata de Cloud Tasks.
 
@@ -129,7 +129,7 @@ Acessar um ERP em produção simultânea com dezenas de colaboradores exige téc
 | **Execução remota de SQL** | **Proibição total de SQL dinâmico:** o SaaS nunca envia strings SQL. Só envia `query_id` da allowlist pré-compilada no agente. |
 | **Roubo de credencial ou replay** | **Assinatura HMAC-SHA256 + Timestamp + Nonce** (ou chave assimétrica **Ed25519** por agente) no cabeçalho das requisições HTTPS. Chaves no **Google Secret Manager** (GCP) e protegidas por **Windows DPAPI / Credential Manager** no servidor local. |
 | **Colisão homônima / Tenant Leak** | Toda tabela staging/analítica no PostgreSQL usa `tenant_id` + **RLS (`tenant_isolation_policy`)**. Vínculo `codi_emp` exige validação cruzada por **CNPJ/CPF normalizado** antes de associar a `clientes.id`. |
-| **Exposição de PII (Salários/CPFs)** | Princípio da **Minimização de Dados**: auditorias e geração de obrigações utilizam **apenas agregados por empresa/competência/rubrica**. Dados nominais de colaboradores só entram na Fase do Portal (Marco 5) com criptografia em repouso e controle estrito de acesso. Logs jamais registram dados pessoais ou valores individuais. |
+| **Exposição de PII (Salários/CPFs)** | Princípio da **Minimização de Dados**: auditorias e geração de obrigações utilizam **apenas agregados por empresa/competência/rubrica**. Dados nominais de colaboradores só entram na Fase do Portal (Marco 8) com criptografia em repouso e controle estrito de acesso. Logs jamais registram dados pessoais ou valores individuais. |
 | **Queda de agente ou link** | **Spooler SQLite (WAL)** local garante idempotência (`batch_uuid` + `checksum_payload`). Se o agente ficar > 15 min sem heartbeat no expediente (`08:00–17:00 BRT`), o SaaS dispara alerta interno aos administradores. |
 
 ---
@@ -195,6 +195,15 @@ Executa regras declarativas versionadas por competência, com **cálculo de impa
    - **Escrita Fiscal ⇄ Contabilidade:** Confronto entre **Receita Bruta Fiscal** (`dominio_fiscal_resumo_tributario`) e **Receita Bruta Contábil** (`dominio_contabil_saldos` / `BalanceteAnalise`), além de confronto entre saldo de **"Impostos a Recolher"** no Passivo Contábil e as guias apuradas na Escrita Fiscal.
    - **Escrita Fiscal ⇄ Folha ⇄ DCTFWeb/EFD-Reinf:** Conferência entre bases de INSS/FGTS da Folha e retenções de serviços na Escrita Fiscal antes da confissão de débito.
    - **Domínio ⇄ SaaS (Cobertura de Obrigações):** Empresa com movimentação fiscal ou folha no Domínio sem tarefa correspondente na tabela `tarefas` do SaaS para a competência.
+
+#### Matriz de Auditoria por Declaração Crítica (Escopo Marco 5)
+| Declaração / Obrigação | Pontos Críticos Auditados Antes do Fechamento |
+| :--- | :--- |
+| **DAPI (ICMS-MG) & SPED Fiscal (EFD ICMS/IPI)** | Crédito indevido de ICMS/IPI (`1556`/`2556`, `1551`/`2551`, `CST 060`/`040`/`041`); incoerência `CFOP × CST × Alíquota` e destaque indevido em ST (`5403`/`5405`/`6404`); DIFAL/ST interestadual; notas canceladas/denegadas na apuração; devoluções divergentes e NCM/CEST inválidos; batimento débito/crédito das notas (`Q03`) × `EFVIMPOSTOS_A_PAGAR` (`Q04`) × ICMS a Recolher/Recuperar contábil (`Q06`). |
+| **DCTFWeb, EFD-Reinf, eSocial & FGTS Digital** | Notas de serviços tomados/prestados com `IRRF`, `CSRF` ou `INSS` (`EFVDARF_IRRF`) sem tarefa/fechamento de EFD-Reinf/DCTFWeb; batimento Folha × `FOVGUIAINSS` (INSS Patronal, RAT/FAP, Terceiros, empregados/pró-labore); compensação de INSS retido (Lei 9.711) sem lastro fiscal; admissões, rescisões, férias e afastamentos sem tarefa correspondente no DP antes do prazo. |
+| **EFD-Contribuições & MIT / DCTF (IRPJ/CSLL)** | Crédito de PIS/COFINS (`CST 50`–`56`) vedado no Lucro Presumido ou sobre monofásicos/alíquota zero/uso e consumo no Lucro Real; batimento Receita Bruta Fiscal × Contábil; divergência entre `EFVIMPOSTOS_A_PAGAR` e passivo tributário contábil. |
+| **PGDAS-D / DEFIS (Simples Nacional)** | Monofásicos PIS/COFINS e `ICMS-ST` (`5403`/`5405`/`6404`, `CSOSN 500`) sem segregação; ISS retido na fonte não segregado; monitoramento mensal de Fator R (`28%`), Sublimite (`R$ 3,6M`) e Teto (`R$ 4,8M`). |
+| **ECD / ECF (Contábil Contínuo)** | Saldos invertidos (caixa/bancos credores), contas transitórias não zeradas, *Impostos a Recolher* parados sem baixa e conciliação contínua Receita Contábil × Fiscal mês a mês. |
 
 #### Fluxo de Ação Inteligente (Zero Poluição de Fila)
 - Cada divergência `CRITICO` cria ou atualiza (de forma idempotente) **1 tarefa consolidada** com `acao = "AUDITAR"`, `nivel = 5`, `departamento = "FISCAL" | "CONTABIL" | "PESSOAL"` e `notas_validacao` contendo: *Regra violada, valor em risco/economia estimado (R$), lista objetiva das notas/contas divergentes e instrução de correção*.
@@ -289,18 +298,30 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 - [x] Conectar os saldos e faturamentos validados do Domínio diretamente a `BalanceteAnalise` (CFO Virtual) e `ClienteDossieReforma` (Reforma Tributária) via opt-in `ADMIN`.
 - [x] Dashboard de Auditoria Fiscal e exportação de Relatório Executivo em PDF (ReportLab) com identidade visual do escritório.
 
-### Marco 4: Captura de Guias (Watcher + GCS Direto) & Entrega Omnichannel (*Shadow Mode*)
+### Marco 4: Operação Contínua, CDC (`audados`) & Ativação Controlada de Obrigações (Backoffice)
+- [ ] Implantar o serviço contínuo do **JP Domínio Sync Agent** no servidor `192.168.0.3` (`dmcontabil`, `--interval 60`, prioridade `BELOW_NORMAL`), com monitoramento de saúde/latência e reconciliação periódica por hash de partição.
+- [ ] Ativar o sensor incremental CDC via `bethadba.audados` (`Q08` / incremental) com *Settle Window* (10–15 min anti-*dirty read*) para substituir cargas manuais pontuais.
+- [ ] Implantar fluxo de aprovação em lote das divergências cadastrais (`status`, `regime`, `perfis_ativos`) respeitando `bloquear_sobrescrita_manual`, eliminando tarefas fantasmas (`Sem Movimento`) no `task_engine.py`.
+- [ ] Ativar em piloto interno controlado (por empresa/departamento, sem impacto ao cliente) a geração dinâmica de obrigações por fato gerador (retenções ➔ `EFD-Reinf`/`DCTFWeb`, eventos de Folha, `ICMS-ST`/`DIFAL`) e validação interna de conclusão na fila de `tarefas`.
+
+### Marco 5: Auditoria Preventiva Avançada, Tarefas `AUDITAR` & Inteligência Contínua
+- [ ] Sair do *Shadow Mode* de auditoria para criar, atualizar e auto-resolver tarefas `AUDITAR` (`FISCAL`, `CONTABIL`, `PESSOAL`) na fila interna, com impacto financeiro estimado em `R$` e workflow de silenciamento homologado.
+- [ ] Complementar `queries_catalog.py` (`SELECT`-only, validadas em `bethadba`) para cobrir status de notas canceladas/denegadas, detalhes de retenções em serviços e saldos credores anteriores de ICMS.
+- [ ] Implementar a **Matriz de Auditoria por Declaração Crítica** (Pré-Validação **DAPI / SPED Fiscal**, **DCTFWeb / EFD-Reinf / FGTS Digital**, **EFD-Contribuições / MIT**, **PGDAS-D** e **ECD / ECF**), cruzando `Q03` × `EFVIMPOSTOS_A_PAGAR` / `EFVDARF_IRRF` × `FOVGUIAINSS` × Balancete Contábil (`Q06`).
+- [ ] Automatizar a alimentação contínua (por competência validada) de `BalanceteAnalise` (CFO Virtual), `ClienteDossieReforma` (Reforma Tributária) e `PlanejamentoTributarioService`, gerando alertas internos de oportunidade tributária.
+
+### Marco 6: Validação Contábil, Conciliação Bancária & Exportação Layout Oficial Domínio
+- [ ] Classificação contábil com IA no SaaS a partir de extratos bancários e histórico de plano de contas lido do Domínio.
+- [ ] Validação pré-importação contra contas ativas lidas do Sybase e geração de arquivo `.txt` no **Layout Oficial de Importação Contábil do Domínio** (mantendo o banco Sybase protegido de escrita direta).
+
+### Marco 7: Captura de Guias (Watcher + GCS Direto) & Entrega Omnichannel (*Pós-Maturação Interna*)
 - [ ] Implementar Watcher de PDFs de guias no agente local + parser de linha digitável, PIX Copia e Cola, vencimento e valor.
 - [ ] Implementar fluxo de **Signed PUT URL** para upload direto do agente ao bucket `janio-pontes-saas-docs-us` (sem sobrecarregar o Cloud Run).
 - [ ] Conectar à rotina `registrar_protocolo()` (`app/services/tarefa_notificacao_service.py`) e `DocumentDeliveryService` sob rigoroso **Shadow Mode** (Silencioso ➔ Lado a Lado ➔ Piloto 1–3 empresas ➔ Produção gradual).
 
-### Marco 5: Folha de Pagamento & Autoatendimento Seguro no Portal do Cliente
+### Marco 8: Folha de Pagamento & Autoatendimento Seguro no Portal do Cliente
 - [ ] Ingestão segura de holerites, férias e informes de rendimentos com segregação física no GCS e controle estrito por empresa/CPF/LGPD.
 - [ ] Disponibilização no Portal do Cliente e autoatendimento autenticado via Central de Atendimento IA.
-
-### Marco 6: Conciliação Bancária & Exportação Layout Oficial Domínio (Importação Assistida)
-- [ ] Classificação contábil com IA no SaaS a partir de extratos bancários e histórico de plano de contas lido do Domínio.
-- [ ] Validação pré-importação contra contas ativas lidas do Sybase e geração de arquivo `.txt` no **Layout Oficial de Importação Contábil do Domínio** (mantendo o banco Sybase protegido de escrita direta).
 
 ---
 
@@ -317,7 +338,7 @@ Os **Marcos 1, 2 e 3 estão concluídos, testados e publicados** em **Shadow Mod
    - No `/dominio-hub`, clique em **Sync Cadastro** (`SYNC_CADASTRO`) e execute `--once` novamente para baixar `Q02_EMPRESAS_CADASTRO_REGIME` e validar os vínculos por CNPJ, divergências cadastrais e lotes recebidos.
 4. **Implantação Contínua no Servidor `192.168.0.3` (`dmcontabil`):**
    - Após validar em `JP01`, copie `agent_dominio/` para `192.168.0.3`, replique a credencial DPAPI na conta do serviço e execute continuamente (`python -m agent_dominio.windows_service --interval 60`) via Windows Service ou Tarefa Agendada (`BELOW_NORMAL`), mantendo `ReadOnly=YES;` e `ISOLATION_LEVEL=0`.
-   - Somente após validar números reais de auditoria e estabilidade do agente em produção silenciosa avançar para o **Marco 4** (que passa a interagir com entregas/protocolos).
+   - Somente após validar números reais de auditoria, calibração e estabilidade do agente em operação interna contínua (Marcos 4–6) avançar para a entrega ao cliente (**Marcos 7 e 8**).
 
 ---
 
@@ -335,4 +356,4 @@ Os **Marcos 1, 2 e 3 estão concluídos, testados e publicados** em **Shadow Mod
 1. **Revisar as `18` divergências reais no `/dominio-hub`:** Em análise pela equipe do escritório para confirmar se são diferenças reais de `status`/`regime` entre Domínio e SaaS.
 2. **Homologação de `SYNC_COMPETENCIA` (`Q03`–`Q07`):** Executar `.\deploy.ps1` (testes + deploy) e, após as **`18:30` BRT** (fora da trava de horário comercial), enfileirar `SYNC_COMPETENCIA` no `/dominio-hub` e rodar `python -m agent_dominio.windows_service --once` em `JP01` para validar evidências cruzadas e achados de auditoria em *Shadow Mode*.
 3. **Hardening final no Sybase (`sybase_hardening_integra_saas.sql`) — *Opcional / Não bloqueador*:** O agente já garante `ReadOnly=YES;`, allowlist `SELECT`-only e `ISOLATION LEVEL 0`. Caso haja acesso ao `DBA` interno do Sybase em manutenção futura com suporte Domínio/TI, executar `docs/planejamento/sybase_hardening_integra_saas.sql` (`REVOKE ROLE _somenteconsulta FROM INTEGRA_SAAS` + 13 `GRANT SELECT`).
-4. **Passo 4 (Serviço contínuo em `192.168.0.3`):** Após validar `Q02` e `Q03`–`Q07` em `JP01`, implantar `agent_dominio` em `192.168.0.3` (`--interval 60`, prioridade `BELOW_NORMAL`) antes de iniciar o **Marco 4**.
+4. **Passo 4 (Abertura do Marco 4 — Serviço contínuo em `192.168.0.3`):** Após validar `Q02` e `Q03`–`Q07` em `JP01`, implantar `agent_dominio` em `192.168.0.3` (`--interval 60`, prioridade `BELOW_NORMAL`) e habilitar o sensor CDC (`audados`) e a calibração assistida de obrigações.

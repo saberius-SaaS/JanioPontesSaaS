@@ -71,6 +71,9 @@
               <button onclick="dispararComando('{{ ag.id }}', 'SYNC_CADASTRO')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[11px] font-bold cursor-pointer">
                 Sync Cadastro
               </button>
+              <button onclick="abrirModalSyncCompetencia('{{ ag.id }}')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
+                Sync Competência
+              </button>
               <button onclick="dispararComando('{{ ag.id }}', 'DIAGNOSTICO_SAUDE')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">
                 Saúde
               </button>
@@ -343,6 +346,31 @@
   </div>
 </div>
 
+<!-- Modal Sync Competência (Q03-Q07) -->
+<div id="modalSyncCompetencia" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+    <h3 class="text-base font-bold text-slate-900">Enfileirar Sync de Competência (Q03–Q07)</h3>
+    <input id="syncCompAgenteId" type="hidden">
+    <div class="space-y-3 text-xs">
+      <div>
+        <label class="block font-semibold text-slate-600 mb-1">Competência (MM/AAAA)</label>
+        <input id="syncCompMesAno" type="text" value="{{ mes_atual }}" class="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono" placeholder="Ex: 11/2026">
+      </div>
+      <div>
+        <label class="block font-semibold text-slate-600 mb-1">Código da Empresa (codi_emp) — Opcional</label>
+        <input id="syncCompCodiEmp" type="number" min="1" class="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono" placeholder="Deixe vazio para todas as empresas">
+      </div>
+      <p class="text-[11px] text-slate-500">
+        Por proteção ao Sybase em produção, o agente executa <code>SYNC_COMPETENCIA</code> fora do horário comercial (após 18:30 BRT).
+      </p>
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button onclick="fecharModalSyncCompetencia()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">Cancelar</button>
+      <button onclick="confirmarSyncCompetencia()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Enfileirar</button>
+    </div>
+  </div>
+</div>
+
 <script>
 document.getElementById('vinculoClienteId')?.addEventListener('change', (e) => {
   const opt = e.target.selectedOptions[0];
@@ -353,6 +381,44 @@ document.getElementById('vinculoClienteId')?.addEventListener('change', (e) => {
 
 function abrirModalNovoAgente() { document.getElementById('modalAgente').classList.remove('hidden'); }
 function fecharModalNovoAgente() { document.getElementById('modalAgente').classList.add('hidden'); }
+
+function abrirModalSyncCompetencia(agenteId) {
+  document.getElementById('syncCompAgenteId').value = agenteId;
+  document.getElementById('modalSyncCompetencia').classList.remove('hidden');
+}
+function fecharModalSyncCompetencia() {
+  document.getElementById('modalSyncCompetencia').classList.add('hidden');
+}
+
+async function confirmarSyncCompetencia() {
+  const agenteId = document.getElementById('syncCompAgenteId').value;
+  const competencia = document.getElementById('syncCompMesAno').value.trim();
+  const codiEmpRaw = document.getElementById('syncCompCodiEmp').value.trim();
+  if (!/^\d{2}\/\d{4}$/.test(competencia)) {
+    showToast('Atenção', 'Informe a competência no formato MM/AAAA (ex: 11/2026).', 'warning');
+    return;
+  }
+  const parametros = { competencia };
+  if (codiEmpRaw) {
+    const codiEmp = parseInt(codiEmpRaw, 10);
+    if (!Number.isInteger(codiEmp) || codiEmp <= 0) {
+      showToast('Atenção', 'Informe um codi_emp válido ou deixe vazio.', 'warning');
+      return;
+    }
+    parametros.codi_emp = codiEmp;
+  }
+  const resp = await fetch('/api/v1/dominio/hub/comandos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agente_id: agenteId, comando: 'SYNC_COMPETENCIA', parametros })
+  });
+  if (!resp.ok) {
+    showToast('Erro', 'Não foi possível enfileirar SYNC_COMPETENCIA.', 'error');
+    return;
+  }
+  fecharModalSyncCompetencia();
+  showToast('Comando Enfileirado', `SYNC_COMPETENCIA (${competencia}) será entregue no próximo heartbeat.`, 'success');
+}
 
 async function criarAgente() {
   const nome = document.getElementById('agenteNome').value.trim();
