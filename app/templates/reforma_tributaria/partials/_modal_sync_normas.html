@@ -1,0 +1,84 @@
+<!-- Modal de Revisão e Confirmação de Normas Oficiais (IA + Fontes Legislativas) -->
+<div id="modal-sync-normas" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+  <div class="bg-surface-card border border-surface-border rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-fade-in">
+    <!-- Cabeçalho -->
+    <div class="px-5 py-4 bg-surface-sidebar border-b border-slate-700/60 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center border border-amber-400/30">
+          <i class="fa-solid fa-scale-balanced"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-white">Revisão de Atualização Normativa</h3>
+          <p class="text-[11px] text-slate-300" id="sync-modal-subtitulo">Consulte e confirme as alíquotas propostas antes de aplicar.</p>
+        </div>
+      </div>
+      <button type="button" onclick="fecharModalSyncNormas()" class="text-slate-400 hover:text-white transition-colors">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+
+    <!-- Corpo -->
+    <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-subtle border border-surface-border rounded-xl p-3">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider font-bold text-content-secondary block">Norma / Referência Identificada</span>
+          <span class="text-xs font-bold text-content-primary" id="sync-modal-titulo-norma">-</span>
+          <span class="text-[11px] text-content-secondary block mt-0.5" id="sync-modal-fonte">-</span>
+        </div>
+        <span id="sync-modal-badge-origem" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30">
+          IA Legislativa
+        </span>
+      </div>
+
+      <!-- Grade Comparativa Editável -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div>
+          <label for="sync-input-cbs" class="block text-[11px] font-semibold text-content-secondary mb-1">CBS Federal (%)</label>
+          <input type="number" step="0.01" min="0" max="30" id="sync-input-cbs" oninput="recalcularTotalModalSync()"
+                 class="w-full bg-surface-subtle border border-surface-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-content-primary focus:outline-none focus:border-brand-primary">
+          <span class="text-[10px] text-content-secondary block mt-1" id="sync-atual-cbs">Atual: -</span>
+        </div>
+        <div>
+          <label for="sync-input-ibs" class="block text-[11px] font-semibold text-content-secondary mb-1">IBS Est./Mun. (%)</label>
+          <input type="number" step="0.01" min="0" max="35" id="sync-input-ibs" oninput="recalcularTotalModalSync()"
+                 class="w-full bg-surface-subtle border border-surface-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-content-primary focus:outline-none focus:border-brand-primary">
+          <span class="text-[10px] text-content-secondary block mt-1" id="sync-atual-ibs">Atual: -</span>
+        </div>
+        <div>
+          <label for="sync-input-otimista" class="block text-[11px] font-semibold text-content-secondary mb-1">Cenário Otimista (%)</label>
+          <input type="number" step="0.01" min="0" max="60" id="sync-input-otimista"
+                 class="w-full bg-surface-subtle border border-surface-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-content-primary focus:outline-none focus:border-brand-primary">
+          <span class="text-[10px] text-content-secondary block mt-1" id="sync-atual-otimista">Atual: -</span>
+        </div>
+        <div>
+          <label for="sync-input-estressado" class="block text-[11px] font-semibold text-content-secondary mb-1">Cenário Estressado (%)</label>
+          <input type="number" step="0.01" min="0" max="60" id="sync-input-estressado"
+                 class="w-full bg-surface-subtle border border-surface-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-content-primary focus:outline-none focus:border-brand-primary">
+          <span class="text-[10px] text-content-secondary block mt-1" id="sync-atual-estressado">Atual: -</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-4 py-2.5">
+        <span class="text-xs font-semibold text-content-primary">IVA Total Padrão a Aplicar (CBS + IBS):</span>
+        <span class="text-base font-mono font-extrabold text-emerald-500" id="sync-preview-total">28.20%</span>
+      </div>
+
+      <!-- Resumo das Alterações -->
+      <div>
+        <span class="text-[11px] font-bold text-content-secondary uppercase tracking-wider block mb-1.5">Resumo das Alterações Normativas</span>
+        <ul id="sync-modal-resumo-lista" class="space-y-1 text-xs text-content-secondary list-disc list-inside bg-surface-subtle border border-surface-border rounded-xl p-3"></ul>
+      </div>
+    </div>
+
+    <!-- Rodapé -->
+    <div class="px-5 py-3.5 bg-surface-subtle border-t border-surface-border flex items-center justify-end gap-2.5">
+      <button type="button" onclick="fecharModalSyncNormas()" class="btn-secondary text-xs !py-2 !px-4">
+        Cancelar
+      </button>
+      <button type="button" id="btn-confirmar-sync-normas" onclick="confirmarAplicacaoNormas()" class="btn-primary text-xs !py-2 !px-4">
+        <i class="fa-solid fa-check"></i>
+        <span>Confirmar e Aplicar Normas</span>
+      </button>
+    </div>
+  </div>
+</div>

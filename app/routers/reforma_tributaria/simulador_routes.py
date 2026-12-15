@@ -29,15 +29,21 @@ async def simular_impacto_reforma(
 ):
     """Executa a simulação e retorna o diagnóstico determinístico em tempo real."""
     params = _obter_ou_criar_parametros(db, current_user.tenant_id)
-    aliquota_padrao = float(params.aliquota_total_padrao)
+    aliquota_padrao_base = float(params.aliquota_total_padrao)
+    aliquota_cbs_base = float(params.aliquota_cbs)
+    aliquota_ibs_base = float(params.aliquota_ibs)
 
-    # Se especificou cenário
+    aliquota_padrao = aliquota_padrao_base
     if payload.cenario == "OTIMISTA":
         aliquota_padrao = float(params.aliquota_otimista)
     elif payload.cenario == "ESTRESSADO":
         aliquota_padrao = float(params.aliquota_estressada)
     elif payload.aliquota_padrao_reforma and payload.aliquota_padrao_reforma > 0:
-        aliquota_padrao = payload.aliquota_padrao_reforma
+        aliquota_padrao = float(payload.aliquota_padrao_reforma)
+
+    fator_escala = (aliquota_padrao / aliquota_padrao_base) if aliquota_padrao_base > 0 else 1.0
+    aliquota_cbs = float(payload.aliquota_cbs) if (payload.aliquota_cbs and payload.aliquota_cbs > 0) else round(aliquota_cbs_base * fator_escala, 2)
+    aliquota_ibs = float(payload.aliquota_ibs) if (payload.aliquota_ibs and payload.aliquota_ibs > 0) else round(aliquota_ibs_base * fator_escala, 2)
 
     origem_b2b = "ESTIMADO_SEM_A10"
     aliq_das_efetiva = payload.aliquota_das_atual
@@ -86,6 +92,8 @@ async def simular_impacto_reforma(
             aliquota_icms_atual=payload.aliquota_icms_atual,
             aliquota_das_atual=aliq_das_efetiva,
             aliquota_padrao_reforma=aliquota_padrao,
+            aliquota_cbs=aliquota_cbs,
+            aliquota_ibs=aliquota_ibs,
             cenario=payload.cenario,
             origem_b2b=origem_b2b,
             outras_despesas_operacionais=payload.outras_despesas_operacionais,

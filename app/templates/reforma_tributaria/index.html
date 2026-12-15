@@ -35,7 +35,7 @@
           <span class="font-semibold text-slate-300">Base Normativa:</span>
           <span class="text-amber-300 font-mono font-bold" id="badge-versao-norma">EC 132/2023 (Ano {{ parametros.ano_vigencia if parametros else 2026 }})</span>
           <span class="text-slate-400">|</span>
-          <span class="text-sky-300 font-mono" title="IVA Padrão Estimado">IVA: <strong id="badge-iva-padrao">{{ parametros.aliquota_total_padrao if parametros else 26.5 }}%</strong></span>
+          <span class="text-sky-300 font-mono" title="IVA Padrão (CBS + IBS)">IVA: <strong id="badge-iva-padrao">{{ parametros.aliquota_total_padrao if parametros else 28.20 }}%</strong> <span class="text-slate-400 text-[10px]" id="badge-cbs-ibs">(CBS {{ parametros.aliquota_cbs if parametros else 10.50 }}% + IBS {{ parametros.aliquota_ibs if parametros else 17.70 }}%)</span></span>
         </div>
 
         <button type="button" 
@@ -105,6 +105,9 @@
 
   <!-- ==================== TABELA DE SNAPSHOTS / HISTÓRICO DE PARECERES ==================== -->
   {% include "reforma_tributaria/partials/_tabela_snapshots.html" %}
+
+  <!-- Modal de Revisão e Confirmação de Normas Oficiais -->
+  {% include "reforma_tributaria/partials/_modal_sync_normas.html" %}
 
 </div>
 {% endblock %}

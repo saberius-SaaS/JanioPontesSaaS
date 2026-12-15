@@ -32,6 +32,8 @@ class ReformaTributariaEngine:
         aliquota_icms_atual: float = 18.0,
         aliquota_das_atual: float = 10.0,
         aliquota_padrao_reforma: float = 26.50,
+        aliquota_cbs: Optional[float] = None,
+        aliquota_ibs: Optional[float] = None,
         cenario: str = "BASE",
         origem_b2b: Optional[str] = "ESTIMADO_SEM_A10",
         outras_despesas_operacionais: float = 0.0,
@@ -136,13 +138,24 @@ class ReformaTributariaEngine:
                 aliquota_padrao_reforma=aliquota_efetiva_futura
             )
 
+        # Resolve fatias CBS e IBS de referência para transição e auditoria
+        if aliquota_cbs is not None and aliquota_ibs is not None:
+            cbs_resolvida = float(aliquota_cbs)
+            ibs_resolvida = float(aliquota_ibs)
+        else:
+            cbs_resolvida = round(aliquota_padrao_reforma * (8.80 / 26.50), 2)
+            ibs_resolvida = round(aliquota_padrao_reforma - cbs_resolvida, 2)
+
         # 7. CRONOGRAMA DE TRANSIÇÃO (2026-2033)
         cronograma_transicao = TransitionTimeline.gerar_curva_transicao(
             tributo_antigo_anual=tributos_consumo_vigente if is_simples else total_atual,
             imposto_futuro_pleno_anual=imposto_liquido_futuro,
             pis_cofins_atual=apuracao_atual.get("pis_cofins", 0.0),
             icms_iss_atual=apuracao_atual.get("icms_iss", 0.0),
-            aliquota_efetiva_futura=aliquota_efetiva_futura
+            aliquota_efetiva_futura=aliquota_efetiva_futura,
+            aliquota_padrao_reforma=aliquota_padrao_reforma,
+            aliquota_cbs=cbs_resolvida,
+            aliquota_ibs=ibs_resolvida
         )
 
         # 8. MEMORIAL DE CÁLCULO AUDITÁVEL
@@ -158,7 +171,9 @@ class ReformaTributariaEngine:
             imposto_liquido=imposto_liquido_futuro,
             tributo_atual=tributos_consumo_vigente if is_simples else total_atual,
             amparo_legal_setor=amparo_legal_setor,
-            auditoria_fornecedores=auditoria_fornecedores
+            auditoria_fornecedores=auditoria_fornecedores,
+            aliquota_cbs=cbs_resolvida,
+            aliquota_ibs=ibs_resolvida
         )
 
         return {
@@ -200,6 +215,8 @@ class ReformaTributariaEngine:
             "detalhamento_atual": apuracao_atual,
             "detalhamento_futuro": {
                 "aliquota_padrao": aliquota_padrao_reforma,
+                "aliquota_cbs": cbs_resolvida,
+                "aliquota_ibs": ibs_resolvida,
                 "reducao_setorial_pct": reducao_setorial,
                 "aliquota_efetiva": aliquota_efetiva_futura,
                 "imposto_bruto": round(imposto_bruto_futuro, 2),

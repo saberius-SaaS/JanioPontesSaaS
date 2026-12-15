@@ -316,7 +316,80 @@ def test_post_sincronizar_normas_endpoint(client, db, ambiente_reforma):
     data = res.json()
     assert "versao" in data
     assert "clientes_impactados_total" in data
-    assert data["aliquota_iva_padrao"] == 26.5
+    assert data["aliquota_cbs"] == 10.5
+    assert data["aliquota_ibs"] == 17.7
+    assert data["aliquota_iva_padrao"] == 28.2
+
+    # Simulação sem enviar aliquota_padrao_reforma deve usar os parâmetros sincronizados (CBS 10,5% + IBS 17,7% = 28,2%)
+    res_sim = client.post("/reforma-tributaria/simular", json={
+        "regime": "LUCRO PRESUMIDO",
+        "setor_chave": "GERAL",
+        "faturamento_servicos": 1000000.0,
+        "aliquota_iss_atual": 5.0
+    })
+    assert res_sim.status_code == 200
+    sim_data = res_sim.json()
+    assert sim_data["detalhamento_futuro"]["aliquota_cbs"] == 10.5
+    assert sim_data["detalhamento_futuro"]["aliquota_ibs"] == 17.7
+    assert sim_data["detalhamento_futuro"]["aliquota_padrao"] == 28.2
+    ano_2027 = next(p for p in sim_data["cronograma_transicao"] if p["ano"] == 2027)
+    assert ano_2027["aliquota_cbs_percentual"] == 10.5
+    assert ano_2027["aliquota_ibs_percentual"] == 0.0
+
+
+def test_consultar_normas_ia_e_confirmar_customizado(client, db, ambiente_reforma, monkeypatch):
+    """Testa consulta prévia de normas (mockada, sem rede) e confirmação com valores revisados."""
+    admin = ambiente_reforma["admin"]
+
+    from app.api.deps import require_login
+    client.app.dependency_overrides[require_login] = lambda: admin
+
+    async def _mock_consultar(pacote_base, atuais):
+        return {
+            "versao": "2026.4-IA",
+            "titulo": "Resolução SF Mockada",
+            "fonte_normativa": "Senado Federal (Mock)",
+            "aliquota_cbs": 11.00,
+            "aliquota_ibs": 17.50,
+            "aliquota_total_padrao": 28.50,
+            "aliquota_otimista": 26.50,
+            "aliquota_estressada": 30.00,
+            "resumo_alteracoes": ["Ajuste simulado de CBS para 11,00%."],
+            "origem_busca": "IA_LEGISLATIVA",
+            "materias_senado_encontradas": 1,
+        }
+
+    monkeypatch.setattr(
+        "app.services.reforma_tributaria.normative_sync_service.consultar_normas_oficiais_ia",
+        _mock_consultar,
+    )
+
+    res_previa = client.get("/reforma-tributaria/consultar-normas-ia")
+    assert res_previa.status_code == 200
+    previa = res_previa.json()
+    assert previa["status"] == "PREVIA"
+    assert previa["proposta"]["aliquota_cbs"] == 11.0
+    assert previa["proposta"]["aliquota_total_padrao"] == 28.5
+
+    res_sync = client.post("/reforma-tributaria/sincronizar-normas", json={
+        "aliquota_cbs": 11.0,
+        "aliquota_ibs": 17.5,
+        "aliquota_otimista": 26.5,
+        "aliquota_estressada": 30.0,
+        "versao": "2026.4-IA",
+    })
+    assert res_sync.status_code == 200
+    assert res_sync.json()["aliquota_iva_padrao"] == 28.5
+
+    res_sim = client.post("/reforma-tributaria/simular", json={
+        "regime": "LUCRO PRESUMIDO",
+        "setor_chave": "GERAL",
+        "faturamento_servicos": 1000000.0,
+        "aliquota_iss_atual": 5.0,
+    })
+    assert res_sim.status_code == 200
+    assert res_sim.json()["detalhamento_futuro"]["aliquota_cbs"] == 11.0
+    assert res_sim.json()["detalhamento_futuro"]["aliquota_padrao"] == 28.5
 
 
 def test_get_baixar_parecer_pdf(client, db, ambiente_reforma):

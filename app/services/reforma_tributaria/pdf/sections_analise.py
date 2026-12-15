@@ -182,6 +182,7 @@ def build_sensibilidade_creditos(
     pct_outras = (outras_desp_val / custo_total_op * 100) if custo_total_op > 0 else 0.0
     insumos_norm = termometro.get("insumos_normal_valor", 0.0)
     sem_cred_pleno_pct = ((custo_total_op - insumos_norm) / custo_total_op * 100) if custo_total_op > 0 else 0.0
+    aliquota_padrao = float(resultado_apuracao.get("detalhamento_futuro", {}).get("aliquota_padrao") or 28.20)
 
     dados_mix_custos = [
         [
@@ -192,7 +193,7 @@ def build_sensibilidade_creditos(
         ],
         [
             Paragraph("Insumos/Serviços - Regime Normal", estilos['tabela_td']),
-            Paragraph("<font color='#059669'><b>Crédito Pleno (26,50%)</b></font>", estilos['tabela_td']),
+            Paragraph(f"<font color='#059669'><b>Crédito Pleno ({f'{aliquota_padrao:.2f}'.replace('.', ',')}%)</b></font>", estilos['tabela_td']),
             Paragraph(format_br(insumos_norm), estilos['tabela_td_dir']),
             Paragraph(f"{(insumos_norm / custo_total_op * 100):.2f}%", estilos['tabela_td_dir'])
         ],
@@ -279,7 +280,7 @@ def build_sensibilidade_creditos(
     if delta_nominal < 0 and risco_bruto in ["MEDIO_RISCO", "ALTO_RISCO"]:
         rotulo_risco = "RISCO OPERACIONAL MITIGADO (BLINDAGEM SETORIAL)"
         cor_risco_hex = "#059669"
-        sub_diagnostico = f"Embora {termometro.get('proporcao_sem_credito_pct', 0.0):.2f}% dos custos não gerem crédito pleno (folha CLT e prestadores), a alíquota reduzida de saída combinada aos créditos plenos de 26,50% sobre os insumos elimina qualquer risco de compressão de margem."
+        sub_diagnostico = f"Embora {termometro.get('proporcao_sem_credito_pct', 0.0):.2f}% dos custos não gerem crédito pleno (folha CLT e prestadores), a alíquota reduzida de saída combinada aos créditos plenos de {f'{aliquota_padrao:.2f}'.replace('.', ',')}% sobre os insumos elimina qualquer risco de compressão de margem."
     else:
         rotulo_risco = risco_bruto
         cor_risco_map = {"ALTO_RISCO": "#DC2626", "MEDIO_RISCO": "#D97706", "BAIXO_RISCO": "#059669"}

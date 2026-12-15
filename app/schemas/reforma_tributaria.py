@@ -23,7 +23,9 @@ class SimularReformaInput(BaseModel):
     aliquota_iss_atual: float = 5.0
     aliquota_icms_atual: float = 18.0
     aliquota_das_atual: float = 10.0
-    aliquota_padrao_reforma: Optional[float] = 26.50
+    aliquota_padrao_reforma: Optional[float] = None
+    aliquota_cbs: Optional[float] = None
+    aliquota_ibs: Optional[float] = None
     cenario: str = "BASE"
 
     @model_validator(mode="before")

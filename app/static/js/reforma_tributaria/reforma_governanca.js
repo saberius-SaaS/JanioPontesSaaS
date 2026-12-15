@@ -160,37 +160,131 @@ async function congelarSnapshotParecer() {
   }
 }
 
-// Sincronizar Normas Oficiais
-async function sincronizarNormasOficiais() {
-  const confirma = await showConfirm(
-    'Deseja atualizar a base de alíquotas com as publicações mais recentes do Diário Oficial / PLP 68/2024? O sistema também listará os clientes da carteira impactados.',
-    'Sincronização Normativa'
-  );
-  if (!confirma) return;
+let _ultimaPropostaNormativa = null;
 
+function recalcularTotalModalSync() {
+  const cbs = parseFloat(document.getElementById('sync-input-cbs')?.value) || 0;
+  const ibs = parseFloat(document.getElementById('sync-input-ibs')?.value) || 0;
+  const totalEl = document.getElementById('sync-preview-total');
+  if (totalEl) totalEl.textContent = `${(cbs + ibs).toFixed(2)}%`;
+}
+
+function fecharModalSyncNormas() {
+  const modal = document.getElementById('modal-sync-normas');
+  if (modal) modal.classList.add('hidden');
+}
+
+// Sincronizar Normas Oficiais (Passo 1: consulta IA/Senado e abre revisão para o contador)
+async function sincronizarNormasOficiais() {
   const btn = document.getElementById('btn-sync-normas');
   const original = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sincronizando...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Consultando normas...';
+  }
+
+  try {
+    const res = await fetch('/reforma-tributaria/consultar-normas-ia');
+    if (!res.ok) throw new Error('Falha ao consultar atualizações normativas');
+    const data = await res.json();
+    const atuais = data.parametros_atuais || {};
+    const prop = data.proposta || {};
+    _ultimaPropostaNormativa = prop;
+
+    document.getElementById('sync-modal-titulo-norma').textContent = prop.titulo || 'Atualização Normativa';
+    document.getElementById('sync-modal-fonte').textContent = `${prop.fonte_normativa || ''} (Versão ${prop.versao || ''})`;
+    const badgeOrigem = document.getElementById('sync-modal-badge-origem');
+    if (badgeOrigem) {
+      badgeOrigem.textContent = prop.origem_busca === 'IA_LEGISLATIVA'
+        ? `IA + Senado (${prop.materias_senado_encontradas || 0} PRS)`
+        : 'Pacote Oficial Local';
+    }
+
+    document.getElementById('sync-input-cbs').value = Number(prop.aliquota_cbs ?? 10.5).toFixed(2);
+    document.getElementById('sync-input-ibs').value = Number(prop.aliquota_ibs ?? 17.7).toFixed(2);
+    document.getElementById('sync-input-otimista').value = Number(prop.aliquota_otimista ?? 26.5).toFixed(2);
+    document.getElementById('sync-input-estressado').value = Number(prop.aliquota_estressada ?? 29.5).toFixed(2);
+
+    document.getElementById('sync-atual-cbs').textContent = `Atual: ${Number(atuais.aliquota_cbs ?? 0).toFixed(2)}%`;
+    document.getElementById('sync-atual-ibs').textContent = `Atual: ${Number(atuais.aliquota_ibs ?? 0).toFixed(2)}%`;
+    document.getElementById('sync-atual-otimista').textContent = `Atual: ${Number(atuais.aliquota_otimista ?? 0).toFixed(2)}%`;
+    document.getElementById('sync-atual-estressado').textContent = `Atual: ${Number(atuais.aliquota_estressada ?? 0).toFixed(2)}%`;
+
+    const lista = document.getElementById('sync-modal-resumo-lista');
+    if (lista) {
+      lista.innerHTML = '';
+      (prop.resumo_alteracoes || []).forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        lista.appendChild(li);
+      });
+    }
+
+    recalcularTotalModalSync();
+    document.getElementById('modal-sync-normas')?.classList.remove('hidden');
+  } catch (err) {
+    if (typeof showToast === 'function') {
+      showToast('Erro', err.message, 'error');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = original;
+    }
+  }
+}
+
+// Passo 2: confirma e grava os valores revisados no banco
+async function confirmarAplicacaoNormas() {
+  const cbs = parseFloat(document.getElementById('sync-input-cbs')?.value);
+  const ibs = parseFloat(document.getElementById('sync-input-ibs')?.value);
+  const otimista = parseFloat(document.getElementById('sync-input-otimista')?.value);
+  const estressado = parseFloat(document.getElementById('sync-input-estressado')?.value);
+
+  if (isNaN(cbs) || isNaN(ibs) || cbs <= 0 || ibs <= 0) {
+    if (typeof showToast === 'function') {
+      showToast('Atenção', 'Informe alíquotas válidas para CBS e IBS.', 'warning');
+    }
+    return;
+  }
+
+  const btn = document.getElementById('btn-confirmar-sync-normas');
+  const original = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Aplicando...';
   }
 
   try {
     const res = await fetch('/reforma-tributaria/sincronizar-normas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ forcar_revisao: true })
+      body: JSON.stringify({
+        aliquota_cbs: cbs,
+        aliquota_ibs: ibs,
+        aliquota_otimista: isNaN(otimista) ? 26.5 : otimista,
+        aliquota_estressada: isNaN(estressado) ? 29.5 : estressado,
+        versao: _ultimaPropostaNormativa?.versao,
+        titulo: _ultimaPropostaNormativa?.titulo,
+        resumo_alteracoes: _ultimaPropostaNormativa?.resumo_alteracoes
+      })
     });
 
-    if (!res.ok) throw new Error('Falha ao sincronizar normas');
+    if (!res.ok) throw new Error('Falha ao aplicar normas');
     const data = await res.json();
+    fecharModalSyncNormas();
+
     if (typeof showToast === 'function') {
-      showToast('Normas Atualizadas', `Base normativa atualizada para a versão ${data.versao}. Clientes impactados: ${data.clientes_impactados_total}.`, 'success');
+      showToast('Normas Atualizadas', `Base normativa ${data.versao} aplicada (CBS ${data.aliquota_cbs}% + IBS ${data.aliquota_ibs}%). Clientes impactados: ${data.clientes_impactados_total}.`, 'success');
     }
     const bVersao = document.getElementById('badge-versao-norma');
     if (bVersao) bVersao.textContent = data.versao;
     const bIva = document.getElementById('badge-iva-padrao');
     if (bIva) bIva.textContent = `${data.aliquota_iva_padrao}%`;
+    const bCbsIbs = document.getElementById('badge-cbs-ibs');
+    if (bCbsIbs && data.aliquota_cbs !== undefined && data.aliquota_ibs !== undefined) {
+      bCbsIbs.textContent = `(CBS ${data.aliquota_cbs}% + IBS ${data.aliquota_ibs}%)`;
+    }
   } catch (err) {
     if (typeof showToast === 'function') {
       showToast('Erro', err.message, 'error');

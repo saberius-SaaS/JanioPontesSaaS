@@ -34,7 +34,9 @@ class AuditTrail:
         imposto_liquido: float,
         tributo_atual: float,
         amparo_legal_setor: str,
-        auditoria_fornecedores: Dict[str, Any] = None
+        auditoria_fornecedores: Dict[str, Any] = None,
+        aliquota_cbs: float = 8.80,
+        aliquota_ibs: float = 17.70
     ) -> List[Dict[str, Any]]:
         """
         Monta a trilha completa de passos do cálculo.
@@ -96,11 +98,11 @@ class AuditTrail:
                 "passo": 2,
                 "titulo": "Alíquota de Referência Padrão (CBS + IBS)",
                 "item": "Alíquota de Referência Padrão (CBS + IBS)",
-                "formula": f"{aliquota_padrao:.2f}% (CBS 8,80% + IBS 17,70% de referência nacional)".replace(".", ","),
+                "formula": f"{aliquota_padrao:.2f}% (CBS {aliquota_cbs:.2f}% + IBS {aliquota_ibs:.2f}% de referência nacional)".replace(".", ","),
                 "valor": aliquota_padrao,
                 "subtotal": f"{aliquota_padrao:.2f}%".replace(".", ","),
-                "fundamento_legal": "Resoluções do Comitê Gestor do IBS e Ministério da Fazenda / PLP 68/2024",
-                "amparo_legal": "Resoluções do Comitê Gestor do IBS e Ministério da Fazenda / PLP 68/2024",
+                "fundamento_legal": "Resolução SF nº 61/2026, Comitê Gestor do IBS e LC 214/2025",
+                "amparo_legal": "Resolução SF nº 61/2026, Comitê Gestor do IBS e LC 214/2025",
                 "memoria_calculo": "Alíquota padrão consolidada de referência nacional estimada para equilíbrio fiscal.",
                 "observacao": "Alíquota padrão consolidada de referência nacional estimada para equilíbrio fiscal."
             },

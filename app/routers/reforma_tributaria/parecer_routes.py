@@ -4,7 +4,8 @@ Sub-roteador de Snapshots, Governança, Pareceres e PDF da Reforma Tributária.
 import uuid
 import re
 import unicodedata
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, Body
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
@@ -204,16 +205,36 @@ async def excluir_simulacao(
     }
 
 
+@router.get("/consultar-normas-ia")
+async def consultar_normas_oficiais_ia(
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login)
+):
+    """Consulta fontes legislativas e IA para propor atualização normativa antes da gravação."""
+    return await NormativeSyncService.consultar_atualizacao_oficial_ia(
+        db=db,
+        tenant_id=current_user.tenant_id
+    )
+
+
 @router.post("/sincronizar-normas")
 async def sincronizar_normas_oficiais(
+    payload: Optional[Dict[str, Any]] = Body(default=None),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login)
 ):
     """Dispara a sincronização atômica das normas oficiais e varredura de impacto na carteira."""
+    parametros_customizados = None
+    if isinstance(payload, dict) and any(
+        k in payload for k in ("aliquota_cbs", "aliquota_ibs", "aliquota_otimista", "aliquota_estressada")
+    ):
+        parametros_customizados = payload
+
     relatorio = NormativeSyncService.sincronizar_parametros_oficiais(
         db=db,
         tenant_id=current_user.tenant_id,
-        usuario_responsavel=current_user.nome or current_user.email
+        usuario_responsavel=current_user.nome or current_user.email,
+        parametros_customizados=parametros_customizados
     )
     # Adicionar aliases compatíveis para o frontend e testes
     relatorio["versao"] = relatorio.get("pacote_versao")

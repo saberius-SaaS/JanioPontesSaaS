@@ -213,7 +213,9 @@ def test_normative_sync_service(db):
     )
 
     assert relatorio["status"] == "SUCESSO"
-    assert relatorio["aliquota_padrao"] == 26.50
+    assert relatorio["aliquota_cbs"] == 10.50
+    assert relatorio["aliquota_ibs"] == 17.70
+    assert relatorio["aliquota_padrao"] == 28.20
     assert relatorio["total_clientes_impactados"] == 1
     assert relatorio["clientes_impactados"][0]["cliente_id"] == str(cliente.id)
 

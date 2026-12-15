@@ -107,7 +107,10 @@ class TransitionTimeline:
         imposto_futuro_pleno_anual: float,
         pis_cofins_atual: float = 0.0,
         icms_iss_atual: float = 0.0,
-        aliquota_efetiva_futura: float = 26.50
+        aliquota_efetiva_futura: float = 26.50,
+        aliquota_padrao_reforma: float = 26.50,
+        aliquota_cbs: float = 8.80,
+        aliquota_ibs: float = 17.70
     ) -> List[Dict[str, Any]]:
         """
         Gera a série anual (2026-2033) demonstrando a evolução financeira do desembolso tributário
@@ -119,10 +122,11 @@ class TransitionTimeline:
             icms_iss_atual = tributo_antigo_anual * 0.70
 
         curva = []
-        cbs_fatia = imposto_futuro_pleno_anual * (8.80 / 26.50)
-        ibs_fatia = imposto_futuro_pleno_anual * (17.70 / 26.50)
+        aliquota_total_ref = (aliquota_cbs + aliquota_ibs) if (aliquota_cbs + aliquota_ibs) > 0 else aliquota_padrao_reforma
+        cbs_fatia = imposto_futuro_pleno_anual * (aliquota_cbs / aliquota_total_ref) if aliquota_total_ref > 0 else 0.0
+        ibs_fatia = imposto_futuro_pleno_anual * (aliquota_ibs / aliquota_total_ref) if aliquota_total_ref > 0 else 0.0
 
-        fator_setorial = (aliquota_efetiva_futura / 26.50) if aliquota_efetiva_futura > 0 else 1.0
+        fator_setorial = (aliquota_efetiva_futura / aliquota_total_ref) if (aliquota_efetiva_futura > 0 and aliquota_total_ref > 0) else 1.0
 
         for ano, config in sorted(cls.PESOS_TRANSICAO.items()):
             if ano == 2026:
@@ -133,8 +137,8 @@ class TransitionTimeline:
             elif ano in (2027, 2028):
                 # PIS/COFINS zerados, ICMS/ISS 100%, CBS 100%
                 total_ano = (icms_iss_atual * config["peso_icms_iss"]) + (cbs_fatia * config["peso_cbs"])
-                cbs_pct = round(config["cbs_aliquota_base"] * fator_setorial, 2)
-                ibs_pct = round(config["ibs_aliquota_base"] * fator_setorial, 2)
+                cbs_pct = round(aliquota_cbs * fator_setorial, 2)
+                ibs_pct = 0.0
                 extincao_pct = float(config["extincao_antiga_pct"])
             elif ano in (2029, 2030, 2031, 2032):
                 # ICMS/ISS reduzindo progressivamente + CBS 100% + IBS entrando proporcional
@@ -143,13 +147,13 @@ class TransitionTimeline:
                     (cbs_fatia * config["peso_cbs"]) +
                     (ibs_fatia * config["peso_ibs"])
                 )
-                cbs_pct = round(config["cbs_aliquota_base"] * fator_setorial, 2)
-                ibs_pct = round(config["ibs_aliquota_base"] * fator_setorial, 2)
+                cbs_pct = round(aliquota_cbs * fator_setorial, 2)
+                ibs_pct = round((aliquota_ibs * config["peso_ibs"]) * fator_setorial, 2)
                 extincao_pct = float(config["extincao_antiga_pct"])
             else:  # 2033
                 total_ano = imposto_futuro_pleno_anual
-                cbs_pct = round(config["cbs_aliquota_base"] * fator_setorial, 2)
-                ibs_pct = round(config["ibs_aliquota_base"] * fator_setorial, 2)
+                cbs_pct = round(aliquota_cbs * fator_setorial, 2)
+                ibs_pct = round(aliquota_ibs * fator_setorial, 2)
                 extincao_pct = float(config["extincao_antiga_pct"])
 
             delta_nominal = total_ano - tributo_antigo_anual
