@@ -265,7 +265,8 @@
       <table class="w-full text-left text-xs">
         <thead class="bg-slate-50 text-slate-500 uppercase font-bold sticky top-0">
           <tr>
-            <th class="px-5 py-2.5">Regra</th>
+            <th class="px-5 py-2.5">Empresa</th>
+            <th class="px-5 py-2.5">Regra &amp; Evidência</th>
             <th class="px-5 py-2.5">Competência</th>
             <th class="px-5 py-2.5">Severidade</th>
             <th class="px-5 py-2.5">Impacto R$</th>
@@ -274,10 +275,40 @@
         </thead>
         <tbody class="divide-y divide-slate-100">
           {% for a in achados %}
-          <tr>
+          {% set expl = a.explicacao_tecnica_json or {} %}
+          {% set evs = a.evidencia_docs_json or [] %}
+          <tr class="align-top">
             <td class="px-5 py-2.5">
+              <div class="font-bold text-slate-800">{{ clientes_map.get(a.cliente_id, 'Empresa não mapeada') }}</div>
+              <div class="text-[11px] font-mono text-slate-500">codi_emp: {{ codi_emp_map.get(a.cliente_id, '-') }}</div>
+            </td>
+            <td class="px-5 py-2.5 space-y-1">
               <div class="font-mono font-bold text-slate-800">{{ a.regra_codigo }}</div>
-              <div class="text-[11px] text-slate-500">{{ (a.explicacao_tecnica_json or {}).get('titulo', '') }}</div>
+              <div class="text-[11px] text-slate-600">{{ expl.get('titulo', '') }}</div>
+              {% if expl.get('acao_recomendada') %}
+              <div class="text-[11px] text-sky-700">{{ expl.get('acao_recomendada') }}</div>
+              {% endif %}
+              {% if evs %}
+              <div class="flex flex-wrap gap-1.5 pt-0.5">
+                {% for ev in evs[:6] %}
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
+                  {% if ev is mapping %}
+                    {% if ev.get('cfop') %}CFOP {{ ev.get('cfop') }}{% endif %}
+                    {% if ev.get('cst') %} · CST {{ ev.get('cst') }}{% endif %}
+                    {% if ev.get('ncm') %} · NCM {{ ev.get('ncm') }}{% endif %}
+                    {% if ev.get('qtd_docs') %} · {{ ev.get('qtd_docs') }} doc(s){% endif %}
+                    {% if ev.get('valor_contabil') is not none %} · R$ {{ '%.2f'|format(ev.get('valor_contabil')) }}{% endif %}
+                    {% if not ev.get('cfop') %}{{ ev }}{% endif %}
+                  {% else %}
+                    {{ ev }}
+                  {% endif %}
+                </span>
+                {% endfor %}
+                {% if evs|length > 6 %}
+                <span class="text-[10px] text-slate-400">+{{ evs|length - 6 }} item(ns)</span>
+                {% endif %}
+              </div>
+              {% endif %}
             </td>
             <td class="px-5 py-2.5 text-slate-600">{{ a.competencia }}</td>
             <td class="px-5 py-2.5 font-bold {% if a.severidade == 'CRITICO' %}text-rose-600{% else %}text-amber-600{% endif %}">{{ a.severidade }}</td>
@@ -289,7 +320,7 @@
             </td>
           </tr>
           {% else %}
-          <tr><td colspan="5" class="px-5 py-6 text-center text-slate-400">Nenhum achado de auditoria registrado ainda.</td></tr>
+          <tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">Nenhum achado de auditoria registrado ainda.</td></tr>
           {% endfor %}
         </tbody>
       </table>

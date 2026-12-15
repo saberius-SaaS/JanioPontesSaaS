@@ -25,7 +25,13 @@ def avaliar_regras_lucro(resumos: List[DominioFiscalResumoTributario]) -> List[D
             val = Decimal(str(r.valor_contabil or 0))
             impacto += val * Decimal("0.18")
             incoerencias.append(
-                {"cfop": cfop, "cst": cst, "ncm": r.ncm, "valor_contabil": float(val)}
+                {
+                    "cfop": cfop,
+                    "cst": cst,
+                    "ncm": r.ncm,
+                    "qtd_docs": int(r.qtd_docs or 0),
+                    "valor_contabil": float(val),
+                }
             )
 
     if incoerencias:

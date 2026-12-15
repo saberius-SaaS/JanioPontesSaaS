@@ -295,7 +295,7 @@ class DominioSyncRunner:
             chunk = rows[idx : idx + chunk_size]
             self.spooler.enqueue_batch(query_id=query_id, records=chunk, competencia=competencia)
 
-    def flush_spooler(self, limit: int = 20) -> int:
+    def flush_spooler(self, limit: int = 100) -> int:
         enviados = 0
         for lote in self.spooler.list_pending_batches(limit=limit):
             try:

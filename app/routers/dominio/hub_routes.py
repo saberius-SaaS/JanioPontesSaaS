@@ -81,6 +81,9 @@ async def pagina_dominio_hub(
         .limit(50)
     ).scalars().all()
 
+    clientes_map = {c.id: c.cliente for c in clientes}
+    codi_emp_map = {v.cliente_id: v.codi_emp for v in vinculos}
+
     return templates.TemplateResponse(
         request,
         "dominio_hub.html",
@@ -90,6 +93,8 @@ async def pagina_dominio_hub(
             "lotes": lotes,
             "vinculos": vinculos,
             "clientes": clientes,
+            "clientes_map": clientes_map,
+            "codi_emp_map": codi_emp_map,
             "comandos": comandos,
             "saude_dominio": saude_dominio,
             "divergencias": divergencias,
