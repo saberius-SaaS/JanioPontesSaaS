@@ -299,10 +299,19 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 - [x] Dashboard de Auditoria Fiscal e exportação de Relatório Executivo em PDF (ReportLab) com identidade visual do escritório.
 
 ### Marco 4: Operação Contínua, CDC (`audados`) & Ativação Controlada de Obrigações (Backoffice)
-- [ ] Implantar o serviço contínuo do **JP Domínio Sync Agent** no servidor `192.168.0.3` (`dmcontabil`, `--interval 60`, prioridade `BELOW_NORMAL`), com monitoramento de saúde/latência e reconciliação periódica por hash de partição.
-- [ ] Ativar o sensor incremental CDC via `bethadba.audados` (`Q08` / incremental) com *Settle Window* (10–15 min anti-*dirty read*) para substituir cargas manuais pontuais.
-- [ ] Implantar fluxo de aprovação em lote das divergências cadastrais (`status`, `regime`, `perfis_ativos`) respeitando `bloquear_sobrescrita_manual`, eliminando tarefas fantasmas (`Sem Movimento`) no `task_engine.py`.
-- [ ] Ativar em piloto interno controlado (por empresa/departamento, sem impacto ao cliente) a geração dinâmica de obrigações por fato gerador (retenções ➔ `EFD-Reinf`/`DCTFWeb`, eventos de Folha, `ICMS-ST`/`DIFAL`) e validação interna de conclusão na fila de `tarefas`.
+- [ ] **4.1 Operação Contínua & Agendamento (`192.168.0.3` / `dmcontabil`):**
+  - Implantar o **JP Domínio Sync Agent** em execução contínua (`--interval 60`, prioridade `BELOW_NORMAL`) via `scripts/dominio_service_setup.ps1` no servidor `192.168.0.3`, com monitoramento de latência, circuit breaker e alerta interno automático se ficar `> 15 min` sem heartbeat no expediente (`08:00–17:00 BRT`).
+  - Configurar o ciclo noturno (`02:00 BRT` via Cloud Scheduler em `/api/v1/dominio/monitor/agendar-sync-noturno` ou janela pesada do agente) para cargas completas de conferência e reconciliação por hash (`Q08_CHECK_PARTICAO_HASH`) fora do horário comercial.
+- [ ] **4.2 Pipeline Completo do Sensor Incremental CDC (`Q01_CDC_AUDADOS_DELTAS`):**
+  - **Bootstrap Seguro de Watermark:** inicializar `ultimo_seq_audados` no `MAX(sequencial)` atual de `bethadba.audados` quando estiver em `0`, evitando varrer histórico antigo na primeira execução.
+  - **Handler CDC + *Settle Window* no SaaS (`ingestion_service.py`):** processar os eventos recebidos de `Q01_CDC_AUDADOS_DELTAS` agrupando por `(codi_emp, table_id, competencia)` e, somente após **10–15 min** de estabilização (*anti-dirty read*), enfileirar comandos granulares e deduplicados (`SYNC_CADASTRO` para `1000`/`2175` ou `SYNC_COMPETENCIA` segmentada para tabelas fiscais/folha/contábeis).
+  - **Reconciliação Periódica (`Q08_CHECK_PARTICAO_HASH`):** confrontar `COUNT(*)`, `SUM(valor)` e `MAX(pk)` por empresa/competência para capturar exclusões ou reimportações em massa.
+- [ ] **4.3 Calibração Cadastral em Lote & Fim das Tarefas Fantasmas:**
+  - Homologar com a equipe fiscal as `18` divergências cadastrais reais identificadas em `11/2026` no `/dominio-hub`.
+  - Implantar aprovação em lote (com prévia de impacto) para atualizar `status`, `regime` e `perfis_ativos` (`Sem Movimento` vs `Com Movimento`, `Folha Ativa`) no `task_engine.py`, respeitando rigorosamente `bloquear_sobrescrita_manual`.
+- [ ] **4.4 Piloto Interno Controlado (Obrigações Dinâmicas & Evidência Read-Only):**
+  - Ativar em piloto controlado (1–3 empresas internas/selecionadas, **sem disparo ao cliente**) a geração dinâmica por fato gerador (retenções ➔ `EFD-Reinf`/`DCTFWeb`, admissões/rescisões/férias na Folha, `ICMS-ST`/`DIFAL`) com `id_controle` determinístico.
+  - Habilitar o indicador visual **"Apurado no Domínio"** na fila de `tarefas` via Tripla Chave (`cliente_id + obrigacao_id + mes_ano`), validando 100% de acurácia antes de avançar para o **Marco 5**.
 
 ### Marco 5: Auditoria Preventiva Avançada, Tarefas `AUDITAR` & Inteligência Contínua
 - [ ] Sair do *Shadow Mode* de auditoria para criar, atualizar e auto-resolver tarefas `AUDITAR` (`FISCAL`, `CONTABIL`, `PESSOAL`) na fila interna, com impacto financeiro estimado em `R$` e workflow de silenciamento homologado.

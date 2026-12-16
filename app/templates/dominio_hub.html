@@ -133,6 +133,7 @@
               <th class="px-4 py-2.5">Razão Social / CNPJ</th>
               <th class="px-4 py-2.5">Regime</th>
               <th class="px-4 py-2.5">Trava Manual</th>
+              <th class="px-4 py-2.5">Piloto</th>
               <th class="px-4 py-2.5 text-right">Ação</th>
             </tr>
           </thead>
@@ -152,6 +153,11 @@
                 <span class="text-slate-400">Auto</span>
                 {% endif %}
               </td>
+              <td class="px-4 py-2.5">
+                <button onclick="alternarPiloto('{{ v.id }}')" class="px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer {% if v.piloto_obrigacoes_ativo %}bg-emerald-100 text-emerald-800{% else %}bg-slate-100 text-slate-500{% endif %}">
+                  {{ 'PILOTO ON' if v.piloto_obrigacoes_ativo else 'OFF' }}
+                </button>
+              </td>
               <td class="px-4 py-2.5 text-right">
                 <button onclick="removerVinculo('{{ v.id }}')" class="text-rose-600 hover:text-rose-800 font-semibold cursor-pointer">Remover</button>
               </td>
@@ -168,9 +174,16 @@
   <!-- Divergências Cadastrais & Evidências Read-Only (Marco 2) -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
         <h2 class="text-sm font-bold text-slate-800">Divergências Cadastrais (Domínio × SaaS)</h2>
-        <span class="text-xs text-slate-400">{{ divergencias|length }} pendência(s)</span>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-400">{{ divergencias|length }} pendência(s)</span>
+          {% if divergencias|length > 0 %}
+          <button onclick="aprovarCalibracaoLote()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
+            Aprovar Lote
+          </button>
+          {% endif %}
+        </div>
       </div>
       <div class="overflow-x-auto max-h-72">
         <table class="w-full text-left text-xs">
@@ -210,9 +223,14 @@
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h2 class="text-sm font-bold text-slate-800">Evidências Read-Only ({{ mes_atual }})</h2>
-        <span class="text-xs text-slate-400">{{ evidencias|length }} apurada(s)</span>
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-slate-800">Evidências Read-Only ({{ competencia_ativa }})</h2>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-400">{{ evidencias|length }} apurada(s)</span>
+          <button onclick="executarPilotoFatos('{{ competencia_ativa }}')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold cursor-pointer">
+            Executar Piloto
+          </button>
+        </div>
       </div>
       <div class="overflow-x-auto max-h-72">
         <table class="w-full text-left text-xs">
@@ -626,6 +644,47 @@ async function aprovarCalibracao(vinculoId) {
   }
   showToast('Calibrado', `Regime: ${data.regime || '-'} | Status: ${data.status || '-'}`, 'success');
   setTimeout(() => location.reload(), 500);
+}
+
+async function aprovarCalibracaoLote() {
+  const ok = await showConfirm('Aplicar em lote status e regime do Domínio para todos os clientes sem trava manual?', 'Aprovar Calibração em Lote');
+  if (!ok) return;
+  const resp = await fetch('/api/v1/dominio/hub/divergencias/aprovar-lote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ aplicar_status: true, aplicar_regime: true }),
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    showToast('Erro', data.detail || 'Falha ao aprovar lote.', 'error');
+    return;
+  }
+  showToast('Lote Aprovado', `Aprovados: ${data.aprovados} | Travados ignorados: ${data.ignorados_trava}`, 'success');
+  setTimeout(() => location.reload(), 600);
+}
+
+async function alternarPiloto(vinculoId) {
+  const resp = await fetch(`/api/v1/dominio/hub/vinculos/${vinculoId}/piloto`, { method: 'POST' });
+  const data = await resp.json();
+  if (!resp.ok) {
+    showToast('Erro', data.detail || 'Falha ao alternar piloto.', 'error');
+    return;
+  }
+  showToast('Piloto Atualizado', data.piloto_obrigacoes_ativo ? 'Empresa incluída no Piloto Interno.' : 'Empresa removida do Piloto.', 'success');
+  setTimeout(() => location.reload(), 400);
+}
+
+async function executarPilotoFatos(mesAno) {
+  const ok = await showConfirm(`Gerar tarefas internas por fato gerador para as empresas em Piloto na competência ${mesAno}?`, 'Executar Piloto Interno');
+  if (!ok) return;
+  const resp = await fetch(`/api/v1/dominio/hub/piloto/executar?mes_ano=${encodeURIComponent(mesAno)}`, { method: 'POST' });
+  const data = await resp.json();
+  if (!resp.ok) {
+    showToast('Erro', data.detail || 'Falha ao executar piloto.', 'error');
+    return;
+  }
+  showToast('Piloto Executado', `Pilotos: ${data.pilotos} | Eventos: ${data.eventos_detectados} | Criadas: ${data.criadas}`, 'success');
+  setTimeout(() => location.reload(), 600);
 }
 
 function filtrarCompetenciaHub() {

@@ -3,7 +3,7 @@ Integração com CFO Virtual (BalanceteAnalise), Reforma Tributária e Relatóri
 """
 from decimal import Decimal
 import io
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 import uuid
 
 from sqlalchemy import select

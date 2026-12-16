@@ -143,6 +143,58 @@ def aprovar_calibracao_cliente(
     return cliente
 
 
+def aprovar_calibracao_em_lote(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    vinculo_ids: Optional[List[uuid.UUID]] = None,
+    aplicar_status: bool = True,
+    aplicar_regime: bool = True,
+) -> Dict[str, int]:
+    """Aplica calibração cadastral em lote respeitando bloquear_sobrescrita_manual."""
+    stmt = select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == tenant_id)
+    if vinculo_ids:
+        stmt = stmt.where(DominioEmpresaVinculo.id.in_(vinculo_ids))
+    vinculos = db.execute(stmt).scalars().all()
+
+    aprovados = 0
+    ignorados_trava = 0
+    sem_divergencia = 0
+
+    for v in vinculos:
+        cliente = v.cliente_obj
+        if not cliente:
+            continue
+        if v.bloquear_sobrescrita_manual:
+            ignorados_trava += 1
+            continue
+
+        alterado = False
+        if aplicar_status:
+            st = normalizar_status_dominio(v.situacao_dominio)
+            if st and st != (cliente.status or "").strip().upper():
+                cliente.status = st
+                alterado = True
+        if aplicar_regime:
+            rg = normalizar_regime_dominio(v.regime_dominio)
+            rg_atual = normalizar_regime_dominio(cliente.regime) or (cliente.regime or "").strip().upper()
+            if rg and rg != rg_atual:
+                cliente.regime = rg
+                alterado = True
+
+        if alterado:
+            aprovados += 1
+        else:
+            sem_divergencia += 1
+
+    db.commit()
+    return {
+        "aprovados": aprovados,
+        "ignorados_trava": ignorados_trava,
+        "sem_divergencia": sem_divergencia,
+    }
+
+
 def calibrar_sinais_competencia(
     db: Session,
     tenant_id: uuid.UUID,

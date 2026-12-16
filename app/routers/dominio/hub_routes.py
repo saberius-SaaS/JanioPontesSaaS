@@ -22,10 +22,17 @@ from app.models.dominio import (
     DominioSyncLote,
 )
 from app.models.usuario import Usuario
-from app.schemas.dominio import AgenteCreateRequest, ComandoCreateRequest, VinculoCreateRequest
+from app.schemas.dominio import (
+    AgenteCreateRequest,
+    AprovarLoteRequest,
+    ComandoCreateRequest,
+    VinculoCreateRequest,
+)
 from app.services.dominio import (
     aprovar_calibracao_cliente,
+    aprovar_calibracao_em_lote,
     enfileirar_comando,
+    executar_piloto_fatos_geradores,
     listar_divergencias_cadastrais,
     verificar_evidencias_read_only,
     verificar_saude_dominio,
@@ -208,6 +215,53 @@ async def aprovar_divergencia_cadastral(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return {"cliente_id": str(cliente.id), "status": cliente.status, "regime": cliente.regime}
+
+
+@router.post("/api/v1/dominio/hub/divergencias/aprovar-lote")
+async def aprovar_divergencias_lote(
+    payload: AprovarLoteRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    return aprovar_calibracao_em_lote(
+        db,
+        tenant_id=current_user.tenant_id,
+        vinculo_ids=payload.vinculo_ids,
+        aplicar_status=payload.aplicar_status,
+        aplicar_regime=payload.aplicar_regime,
+    )
+
+
+@router.post("/api/v1/dominio/hub/vinculos/{vinculo_id}/piloto")
+async def alternar_piloto_vinculo(
+    vinculo_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    v = db.execute(
+        select(DominioEmpresaVinculo).where(
+            DominioEmpresaVinculo.id == vinculo_id,
+            DominioEmpresaVinculo.tenant_id == current_user.tenant_id,
+        )
+    ).scalars().first()
+    if not v:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vínculo não encontrado.")
+    v.piloto_obrigacoes_ativo = not bool(v.piloto_obrigacoes_ativo)
+    db.commit()
+    return {"id": str(v.id), "piloto_obrigacoes_ativo": v.piloto_obrigacoes_ativo}
+
+
+@router.post("/api/v1/dominio/hub/piloto/executar")
+async def executar_piloto_competencia(
+    mes_ano: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    comp = mes_ano.strip() if mes_ano and re.fullmatch(r"\d{2}/\d{4}", mes_ano.strip()) else hoje_br().strftime("%m/%Y")
+    return executar_piloto_fatos_geradores(db, tenant_id=current_user.tenant_id, mes_ano=comp)
 
 
 @router.get("/api/v1/dominio/hub/evidencias")

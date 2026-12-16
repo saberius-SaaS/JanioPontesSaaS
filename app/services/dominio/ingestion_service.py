@@ -19,6 +19,10 @@ from app.schemas.dominio import (
     IngestRequest,
 )
 from app.services.dominio.vinculo_service import auto_vincular_por_lote_cadastro
+from app.services.dominio.cdc_service import (
+    processar_cdc_deltas,
+    processar_reconciliacao_hash,
+)
 from app.services.dominio.sync_cadastro_service import calibrar_sinais_competencia
 from app.services.dominio.obrigacoes_dinamicas_service import registrar_apuracoes_fiscais
 from app.services.dominio.analytical_ingestion_service import (
@@ -154,6 +158,25 @@ def ingerir_lote(
         lote.processado_em = agora_br()
     elif payload.query_id == "Q09_FISCAL_DOCS_AUDITORIA" and payload.records and payload.competencia:
         registrar_fiscal_documentos(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q01_CDC_AUDADOS_DELTAS" and payload.records:
+        processar_cdc_deltas(
+            db,
+            tenant_id=agente.tenant_id,
+            agente_id=agente.id,
+            records=payload.records,
+        )
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q08_CHECK_PARTICAO_HASH" and payload.records and payload.competencia:
+        processar_reconciliacao_hash(
+            db,
+            tenant_id=agente.tenant_id,
+            agente_id=agente.id,
+            competencia=payload.competencia,
+            records=payload.records,
+        )
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
 

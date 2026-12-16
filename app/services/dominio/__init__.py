@@ -1,6 +1,10 @@
 """
 Facade do pacote app/services/dominio.
 """
+from app.services.dominio.cdc_service import (
+    processar_cdc_deltas,
+    processar_reconciliacao_hash,
+)
 from app.services.dominio.hmac_auth import (
     NonceReplayStore,
     compute_canonical_signature,
@@ -21,10 +25,12 @@ from app.services.dominio.vinculo_service import (
 from app.services.dominio.monitoring_service import verificar_saude_dominio
 from app.services.dominio.sync_cadastro_service import (
     aprovar_calibracao_cliente,
+    aprovar_calibracao_em_lote,
     calibrar_sinais_competencia,
     listar_divergencias_cadastrais,
 )
 from app.services.dominio.obrigacoes_dinamicas_service import (
+    executar_piloto_fatos_geradores,
     gerar_id_controle_deterministico,
     processar_fatos_geradores,
     registrar_apuracoes_fiscais,
@@ -59,8 +65,10 @@ __all__ = [
     "auto_vincular_por_lote_cadastro",
     "verificar_saude_dominio",
     "aprovar_calibracao_cliente",
+    "aprovar_calibracao_em_lote",
     "calibrar_sinais_competencia",
     "listar_divergencias_cadastrais",
+    "executar_piloto_fatos_geradores",
     "gerar_id_controle_deterministico",
     "processar_fatos_geradores",
     "registrar_apuracoes_fiscais",
@@ -69,6 +77,8 @@ __all__ = [
     "registrar_fiscal_resumo",
     "registrar_contabil_saldos",
     "registrar_folha_resumo",
+    "processar_cdc_deltas",
+    "processar_reconciliacao_hash",
     "executar_auditoria_preventiva",
     "silenciar_achado",
     "alimentar_cfo_e_reforma_por_dominio",

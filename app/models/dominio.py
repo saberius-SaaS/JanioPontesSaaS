@@ -106,6 +106,7 @@ class DominioEmpresaVinculo(TenantMixin, Base):
     regime_dominio = Column(String(50), nullable=True)
     modulos_ativos_json = Column(JSON_DOMINIO, nullable=True)
     bloquear_sobrescrita_manual = Column(Boolean, nullable=False, default=False)
+    piloto_obrigacoes_ativo = Column(Boolean, nullable=False, default=False)
     ultimo_sync_em = Column(DateTime(timezone=True), nullable=True)
 
 

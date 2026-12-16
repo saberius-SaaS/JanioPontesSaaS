@@ -410,6 +410,12 @@ def _run_schema_migrations(log):
                     "dominio_audit_silenciamentos",
                 ):
                     _ensure_rls_and_policy(conn, tbl)
+                _ensure_column(
+                    conn,
+                    "dominio_empresas_vinculo",
+                    "piloto_obrigacoes_ativo",
+                    "BOOLEAN NOT NULL DEFAULT FALSE",
+                )
                 conn.commit()
         except Exception as e:
             log.warning(f"[SCHEMA] Erro ao verificar/criar tabelas da Integração Domínio: {e}")

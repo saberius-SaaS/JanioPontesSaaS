@@ -65,11 +65,11 @@ def processar_fatos_geradores(
 ) -> Dict[str, int]:
     """
     Injeta tarefas dinâmicas idempotentes a partir de fatos geradores reais do Domínio.
-    Por padrão opera em Shadow Mode (dry_run=True) se DOMINIO_AUTONOMOUS_MUTATIONS != 'true',
-    preservando 100% a fila de tarefas em produção.
+    Opera em Shadow Mode por padrão, exceto se DOMINIO_AUTONOMOUS_MUTATIONS='true'
+    ou se a empresa estiver marcada com piloto_obrigacoes_ativo=True (Piloto Interno).
     """
-    if dry_run is None:
-        dry_run = os.getenv("DOMINIO_AUTONOMOUS_MUTATIONS", "false").strip().lower() != "true"
+    global_autonomo = os.getenv("DOMINIO_AUTONOMOUS_MUTATIONS", "false").strip().lower() == "true"
+    shadow_global = (dry_run is True) or (dry_run is None and not global_autonomo)
 
     vinculos = (
         db.execute(select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == tenant_id))
@@ -104,7 +104,10 @@ def processar_fatos_geradores(
             ja_existentes += 1
             continue
 
-        if dry_run:
+        pode_criar_empresa = (dry_run is False) or (
+            dry_run is None and (global_autonomo or bool(getattr(vinculo, "piloto_obrigacoes_ativo", False)))
+        )
+        if not pode_criar_empresa:
             simuladas += 1
             continue
 
@@ -126,14 +129,14 @@ def processar_fatos_geradores(
         db.add(tarefa)
         criadas += 1
 
-    if not dry_run:
+    if criadas > 0:
         db.commit()
     return {
         "criadas": criadas,
         "simuladas": simuladas,
         "ja_existentes": ja_existentes,
         "ignoradas": ignoradas,
-        "shadow_mode": dry_run,
+        "shadow_mode": shadow_global,
     }
 
 
@@ -242,3 +245,78 @@ def verificar_evidencias_read_only(
                 }
             )
     return evidencias
+
+
+def executar_piloto_fatos_geradores(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    mes_ano: str,
+) -> Dict[str, Any]:
+    """
+    Detecta fatos geradores reais na competência para empresas em piloto interno
+    (piloto_obrigacoes_ativo=True) e injeta tarefas idempotentes sem disparo ao cliente.
+    """
+    from app.models.dominio import DominioFiscalResumoTributario, DominioFolhaResumo
+
+    vinculos_piloto = (
+        db.execute(
+            select(DominioEmpresaVinculo).where(
+                DominioEmpresaVinculo.tenant_id == tenant_id,
+                DominioEmpresaVinculo.piloto_obrigacoes_ativo.is_(True),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not vinculos_piloto:
+        return {"pilotos": 0, "eventos_detectados": 0, "criadas": 0, "simuladas": 0, "ja_existentes": 0}
+
+    mapa_cliente = {v.cliente_id: v.codi_emp for v in vinculos_piloto}
+    cliente_ids = list(mapa_cliente.keys())
+    eventos: List[Dict[str, Any]] = []
+
+    resumos_fiscais = (
+        db.execute(
+            select(DominioFiscalResumoTributario).where(
+                DominioFiscalResumoTributario.tenant_id == tenant_id,
+                DominioFiscalResumoTributario.competencia == mes_ano,
+                DominioFiscalResumoTributario.cliente_id.in_(cliente_ids),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    vistos_retencao = set()
+    vistos_st = set()
+    for rf in resumos_fiscais:
+        codi = mapa_cliente.get(rf.cliente_id)
+        if not codi:
+            continue
+        if (rf.retencoes or 0) > 0 and codi not in vistos_retencao:
+            vistos_retencao.add(codi)
+            eventos.append({"codi_emp": codi, "fato_codigo": "RETENCAO_SERVICO"})
+        if (rf.valor_icms_st or 0) > 0 and codi not in vistos_st:
+            vistos_st.add(codi)
+            eventos.append({"codi_emp": codi, "fato_codigo": "APURACAO_ICMS_ST"})
+
+    folhas = (
+        db.execute(
+            select(DominioFolhaResumo).where(
+                DominioFolhaResumo.tenant_id == tenant_id,
+                DominioFolhaResumo.competencia == mes_ano,
+                DominioFolhaResumo.cliente_id.in_(cliente_ids),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for fl in folhas:
+        codi = mapa_cliente.get(fl.cliente_id)
+        if codi and ((fl.qtd_admissoes or 0) > 0 or (fl.qtd_rescisoes or 0) > 0 or (fl.qtd_ferias or 0) > 0):
+            eventos.append({"codi_emp": codi, "fato_codigo": "EVENTO_FOLHA"})
+
+    res = processar_fatos_geradores(db, tenant_id=tenant_id, mes_ano=mes_ano, eventos=eventos)
+    res["pilotos"] = len(vinculos_piloto)
+    res["eventos_detectados"] = len(eventos)
+    return res

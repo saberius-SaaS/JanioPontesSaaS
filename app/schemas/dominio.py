@@ -105,3 +105,9 @@ class VinculoCreateRequest(BaseModel):
     situacao_dominio: Optional[str] = Field(default=None, max_length=20)
     regime_dominio: Optional[str] = Field(default=None, max_length=50)
     bloquear_sobrescrita_manual: bool = False
+
+
+class AprovarLoteRequest(BaseModel):
+    vinculo_ids: Optional[List[uuid.UUID]] = None
+    aplicar_status: bool = True
+    aplicar_regime: bool = True

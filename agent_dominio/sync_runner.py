@@ -2,6 +2,7 @@
 Orquestrador de ciclo de sincronização do JP Domínio Sync Agent.
 """
 import calendar
+from datetime import datetime
 import json
 import socket
 import uuid
@@ -25,11 +26,13 @@ class DominioSyncRunner:
         client: DominioCloudClient,
         hostname: str = "",
         safety_guard: Optional[SybaseSafetyGuard] = None,
+        bootstrap_cdc_on_zero: bool = False,
     ):
         self.reader = reader
         self.spooler = spooler
         self.client = client
         self.hostname = hostname or socket.gethostname()
+        self.bootstrap_cdc_on_zero = bootstrap_cdc_on_zero
         self.safety_guard = safety_guard or getattr(reader, "safety_guard", None) or SybaseSafetyGuard()
         if getattr(self.reader, "safety_guard", None) is None:
             self.reader.safety_guard = self.safety_guard
@@ -77,14 +80,47 @@ class DominioSyncRunner:
             "lotes_enviados": enviados,
         }
 
-    def _poll_cdc_deltas(self, ultimo_seq: int) -> None:
-        rows, elapsed_ms = self.reader.execute_query("Q01_CDC_AUDADOS_DELTAS", (ultimo_seq,))
+    @staticmethod
+    def _parse_data_hora_brt(raw: Any) -> Optional[datetime]:
+        if raw is None:
+            return None
+        if isinstance(raw, datetime):
+            return raw.replace(tzinfo=None)
+        txt = str(raw).strip().replace("T", " ")[:19]
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(txt, fmt)
+            except ValueError:
+                continue
+        return None
+
+    def _poll_cdc_deltas(self, ultimo_seq: int, settle_minutes: int = 10) -> None:
+        if ultimo_seq <= 0 and self.bootstrap_cdc_on_zero:
+            boot_rows, _ = self.reader.execute_query("Q01B_CDC_AUDADOS_MAX_SEQ")
+            max_seq = int((boot_rows[0].get("max_seq") if boot_rows else 0) or 0)
+            self.spooler.set_watermark("ultimo_seq_audados", str(max_seq))
+            return
+
+        rows, _ = self.reader.execute_query("Q01_CDC_AUDADOS_DELTAS", (ultimo_seq,))
         if not rows:
             return
-        max_seq = max(int(r.get("sequencial", ultimo_seq)) for r in rows)
+
+        agora_naive = now_brt().replace(tzinfo=None)
+        settled_rows: List[Dict[str, Any]] = []
+        for row in rows:
+            dt_ev = self._parse_data_hora_brt(row.get("data_hora"))
+            if dt_ev is not None and (agora_naive - dt_ev).total_seconds() < (settle_minutes * 60):
+                # Para na primeira linha ainda dentro da Settle Window para não pular sequenciais
+                break
+            settled_rows.append(row)
+
+        if not settled_rows:
+            return
+
+        max_seq = max(int(r.get("sequencial", ultimo_seq)) for r in settled_rows)
         self.spooler.enqueue_batch(
             query_id="Q01_CDC_AUDADOS_DELTAS",
-            records=rows,
+            records=settled_rows,
             batch_uuid=str(uuid.uuid4()),
         )
         self.spooler.set_watermark("ultimo_seq_audados", str(max_seq))
@@ -147,11 +183,34 @@ class DominioSyncRunner:
                         resultado={"deferred": True, "motivo": "Proteção operacional ativa (janela comercial ou circuit breaker)."},
                     )
                     return
-                self.client.ack_command(cmd_id, status="CONCLUIDO", resultado={"info": f"Comando {nome} agendado para Marco 2+."})
+                resumo = self._run_reconciliar_particao(cmd.get("parametros") or {})
+                self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=resumo)
             else:
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado={"info": f"Comando {nome} agendado para Marco 2+."})
         except Exception as exc:
             self.client.ack_command(cmd_id, status="ERRO", erro_mensagem=str(exc))
+
+    def _run_reconciliar_particao(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
+        """Executa Q08_CHECK_PARTICAO_HASH para empresas com saídas na competência."""
+        comp_str, data_ini, data_fim = self._parse_competencia(parametros)
+        filtro_codi = parametros.get("codi_emp")
+        sinais, _ = self.reader.execute_query(
+            "Q03_SINAIS_COMPETENCIA",
+            (data_ini, data_fim, data_ini, data_fim, data_ini, data_fim, data_ini),
+        )
+        codis = [
+            int(s["codi_emp"])
+            for s in sinais
+            if int(s.get("qtd_saidas") or 0) > 0
+            and (filtro_codi is None or int(s["codi_emp"]) == int(filtro_codi))
+        ]
+        hashes: List[Dict[str, Any]] = []
+        for codi in codis:
+            rows, _ = self.reader.execute_query("Q08_CHECK_PARTICAO_HASH", (codi, data_ini, data_fim))
+            hashes.extend(rows)
+        if hashes:
+            self._enqueue_in_chunks("Q08_CHECK_PARTICAO_HASH", hashes, competencia=comp_str, chunk_size=250)
+        return {"competencia": comp_str, "empresas_verificadas": len(codis), "registros_hash": len(hashes)}
 
     @staticmethod
     def _parse_competencia(parametros: Dict[str, Any]) -> Tuple[str, str, str]:

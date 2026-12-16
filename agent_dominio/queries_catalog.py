@@ -28,6 +28,12 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "ORDER BY sequencial ASC"
         ),
     ),
+    "Q01B_CDC_AUDADOS_MAX_SEQ": QuerySpec(
+        query_id="Q01B_CDC_AUDADOS_MAX_SEQ",
+        timeout_seconds=10,
+        description="Bootstrap seguro de watermark: captura MAX(sequencial) atual de bethadba.audados.",
+        sql="SELECT COALESCE(MAX(sequencial), 0) AS max_seq FROM bethadba.audados",
+    ),
     "Q02_EMPRESAS_CADASTRO_REGIME": QuerySpec(
         query_id="Q02_EMPRESAS_CADASTRO_REGIME",
         timeout_seconds=15,

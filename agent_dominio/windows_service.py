@@ -51,7 +51,13 @@ def build_runner_from_env() -> DominioSyncRunner:
     )
     spooler = LocalSpooler(spool_path)
     client = DominioCloudClient(base_url=base_url, agent_id=agent_id, hmac_secret=hmac_secret)
-    return DominioSyncRunner(reader=reader, spooler=spooler, client=client, safety_guard=guard)
+    return DominioSyncRunner(
+        reader=reader,
+        spooler=spooler,
+        client=client,
+        safety_guard=guard,
+        bootstrap_cdc_on_zero=True,
+    )
 
 
 def main() -> None:
