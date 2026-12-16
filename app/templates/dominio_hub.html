@@ -256,7 +256,15 @@
         <button onclick="executarAuditoriaLote()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
           Executar Auditoria (Lote)
         </button>
-        <a href="/api/v1/dominio/hub/auditoria/pdf?competencia={{ competencia_ativa }}" target="_blank" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold no-underline">
+        <select id="hubPdfDepto" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white">
+          <option value="">Todos Deptos</option>
+          <option value="FISCAL">Fiscal</option>
+          <option value="CONTABIL">Contábil</option>
+          <option value="TRABALHISTA">Trabalhista</option>
+        </select>
+        <a href="/api/v1/dominio/hub/auditoria/pdf?competencia={{ competencia_ativa }}" target="_blank"
+           onclick="const d=document.getElementById('hubPdfDepto').value; this.href='/api/v1/dominio/hub/auditoria/pdf?competencia={{ competencia_ativa }}' + (d ? '&departamento=' + encodeURIComponent(d) : '');"
+           class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold no-underline">
           <i class="fa-solid fa-file-pdf mr-1"></i> Exportar PDF ({{ competencia_ativa }})
         </a>
       </div>

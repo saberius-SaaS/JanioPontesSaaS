@@ -12,6 +12,7 @@ from app.core.timezone import agora_br, para_brasilia
 from app.models.dominio import (
     DominioContabilSaldo,
     DominioEmpresaVinculo,
+    DominioFiscalDocumento,
     DominioFiscalResumoTributario,
     DominioFolhaResumo,
 )
@@ -195,4 +196,60 @@ def registrar_folha_resumo(
             )
         )
         gravados += 1
+    return gravados
+
+
+def registrar_fiscal_documentos(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Substitui de forma idempotente os documentos fiscais detalhados (Q09) por (tenant, codi_emp, competencia)."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    codis_lote = {int(r["codi_emp"]) for r in records if r.get("codi_emp") and int(r["codi_emp"]) in mapa}
+    for codi in codis_lote:
+        db.execute(
+            delete(DominioFiscalDocumento).where(
+                DominioFiscalDocumento.tenant_id == tenant_id,
+                DominioFiscalDocumento.codi_emp == codi,
+                DominioFiscalDocumento.competencia == competencia,
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        if not codi or int(codi) not in mapa:
+            continue
+        vinculo = mapa[int(codi)]
+        data_em = rec.get("data_emissao")
+        data_em_str = str(data_em)[:20] if data_em is not None else None
+        db.add(
+            DominioFiscalDocumento(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                tipo_op=str(rec.get("tipo_op") or "SAIDA").upper()[:12],
+                codi_doc=int(rec["codi_sai"]) if rec.get("codi_sai") is not None else None,
+                numero_nf=str(rec.get("numero_nf") or "")[:30] or None,
+                serie=str(rec.get("serie") or "")[:10] or None,
+                modelo_doc=str(rec.get("modelo_doc") or "")[:20] or None,
+                data_emissao=data_em_str,
+                chave_nfe=str(rec.get("chave_nfe") or "")[:60] or None,
+                cancelada=str(rec.get("cancelada") or "")[:5] or None,
+                cnpj_participante=str(rec.get("cnpj_participante") or "")[:20] or None,
+                nome_participante=str(rec.get("nome_participante") or "")[:160] or None,
+                uf=str(rec.get("uf") or "")[:4] or None,
+                cfop=str(rec.get("cfop") or "")[:10] or None,
+                cst_csosn=str(rec.get("cst_csosn") or rec.get("cst") or "")[:10] or None,
+                ncm=str(rec.get("ncm") or "")[:16] or None,
+                valor_contabil=rec.get("valor_contabil") or 0,
+                base_calculo=rec.get("base_calculo") or 0,
+                valor_icms=rec.get("valor_icms") or 0,
+            )
+        )
+        gravados += 1
+    db.flush()
     return gravados

@@ -162,6 +162,33 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "GROUP BY codi_emp"
         ),
     ),
+    "Q09_FISCAL_DOCS_AUDITORIA": QuerySpec(
+        query_id="Q09_FISCAL_DOCS_AUDITORIA",
+        timeout_seconds=15,
+        is_heavy=True,
+        description="Detalhamento nota a nota de saídas (NF, série, modelo, emissão, chave, participante, CFOP/CST/NCM).",
+        sql=(
+            "SELECT TOP 500 "
+            "s.codi_emp, s.codi_sai, 'SAIDA' AS tipo_op, "
+            "s.nume_sai AS numero_nf, s.seri_sai AS serie, CAST(s.codi_esp AS VARCHAR(20)) AS modelo_doc, "
+            "s.ddoc_sai AS data_emissao, s.dsai_sai AS data_entrada_saida, "
+            "s.chave_nfe_sai AS chave_nfe, s.cancelada_sai AS cancelada, s.situ_sai AS situacao, "
+            "c.cgce_cli AS cnpj_participante, c.nome_cli AS nome_participante, s.sigl_est AS uf, "
+            "m.cfop_msp AS cfop, m.cst_msp AS cst, p.cncm_pdi AS ncm, "
+            "SUM(m.VALOR_CONTABIL_MSP) AS valor_contabil, "
+            "SUM(m.bicms_msp) AS base_calculo, SUM(m.valor_icms_msp) AS valor_icms "
+            "FROM bethadba.efmvspro m "
+            "JOIN bethadba.efsaidas s ON s.codi_emp = m.codi_emp AND s.codi_sai = m.codi_sai "
+            "LEFT JOIN bethadba.efclientes c ON c.codi_emp = s.codi_emp AND c.codi_cli = s.codi_cli "
+            "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
+            "WHERE m.codi_emp = ? AND m.data_msp BETWEEN ? AND ? "
+            "GROUP BY "
+            "s.codi_emp, s.codi_sai, s.nume_sai, s.seri_sai, s.codi_esp, "
+            "s.ddoc_sai, s.dsai_sai, s.chave_nfe_sai, s.cancelada_sai, s.situ_sai, "
+            "c.cgce_cli, c.nome_cli, s.sigl_est, m.cfop_msp, m.cst_msp, p.cncm_pdi "
+            "ORDER BY s.ddoc_sai DESC, s.nume_sai DESC"
+        ),
+    ),
 }
 
 

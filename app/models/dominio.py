@@ -227,3 +227,32 @@ class DominioAuditSilenciamento(TenantMixin, Base):
     motivo = Column(Text, nullable=False)
     valido_ate = Column(Date, nullable=True)
     aprovado_por = Column(String(120), nullable=False)
+
+
+class DominioFiscalDocumento(TenantMixin, Base):
+    """Detalhamento nota a nota (Q09) para evidências de auditoria fiscal."""
+
+    __tablename__ = "dominio_fiscal_documentos"
+    __table_args__ = {"comment": "Documentos fiscais detalhados do Domínio (RLS)"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=False, index=True)
+    codi_emp = Column(Integer, nullable=False, index=True)
+    competencia = Column(String(10), nullable=False, index=True)
+    tipo_op = Column(String(12), nullable=False, default="SAIDA")
+    codi_doc = Column(Integer, nullable=True)
+    numero_nf = Column(String(30), nullable=True)
+    serie = Column(String(10), nullable=True)
+    modelo_doc = Column(String(20), nullable=True)
+    data_emissao = Column(String(20), nullable=True)
+    chave_nfe = Column(String(60), nullable=True)
+    cancelada = Column(String(5), nullable=True)
+    cnpj_participante = Column(String(20), nullable=True)
+    nome_participante = Column(String(160), nullable=True)
+    uf = Column(String(4), nullable=True)
+    cfop = Column(String(10), nullable=True, index=True)
+    cst_csosn = Column(String(10), nullable=True, index=True)
+    ncm = Column(String(16), nullable=True)
+    valor_contabil = Column(Numeric(15, 2), nullable=False, default=0)
+    base_calculo = Column(Numeric(15, 2), nullable=False, default=0)
+    valor_icms = Column(Numeric(15, 2), nullable=False, default=0)

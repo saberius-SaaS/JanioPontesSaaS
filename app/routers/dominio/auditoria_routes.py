@@ -135,51 +135,28 @@ async def integrar_cfo_reforma_cliente(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
-@router.post("/auditoria/executar-lote")
-async def executar_auditoria_lote(
-    payload: ExecutarAuditoriaLoteRequest,
-    db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_login),
-):
-    """Executa auditoria preventiva (Shadow Mode) para todas as empresas vinculadas do tenant na competência."""
-    _require_admin(current_user)
-    vinculos = db.execute(
-        select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == current_user.tenant_id)
-    ).scalars().all()
-    avaliadas = 0
-    total_achados = 0
-    for v in vinculos:
-        res = executar_auditoria_preventiva(
-            db,
-            tenant_id=current_user.tenant_id,
-            cliente_id=v.cliente_id,
-            competencia=payload.competencia,
-            criar_tarefas_auditar=False,
-        )
-        avaliadas += 1
-        total_achados += int(res.get("achados_abertos", 0) or 0)
-    return {
-        "competencia": payload.competencia,
-        "empresas_avaliadas": avaliadas,
-        "achados_abertos": total_achados,
-    }
-
-
 @router.get("/auditoria/pdf")
 async def baixar_pdf_auditoria(
     competencia: str,
+    departamento: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
     _require_admin(current_user)
     try:
         pdf_bytes = gerar_relatorio_auditoria_pdf(
-            db, tenant_id=current_user.tenant_id, competencia=competencia
+            db,
+            tenant_id=current_user.tenant_id,
+            competencia=competencia,
+            departamento=departamento,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
+    dep_suf = f"_{departamento.strip().upper()}" if departamento and departamento.strip().upper() not in ("TODOS", "ALL", "") else ""
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="auditoria_dominio_{competencia.replace("/", "-")}.pdf"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="auditoria_dominio{dep_suf}_{competencia.replace("/", "-")}.pdf"'
+        },
     )

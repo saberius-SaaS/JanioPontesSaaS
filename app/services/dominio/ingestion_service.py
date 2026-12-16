@@ -23,6 +23,7 @@ from app.services.dominio.sync_cadastro_service import calibrar_sinais_competenc
 from app.services.dominio.obrigacoes_dinamicas_service import registrar_apuracoes_fiscais
 from app.services.dominio.analytical_ingestion_service import (
     registrar_contabil_saldos,
+    registrar_fiscal_documentos,
     registrar_fiscal_resumo,
     registrar_folha_resumo,
 )
@@ -149,6 +150,10 @@ def ingerir_lote(
         lote.processado_em = agora_br()
     elif payload.query_id == "Q07_FOLHA_AGREGADA_MES" and payload.records and payload.competencia:
         registrar_folha_resumo(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q09_FISCAL_DOCS_AUDITORIA" and payload.records and payload.competencia:
+        registrar_fiscal_documentos(db, agente.tenant_id, payload.competencia, payload.records)
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
 

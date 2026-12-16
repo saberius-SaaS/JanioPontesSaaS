@@ -258,6 +258,12 @@ class DominioSyncRunner:
                 q04, _ = self.reader.execute_query("Q04_FISCAL_RESUMO_TRIBUTARIO", (codi_emp, data_ini, data_fim))
                 if q04:
                     self._enqueue_in_chunks("Q04_FISCAL_RESUMO_TRIBUTARIO", q04, competencia=comp_str)
+                self.safety_guard.throttle()
+                q09, _ = self.reader.execute_query("Q09_FISCAL_DOCS_AUDITORIA", (codi_emp, data_ini, data_fim))
+                if q09:
+                    self._enqueue_in_chunks(
+                        "Q09_FISCAL_DOCS_AUDITORIA", q09, chunk_size=500, competencia=comp_str
+                    )
 
             self.safety_guard.throttle()
             q05, _ = self.reader.execute_query("Q05_APURACOES_GUIAS", (codi_emp, data_ini))

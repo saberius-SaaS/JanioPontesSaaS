@@ -169,46 +169,14 @@ def gerar_relatorio_auditoria_pdf(
     *,
     tenant_id: uuid.UUID,
     competencia: str,
+    departamento: Optional[str] = None,
 ) -> bytes:
-    """Gera Relatório Executivo de Auditoria Preventiva em PDF (ReportLab)."""
-    if canvas is None or A4 is None:
-        raise RuntimeError("ReportLab não disponível neste ambiente.")
+    """Facade para o Relatório Executivo de Auditoria Preventiva em PDF (ReportLab Platypus)."""
+    from app.services.dominio.audit_report_pdf import gerar_relatorio_auditoria_pdf as _gerar_pdf
 
-    achados = (
-        db.execute(
-            select(DominioAuditAchado).where(
-                DominioAuditAchado.tenant_id == tenant_id,
-                DominioAuditAchado.competencia == competencia,
-            )
-        )
-        .scalars()
-        .all()
+    return _gerar_pdf(
+        db,
+        tenant_id=tenant_id,
+        competencia=competencia,
+        departamento=departamento,
     )
-
-    buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=A4)
-    width, height = A4
-    y = height - 50
-
-    c.setFont("Helvetica-Bold", 14)
-    c.drawString(45, y, f"Janio Pontes Contabilidade — Auditoria Domínio ({competencia})")
-    y -= 24
-    c.setFont("Helvetica", 10)
-    c.drawString(45, y, f"Total de achados registrados: {len(achados)}")
-    y -= 24
-
-    for a in achados:
-        if y < 70:
-            c.showPage()
-            y = height - 50
-            c.setFont("Helvetica", 10)
-        titulo = (a.explicacao_tecnica_json or {}).get("titulo", a.regra_codigo)
-        c.setFont("Helvetica-Bold", 10)
-        c.drawString(45, y, f"[{a.severidade}] [{a.status}] {a.regra_codigo} — R$ {float(a.impacto_financeiro_estimado or 0):.2f}")
-        y -= 14
-        c.setFont("Helvetica", 9)
-        c.drawString(55, y, str(titulo)[:95])
-        y -= 18
-
-    c.save()
-    return buf.getvalue()

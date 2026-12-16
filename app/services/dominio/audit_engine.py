@@ -16,6 +16,7 @@ from app.models.dominio import (
     DominioAuditAchado,
     DominioAuditSilenciamento,
     DominioContabilSaldo,
+    DominioFiscalDocumento,
     DominioFiscalResumoTributario,
     DominioFolhaResumo,
 )
@@ -24,6 +25,69 @@ from app.models.tarefa import Tarefa
 from app.services.dominio.audit_rules_cruzado import avaliar_regras_cruzadas
 from app.services.dominio.audit_rules_lucro import avaliar_regras_lucro
 from app.services.dominio.audit_rules_simples import avaliar_regras_simples
+
+
+def inferir_departamento_regra(regra_codigo: str) -> str:
+    """Mapeia o código da regra de auditoria para o departamento responsável."""
+    cod = (regra_codigo or "").upper()
+    if any(k in cod for k in ("CONTABIL", "BALANCETE", "CAIXA", "PASSIVO", "ECD", "ECF")):
+        return "CONTABIL"
+    if any(k in cod for k in ("FOLHA", "TRABALHISTA", "INSS", "FGTS", "ESOCIAL", "FATOR_R", "DP_")):
+        return "TRABALHISTA"
+    return "FISCAL"
+
+
+def _enriquecer_evidencias_com_docs(
+    evidencias: List[Dict[str, Any]],
+    docs: List[DominioFiscalDocumento],
+) -> List[Dict[str, Any]]:
+    """Anexa os documentos fiscais detalhados (Q09) às evidências agregadas por CFOP/CST/NCM."""
+    if not evidencias or not docs:
+        return evidencias
+    por_chave: Dict[tuple, List[Dict[str, Any]]] = {}
+    for d in docs:
+        chave = ((d.cfop or "").strip(), (d.cst_csosn or "").strip(), (d.ncm or "").strip())
+        por_chave.setdefault(chave, []).append(
+            {
+                "numero_nf": d.numero_nf,
+                "serie": d.serie,
+                "modelo_doc": d.modelo_doc,
+                "data_emissao": d.data_emissao,
+                "chave_nfe": d.chave_nfe,
+                "cancelada": d.cancelada,
+                "cnpj_participante": d.cnpj_participante,
+                "nome_participante": d.nome_participante,
+                "uf": d.uf,
+                "cfop": d.cfop,
+                "cst": d.cst_csosn,
+                "ncm": d.ncm,
+                "valor_contabil": float(d.valor_contabil or 0),
+                "base_calculo": float(d.base_calculo or 0),
+                "valor_icms": float(d.valor_icms or 0),
+            }
+        )
+
+    enriquecidas: List[Dict[str, Any]] = []
+    for ev in evidencias:
+        item = dict(ev)
+        chave = (
+            str(ev.get("cfop") or "").strip(),
+            str(ev.get("cst") or ev.get("cst_csosn") or "").strip(),
+            str(ev.get("ncm") or "").strip(),
+        )
+        matched = por_chave.get(chave)
+        if matched is None and not chave[2]:
+            # Fallback para regras sem NCM na chave (ex.: ICMS-ST por CFOP+CST)
+            matched = [
+                doc_item
+                for (cf, cs, _), lst in por_chave.items()
+                if cf == chave[0] and (not chave[1] or cs == chave[1])
+                for doc_item in lst
+            ]
+        if matched:
+            item["documentos"] = matched[:50]
+        enriquecidas.append(item)
+    return enriquecidas
 
 
 def _carregar_regras_silenciadas(db: Session, tenant_id: uuid.UUID, cliente_id: uuid.UUID) -> set[str]:
@@ -93,6 +157,17 @@ def executar_auditoria_preventiva(
                 DominioFiscalResumoTributario.tenant_id == tenant_id,
                 DominioFiscalResumoTributario.cliente_id == cliente_id,
                 DominioFiscalResumoTributario.competencia == competencia,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    docs_fiscais = (
+        db.execute(
+            select(DominioFiscalDocumento).where(
+                DominioFiscalDocumento.tenant_id == tenant_id,
+                DominioFiscalDocumento.cliente_id == cliente_id,
+                DominioFiscalDocumento.competencia == competencia,
             )
         )
         .scalars()
@@ -168,12 +243,17 @@ def executar_auditoria_preventiva(
 
     for c in ativos:
         codigo = c["regra_codigo"]
+        depto = inferir_departamento_regra(codigo)
+        explicacao = dict(c.get("explicacao") or {})
+        explicacao["departamento"] = depto
+        evidencias = _enriquecer_evidencias_com_docs(c.get("evidencias") or [], docs_fiscais)
+
         achado = mapa_exist.get(codigo)
         if achado:
             achado.severidade = c["severidade"]
             achado.impacto_financeiro_estimado = c["impacto_financeiro_estimado"]
-            achado.explicacao_tecnica_json = c["explicacao"]
-            achado.evidencia_docs_json = c["evidencias"]
+            achado.explicacao_tecnica_json = explicacao
+            achado.evidencia_docs_json = evidencias
             if achado.status == "RESOLVIDO_AUTO":
                 achado.status = "ABERTO"
         else:
@@ -184,8 +264,8 @@ def executar_auditoria_preventiva(
                 severidade=c["severidade"],
                 competencia=competencia,
                 impacto_financeiro_estimado=c["impacto_financeiro_estimado"],
-                explicacao_tecnica_json=c["explicacao"],
-                evidencia_docs_json=c["evidencias"],
+                explicacao_tecnica_json=explicacao,
+                evidencia_docs_json=evidencias,
                 status="ABERTO",
             )
             db.add(achado)
@@ -204,15 +284,15 @@ def executar_auditoria_preventiva(
                     obrigacao_id=ob.id,
                     vencimento=hoje_br(),
                     vencimento_legal=hoje_br(),
-                    departamento="FISCAL",
+                    departamento=depto,
                     status="PENDENTE",
                     acao="AUDITAR",
                     nivel=5,
                     id_controle=id_ctrl,
                     notas_validacao=(
-                        f"[{codigo}] {c['explicacao']['titulo']} | "
+                        f"[{codigo}] {explicacao.get('titulo', codigo)} | "
                         f"Impacto estimado: R$ {c['impacto_financeiro_estimado']:.2f} | "
-                        f"{c['explicacao']['acao_recomendada']}"
+                        f"{explicacao.get('acao_recomendada', '')}"
                     ),
                 )
                 db.add(t_exist)
