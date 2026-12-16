@@ -10,6 +10,7 @@ param(
     [switch]$Configure,
     [switch]$Run,
     [switch]$InstallTask,
+    [switch]$Continuous,
     [string]$PythonExe = "python",
     [string]$AgentDir = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path,
     [string]$SybaseHost = "192.168.0.3",
@@ -64,17 +65,27 @@ if ($InstallTask) {
     $argList = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`" -Run -PythonExe `"$resolvedPy`" -AgentDir `"$AgentDir`" -SybaseHost `"$SybaseHost`" -Interval $Interval"
 
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $argList -WorkingDirectory $AgentDir
-    $trigger = New-ScheduledTaskTrigger -Daily -At $AtTime
+    if ($Continuous) {
+        $trigger = New-ScheduledTaskTrigger -AtStartup
+        $timeLimit = [TimeSpan]::Zero
+    } else {
+        $trigger = New-ScheduledTaskTrigger -Daily -At $AtTime
+        $timeLimit = New-TimeSpan -Hours 5
+    }
     $settings = New-ScheduledTaskSettingsSet `
         -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries `
         -StartWhenAvailable `
         -RestartCount 3 `
         -RestartInterval (New-TimeSpan -Minutes 2) `
-        -ExecutionTimeLimit (New-TimeSpan -Hours 5)
+        -ExecutionTimeLimit $timeLimit
 
     Register-ScheduledTask -TaskName "JP_Dominio_Sync_Agent" -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-    Write-Host "Tarefa Agendada 'JP_Dominio_Sync_Agent' registrada para rodar diariamente às $AtTime (janela de 5h)." -ForegroundColor Green
+    if ($Continuous) {
+        Write-Host "Tarefa Agendada 'JP_Dominio_Sync_Agent' registrada em modo contínuo (início no boot, sem limite de execução)." -ForegroundColor Green
+    } else {
+        Write-Host "Tarefa Agendada 'JP_Dominio_Sync_Agent' registrada para rodar diariamente às $AtTime (janela de 5h)." -ForegroundColor Green
+    }
     exit 0
 }
 

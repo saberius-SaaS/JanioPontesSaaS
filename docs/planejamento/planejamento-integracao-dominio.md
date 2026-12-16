@@ -1,7 +1,7 @@
 # Planejamento Estratégico & Arquitetural: Integração Janio Pontes SaaS ⇄ Domínio Sistemas (Thomson Reuters)
 
-> **Status:** Marcos 1, 2 e 3 Concluídos & Validados (`11/12/2026` — Shadow Mode & Acesso Exclusivo ADMIN) — Pausado para Homologação antes do Marco 4  
-> **Data:** 11/12/2026 (Revisão Arquitetural, Segurança Sybase, Motor de Auditoria & Geração Automática de Obrigações)  
+> **Status:** Marcos 1, 2, 3 e Código do Marco 4 Concluídos (`16/12/2026` — Shadow Mode & Piloto Controlado ADMIN)  
+> **Data:** 16/12/2026 (Revisão Pós-Marco 4: CDC `audados`, Scheduler Noturno, Aprovação em Lote & Piloto Interno)  
 > **Classificação:** Arquitetura de Sistemas, Engenharia de Dados Contábeis, Auditoria Fiscal & Segurança (P0)  
 > **Alvo:** Janio Pontes SaaS (`FastAPI` / `PostgreSQL Cloud SQL` / `Cloud Run`) ⇄ Servidor Local Domínio Sistemas (`Windows Server` / `Sybase SQL Anywhere 17`)
 
@@ -299,19 +299,17 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 - [x] Dashboard de Auditoria Fiscal e exportação de Relatório Executivo em PDF (ReportLab) com identidade visual do escritório.
 
 ### Marco 4: Operação Contínua, CDC (`audados`) & Ativação Controlada de Obrigações (Backoffice)
-- [ ] **4.1 Operação Contínua & Agendamento (`192.168.0.3` / `dmcontabil`):**
-  - Implantar o **JP Domínio Sync Agent** em execução contínua (`--interval 60`, prioridade `BELOW_NORMAL`) via `scripts/dominio_service_setup.ps1` no servidor `192.168.0.3`, com monitoramento de latência, circuit breaker e alerta interno automático se ficar `> 15 min` sem heartbeat no expediente (`08:00–17:00 BRT`).
-  - Configurar o ciclo noturno (`02:00 BRT` via Cloud Scheduler em `/api/v1/dominio/monitor/agendar-sync-noturno` ou janela pesada do agente) para cargas completas de conferência e reconciliação por hash (`Q08_CHECK_PARTICAO_HASH`) fora do horário comercial.
-- [ ] **4.2 Pipeline Completo do Sensor Incremental CDC (`Q01_CDC_AUDADOS_DELTAS`):**
-  - **Bootstrap Seguro de Watermark:** inicializar `ultimo_seq_audados` no `MAX(sequencial)` atual de `bethadba.audados` quando estiver em `0`, evitando varrer histórico antigo na primeira execução.
-  - **Handler CDC + *Settle Window* no SaaS (`ingestion_service.py`):** processar os eventos recebidos de `Q01_CDC_AUDADOS_DELTAS` agrupando por `(codi_emp, table_id, competencia)` e, somente após **10–15 min** de estabilização (*anti-dirty read*), enfileirar comandos granulares e deduplicados (`SYNC_CADASTRO` para `1000`/`2175` ou `SYNC_COMPETENCIA` segmentada para tabelas fiscais/folha/contábeis).
-  - **Reconciliação Periódica (`Q08_CHECK_PARTICAO_HASH`):** confrontar `COUNT(*)`, `SUM(valor)` e `MAX(pk)` por empresa/competência para capturar exclusões ou reimportações em massa.
-- [ ] **4.3 Calibração Cadastral em Lote & Fim das Tarefas Fantasmas:**
-  - Homologar com a equipe fiscal as `18` divergências cadastrais reais identificadas em `11/2026` no `/dominio-hub`.
-  - Implantar aprovação em lote (com prévia de impacto) para atualizar `status`, `regime` e `perfis_ativos` (`Sem Movimento` vs `Com Movimento`, `Folha Ativa`) no `task_engine.py`, respeitando rigorosamente `bloquear_sobrescrita_manual`.
-- [ ] **4.4 Piloto Interno Controlado (Obrigações Dinâmicas & Evidência Read-Only):**
-  - Ativar em piloto controlado (1–3 empresas internas/selecionadas, **sem disparo ao cliente**) a geração dinâmica por fato gerador (retenções ➔ `EFD-Reinf`/`DCTFWeb`, admissões/rescisões/férias na Folha, `ICMS-ST`/`DIFAL`) com `id_controle` determinístico.
-  - Habilitar o indicador visual **"Apurado no Domínio"** na fila de `tarefas` via Tripla Chave (`cliente_id + obrigacao_id + mes_ano`), validando 100% de acurácia antes de avançar para o **Marco 5**.
+- [x] **4.1 Operação Contínua & Agendamento (Código SaaS + Agente):**
+  - Endpoints `POST /scheduler/dominio/health-check` e `POST /scheduler/dominio/sync-noturno` (`app/routers/dominio/scheduler_routes.py`, protegidos por `X-Scheduler-Key`) e suporte a `RECONCILIAR_PARTICAO` (`Q08_CHECK_PARTICAO_HASH`) em `agent_dominio/sync_runner.py`.
+- [x] **4.2 Pipeline Completo do Sensor Incremental CDC (`Q01_CDC_AUDADOS_DELTAS`):**
+  - Bootstrap seguro de watermark (`Q01B_CDC_AUDADOS_MAX_SEQ` com `bootstrap_cdc_on_zero=True` em `windows_service.py`), *Settle Window* (10 min *anti-dirty read*), `app/services/dominio/cdc_service.py` (comandos deduplicados `SYNC_CADASTRO` / `SYNC_COMPETENCIA`) e reconciliação por hash (`Q08`).
+- [x] **4.3 Calibração Cadastral em Lote (`aprovar_calibracao_em_lote`):**
+  - Endpoint `POST /api/v1/dominio/hub/divergencias/aprovar-lote` e botão **Aprovar Lote** em `/dominio-hub` respeitando `bloquear_sobrescrita_manual`.
+- [x] **4.4 Piloto Interno Controlado (`piloto_obrigacoes_ativo`):**
+  - Coluna `piloto_obrigacoes_ativo` em `dominio_empresas_vinculo`, `executar_piloto_fatos_geradores` e controles **Piloto / Executar Piloto** em `/dominio-hub` (sem disparo ao cliente).
+- [ ] **4.5 Ativação Operacional em Campo (Pré-Marco 5):**
+  - [x] **Infraestrutura Contínua (16/12/2026):** **JP Domínio Sync Agent** implantado em modo contínuo (`-Continuous`, `AtStartup`, `--interval 60`, `BELOW_NORMAL`) na estação **`JP01`** executando a partir de **`C:\Projetos\JanioPontesSaaS`** (fora do Google Drive `G:\`, conectando via LAN ao Sybase Linux `192.168.0.3` `dmcontabil`), e jobs configurados no Google Cloud Scheduler (`southamerica-east1`: `job-dominio-health-check` `*/15 8-17 * * 1-5` e `job-dominio-sync-noturno` `0 2 * * *`).
+  - [ ] **Homologação Fiscal (`/dominio-hub`):** Homologar com a equipe fiscal as `18` divergências cadastrais de `11/2026`, o achado `LP_LR_CFOP_CST_INCOERENTE` (`R$ 279,65`) e validar 1–3 empresas no **Piloto Interno** antes de iniciar o **Marco 5**.
 
 ### Marco 5: Auditoria Preventiva Avançada, Tarefas `AUDITAR` & Inteligência Contínua
 - [ ] Sair do *Shadow Mode* de auditoria para criar, atualizar e auto-resolver tarefas `AUDITAR` (`FISCAL`, `CONTABIL`, `PESSOAL`) na fila interna, com impacto financeiro estimado em `R$` e workflow de silenciamento homologado.
@@ -334,42 +332,15 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
 
 ---
 
-## 11. Estado Atual & Guia de Homologação do Agente (Complemento Pós-Marco 3)
+## 11. Estado Atual & Próximos Passos Operacionais (Pós-Marco 4)
 
-Os **Marcos 1, 2 e 3 estão concluídos, testados e publicados** em **Shadow Mode** (`DOMINIO_AUTONOMOUS_MUTATIONS=false`) e acesso **exclusivo `ADMIN`** em `/dominio-hub` — garantindo **zero impacto** no gestor de tarefas, cadastros ou atendimentos em produção.
+Os **Marcos 1, 2, 3 e o código do Marco 4** estão implementados em **Shadow Mode** (`DOMINIO_AUTONOMOUS_MUTATIONS=false`, com opt-in por empresa via `piloto_obrigacoes_ativo`) e acesso exclusivo `ADMIN` em `/dominio-hub`.
 
-### Passo a Passo Didático de Homologação (Antes do Marco 4)
-1. **Menu no SaaS (`ADMIN`):** Acesse **Administração → Hub Domínio** (`/dominio-hub`), clique em **Cadastrar Agente** (ex.: `JP01 Homologacao`) e guarde o UUID gerado (`DOMINIO_AGENT_ID`).
-2. **Segredo HMAC:** Garanta que `DOMINIO_AGENT_HMAC_SECRET` esteja configurado no **Google Secret Manager** do Cloud Run e com o mesmo valor na máquina local (via Windows Credential Manager / DPAPI).
-3. **Teste Controlado na Estação `JP01` (`192.168.0.51`):**
-   - Em ambiente Python 64-bit com `pyodbc` + `httpx`, configure `JP_SAAS_BASE_URL`, `DOMINIO_AGENT_ID`, `DOMINIO_AGENT_HMAC_SECRET`, `SYBASE_HOST=192.168.0.3`, `SYBASE_UID=INTEGRA_SAAS` e `SYBASE_PWD`.
-   - Execute 1 ciclo isolado: `python -m agent_dominio.windows_service --once`.
-   - No `/dominio-hub`, clique em **Sync Cadastro** (`SYNC_CADASTRO`) e execute `--once` novamente para baixar `Q02_EMPRESAS_CADASTRO_REGIME` e validar os vínculos por CNPJ, divergências cadastrais e lotes recebidos.
-4. **Implantação Contínua no Servidor `192.168.0.3` (`dmcontabil`):**
-   - Após validar em `JP01`, copie `agent_dominio/` para `192.168.0.3`, replique a credencial DPAPI na conta do serviço e execute continuamente (`python -m agent_dominio.windows_service --interval 60`) via Windows Service ou Tarefa Agendada (`BELOW_NORMAL`), mantendo `ReadOnly=YES;` e `ISOLATION_LEVEL=0`.
-   - Somente após validar números reais de auditoria, calibração e estabilidade do agente em operação interna contínua (Marcos 4–6) avançar para a entrega ao cliente (**Marcos 7 e 8**).
+### Referências de Ambiente Validadas
+- **Execução Contínua do Agente (`JP01`, 24/7 fora do Drive):** tarefa `JP_Dominio_Sync_Agent` registrada em modo `-Continuous` (`AtStartup`, `--interval 60`, `BELOW_NORMAL`) rodando a partir de **`C:\Projetos\JanioPontesSaaS`** (Python 64-bit `pyodbc 5.5.0` + `httpx`, driver `{SQL Anywhere 17}`), conectando via LAN ao servidor Linux **`192.168.0.3`** (`dmcontabil`). Credenciais DPAPI de `INTEGRA_SAAS` em `%LOCALAPPDATA%\JanioPontesSaaS\dominio_sybase_cred.xml` (`DOMINIO_AGENT_HMAC_SECRET` no Secret Manager). *Importante: ao alterar `agent_dominio/`, espelhar para `C:\Projetos\JanioPontesSaaS\agent_dominio`.*
+- **Cloud Scheduler (`southamerica-east1`):** `job-dominio-health-check` (`*/15 8-17 * * 1-5`) e `job-dominio-sync-noturno` (`0 2 * * *`) ativos e validados.
+- **Resultados Base Validados (`11/2026`):** `119` empresas vinculadas, `18` divergências cadastrais reais, `176` lotes processados (`0` erros, `145–226 ms`) e achado real `LP_LR_CFOP_CST_INCOERENTE` (`R$ 279,65`).
 
----
-
-## 12. Ponto de Retomada da Homologação (Checkpoints & Pendências)
-
-### O que já foi concluído na homologação (`JP01`)
-- **Ambiente `JP01` (`192.168.0.51`):** `pyodbc==5.5.0` e `httpx` configurados no Python 64-bit com driver `SQL Anywhere 17`; credencial DPAPI de `INTEGRA_SAAS` salva em `%LOCALAPPDATA%\JanioPontesSaaS\dominio_sybase_cred.xml` (`dominio_config.json` no mesmo diretório).
-- **Segredo HMAC:** `DOMINIO_AGENT_HMAC_SECRET` configurado no Secret Manager (versão 2 limpa, sem `\r\n`), `deploy.ps1` atualizado com `DOMINIO_AUTONOMOUS_MUTATIONS=false`, e `.strip()` aplicado em `app/services/dominio/hmac_auth.py` e `agent_dominio/cloud_client.py`.
-- **Conexão Sybase & `Q02`:** Corrigido `conn.timeout` (`HYC00`) em `agent_dominio/sybase_reader.py`; ajustados os campos de `Q02_EMPRESAS_CADASTRO_REGIME` e validado o ciclo `--once` em `JP01` (resultado inicial no `/dominio-hub`: `119` empresas vinculadas e `105` divergências cadastrais antes da normalização de regimes).
-- **Decodificação de Regimes (`EFPARAMETRO_VIGENCIA` / `FOVIGENCIA_REGIME`):** Mapeamento confirmado no banco real (`1=LUCRO REAL`, `2 + SIMPLESN_MEI_PAR='S'=MEI`, `2=SIMPLES NACIONAL`, `5=LUCRO PRESUMIDO`, `8=PESSOA FISICA`, `9=ISENTO/IMUNE`), publicado no Cloud Run (`14/12/2026`) e **validado em `JP01` (`15/12/2026`)**: `--once` com `latencia_ms=288`, `1` comando executado, `3` lotes enviados — mantendo `119` empresas vinculadas e reduzindo as divergências cadastrais de `105` para **`18`** (divergências reais).
-- **Auditoria de Segurança Sybase:** Confirmado que `INTEGRA_SAAS` possui `PUBLIC` e `_somenteconsulta` (38 tabelas com permissão de escrita no catálogo) e que o agente local já opera com `ReadOnly=YES;AutoStop=NO;`, `autocommit=True`, `ISOLATION_LEVEL = 0`, allowlist apenas `SELECT`, trava de horário comercial (`07:30–18:30`) e circuit breaker de latência.
-- **Executor `SYNC_COMPETENCIA` (`Q03`–`Q07`) implementado & homologado (`15/12/2026`):**
-  - Corrigidas as colunas reais de `bethadba` em `agent_dominio/queries_catalog.py` após introspecção direta em `SYS.SYSTABLE`/`SYS.SYSCOLUMN` (`DATA_ENTRADA`, `DATA_SAIDA`, `DATA_SERVICO`, `fomovtoserv.data`, `efmvspro.cfop_msp/cst_msp/VALOR_CONTABIL_MSP/bicms_msp`, `efprodutos.cncm_pdi`, `EFVIMPOSTOS_A_PAGAR.SALDO/PRINCIPAL/VENCTO`).
-  - **Importante no ambiente local:** o `venv` do Google Drive não possui `pyodbc`; usar o Python global 64-bit (`C:\Users\jpontes\AppData\Local\Programs\Python\Python314\python.exe`, `pyodbc 5.5.0` + `httpx 0.28.1`).
-  - **Execução real `11/2026` validada:** `176` lotes gerados e `100%` enviados (`ENVIADO`, `0` erros) com latência entre `145–226 ms`, `circuit_open: False` e `8` conexões ativas no Sybase.
-  - **Auditoria Preventiva em *Shadow Mode* validada:** gerado achado real `LP_LR_CFOP_CST_INCOERENTE` (`CRITICO`, `R$ 279,65`) na competência `11/2026`.
-- **Melhorias de Hub & Operação Contínua (`15/12/2026` — aguardando `deploy.ps1`):**
-  - Adicionados `check_active_connections()` (`geconexoesativas`/`sa_conn_info()`), comando `PREVIA_SYNC_COMPETENCIA` (`Q03` sem gravação), painel **"Uso do Domínio (Sybase) & Prévias de Sync"**, seletor `?competencia=MM/AAAA`, endpoint `POST /api/v1/dominio/hub/auditoria/executar-lote` e identificação detalhada (`Empresa`, `codi_emp`, `CFOP`, `CST`, `NCM`, `qtd_docs`) nos achados do `/dominio-hub`.
-  - Criado `scripts/dominio_service_setup.ps1` (`-Configure` com DPAPI + busca automática no Secret Manager, `-Run` e `-InstallTask`) e ampliado `flush_spooler(limit=100)` em `agent_dominio/sync_runner.py`.
-
-### Próximos passos ao retomar
-1. **Publicar últimas melhorias (`.\deploy.ps1`):** Executar `.\deploy.ps1` para publicar a identificação detalhada dos achados (`Empresa` + `CFOP/CST/NCM/qtd_docs`), `flush_spooler(limit=100)` e `scripts/dominio_service_setup.ps1`.
-2. **Revisar achados de `11/2026` e as `18` divergências reais no `/dominio-hub?competencia=11/2026`:** Validar o achado `LP_LR_CFOP_CST_INCOERENTE` (`R$ 279,65`) e as divergências cadastrais com a equipe fiscal.
-3. **Definir agendamento contínuo (Passo 2 / Marco 4):** Avaliar entre destravar o Agendador de Tarefas do Windows (`Schedule`) para rodar `dominio_service_setup.ps1 -InstallTask` ou criar endpoint `/api/v1/dominio/monitor/agendar-sync-noturno` acionado pelo **Google Cloud Scheduler** às `02:00` BRT com o agente em escuta contínua (`--interval 60`, prioridade `BELOW_NORMAL`), migrando em seguida para `192.168.0.3` (`dmcontabil`).
-4. **Hardening final no Sybase (`sybase_hardening_integra_saas.sql`) — *Opcional / Não bloqueador*:** Caso haja acesso ao `DBA` interno do Sybase em manutenção futura, executar `docs/planejamento/sybase_hardening_integra_saas.sql` (`REVOKE ROLE _somenteconsulta FROM INTEGRA_SAAS` + 13 `GRANT SELECT`).
+### Próximos Passos Imediatos
+1. **Homologação Interna (`/dominio-hub?competencia=11/2026`):** revisar com a equipe fiscal o achado `LP_LR_CFOP_CST_INCOERENTE`, aprovar em lote as divergências cadastrais destravadas e marcar 1–3 empresas no **Piloto Interno** antes de iniciar o **Marco 5**.
+2. **Hardening Opcional no Sybase:** quando houver janela com o usuário `DBA`, aplicar `docs/planejamento/sybase_hardening_integra_saas.sql` (`REVOKE ROLE _somenteconsulta FROM INTEGRA_SAAS` + 13 `GRANT SELECT`).

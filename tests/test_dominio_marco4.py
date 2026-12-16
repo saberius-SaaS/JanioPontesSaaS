@@ -8,6 +8,9 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 import uuid
 
+from fastapi import HTTPException
+import pytest
+
 from agent_dominio.local_spooler import LocalSpooler
 from agent_dominio.safety_guard import now_brt
 from agent_dominio.sync_runner import DominioSyncRunner
@@ -20,6 +23,8 @@ from app.models.dominio import (
 )
 from app.models.tarefa import Tarefa
 from app.models.tenant import Tenant
+from app.models.usuario import Usuario
+from app.routers.dominio.hub_routes import excluir_agente
 from app.routers.dominio.scheduler_routes import (
     scheduler_dominio_health_check,
     scheduler_dominio_sync_noturno,
@@ -253,3 +258,29 @@ def test_scheduler_dominio_health_e_sync_noturno(db):
     cmds = db.query(DominioComando).filter(DominioComando.agente_id == ag.id).all()
     nomes = {c.comando for c in cmds}
     assert {"SYNC_CADASTRO", "SYNC_COMPETENCIA", "RECONCILIAR_PARTICAO"}.issubset(nomes)
+
+
+def test_excluir_agente_bloqueia_online_e_remove_offline(db):
+    tenant = Tenant(razao_social="Del Agente Tenant", cnpj=f"{uuid.uuid4().int % 10**14:014d}")
+    db.add(tenant)
+    db.flush()
+
+    admin = Usuario(
+        tenant_id=tenant.id,
+        nome="Admin",
+        email=f"admin_{uuid.uuid4().hex[:6]}@teste.com",
+        nivel="ADMIN",
+        ativo=True,
+    )
+    ag_on = DominioAgente(tenant_id=tenant.id, nome="ONLINE_AG", status="ONLINE")
+    ag_off = DominioAgente(tenant_id=tenant.id, nome="OFFLINE_AG", status="OFFLINE")
+    db.add_all([admin, ag_on, ag_off])
+    db.commit()
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(excluir_agente(agente_id=ag_on.id, db=db, current_user=admin))
+    assert exc_info.value.status_code == 400
+
+    res = asyncio.run(excluir_agente(agente_id=ag_off.id, db=db, current_user=admin))
+    assert res == {"deleted": True}
+    assert db.query(DominioAgente).filter(DominioAgente.id == ag_off.id).first() is None

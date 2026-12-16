@@ -133,6 +133,31 @@ async def criar_agente(
     return {"id": str(agente.id), "nome": agente.nome, "status": agente.status}
 
 
+@router.delete("/api/v1/dominio/hub/agentes/{agente_id}")
+async def excluir_agente(
+    agente_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    agente = db.execute(
+        select(DominioAgente).where(
+            DominioAgente.id == agente_id,
+            DominioAgente.tenant_id == current_user.tenant_id,
+        )
+    ).scalars().first()
+    if not agente:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agente não encontrado.")
+    if (agente.status or "").upper() == "ONLINE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Não é possível excluir um agente ONLINE. Pare o serviço local antes de remover.",
+        )
+    db.delete(agente)
+    db.commit()
+    return {"deleted": True}
+
+
 @router.post("/api/v1/dominio/hub/comandos")
 async def criar_comando_agente(
     payload: ComandoCreateRequest,

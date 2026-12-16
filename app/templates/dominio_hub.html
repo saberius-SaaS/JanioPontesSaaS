@@ -32,55 +32,83 @@
 
   <!-- Agentes Locais -->
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-      <h2 class="text-sm font-bold text-slate-800">Agentes Locais Conectados</h2>
-      <span class="text-xs text-slate-400">{{ agentes|length }} registrado(s)</span>
+    <div class="px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <div class="flex items-center gap-3">
+        <h2 class="text-sm font-bold text-slate-800">Agentes Locais Conectados</h2>
+        <span class="text-xs text-slate-400">{{ agentes|length }} registrado(s)</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-[11px]">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+          <i class="fa-solid fa-clock"></i> SYNC_CADASTRO &amp; Saúde: qualquer horário
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+          <i class="fa-solid fa-moon"></i> SYNC_COMPETENCIA: somente após 18:30h BRT (ou fim de semana)
+        </span>
+      </div>
     </div>
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs">
         <thead class="bg-slate-50 text-slate-500 uppercase font-bold">
           <tr>
-            <th class="px-5 py-3">Agente / Host</th>
-            <th class="px-5 py-3">Status</th>
-            <th class="px-5 py-3">Sybase</th>
-            <th class="px-5 py-3">Latência</th>
-            <th class="px-5 py-3">Seq. audados</th>
-            <th class="px-5 py-3">Spooler</th>
-            <th class="px-5 py-3">Último Heartbeat</th>
-            <th class="px-5 py-3 text-right">Comandos</th>
+            <th class="px-4 py-3">Agente / Host</th>
+            <th class="px-4 py-3">Status &amp; Sybase</th>
+            <th class="px-4 py-3">Seq. audados</th>
+            <th class="px-4 py-3">Spooler</th>
+            <th class="px-4 py-3">Último Heartbeat</th>
+            <th class="px-4 py-3 text-right">Ações</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           {% for ag in agentes %}
           <tr class="hover:bg-slate-50/70">
-            <td class="px-5 py-3">
+            <td class="px-4 py-3">
               <div class="font-bold text-slate-800">{{ ag.nome }}</div>
-              <div class="text-[11px] text-slate-400 font-mono">{{ ag.hostname or '-' }} · {{ ag.id }}</div>
+              <div class="text-[11px] text-slate-400 font-mono truncate max-w-[240px]" title="{{ ag.hostname or '-' }} · {{ ag.id }}">
+                {{ ag.hostname or '-' }} · {{ ag.id|string|truncate(13, True, '…') }}
+              </div>
             </td>
-            <td class="px-5 py-3">
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold {% if ag.status == 'ONLINE' %}bg-emerald-100 text-emerald-700{% elif ag.status == 'DEGRADADO' %}bg-amber-100 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %}">
-                {{ ag.status }}
-              </span>
+            <td class="px-4 py-3">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {% if ag.status == 'ONLINE' %}bg-emerald-100 text-emerald-700{% elif ag.status == 'DEGRADADO' %}bg-amber-100 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+                  {{ ag.status }}
+                </span>
+                <span class="text-[11px] text-slate-500">
+                  Sybase: <strong>{{ ag.status_sybase or '-' }}</strong>{% if ag.latencia_ms is not none %} · {{ ag.latencia_ms }} ms{% endif %}
+                </span>
+              </div>
             </td>
-            <td class="px-5 py-3 text-slate-600">{{ ag.status_sybase or '-' }}</td>
-            <td class="px-5 py-3 text-slate-600">{{ ag.latencia_ms ~ ' ms' if ag.latencia_ms is not none else '-' }}</td>
-            <td class="px-5 py-3 font-mono text-slate-700">{{ ag.ultimo_seq_audados }}</td>
-            <td class="px-5 py-3 text-slate-600">{{ ag.fila_spooler }} pendente(s)</td>
-            <td class="px-5 py-3 text-slate-500">{{ ag.ultimo_heartbeat_em|brasilia if ag.ultimo_heartbeat_em else 'Nunca' }}</td>
-            <td class="px-5 py-3 text-right space-x-1.5">
-              <button onclick="dispararComando('{{ ag.id }}', 'SYNC_CADASTRO')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[11px] font-bold cursor-pointer">
-                Sync Cadastro
-              </button>
-              <button onclick="abrirModalSyncCompetencia('{{ ag.id }}')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
-                Sync Competência
-              </button>
-              <button onclick="dispararComando('{{ ag.id }}', 'DIAGNOSTICO_SAUDE')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">
-                Saúde
-              </button>
+            <td class="px-4 py-3 font-mono text-slate-700">{{ ag.ultimo_seq_audados }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ ag.fila_spooler }} pendente(s)</td>
+            <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ ag.ultimo_heartbeat_em|brasilia if ag.ultimo_heartbeat_em else 'Nunca' }}</td>
+            <td class="px-4 py-3">
+              <div class="flex flex-wrap items-center justify-end gap-1.5">
+                <button onclick="dispararComando('{{ ag.id }}', 'SYNC_CADASTRO')"
+                        title="SYNC_CADASTRO — pode ser executado em qualquer horário"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap">
+                  <i class="fa-solid fa-address-book"></i> Cadastro
+                </button>
+                <button onclick="abrirModalSyncCompetencia('{{ ag.id }}')"
+                        title="SYNC_COMPETENCIA — executa somente após 18:30h BRT (ou fim de semana)"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap">
+                  <i class="fa-solid fa-calendar-check"></i> Competência
+                </button>
+                <button onclick="dispararComando('{{ ag.id }}', 'DIAGNOSTICO_SAUDE')"
+                        title="DIAGNOSTICO_SAUDE — pode ser executado em qualquer horário"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap">
+                  <i class="fa-solid fa-heart-pulse"></i> Saúde
+                </button>
+                {% if ag.status != 'ONLINE' %}
+                <button onclick="excluirAgente('{{ ag.id }}', '{{ ag.nome|e }}')"
+                        title="Excluir agente {{ ag.nome|e }}"
+                        class="inline-flex items-center justify-center px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+                {% endif %}
+              </div>
             </td>
           </tr>
           {% else %}
-          <tr><td colspan="8" class="px-5 py-6 text-center text-slate-400">Nenhum agente cadastrado ainda.</td></tr>
+          <tr><td colspan="6" class="px-5 py-6 text-center text-slate-400">Nenhum agente cadastrado ainda.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -584,8 +612,22 @@ async function criarAgente() {
   setTimeout(() => location.reload(), 600);
 }
 
+async function excluirAgente(agenteId, nome) {
+  const ok = await showConfirm(`Excluir permanentemente o agente "${nome}"?`, 'Excluir Agente');
+  if (!ok) return;
+  const resp = await fetch(`/api/v1/dominio/hub/agentes/${agenteId}`, { method: 'DELETE' });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    showToast('Erro', data.detail || 'Não foi possível excluir o agente.', 'error');
+    return;
+  }
+  showToast('Agente Excluído', `Agente "${nome}" removido com sucesso.`, 'success');
+  setTimeout(() => location.reload(), 500);
+}
+
 async function dispararComando(agenteId, comando) {
-  const ok = await showConfirm(`Deseja enfileirar o comando ${comando} para o agente?`, 'Confirmar Comando');
+  const obs = comando === 'SYNC_CADASTRO' ? ' (pode ser executado em qualquer horário)' : '';
+  const ok = await showConfirm(`Deseja enfileirar o comando ${comando}${obs} para o agente?`, 'Confirmar Comando');
   if (!ok) return;
   const resp = await fetch('/api/v1/dominio/hub/comandos', {
     method: 'POST',

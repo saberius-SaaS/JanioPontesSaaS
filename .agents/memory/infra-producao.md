@@ -17,6 +17,12 @@
 - `job-whatsapp-reminders` (`0 9 * * 1-5` / `is_dia_util`) -> `/scheduler/whatsapp-reminders`
 - `job-run-engine` (`0 1 1 * *`) -> `/scheduler/run-engine`
 - `job-cron-solicitacoes` (`0 8 * * 1-5`) -> `/scheduler/run-cron-solicitacoes`
+- `job-dominio-health-check` (`*/15 8-17 * * 1-5`) -> `/scheduler/dominio/health-check`
+- `job-dominio-sync-noturno` (`0 2 * * *`) -> `/scheduler/dominio/sync-noturno`
+
+## Agente Local Domínio (`JP_Dominio_Sync_Agent`)
+- **Host de execução contínua (24/7):** Estação Windows `JP01`, tarefa agendada `JP_Dominio_Sync_Agent` (`-Continuous`, `AtStartup`, `--interval 60`), rodando fora do Google Drive em **`C:\Projetos\JanioPontesSaaS`** (`scripts/dominio_service_setup.ps1`), conectando via LAN ao Sybase Linux **`192.168.0.3`** (`dmcontabil`).
+- **Atenção em deploys:** Sempre que `agent_dominio/` ou `scripts/dominio_service_setup.ps1` forem alterados em `G:\Meu Drive\JanioPontesSaas`, espelhar para `C:\Projetos\JanioPontesSaaS` e reiniciar a tarefa `JP_Dominio_Sync_Agent`.
 
 ## Tech Stack & Entry Point
 - **Stack**: Python 3.12, FastAPI, SQLAlchemy, Alembic, Jinja2, Tailwind v4, Uvicorn
