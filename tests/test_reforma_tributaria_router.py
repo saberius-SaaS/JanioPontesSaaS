@@ -333,8 +333,11 @@ def test_post_sincronizar_normas_endpoint(client, db, ambiente_reforma):
     assert sim_data["detalhamento_futuro"]["aliquota_ibs"] == 17.7
     assert sim_data["detalhamento_futuro"]["aliquota_padrao"] == 28.2
     ano_2027 = next(p for p in sim_data["cronograma_transicao"] if p["ano"] == 2027)
-    assert ano_2027["aliquota_cbs_percentual"] == 10.5
-    assert ano_2027["aliquota_ibs_percentual"] == 0.0
+    assert ano_2027["aliquota_cbs_percentual"] == 10.4
+    assert ano_2027["aliquota_ibs_percentual"] == 0.1
+    ano_2028 = next(p for p in sim_data["cronograma_transicao"] if p["ano"] == 2028)
+    assert ano_2028["aliquota_cbs_percentual"] == 10.4
+    assert ano_2028["aliquota_ibs_percentual"] == 0.1
 
 
 def test_consultar_normas_ia_e_confirmar_customizado(client, db, ambiente_reforma, monkeypatch):

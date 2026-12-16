@@ -25,12 +25,12 @@ class TransitionTimeline:
             "fase": "Extinção PIS/COFINS e Início CBS Plena",
             "peso_pis_cofins": 0.0, # PIS e COFINS extintos
             "peso_icms_iss": 1.0,   # ICMS e ISS mantidos em 100%
-            "peso_cbs": 1.0,       # CBS plena em vigor
-            "peso_ibs": 0.0,       # IBS estadual/municipal ainda em 0%
-            "cbs_aliquota_base": 8.80,
-            "ibs_aliquota_base": 0.00,
+            "peso_cbs": 1.0,       # CBS plena em vigor (-0,1 p.p. p/ acomodar IBS 0,1%)
+            "peso_ibs": 0.0,       # IBS 0,10% compensado na redução de 0,10 p.p. da CBS
+            "cbs_aliquota_base": 8.70,
+            "ibs_aliquota_base": 0.10,
             "extincao_antiga_pct": 100.0,
-            "descricao": "Extinção total de PIS e COFINS. Vigência integral da CBS e Imposto Seletivo."
+            "descricao": "Extinção total de PIS e COFINS. Vigência da CBS (-0,1 p.p.) com manutenção de 0,1% do IBS (ADCT art. 127 / LC 214/2025)."
         },
         2028: {
             "fase": "Manutenção CBS Plena",
@@ -38,10 +38,10 @@ class TransitionTimeline:
             "peso_icms_iss": 1.0,
             "peso_cbs": 1.0,
             "peso_ibs": 0.0,
-            "cbs_aliquota_base": 8.80,
-            "ibs_aliquota_base": 0.00,
+            "cbs_aliquota_base": 8.70,
+            "ibs_aliquota_base": 0.10,
             "extincao_antiga_pct": 100.0,
-            "descricao": "Segundo ano de vigência integral da CBS com ICMS e ISS inalterados."
+            "descricao": "Segundo ano da CBS (-0,1 p.p.) com 0,1% do IBS e ICMS/ISS inalterados."
         },
         2029: {
             "fase": "Início da Transição ICMS/ISS para IBS (10%)",
@@ -135,10 +135,11 @@ class TransitionTimeline:
                 ibs_pct = config["ibs_aliquota"]
                 extincao_pct = config["extincao_antiga_pct"]
             elif ano in (2027, 2028):
-                # PIS/COFINS zerados, ICMS/ISS 100%, CBS 100%
+                # PIS/COFINS zerados, ICMS/ISS 100%, CBS reduzida em 0,10 p.p. + IBS 0,10% (ADCT art. 127 / LC 214/2025 art. 347)
                 total_ano = (icms_iss_atual * config["peso_icms_iss"]) + (cbs_fatia * config["peso_cbs"])
-                cbs_pct = round(aliquota_cbs * fator_setorial, 2)
-                ibs_pct = 0.0
+                cbs_ajustada = max(0.0, aliquota_cbs - 0.10)
+                cbs_pct = round(cbs_ajustada * fator_setorial, 2)
+                ibs_pct = round(0.10 * fator_setorial, 2)
                 extincao_pct = float(config["extincao_antiga_pct"])
             elif ano in (2029, 2030, 2031, 2032):
                 # ICMS/ISS reduzindo progressivamente + CBS 100% + IBS entrando proporcional

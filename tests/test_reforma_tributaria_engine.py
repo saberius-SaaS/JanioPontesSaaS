@@ -135,6 +135,14 @@ def test_transition_timeline():
     assert curva[0]["aliquota_ibs_percentual"] == 0.10
     assert curva[0]["percentual_extincao_tributos_antigos"] == 0.00
 
+    # 2027 e 2028: CBS ajustada em -0,10 p.p. e IBS mantido em 0,10%
+    assert curva[1]["ano"] == 2027
+    assert curva[1]["aliquota_cbs_percentual"] == 8.70
+    assert curva[1]["aliquota_ibs_percentual"] == 0.10
+    assert curva[2]["ano"] == 2028
+    assert curva[2]["aliquota_cbs_percentual"] == 8.70
+    assert curva[2]["aliquota_ibs_percentual"] == 0.10
+
     assert curva[-1]["total_recolher"] == 150000.00 # 2033
     assert curva[-1]["valor_estimado_tributo"] == 150000.00
     assert curva[-1]["aliquota_cbs_percentual"] == 8.80
@@ -558,16 +566,31 @@ def test_auditoria_fornecedores_aliquota_simples_e_memoria_aberta():
     assert be["aliquota_regime_normal_break_even"] == 26.50
     assert "Regime Normal (26.50% de crédito)" in be["explicacao_didatica"]
 
-    # 3. Memorial de Cálculo (Passo 5 com fórmula aberta e Passo 7 limpo)
+    # 3. Memorial de Cálculo (Passo 5 com fórmula aberta contendo valores base e Passo 7 limpo)
     passos = {p["passo"]: p for p in res["memoria_calculo"]}
     passo5 = passos[5]
-    assert "Regime Normal a 26.50%" in passo5["formula"]
-    assert "Simples a 4.50%" in passo5["formula"]
+    assert "R$ 795.000,00 (26.50% s/ R$ 3.000.000,00 - Aquisições do Regime Normal)" in passo5["formula"]
+    assert "R$ 45.000,00 (4.50% s/ R$ 1.000.000,00 - Aquisições do Simples Nacional)" in passo5["formula"]
     assert "R$ 840.000,00" in passo5["subtotal"]
 
     passo7 = passos[7]
     assert "Simples Nacional" not in passo7["memoria_calculo"]
     assert "DAS" not in passo7["memoria_calculo"]
     assert "LUCRO PRESUMIDO" in passo7["memoria_calculo"]
+
+
+def test_memorial_passo5_apenas_regime_normal_exibe_base():
+    """Valida que o Passo 5 exibe o valor base das aquisições quando há apenas Regime Normal."""
+    res = ReformaTributariaEngine.calcular_diagnostico_completo(
+        regime="LUCRO PRESUMIDO",
+        faturamento_servicos=16572537.95,
+        compras_insumos_com_credito=4888775.55,
+        aliquota_padrao_reforma=28.20,
+        percentual_compras_simples=0.0,
+        setor_chave="GERAL",
+    )
+    passos = {p["passo"]: p for p in res["memoria_calculo"]}
+    passo5 = passos[5]
+    assert passo5["formula"] == "R$ 1.378.634,71 (28.20% s/ R$ 4.888.775,55 - Aquisições do Regime Normal)"
 
 

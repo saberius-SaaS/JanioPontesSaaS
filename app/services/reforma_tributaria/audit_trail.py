@@ -45,20 +45,31 @@ class AuditTrail:
         variacao_pct = (delta / tributo_atual * 100.0) if tributo_atual > 0 else 0.0
 
         # Passo 5: Detalhamento da fórmula aberta de créditos
-        if auditoria_fornecedores and auditoria_fornecedores.get("compras_simples", 0.0) > 0:
-            c_norm = auditoria_fornecedores.get("compras_normal", 0.0)
-            c_simp = auditoria_fornecedores.get("compras_simples", 0.0)
-            aliq_s = auditoria_fornecedores.get("aliquota_media_credito_simples", 4.50)
+        c_norm = auditoria_fornecedores.get("compras_normal", 0.0) if auditoria_fornecedores else 0.0
+        c_simp = auditoria_fornecedores.get("compras_simples", 0.0) if auditoria_fornecedores else 0.0
+        aliq_s = auditoria_fornecedores.get("aliquota_media_credito_simples", 4.50) if auditoria_fornecedores else 4.50
+
+        if c_simp > 0:
             cred_n = c_norm * (aliquota_padrao / 100.0)
             cred_s = c_simp * (aliq_s / 100.0)
-            formula_5 = f"{_format_brl(cred_n)} (Regime Normal a {aliquota_padrao:.2f}%) + {_format_brl(cred_s)} (Simples a {aliq_s:.2f}%) = {_format_brl(creditos_apropriados)}"
+            partes_formula = []
+            if c_norm > 0:
+                partes_formula.append(f"{_format_brl(cred_n)} ({aliquota_padrao:.2f}% s/ {_format_brl(c_norm)} - Aquisições do Regime Normal)")
+            partes_formula.append(f"{_format_brl(cred_s)} ({aliq_s:.2f}% s/ {_format_brl(c_simp)} - Aquisições do Simples Nacional)")
+            formula_5 = " + ".join(partes_formula)
+            if len(partes_formula) > 1:
+                formula_5 += f" = {_format_brl(creditos_apropriados)}"
             memoria_5 = (
                 f"Apropriação de créditos sobre aquisições: alíquota integral ({aliquota_padrao:.2f}%) para fornecedores do Regime Normal "
                 f"e crédito restrito ({aliq_s:.2f}%) para fornecedores optantes pelo Simples Nacional "
                 f"(art. 156-A, § 1º, VIII da CF/88; vedado crédito sobre folha de pagamento)."
             )
         elif creditos_apropriados > 0:
-            formula_5 = f"Créditos Admitidos = {_format_brl(creditos_apropriados)} ({aliquota_padrao:.2f}% s/ aquisições do Regime Normal)"
+            base_normal = c_norm if c_norm > 0 else (creditos_apropriados / (aliquota_padrao / 100.0) if aliquota_padrao > 0 else 0.0)
+            if base_normal > 0:
+                formula_5 = f"{_format_brl(creditos_apropriados)} ({aliquota_padrao:.2f}% s/ {_format_brl(base_normal)} - Aquisições do Regime Normal)"
+            else:
+                formula_5 = f"{_format_brl(creditos_apropriados)} ({aliquota_padrao:.2f}% s/ aquisições do Regime Normal)"
             memoria_5 = (
                 f"Apropriação integral de créditos sobre aquisições à alíquota de referência ({aliquota_padrao:.2f}%), "
                 "conforme art. 156-A, § 1º, VIII da CF/88 (vedado crédito sobre folha de pessoal)."
