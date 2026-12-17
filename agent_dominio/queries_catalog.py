@@ -94,6 +94,30 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             ") s GROUP BY codi_emp"
         ),
     ),
+    "Q03B_SINAIS_COMPETENCIA_EMPRESA": QuerySpec(
+        query_id="Q03B_SINAIS_COMPETENCIA_EMPRESA",
+        timeout_seconds=15,
+        is_heavy=True,
+        description="Sinais de movimento fiscal e folha filtrados no SQL para uma única empresa (codi_emp).",
+        sql=(
+            "SELECT codi_emp, "
+            "SUM(qtd_ent) AS qtd_entradas, SUM(qtd_sai) AS qtd_saidas, "
+            "SUM(qtd_srv) AS qtd_servicos, SUM(qtd_fol) AS qtd_folha "
+            "FROM ("
+            "  SELECT codi_emp, COUNT(*) AS qtd_ent, 0 AS qtd_sai, 0 AS qtd_srv, 0 AS qtd_fol "
+            "  FROM bethadba.efentradas WHERE codi_emp = ? AND DATA_ENTRADA BETWEEN ? AND ? GROUP BY codi_emp "
+            "  UNION ALL "
+            "  SELECT codi_emp, 0, COUNT(*), 0, 0 "
+            "  FROM bethadba.efsaidas WHERE codi_emp = ? AND DATA_SAIDA BETWEEN ? AND ? GROUP BY codi_emp "
+            "  UNION ALL "
+            "  SELECT codi_emp, 0, 0, COUNT(*), 0 "
+            "  FROM bethadba.efservicos WHERE codi_emp = ? AND DATA_SERVICO BETWEEN ? AND ? GROUP BY codi_emp "
+            "  UNION ALL "
+            "  SELECT codi_emp, 0, 0, 0, COUNT(*) "
+            "  FROM bethadba.fomovtoserv WHERE codi_emp = ? AND data = ? AND SIMULACAO = 0 GROUP BY codi_emp"
+            ") s GROUP BY codi_emp"
+        ),
+    ),
     "Q04_FISCAL_RESUMO_TRIBUTARIO": QuerySpec(
         query_id="Q04_FISCAL_RESUMO_TRIBUTARIO",
         timeout_seconds=15,

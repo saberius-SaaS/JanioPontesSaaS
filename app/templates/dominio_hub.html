@@ -42,7 +42,7 @@
           <i class="fa-solid fa-clock"></i> SYNC_CADASTRO &amp; Saúde: qualquer horário
         </span>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
-          <i class="fa-solid fa-moon"></i> SYNC_COMPETENCIA: somente após 18:30h BRT (ou fim de semana)
+          <i class="fa-solid fa-moon"></i> SYNC_COMPETENCIA: 1 empresa em qualquer horário · Lote após 18:30h BRT
         </span>
       </div>
     </div>
@@ -88,7 +88,7 @@
                   <i class="fa-solid fa-address-book"></i> Cadastro
                 </button>
                 <button onclick="abrirModalSyncCompetencia('{{ ag.id }}')"
-                        title="SYNC_COMPETENCIA — executa somente após 18:30h BRT (ou fim de semana)"
+                        title="SYNC_COMPETENCIA — 1 empresa em qualquer horário; lote somente após 18:30h BRT (ou fim de semana)"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[11px] font-bold transition cursor-pointer whitespace-nowrap">
                   <i class="fa-solid fa-calendar-check"></i> Competência
                 </button>
@@ -528,11 +528,11 @@
         <input id="syncCompMesAno" type="text" value="{{ mes_atual }}" class="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono" placeholder="Ex: 11/2026">
       </div>
       <div>
-        <label class="block font-semibold text-slate-600 mb-1">Código da Empresa (codi_emp) — Opcional</label>
-        <input id="syncCompCodiEmp" type="number" min="1" class="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono" placeholder="Deixe vazio para todas as empresas">
+        <label class="block font-semibold text-slate-600 mb-1">Código da Empresa (codi_emp) — Obrigatório em horário comercial</label>
+        <input id="syncCompCodiEmp" type="number" min="1" class="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono" placeholder="Informe 1 codi_emp (vazio apenas após 18:30/fds)">
       </div>
       <p class="text-[11px] text-slate-500">
-        Por proteção ao Sybase em produção, o agente executa <code>SYNC_COMPETENCIA</code> fora do horário comercial (após 18:30 BRT).
+        Em horário comercial (07:30–18:30 Seg–Sex), <code>SYNC_COMPETENCIA</code> exige <strong>1 única empresa</strong> selecionada (com timeout reduzido e circuit breaker ativo). Todas as empresas: após 18:30 BRT ou fim de semana.
       </p>
     </div>
     <div class="flex justify-end gap-2 pt-2">
@@ -585,7 +585,8 @@ async function confirmarSyncCompetencia(comandoNome = 'SYNC_COMPETENCIA') {
     body: JSON.stringify({ agente_id: agenteId, comando: comandoNome, parametros })
   });
   if (!resp.ok) {
-    showToast('Erro', `Não foi possível enfileirar ${comandoNome}.`, 'error');
+    const errData = await resp.json().catch(() => ({}));
+    showToast('Atenção', errData.detail || `Não foi possível enfileirar ${comandoNome}.`, 'warning');
     return;
   }
   fecharModalSyncCompetencia();

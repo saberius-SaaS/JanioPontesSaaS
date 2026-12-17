@@ -98,7 +98,14 @@ class SybaseReader:
         finally:
             conn.close()
 
-    def execute_query(self, query_id: str, params: Tuple[Any, ...] = ()) -> Tuple[List[Dict[str, Any]], int]:
+    def execute_query(
+        self,
+        query_id: str,
+        params: Tuple[Any, ...] = (),
+        *,
+        allow_business_hours: bool = False,
+        timeout_override: Optional[int] = None,
+    ) -> Tuple[List[Dict[str, Any]], int]:
         """Executa um query_id autorizado da allowlist com ISOLATION_LEVEL = 0."""
         spec = get_query_spec(query_id)
         sql_upper = spec.sql.lstrip().upper()
@@ -107,16 +114,17 @@ class SybaseReader:
         if self.safety_guard is not None and spec.is_heavy:
             if self.safety_guard.is_circuit_open():
                 raise RuntimeError("Circuit breaker aberto: Sybase sob latência elevada ou indisponível.")
-            if not self.safety_guard.is_heavy_window_open():
+            if not allow_business_hours and not self.safety_guard.is_heavy_window_open():
                 raise RuntimeError("Consulta pesada bloqueada no horário comercial (07:30-18:30 Seg-Sex).")
         t0 = time.perf_counter()
         conn = self._connect()
         try:
             cur = conn.cursor()
             cur.execute("SET TEMPORARY OPTION ISOLATION_LEVEL = 0")
+            effective_timeout = timeout_override if timeout_override is not None else spec.timeout_seconds
             if hasattr(conn, "timeout"):
                 try:
-                    conn.timeout = spec.timeout_seconds
+                    conn.timeout = effective_timeout
                 except Exception:
                     pass
             cur.execute(spec.sql, params)

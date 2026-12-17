@@ -156,24 +156,38 @@ class DominioSyncRunner:
                     },
                 )
             elif nome == "PREVIA_SYNC_COMPETENCIA":
-                if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
+                params = cmd.get("parametros") or {}
+                single_codi = self._extract_single_codi_emp(params)
+                if self.safety_guard.is_circuit_open() or (
+                    not self.safety_guard.is_heavy_window_open() and single_codi is None
+                ):
                     self.client.ack_command(
                         cmd_id,
                         status="CONCLUIDO",
-                        resultado={"deferred": True, "motivo": "Proteção operacional ativa (janela comercial ou circuit breaker)."},
+                        resultado={
+                            "deferred": True,
+                            "motivo": "Proteção operacional ativa (janela comercial sem codi_emp único ou circuit breaker).",
+                        },
                     )
                     return
-                previa = self._run_previa_sync_competencia(cmd.get("parametros") or {})
+                previa = self._run_previa_sync_competencia(params)
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=previa)
             elif nome == "SYNC_COMPETENCIA":
-                if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
+                params = cmd.get("parametros") or {}
+                single_codi = self._extract_single_codi_emp(params)
+                if self.safety_guard.is_circuit_open() or (
+                    not self.safety_guard.is_heavy_window_open() and single_codi is None
+                ):
                     self.client.ack_command(
                         cmd_id,
                         status="CONCLUIDO",
-                        resultado={"deferred": True, "motivo": "Proteção operacional ativa (janela comercial ou circuit breaker)."},
+                        resultado={
+                            "deferred": True,
+                            "motivo": "Proteção operacional ativa (janela comercial sem codi_emp único ou circuit breaker).",
+                        },
                     )
                     return
-                resumo = self._run_sync_competencia(cmd.get("parametros") or {})
+                resumo = self._run_sync_competencia(params)
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=resumo)
             elif nome == "RECONCILIAR_PARTICAO":
                 if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
@@ -237,18 +251,81 @@ class DominioSyncRunner:
         except Exception:
             return None
 
-    def _run_previa_sync_competencia(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
-        """Executa apenas Q03_SINAIS_COMPETENCIA (sem gravar lotes) para prévia de volume e uso no Hub."""
-        comp_str, data_ini, data_fim = self._parse_competencia(parametros)
-        filtro_codi = parametros.get("codi_emp")
-        filtro_codi_int = int(filtro_codi) if filtro_codi is not None else None
+    @staticmethod
+    def _extract_single_codi_emp(parametros: Dict[str, Any]) -> Optional[int]:
+        """Retorna codi_emp inteiro positivo somente quando houver uma única empresa selecionada."""
+        if parametros.get("codi_emps"):
+            return None
+        raw = parametros.get("codi_emp")
+        if raw is None or isinstance(raw, bool):
+            return None
+        try:
+            val = int(raw)
+        except (TypeError, ValueError):
+            return None
+        return val if val > 0 else None
 
-        sinais, lat_q03_ms = self.reader.execute_query(
+    def _exec_reader_query(
+        self,
+        query_id: str,
+        params: Tuple[Any, ...],
+        *,
+        allow_business_hours: bool = False,
+        timeout_override: Optional[int] = None,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        if allow_business_hours or timeout_override is not None:
+            return self.reader.execute_query(
+                query_id,
+                params,
+                allow_business_hours=allow_business_hours,
+                timeout_override=timeout_override,
+            )
+        return self.reader.execute_query(query_id, params)
+
+    def _fetch_sinais_competencia(
+        self,
+        data_ini: str,
+        data_fim: str,
+        single_codi_emp: Optional[int],
+        *,
+        allow_business_hours: bool,
+        timeout_override: Optional[int],
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """Em horário comercial unitário usa Q03B filtrada no SQL; na janela noturna usa Q03."""
+        if allow_business_hours and single_codi_emp is not None:
+            return self._exec_reader_query(
+                "Q03B_SINAIS_COMPETENCIA_EMPRESA",
+                (
+                    single_codi_emp, data_ini, data_fim,
+                    single_codi_emp, data_ini, data_fim,
+                    single_codi_emp, data_ini, data_fim,
+                    single_codi_emp, data_ini,
+                ),
+                allow_business_hours=True,
+                timeout_override=timeout_override,
+            )
+        sinais, lat = self._exec_reader_query(
             "Q03_SINAIS_COMPETENCIA",
             (data_ini, data_fim, data_ini, data_fim, data_ini, data_fim, data_ini),
         )
-        if filtro_codi_int is not None:
-            sinais = [s for s in sinais if int(s.get("codi_emp") or 0) == filtro_codi_int]
+        if single_codi_emp is not None:
+            sinais = [s for s in sinais if int(s.get("codi_emp") or 0) == single_codi_emp]
+        return sinais, lat
+
+    def _run_previa_sync_competencia(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
+        """Executa apenas Q03/Q03B (sem gravar lotes) para prévia de volume e uso no Hub."""
+        comp_str, data_ini, data_fim = self._parse_competencia(parametros)
+        filtro_codi_int = self._extract_single_codi_emp(parametros)
+        allow_bh = (filtro_codi_int is not None) and (not self.safety_guard.is_heavy_window_open())
+        timeout_ov = 8 if allow_bh else None
+
+        sinais, lat_q03_ms = self._fetch_sinais_competencia(
+            data_ini,
+            data_fim,
+            filtro_codi_int,
+            allow_business_hours=allow_bh,
+            timeout_override=timeout_ov,
+        )
 
         emp_entradas = sum(1 for s in sinais if int(s.get("qtd_entradas") or 0) > 0)
         emp_saidas = sum(1 for s in sinais if int(s.get("qtd_saidas") or 0) > 0)
@@ -291,34 +368,39 @@ class DominioSyncRunner:
         }
 
     def _run_sync_competencia(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
-        """Executa Q03-Q07 na janela segura com throttle e verificação contínua do circuit breaker."""
+        """Executa Q03-Q12 na janela segura (ou unitário em horário comercial) com throttle e circuit breaker."""
         comp_str, data_ini, data_fim = self._parse_competencia(parametros)
-        filtro_codi = parametros.get("codi_emp")
-        filtro_codi_int = int(filtro_codi) if filtro_codi is not None else None
+        filtro_codi_int = self._extract_single_codi_emp(parametros)
+        allow_bh = (filtro_codi_int is not None) and (not self.safety_guard.is_heavy_window_open())
+        timeout_ov = 8 if allow_bh else None
 
-        sinais, _ = self.reader.execute_query(
-            "Q03_SINAIS_COMPETENCIA",
-            (data_ini, data_fim, data_ini, data_fim, data_ini, data_fim, data_ini),
+        sinais, _ = self._fetch_sinais_competencia(
+            data_ini,
+            data_fim,
+            filtro_codi_int,
+            allow_business_hours=allow_bh,
+            timeout_override=timeout_ov,
         )
-        if filtro_codi_int is not None:
-            sinais = [s for s in sinais if int(s.get("codi_emp") or 0) == filtro_codi_int]
         if sinais:
             self._enqueue_in_chunks("Q03_SINAIS_COMPETENCIA", sinais, competencia=comp_str)
 
         empresas_processadas = 0
         interrompido = False
         for sinal in sinais:
-            if self.safety_guard.is_circuit_open() or not self.safety_guard.is_heavy_window_open():
+            if self.safety_guard.is_circuit_open() or (
+                not allow_bh and not self.safety_guard.is_heavy_window_open()
+            ):
                 interrompido = True
                 break
             codi_emp = int(sinal["codi_emp"])
+            q_kwargs = {"allow_business_hours": allow_bh, "timeout_override": timeout_ov}
             if int(sinal.get("qtd_saidas") or 0) > 0:
                 self.safety_guard.throttle()
-                q04, _ = self.reader.execute_query("Q04_FISCAL_RESUMO_TRIBUTARIO", (codi_emp, data_ini, data_fim))
+                q04, _ = self._exec_reader_query("Q04_FISCAL_RESUMO_TRIBUTARIO", (codi_emp, data_ini, data_fim), **q_kwargs)
                 if q04:
                     self._enqueue_in_chunks("Q04_FISCAL_RESUMO_TRIBUTARIO", q04, competencia=comp_str)
                 self.safety_guard.throttle()
-                q09, _ = self.reader.execute_query("Q09_FISCAL_DOCS_AUDITORIA", (codi_emp, data_ini, data_fim))
+                q09, _ = self._exec_reader_query("Q09_FISCAL_DOCS_AUDITORIA", (codi_emp, data_ini, data_fim), **q_kwargs)
                 if q09:
                     self._enqueue_in_chunks(
                         "Q09_FISCAL_DOCS_AUDITORIA", q09, chunk_size=500, competencia=comp_str
@@ -326,9 +408,10 @@ class DominioSyncRunner:
 
             if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0 or int(sinal.get("qtd_servicos") or 0) > 0:
                 self.safety_guard.throttle()
-                q10, _ = self.reader.execute_query(
+                q10, _ = self._exec_reader_query(
                     "Q10_FISCAL_CANCELADAS_DENEGADAS",
                     (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
+                    **q_kwargs,
                 )
                 if q10:
                     self._enqueue_in_chunks(
@@ -337,31 +420,32 @@ class DominioSyncRunner:
 
             if int(sinal.get("qtd_servicos") or 0) > 0:
                 self.safety_guard.throttle()
-                q11, _ = self.reader.execute_query(
+                q11, _ = self._exec_reader_query(
                     "Q11_FISCAL_SERVICOS_RETENCOES",
                     (data_ini, codi_emp, data_ini, data_fim),
+                    **q_kwargs,
                 )
                 if q11:
                     self._enqueue_in_chunks("Q11_FISCAL_SERVICOS_RETENCOES", q11, competencia=comp_str)
 
             self.safety_guard.throttle()
-            q05, _ = self.reader.execute_query("Q05_APURACOES_GUIAS", (codi_emp, data_ini))
+            q05, _ = self._exec_reader_query("Q05_APURACOES_GUIAS", (codi_emp, data_ini), **q_kwargs)
             if q05:
                 self._enqueue_in_chunks("Q05_APURACOES_GUIAS", q05, competencia=comp_str)
 
             self.safety_guard.throttle()
-            q12, _ = self.reader.execute_query("Q12_ICMS_SALDO_CREDOR_ANTERIOR", (codi_emp, data_ini))
+            q12, _ = self._exec_reader_query("Q12_ICMS_SALDO_CREDOR_ANTERIOR", (codi_emp, data_ini), **q_kwargs)
             if q12:
                 self._enqueue_in_chunks("Q12_ICMS_SALDO_CREDOR_ANTERIOR", q12, competencia=comp_str)
 
             self.safety_guard.throttle()
-            q06, _ = self.reader.execute_query("Q06_CONTABIL_SALDOS_MES", (codi_emp, data_ini, data_fim))
+            q06, _ = self._exec_reader_query("Q06_CONTABIL_SALDOS_MES", (codi_emp, data_ini, data_fim), **q_kwargs)
             if q06:
                 self._enqueue_in_chunks("Q06_CONTABIL_SALDOS_MES", q06, competencia=comp_str)
 
             if int(sinal.get("qtd_folha") or 0) > 0:
                 self.safety_guard.throttle()
-                q07, _ = self.reader.execute_query("Q07_FOLHA_AGREGADA_MES", (codi_emp, data_ini))
+                q07, _ = self._exec_reader_query("Q07_FOLHA_AGREGADA_MES", (codi_emp, data_ini), **q_kwargs)
                 if q07:
                     self._enqueue_in_chunks("Q07_FOLHA_AGREGADA_MES", q07, competencia=comp_str)
 
@@ -400,5 +484,11 @@ class DominioSyncRunner:
                 self.spooler.mark_sent(lote["batch_uuid"])
                 enviados += 1
             except Exception as exc:
-                self.spooler.mark_failed_attempt(lote["batch_uuid"], str(exc))
+                resp = getattr(exc, "response", None)
+                status_code = getattr(resp, "status_code", None)
+                tentativas = int(lote.get("tentativas") or 0)
+                if status_code in (400, 404, 413, 422) and tentativas >= 3:
+                    self.spooler.mark_permanent_error(lote["batch_uuid"], str(exc))
+                else:
+                    self.spooler.mark_failed_attempt(lote["batch_uuid"], str(exc))
         return enviados

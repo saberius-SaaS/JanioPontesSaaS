@@ -1,6 +1,7 @@
 """
 Rotas administrativas do Hub Domínio & Auditoria no SaaS.
 """
+from datetime import time
 import re
 from typing import Optional
 import uuid
@@ -11,7 +12,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_login
-from app.core.timezone import formatar_brasilia, hoje_br
+from app.core.timezone import agora_br, formatar_brasilia, hoje_br
 from app.database import get_db
 from app.models.cliente import Cliente
 from app.models.dominio import (
@@ -48,6 +49,40 @@ router = APIRouter(tags=["Dominio Hub"])
 def _require_admin(user: Usuario) -> None:
     if (user.nivel or "").upper() != "ADMIN":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso exclusivo de administradores (ADMIN).")
+
+
+def _validar_janela_comando_dominio(
+    comando: str,
+    parametros: Optional[dict],
+    agora=None,
+) -> None:
+    """Em horário comercial (07:30-18:30 Seg-Sex), SYNC_COMPETENCIA exige 1 único codi_emp."""
+    if comando not in ("SYNC_COMPETENCIA", "PREVIA_SYNC_COMPETENCIA"):
+        return
+    dt = agora or agora_br()
+    if dt.weekday() >= 5 or not (time(7, 30) <= dt.time() < time(18, 30)):
+        return
+    params = parametros or {}
+    if params.get("codi_emps"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Em horário comercial (07:30–18:30 Seg–Sex), não é permitido sincronizar múltiplas empresas em lote.",
+        )
+    raw = params.get("codi_emp")
+    codi_val = None
+    if raw is not None and not isinstance(raw, bool):
+        try:
+            codi_val = int(raw)
+        except (TypeError, ValueError):
+            codi_val = None
+    if not codi_val or codi_val <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Em horário comercial (07:30–18:30 Seg–Sex), informe obrigatoriamente 1 código de empresa (codi_emp). "
+                "Para todas as empresas, execute após 18:30 BRT ou no fim de semana."
+            ),
+        )
 
 
 @router.get("/dominio-hub", response_class=HTMLResponse)
@@ -173,6 +208,7 @@ async def criar_comando_agente(
     ).scalars().first()
     if not agente:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agente não encontrado.")
+    _validar_janela_comando_dominio(payload.comando, payload.parametros)
     cmd = enfileirar_comando(
         db,
         tenant_id=current_user.tenant_id,

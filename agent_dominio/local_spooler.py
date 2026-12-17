@@ -116,7 +116,7 @@ class LocalSpooler:
     def list_pending_batches(self, limit: int = 20) -> List[Dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM spool_lotes WHERE status = 'PENDENTE' ORDER BY criado_em ASC LIMIT ?",
+                "SELECT * FROM spool_lotes WHERE status = 'PENDENTE' ORDER BY tentativas ASC, criado_em ASC LIMIT ?",
                 (limit,),
             ).fetchall()
             return [dict(r) for r in rows]
@@ -134,5 +134,12 @@ class LocalSpooler:
         with self._connect() as conn:
             conn.execute(
                 "UPDATE spool_lotes SET tentativas = tentativas + 1, ultimo_erro = ? WHERE batch_uuid = ?",
+                (erro[:1000], batch_uuid),
+            )
+
+    def mark_permanent_error(self, batch_uuid: str, erro: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE spool_lotes SET status = 'ERRO_PERMANENTE', tentativas = tentativas + 1, ultimo_erro = ? WHERE batch_uuid = ?",
                 (erro[:1000], batch_uuid),
             )
