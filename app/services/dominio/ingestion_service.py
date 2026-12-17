@@ -134,6 +134,13 @@ def ingerir_lote(
     db.add(lote)
     db.flush()
 
+    if not payload.records:
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+        db.commit()
+        db.refresh(lote)
+        return lote, False
+
     if payload.query_id == "Q02_EMPRESAS_CADASTRO_REGIME" and payload.records:
         auto_vincular_por_lote_cadastro(db, agente.tenant_id, payload.records)
         lote.status = "PROCESSADO"

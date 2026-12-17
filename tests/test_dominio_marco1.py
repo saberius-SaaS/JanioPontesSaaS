@@ -273,3 +273,60 @@ def test_monitoramento_agente_offline_e_lote_pendente_30min(db, client):
     resp = client.post("/api/v1/dominio/monitor/check-health")
     assert resp.status_code == 200
     assert "status_geral" in resp.json()
+
+
+def test_lote_vazio_processado_automaticamente_ingestao_e_monitoramento(db):
+    from datetime import datetime, timedelta, timezone
+    from app.core.timezone import BRT
+    from app.models.dominio import DominioSyncLote
+    from app.schemas.dominio import IngestRequest
+    from app.services.dominio.ingestion_service import ingerir_lote
+    from app.services.dominio.monitoring_service import verificar_saude_dominio
+
+    agora_expediente = datetime(2026, 12, 11, 14, 0, tzinfo=BRT)
+
+    tenant = Tenant(razao_social="Lote Vazio Teste", cnpj=f"{uuid.uuid4().int % 10**14:014d}")
+    db.add(tenant)
+    db.flush()
+
+    agente = DominioAgente(
+        tenant_id=tenant.id,
+        nome="Agent-Vazio",
+        status="ONLINE",
+        ultimo_heartbeat_em=(agora_expediente - timedelta(minutes=2)).astimezone(timezone.utc),
+    )
+    db.add(agente)
+    db.flush()
+
+    lote_novo, duplicado = ingerir_lote(
+        db,
+        agente,
+        IngestRequest(
+            batch_uuid=uuid.uuid4(),
+            query_id="Q10_FISCAL_CANCELADAS_DENEGADAS",
+            competencia="12/2026",
+            records=[],
+        ),
+    )
+    assert duplicado is False
+    assert lote_novo.status == "PROCESSADO"
+    assert lote_novo.processado_em is not None
+
+    lote_legado_vazio = DominioSyncLote(
+        tenant_id=tenant.id,
+        agente_id=agente.id,
+        batch_uuid=uuid.uuid4(),
+        query_id="Q01_CDC_AUDADOS_DELTAS",
+        qtd_registros=0,
+        status="PENDENTE",
+        criado_em=agora_expediente - timedelta(minutes=60),
+    )
+    db.add(lote_legado_vazio)
+    db.commit()
+
+    res = verificar_saude_dominio(db, tenant_id=tenant.id, now_br=agora_expediente)
+    db.refresh(lote_legado_vazio)
+    assert res["status_geral"] == "SAUDAVEL"
+    assert res["lotes_atrasados"] == []
+    assert lote_legado_vazio.status == "PROCESSADO"
+    assert lote_legado_vazio.processado_em is not None

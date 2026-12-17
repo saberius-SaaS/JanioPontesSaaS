@@ -61,6 +61,10 @@ def verificar_saude_dominio(
 
     lotes_atrasados: List[Dict[str, Any]] = []
     for lote in lotes_pendentes:
+        if (lote.qtd_registros or 0) == 0:
+            lote.status = "PROCESSADO"
+            lote.processado_em = lote.processado_em or agora
+            continue
         criado = para_brasilia(lote.criado_em) if lote.criado_em else None
         if criado and criado < limite_lote:
             minutos = int((agora - criado).total_seconds() // 60)
