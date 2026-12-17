@@ -121,6 +121,76 @@ def _styles() -> Dict[str, Any]:
     }
 
 
+def _doc_to_dict(d: DominioFiscalDocumento) -> Dict[str, Any]:
+    return {
+        "numero_nf": d.numero_nf,
+        "serie": d.serie,
+        "modelo_doc": d.modelo_doc,
+        "data_emissao": d.data_emissao,
+        "chave_nfe": d.chave_nfe,
+        "cancelada": d.cancelada,
+        "cnpj_participante": d.cnpj_participante,
+        "nome_participante": d.nome_participante,
+        "uf": d.uf,
+        "cfop": d.cfop,
+        "cst": d.cst_csosn,
+        "ncm": d.ncm,
+        "valor_contabil": float(d.valor_contabil or 0),
+        "valor_icms": float(d.valor_icms or 0),
+    }
+
+
+def _match_docs_para_linha(
+    linha: Dict[str, Any],
+    docs_db: List[DominioFiscalDocumento],
+) -> List[Dict[str, Any]]:
+    """Retorna os documentos fiscais associados a uma linha agregada de evidência."""
+    docs_ev = linha.get("documentos")
+    if isinstance(docs_ev, list) and docs_ev:
+        return docs_ev
+    if not docs_db:
+        return []
+    cfop = str(linha.get("cfop") or "").strip()
+    cst = str(linha.get("cst") or linha.get("cst_csosn") or "").strip()
+    ncm = str(linha.get("ncm") or "").strip()
+    if not cfop:
+        return []
+    matched = [
+        _doc_to_dict(d)
+        for d in docs_db
+        if (d.cfop or "").strip() == cfop
+        and (not cst or (d.cst_csosn or "").strip() == cst)
+        and (not ncm or (d.ncm or "").strip() == ncm)
+    ]
+    if not matched and ncm:
+        matched = [
+            _doc_to_dict(d)
+            for d in docs_db
+            if (d.cfop or "").strip() == cfop and (not cst or (d.cst_csosn or "").strip() == cst)
+        ]
+    return matched
+
+
+def _formatar_numeros_docs(docs: List[Dict[str, Any]], qtd_docs: Any) -> str:
+    """Formata os números das NFs relacionadas para exibição na tabela resumo."""
+    vistos: set[str] = set()
+    numeros: List[str] = []
+    for d in docs:
+        nf = str(d.get("numero_nf") or "").strip()
+        if not nf:
+            continue
+        serie = str(d.get("serie") or "").strip()
+        label = f"{nf}/{serie}" if serie else nf
+        if label not in vistos:
+            vistos.add(label)
+            numeros.append(label)
+    if numeros:
+        return ", ".join(numeros[:12]) + (f" (+{len(numeros) - 12})" if len(numeros) > 12 else "")
+    if qtd_docs is not None and str(qtd_docs).strip() not in ("", "0", "-"):
+        return f"Pendente Q09 ({qtd_docs} doc(s))"
+    return "-"
+
+
 def _build_evidencias_tables(
     evidencias: List[Dict[str, Any]],
     docs_db: List[DominioFiscalDocumento],
@@ -136,47 +206,29 @@ def _build_evidencias_tables(
                 docs_lista.extend(ev["documentos"])
             resumo_linhas.append(ev)
 
-    # Fallback: se achado foi gerado antes de Q09, tenta casar com DominioFiscalDocumento salvo
     if not docs_lista and docs_db and resumo_linhas:
         chaves = {
             (str(r.get("cfop") or "").strip(), str(r.get("cst") or r.get("cst_csosn") or "").strip())
             for r in resumo_linhas
             if r.get("cfop")
         }
-        for d in docs_db:
-            if ((d.cfop or "").strip(), (d.cst_csosn or "").strip()) in chaves:
-                docs_lista.append(
-                    {
-                        "numero_nf": d.numero_nf,
-                        "serie": d.serie,
-                        "modelo_doc": d.modelo_doc,
-                        "data_emissao": d.data_emissao,
-                        "chave_nfe": d.chave_nfe,
-                        "cancelada": d.cancelada,
-                        "cnpj_participante": d.cnpj_participante,
-                        "nome_participante": d.nome_participante,
-                        "uf": d.uf,
-                        "cfop": d.cfop,
-                        "cst": d.cst_csosn,
-                        "ncm": d.ncm,
-                        "valor_contabil": float(d.valor_contabil or 0),
-                        "valor_icms": float(d.valor_icms or 0),
-                    }
-                )
+        docs_lista = [_doc_to_dict(d) for d in docs_db if ((d.cfop or "").strip(), (d.cst_csosn or "").strip()) in chaves]
 
     if resumo_linhas:
         first = resumo_linhas[0]
         if "cfop" in first or "cst" in first:
-            rows = [[_p("CFOP", st["th"]), _p("CST/CSOSN", st["th"]), _p("NCM", st["th"]), _p("Qtd Docs", st["th"]), _p("Valor Contábil", st["th"])]]
+            rows = [[_p("CFOP", st["th"]), _p("CST/CSOSN", st["th"]), _p("NCM", st["th"]), _p("Nº Docs Fiscais", st["th"]), _p("Valor Contábil", st["th"])]]
             for r in resumo_linhas[:15]:
+                matched_docs = _match_docs_para_linha(r, docs_db)
+                docs_str = _formatar_numeros_docs(matched_docs, r.get("qtd_docs"))
                 rows.append([
                     _p(r.get("cfop") or "-", st["td"]),
                     _p(r.get("cst") or r.get("cst_csosn") or "-", st["td"]),
                     _p(r.get("ncm") or "-", st["td"]),
-                    _p(r.get("qtd_docs") or "-", st["td"]),
+                    _p(docs_str, st["td"]),
                     _p(_fmt_brl(r.get("valor_contabil")), st["td"]),
                 ])
-            t_res = Table(rows, colWidths=[24 * mm, 26 * mm, 32 * mm, 24 * mm, 76 * mm], repeatRows=1)
+            t_res = Table(rows, colWidths=[18 * mm, 22 * mm, 26 * mm, 82 * mm, 34 * mm], repeatRows=1)
             t_res.setStyle(TableStyle([
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#334155")),
                 ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),

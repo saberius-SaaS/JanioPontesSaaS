@@ -360,3 +360,21 @@ def test_q09_documentos_enriquecimento_e_pdf_por_departamento(db):
     assert pdf_fiscal.startswith(b"%PDF")
     assert pdf_trab.startswith(b"%PDF")
     assert len(pdf_fiscal) > len(pdf_trab)
+
+
+def test_pdf_exibe_numeros_docs_fiscais_na_tabela_resumo():
+    from app.services.dominio.audit_report_pdf import _formatar_numeros_docs, _match_docs_para_linha
+
+    docs_str = _formatar_numeros_docs(
+        [
+            {"numero_nf": "1001", "serie": "1"},
+            {"numero_nf": "1002", "serie": "1"},
+            {"numero_nf": "1001", "serie": "1"},
+        ],
+        qtd_docs=2,
+    )
+    assert docs_str == "1001/1, 1002/1"
+    assert _formatar_numeros_docs([], qtd_docs=3) == "Pendente Q09 (3 doc(s))"
+    assert _match_docs_para_linha({"cfop": "5102", "documentos": [{"numero_nf": "55"}]}, []) == [
+        {"numero_nf": "55"}
+    ]

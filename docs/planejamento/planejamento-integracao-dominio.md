@@ -344,3 +344,74 @@ Os **Marcos 1, 2, 3 e o código do Marco 4** estão implementados em **Shadow Mo
 ### Próximos Passos Imediatos
 1. **Homologação Interna (`/dominio-hub?competencia=11/2026`):** revisar com a equipe fiscal o achado `LP_LR_CFOP_CST_INCOERENTE`, aprovar em lote as divergências cadastrais destravadas e marcar 1–3 empresas no **Piloto Interno** antes de iniciar o **Marco 5**.
 2. **Hardening Opcional no Sybase:** quando houver janela com o usuário `DBA`, aplicar `docs/planejamento/sybase_hardening_integra_saas.sql` (`REVOKE ROLE _somenteconsulta FROM INTEGRA_SAAS` + 13 `GRANT SELECT`).
+
+---
+
+## 12. Etapa Adicional: Apuração Autônoma do Simples Nacional (SaaS ⇄ Domínio ⇄ PGDAS-D)
+
+> **Alinhamento ao Repositório Real (`16/12/2026`):** Blueprint técnico adaptado à estrutura efetiva do projeto (`app/`, `agent_dominio/`, `tests/`), autenticação HMAC-SHA256 existente, RLS em `app/core/schema_migrations.py`, GCS via `app/core/storage_service.py` e governança anti-monólito (`<= 500` linhas por arquivo).
+
+### 12.1 Mapeamento de Diretórios, Imports e Padrões do Repositório
+
+| Blueprint Genérico | Alinhamento Real no Repositório | Padrão Obrigatório Aplicado |
+| :--- | :--- | :--- |
+| `backend/app/models/simples_apuracao.py` | `app/models/simples_apuracao.py` | `Base`, `TenantMixin`, `gerar_uuid` (`app/models/base.py`) e `JSON_DOMINIO = JSON().with_variant(JSONB, "postgresql")` (`app/models/dominio.py`). |
+| `backend/alembic/versions/` | `app/core/schema_migrations.py` (+ migration Alembic opcional em `alembic/versions/`) | Criação idempotente no startup (`CREATE TABLE IF NOT EXISTS`) + `ENABLE ROW LEVEL SECURITY` e `tenant_isolation_policy` via `app.current_tenant` / `app.bypass_rls`. |
+| `backend/app/schemas/simples_schema.py` | `app/schemas/simples_apuracao.py` | Contratos Pydantic v2 alinhados a `app/schemas/dominio.py`. |
+| `backend/app/services/simples_*.py` e `pgdas_transmitter.py` | `app/services/dominio/simples/` (`__init__.py` Facade, `simples_calculator.py`, `simples_auditor.py`, `pgdas_transmitter.py`, `simples_orchestrator.py`) | Teto rígido de **500 linhas** (ideal 150–300), validado por `python .agents/scripts/audit_module_sizes.py --check`. Timestamps via `app.core.timezone` (`agora_br`, `hoje_br`). |
+| `backend/app/api/v1/endpoints/dominio_simples.py` | `app/routers/dominio/simples_routes.py` (registrado em `app/routers/dominio/__init__.py`) | Prefixo `/api/v1/dominio/simples` para agente usando `_authenticate_agent_request` (`app/routers/dominio/agent_api.py`) + `verify_agent_hmac_request` (`app/services/dominio/hmac_auth.py`: headers `X-Dominio-Agent-Id`, `X-Dominio-Timestamp`, `X-Dominio-Nonce`, `X-Dominio-Signature`). Rotas de scheduler em `/scheduler/dominio/*` com `verify_scheduler_key`. |
+| `agent_dominio/extractors/simples_extractor.py` | `agent_dominio/queries_catalog.py` (`Q09`–`Q13`) + `agent_dominio/sync_runner.py` | Allowlist estrita (`QuerySpec`), `ISOLATION_LEVEL = 0` na sessão do `sybase_reader.py` (SQL Anywhere não usa `WITH (NOLOCK)` do T-SQL), buffer `LocalSpooler` (SQLite WAL) e envio NDJSON+Gzip via `CloudClient`. **Pré-requisito:** validar nomes exatos de tabelas/colunas `bethadba` em `dominio-schema-contrato.md`. |
+| `agent_dominio/tests/test_simples_extractor.py` | `tests/test_dominio_simples_extractor.py` e `tests/test_dominio_simples_auditor.py` | Testes 100% síncronos (`def test_...()` + `asyncio.run(...)`), `< 0.50s` por teste, zero rede/Sybase reais (mocks de ODBC/httpx). |
+
+### 12.2 Contrato de Dados e Integração com Serviços Existentes
+- **Tabela `apuracoes_simples_nacional` (`app/models/simples_apuracao.py`):**
+  - Chave única `(tenant_id, empresa_id, competencia)` (`YYYY-MM`), política RLS `tenant_isolation_policy`.
+  - Enum `StatusApuracaoSimples`: `PENDENTE_COLETA`, `EM_AUDITORIA`, `BLOQUEADO_DIVERGENCIA`, `PRONTO_TRANSMISSAO`, `TRANSMITINDO`, `TRANSMITIDO_COM_SUCESSO`, `ERRO_PORTAL`.
+  - Colunas: `id`, `tenant_id`, `empresa_id`, `cnpj`, `competencia`, `status`, `payload_dominio` (`JSON_DOMINIO`), `resultado_auditoria` (`JSON_DOMINIO`), `valor_das_dominio`, `valor_das_calculado`, `valor_das_oficial` (`Numeric(12, 2)`), `gcs_path_das`, `gcs_path_recibo`, `gcs_path_extrato`, `tentativas`, `locked_until`, `criado_em`, `atualizado_em`.
+  - Flag `sem_movimento_autorizado` (preferencialmente em `dominio_empresas_vinculo` para evitar acoplamento rígido em `clientes`).
+- **Armazenamento GCS (`app/core/storage_service.py`):**
+  - Utilizar `StorageService` (bucket `GCS_BUCKET_NAME`, Uniform Bucket-Level Access + *Signed URLs* 7 dias), gravando no prefixo `"{tenant_id}/fiscal/simples/{cnpj}/{competencia}/{tipo}.pdf"` (`das`, `recibo`, `extrato`).
+- **Baixa Interna & Notificação:**
+  - Acionar `registrar_protocolo()` (`app/services/tarefa_notificacao_service.py`) e `DocumentDeliveryService` (`app/services/document_delivery_service.py`) apenas após saída controlada do *Shadow Mode* (`DOMINIO_AUTONOMOUS_MUTATIONS` / opt-in por empresa).
+- **Certificado A1 (Procuração Eletrônica):**
+  - Reaproveitar metadados de `CertificadoDigital` (`app/models/certificado.py`) com PKCS#12 cifrado no Secret Manager / GCS.
+
+### 12.3 Protocolo de Testes, Homologação e Efetivação Gradual (Gates Obrigatórios)
+
+Nenhuma etapa entra em operação autônoma sem superar os **5 Gates de Segurança** abaixo (feature flag `SIMPLES_AUTONOMO_MODO` iniciando sempre em `DESLIGADO` / `DRY_RUN` e `DOMINIO_AUTONOMOUS_MUTATIONS=false`):
+
+```mermaid
+flowchart LR
+    G1["Gate 1: Testes Unitários<br>(pytest 100% Mockado)"]
+    G2["Gate 2: Dry-Run / Silencioso<br>(Coleta + Auditoria sem Transmissão)"]
+    G3["Gate 3: Shadow Mode<br>(Conferência Lado a Lado 1 Ciclo)"]
+    G4["Gate 4: Piloto Controlado<br>(1–3 Empresas Opt-In)"]
+    G5["Gate 5: Efetivação no SaaS<br>(Produção Gradual)"]
+
+    G1 -->|"100% verde (<0.50s/teste)"| G2
+    G2 -->|"Queries Sybase & RLS validados"| G3
+    G3 -->|"Divergência = R$ 0,00 vs Manual"| G4
+    G4 -->|"Transmissão + GCS + Baixa OK"| G5
+```
+
+1. **Gate 1 — Testes Automatizados Isolados (`pytest` via `.\deploy.ps1`):**
+   - Testes síncronos (`def test_...()` + `asyncio.run(...)`), `< 0.50s` por teste, com mocks integrais de ODBC/Sybase, PGDAS-D, GCS e Chatwoot.
+   - Cobertura obrigatória: cálculo dos Anexos I–V, Fator R ($\ge 0{,}28$ e $< 0{,}28$), monofásicos/ICMS-ST, trava de movimento zerado, tolerância R\$ 0,05/R\$ 0,02, idempotência (`SKIP LOCKED`) e isolamento multi-tenant (RLS).
+2. **Gate 2 — Modo Silencioso (`DRY_RUN`, zero efeitos colaterais):**
+   - Agente coleta dados no Sybase (`ISOLATION_LEVEL = 0`) e o SaaS executa `simples_auditor.py` + `simples_calculator.py`, gravando em `apuracoes_simples_nacional`.
+   - **Bloqueio rígido:** worker de transmissão PGDAS-D, baixa de tarefa (`registrar_protocolo`) e disparo WhatsApp/E-mail permanecem **desativados**.
+3. **Gate 3 — Shadow Mode (Conferência Lado a Lado):**
+   - Durante 1 competência fechada, a equipe fiscal compara no painel (`/dominio-hub`) o `valor_das_calculado` e os achados de auditoria contra a apuração manual no PGDAS-D.
+   - **Critério de aprovação:** divergência de centavos `= R$ 0,00` e zero falsos negativos nas travas de auditoria.
+4. **Gate 4 — Piloto Controlado (1 a 3 Empresas Opt-In):**
+   - Ativação via flag por empresa (`simples_piloto_ativo = True` em `dominio_empresas_vinculo`), começando por empresas **Sem Movimento** ou de faturamento simples.
+   - Validação ponta a ponta: transmissão idempotente no PGDAS-D, captura dos 3 PDFs no GCS e conferência humana antes de liberar o envio ao cliente.
+5. **Gate 5 — Efetivação no SaaS (Produção Gradual):**
+   - Somente após assinatura/aprovação dos resultados do Piloto, libera a fila `SKIP LOCKED` para a carteira do Simples Nacional, mantendo monitoramento contínuo de `ERRO_PORTAL` e alertas no painel.
+
+### 12.4 Roteiro de Execução Alinhado (Pós-Homologação do Marco 4.5)
+- [ ] **Etapa S1 — Banco e Contratos:** Criar `app/models/simples_apuracao.py`, registrar tabela + RLS em `app/core/schema_migrations.py` e criar `app/schemas/simples_apuracao.py` (+ testes de modelo/RLS).
+- [ ] **Etapa S2 — Motor de Auditoria e Cálculo:** Implementar `app/services/dominio/simples/simples_calculator.py` (Anexos I–V vigentes) e `simples_auditor.py` com as 5 travas (Movimento Zerado, Consistência Fiscal SaaS × Domínio tolerância R\$ 0,05, Fator R $\ge 0{,}28$, Desvio Estatístico $> 50\%$ vs média 3m, Conferência Cruzada tolerância R\$ 0,02) + testes unitários em `tests/test_dominio_simples_auditor.py` (**Gate 1**).
+- [ ] **Etapa S3 — Endpoints e Orquestrador (`DRY_RUN` padrão):** Criar `app/routers/dominio/simples_routes.py` (autenticação HMAC + Nonce existente) e `app/services/dominio/simples/simples_orchestrator.py` com fila `FOR UPDATE SKIP LOCKED LIMIT 5` travada em modo `DRY_RUN` até aprovação dos Gates.
+- [ ] **Etapa S4 — Extrator Local `agent_dominio`:** Validar tabelas `bethadba` no Sybase (`EFPARAMETRO_VIGENCIA`, `efsaidas`, `efservicos`, `efentradas`, `efsimples`/apurações, folha 12m), adicionar `Q09`–`Q13` em `agent_dominio/queries_catalog.py`, acoplar ao `LocalSpooler` (WAL) em `agent_dominio/sync_runner.py` e criar `tests/test_dominio_simples_extractor.py` (espelhando `agent_dominio/` para `C:\Projetos\JanioPontesSaaS\agent_dominio`). Validar **Gates 2 e 3** (Silencioso + Shadow Mode).
+- [ ] **Etapa S5 — Conector PGDAS-D & Promoção Controlada:** Implementar `app/services/dominio/simples/pgdas_transmitter.py` com Certificado A1 (PKCS#12), verificação de idempotência no portal, conferência de valor (tolerância R\$ 0,05), upload dos 3 PDFs via `StorageService`, baixa via `registrar_protocolo()` e envio via `DocumentDeliveryService`, executando **Gate 4 (Piloto 1–3 empresas)** antes do **Gate 5 (Efetivação)**.
