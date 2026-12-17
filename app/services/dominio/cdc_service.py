@@ -42,21 +42,40 @@ def _existe_comando_pendente(
     agente_id: uuid.UUID,
     comando: str,
     competencia: Optional[str] = None,
+    cooldown_minutes: int = 60,
+    now_br: Optional[datetime] = None,
 ) -> bool:
-    pendentes = (
+    """Evita duplicação de comandos PENDENTE ou já executados/entregues dentro da janela de cooldown."""
+    agora = para_brasilia(now_br) if now_br else agora_br()
+    limite_cooldown = agora - timedelta(minutes=cooldown_minutes)
+    candidatos = (
         db.execute(
             select(DominioComando).where(
                 DominioComando.agente_id == agente_id,
                 DominioComando.comando == comando,
-                DominioComando.status == "PENDENTE",
+                DominioComando.status.in_(("PENDENTE", "ENTREGUE", "CONCLUIDO")),
             )
         )
         .scalars()
         .all()
     )
+    ativos_ou_recentes = [
+        c
+        for c in candidatos
+        if c.status == "PENDENTE"
+        or (c.criado_em is not None and para_brasilia(c.criado_em) >= limite_cooldown)
+    ]
     if competencia is None:
-        return len(pendentes) > 0
-    return any((c.parametros_json or {}).get("competencia") == competencia for c in pendentes)
+        return len(ativos_ou_recentes) > 0
+    return any((c.parametros_json or {}).get("competencia") == competencia for c in ativos_ou_recentes)
+
+
+def _competencias_elegiveis_cdc(agora: datetime) -> Set[str]:
+    """CDC automático sincroniza apenas a competência atual e o mês imediatamente anterior."""
+    base = agora.date()
+    comp_atual = base.strftime("%m/%Y")
+    mes_anterior = (base.replace(day=1) - timedelta(days=1)).strftime("%m/%Y")
+    return {comp_atual, mes_anterior}
 
 
 def processar_cdc_deltas(
@@ -72,7 +91,8 @@ def processar_cdc_deltas(
     Converte eventos de bethadba.audados já estabilizados (Settle Window)
     em comandos granulares e deduplicados de SYNC_CADASTRO / SYNC_COMPETENCIA.
     """
-    agora = now_br or agora_br()
+    agora = para_brasilia(now_br) if now_br else agora_br()
+    elegiveis = _competencias_elegiveis_cdc(agora)
     precisa_cadastro = False
     competencias_afetadas: Dict[str, Set[int]] = {}
     ignorados_settle = 0
@@ -91,7 +111,9 @@ def processar_cdc_deltas(
         if tid_int in TABELAS_CADASTRO:
             precisa_cadastro = True
         elif tid_int in TABELAS_COMPETENCIA:
-            comp = dt_ev.strftime("%m/%Y") if dt_ev else hoje_br().strftime("%m/%Y")
+            comp = dt_ev.strftime("%m/%Y") if dt_ev else agora.strftime("%m/%Y")
+            if comp not in elegiveis:
+                continue
             bucket = competencias_afetadas.setdefault(comp, set())
             if codi_emp is not None:
                 bucket.add(int(codi_emp))
@@ -100,7 +122,9 @@ def processar_cdc_deltas(
     if precisa_cadastro or competencias_afetadas:
         from app.services.dominio.ingestion_service import enfileirar_comando
 
-    if precisa_cadastro and not _existe_comando_pendente(db, agente_id=agente_id, comando="SYNC_CADASTRO"):
+    if precisa_cadastro and not _existe_comando_pendente(
+        db, agente_id=agente_id, comando="SYNC_CADASTRO", now_br=agora
+    ):
         enfileirar_comando(
             db,
             tenant_id=tenant_id,
@@ -113,7 +137,7 @@ def processar_cdc_deltas(
 
     for comp, codis in sorted(competencias_afetadas.items()):
         if not _existe_comando_pendente(
-            db, agente_id=agente_id, comando="SYNC_COMPETENCIA", competencia=comp
+            db, agente_id=agente_id, comando="SYNC_COMPETENCIA", competencia=comp, now_br=agora
         ):
             enfileirar_comando(
                 db,

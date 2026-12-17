@@ -155,3 +155,43 @@ def test_hub_valida_janela_comercial_codi_emp_obrigatorio():
     # Fora do horário comercial ou fim de semana sem codi_emp -> permitido
     _validar_janela_comando_dominio("SYNC_COMPETENCIA", {"competencia": "12/2026"}, agora=seg_noite)
     _validar_janela_comando_dominio("SYNC_COMPETENCIA", {"competencia": "12/2026"}, agora=sabado)
+
+
+def test_cdc_aplica_cooldown_para_concluidos_e_ignora_competencia_antiga(db):
+    from app.core.timezone import para_brasilia
+    from app.models.dominio import DominioAgente, DominioComando
+    from app.models.tenant import Tenant
+    from app.services.dominio.cdc_service import processar_cdc_deltas
+
+    tenant = Tenant(razao_social="CDC Cooldown", cnpj=f"{uuid.uuid4().int % 10**14:014d}")
+    db.add(tenant)
+    db.flush()
+    agente = DominioAgente(tenant_id=tenant.id, nome="JP01-CD", status="ONLINE")
+    db.add(agente)
+    db.flush()
+
+    agora = para_brasilia(datetime(2026, 12, 17, 9, 30, 0))
+    # Comando já CONCLUIDO há 5 minutos deve impedir novo enqueue dentro do cooldown de 60 min
+    cmd_recente = DominioComando(
+        tenant_id=tenant.id,
+        agente_id=agente.id,
+        comando="SYNC_CADASTRO",
+        status="CONCLUIDO",
+        criado_em=para_brasilia(datetime(2026, 12, 17, 9, 25, 0)),
+    )
+    db.add(cmd_recente)
+    db.flush()
+
+    res = processar_cdc_deltas(
+        db,
+        tenant_id=tenant.id,
+        agente_id=agente.id,
+        records=[
+            {"sequencial": 1, "table_id": 1000, "codi_emp": 10, "data_hora": "2026-12-17 09:00:00"},
+            {"sequencial": 2, "table_id": 2056, "codi_emp": 10, "data_hora": "2021-09-15 10:00:00"},
+        ],
+        settle_minutes=10,
+        now_br=agora,
+    )
+    assert res["comandos_criados"] == 0
+    assert res["competencias"] == []
