@@ -324,10 +324,35 @@ class DominioSyncRunner:
                         "Q09_FISCAL_DOCS_AUDITORIA", q09, chunk_size=500, competencia=comp_str
                     )
 
+            if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0 or int(sinal.get("qtd_servicos") or 0) > 0:
+                self.safety_guard.throttle()
+                q10, _ = self.reader.execute_query(
+                    "Q10_FISCAL_CANCELADAS_DENEGADAS",
+                    (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
+                )
+                if q10:
+                    self._enqueue_in_chunks(
+                        "Q10_FISCAL_CANCELADAS_DENEGADAS", q10, chunk_size=500, competencia=comp_str
+                    )
+
+            if int(sinal.get("qtd_servicos") or 0) > 0:
+                self.safety_guard.throttle()
+                q11, _ = self.reader.execute_query(
+                    "Q11_FISCAL_SERVICOS_RETENCOES",
+                    (data_ini, codi_emp, data_ini, data_fim),
+                )
+                if q11:
+                    self._enqueue_in_chunks("Q11_FISCAL_SERVICOS_RETENCOES", q11, competencia=comp_str)
+
             self.safety_guard.throttle()
             q05, _ = self.reader.execute_query("Q05_APURACOES_GUIAS", (codi_emp, data_ini))
             if q05:
                 self._enqueue_in_chunks("Q05_APURACOES_GUIAS", q05, competencia=comp_str)
+
+            self.safety_guard.throttle()
+            q12, _ = self.reader.execute_query("Q12_ICMS_SALDO_CREDOR_ANTERIOR", (codi_emp, data_ini))
+            if q12:
+                self._enqueue_in_chunks("Q12_ICMS_SALDO_CREDOR_ANTERIOR", q12, competencia=comp_str)
 
             self.safety_guard.throttle()
             q06, _ = self.reader.execute_query("Q06_CONTABIL_SALDOS_MES", (codi_emp, data_ini, data_fim))

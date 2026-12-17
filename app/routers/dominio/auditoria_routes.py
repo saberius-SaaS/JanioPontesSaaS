@@ -17,6 +17,7 @@ from app.models.usuario import Usuario
 from app.services.dominio import (
     alimentar_cfo_e_reforma_por_dominio,
     executar_auditoria_preventiva,
+    executar_inteligencia_continua_lote,
     gerar_relatorio_auditoria_pdf,
     silenciar_achado,
 )
@@ -65,6 +66,22 @@ async def executar_auditoria_cliente(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/inteligencia/executar-lote")
+async def executar_inteligencia_lote(
+    payload: ExecutarAuditoriaLoteRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    """Alimenta CFO Virtual, Reforma Tributária e Planejamento Tributário em lote para competências validadas."""
+    _require_admin(current_user)
+    return executar_inteligencia_continua_lote(
+        db,
+        tenant_id=current_user.tenant_id,
+        competencia=payload.competencia,
+        usuario_email=current_user.email,
+    )
 
 
 @router.post("/auditoria/executar-lote")
@@ -133,6 +150,22 @@ async def integrar_cfo_reforma_cliente(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post("/inteligencia/executar-lote")
+async def executar_inteligencia_lote(
+    payload: ExecutarAuditoriaLoteRequest,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    """Alimenta CFO Virtual, Reforma Tributária e Planejamento Tributário em lote para competências validadas."""
+    _require_admin(current_user)
+    return executar_inteligencia_continua_lote(
+        db,
+        tenant_id=current_user.tenant_id,
+        competencia=payload.competencia,
+        usuario_email=current_user.email,
+    )
 
 
 @router.get("/auditoria/pdf")

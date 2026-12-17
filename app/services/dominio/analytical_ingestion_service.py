@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.timezone import agora_br, para_brasilia
 from app.models.dominio import (
+    DominioApuracaoFiscal,
     DominioContabilSaldo,
     DominioEmpresaVinculo,
     DominioFiscalDocumento,
@@ -248,6 +249,138 @@ def registrar_fiscal_documentos(
                 valor_contabil=rec.get("valor_contabil") or 0,
                 base_calculo=rec.get("base_calculo") or 0,
                 valor_icms=rec.get("valor_icms") or 0,
+            )
+        )
+        gravados += 1
+    db.flush()
+    return gravados
+
+
+def registrar_canceladas_denegadas(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Registra documentos cancelados/denegados (Q10) em DominioFiscalDocumento sem apagar Q09."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    codis_lote = {int(r["codi_emp"]) for r in records if r.get("codi_emp") and int(r["codi_emp"]) in mapa}
+    for codi in codis_lote:
+        db.execute(
+            delete(DominioFiscalDocumento).where(
+                DominioFiscalDocumento.tenant_id == tenant_id,
+                DominioFiscalDocumento.codi_emp == codi,
+                DominioFiscalDocumento.competencia == competencia,
+                DominioFiscalDocumento.cancelada == "S",
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        if not codi or int(codi) not in mapa:
+            continue
+        vinculo = mapa[int(codi)]
+        data_em = rec.get("data_emissao")
+        db.add(
+            DominioFiscalDocumento(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                tipo_op=str(rec.get("tipo_op") or "SAIDA").upper()[:12],
+                codi_doc=int(rec["codi_doc"]) if rec.get("codi_doc") is not None else None,
+                numero_nf=str(rec.get("numero_nf") or "")[:30] or None,
+                serie=str(rec.get("serie") or "")[:10] or None,
+                data_emissao=str(data_em)[:20] if data_em is not None else None,
+                chave_nfe=str(rec.get("chave_nfe") or "")[:60] or None,
+                cancelada=str(rec.get("cancelada") or "S")[:5],
+                valor_contabil=rec.get("valor_contabil") or 0,
+            )
+        )
+        gravados += 1
+    db.flush()
+    return gravados
+
+
+def registrar_servicos_retencoes(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Registra resumo de serviços e retenções (Q11) sem sobrescrever saídas Q04."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    codis_lote = {int(r["codi_emp"]) for r in records if r.get("codi_emp") and int(r["codi_emp"]) in mapa}
+    for codi in codis_lote:
+        db.execute(
+            delete(DominioFiscalResumoTributario).where(
+                DominioFiscalResumoTributario.tenant_id == tenant_id,
+                DominioFiscalResumoTributario.codi_emp == codi,
+                DominioFiscalResumoTributario.competencia == competencia,
+                DominioFiscalResumoTributario.tipo_op == "SERVICO_RETENCAO",
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        if not codi or int(codi) not in mapa:
+            continue
+        vinculo = mapa[int(codi)]
+        db.add(
+            DominioFiscalResumoTributario(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                tipo_op="SERVICO_RETENCAO",
+                cfop=str(rec.get("cfop") or "")[:10] or None,
+                qtd_docs=int(rec.get("qtd_docs") or 0),
+                valor_contabil=rec.get("valor_contabil") or 0,
+                base_calculo=rec.get("base_retencao") or 0,
+                retencoes=rec.get("retencoes") or 0,
+            )
+        )
+        gravados += 1
+    db.flush()
+    return gravados
+
+
+def registrar_icms_saldo_credor_anterior(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Registra saldo credor anterior de ICMS/IPI (Q12) em DominioApuracaoFiscal."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    codis_lote = {int(r["codi_emp"]) for r in records if r.get("codi_emp") and int(r["codi_emp"]) in mapa}
+    for codi in codis_lote:
+        db.execute(
+            delete(DominioApuracaoFiscal).where(
+                DominioApuracaoFiscal.tenant_id == tenant_id,
+                DominioApuracaoFiscal.codi_emp == codi,
+                DominioApuracaoFiscal.competencia == competencia,
+                DominioApuracaoFiscal.tributo == "ICMS_SALDO_CREDOR_ANT",
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        if not codi or int(codi) not in mapa:
+            continue
+        vinculo = mapa[int(codi)]
+        db.add(
+            DominioApuracaoFiscal(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                tributo="ICMS_SALDO_CREDOR_ANT",
+                valor_apurado=rec.get("valor_apurado") or 0,
+                status_fechamento=str(rec.get("competencia_ref") or "ANTERIOR")[:30],
             )
         )
         gravados += 1

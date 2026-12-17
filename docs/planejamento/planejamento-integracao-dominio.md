@@ -309,15 +309,15 @@ Para respeitar o teto rígido de **500 linhas por arquivo** (`audit_module_sizes
   - Coluna `piloto_obrigacoes_ativo` em `dominio_empresas_vinculo`, `executar_piloto_fatos_geradores` e controles **Piloto / Executar Piloto** em `/dominio-hub` (sem disparo ao cliente).
 - [ ] **4.5 Ativação Operacional em Campo (Pré-Marco 5):**
   - [x] **Infraestrutura Contínua (16/12/2026):** **JP Domínio Sync Agent** implantado em modo contínuo (`-Continuous`, `AtStartup`, `--interval 60`, `BELOW_NORMAL`) na estação **`JP01`** executando a partir de **`C:\Projetos\JanioPontesSaaS`** (fora do Google Drive `G:\`, conectando via LAN ao Sybase Linux `192.168.0.3` `dmcontabil`), e jobs configurados no Google Cloud Scheduler (`southamerica-east1`: `job-dominio-health-check` `*/15 8-17 * * 1-5` e `job-dominio-sync-noturno` `0 2 * * *`).
-  - [ ] **Homologação Fiscal (`/dominio-hub`):** Homologar com a equipe fiscal as `18` divergências cadastrais de `11/2026`, o achado `LP_LR_CFOP_CST_INCOERENTE` (`R$ 279,65`) e validar 1–3 empresas no **Piloto Interno** antes de iniciar o **Marco 5**.
+  - [ ] **Homologação Fiscal (`/dominio-hub`) — Em análise pela equipe:** Homologar com a equipe fiscal as `18` divergências cadastrais de `11/2026`, o achado `LP_LR_CFOP_CST_INCOERENTE` (`R$ 279,65`) e validar 1–3 empresas no **Piloto Interno** (em análise pela equipe; mantido em aberto).
 
-### Marco 5: Auditoria Preventiva Avançada, Tarefas `AUDITAR` & Inteligência Contínua
+### Marco 5: Auditoria Preventiva Avançada & Inteligência Contínua (Shadow Mode)
+- [x] Complementar `queries_catalog.py` (`SELECT`-only, validadas em `bethadba`) para cobrir status de notas canceladas/denegadas (`Q10_FISCAL_CANCELADAS_DENEGADAS`), detalhes de retenções em serviços (`Q11_FISCAL_SERVICOS_RETENCOES`) e saldos credores anteriores de ICMS (`Q12_ICMS_SALDO_CREDOR_ANTERIOR`).
+- [x] Implementar a **Matriz de Auditoria por Declaração Crítica** (`app/services/dominio/audit_rules_declaracoes.py`: Pré-Validação **DAPI / SPED Fiscal**, **DCTFWeb / EFD-Reinf / FGTS Digital**, **EFD-Contribuições / MIT**, **PGDAS-D** e **ECD / ECF**), cruzando `Q03`/`Q04`/`Q10`/`Q11` × `EFVIMPOSTOS_A_PAGAR` (`Q05`/`Q12`) × Balancete Contábil (`Q06`).
+- [x] Automatizar a alimentação contínua (por competência validada) de `BalanceteAnalise` (CFO Virtual), `ClienteDossieReforma` (Reforma Tributária) e `PlanejamentoTributarioService`, gerando alertas internos de oportunidade tributária (`INTEL_OPORTUNIDADE_TRIBUTARIA` + `POST /api/v1/dominio/hub/inteligencia/executar-lote`).
+
+### Marco 6: Saída do Shadow Mode (`AUDITAR`), Validação Contábil & Exportação Layout Oficial Domínio
 - [ ] Sair do *Shadow Mode* de auditoria para criar, atualizar e auto-resolver tarefas `AUDITAR` (`FISCAL`, `CONTABIL`, `PESSOAL`) na fila interna, com impacto financeiro estimado em `R$` e workflow de silenciamento homologado.
-- [ ] Complementar `queries_catalog.py` (`SELECT`-only, validadas em `bethadba`) para cobrir status de notas canceladas/denegadas, detalhes de retenções em serviços e saldos credores anteriores de ICMS.
-- [ ] Implementar a **Matriz de Auditoria por Declaração Crítica** (Pré-Validação **DAPI / SPED Fiscal**, **DCTFWeb / EFD-Reinf / FGTS Digital**, **EFD-Contribuições / MIT**, **PGDAS-D** e **ECD / ECF**), cruzando `Q03` × `EFVIMPOSTOS_A_PAGAR` / `EFVDARF_IRRF` × `FOVGUIAINSS` × Balancete Contábil (`Q06`).
-- [ ] Automatizar a alimentação contínua (por competência validada) de `BalanceteAnalise` (CFO Virtual), `ClienteDossieReforma` (Reforma Tributária) e `PlanejamentoTributarioService`, gerando alertas internos de oportunidade tributária.
-
-### Marco 6: Validação Contábil, Conciliação Bancária & Exportação Layout Oficial Domínio
 - [ ] Classificação contábil com IA no SaaS a partir de extratos bancários e histórico de plano de contas lido do Domínio.
 - [ ] Validação pré-importação contra contas ativas lidas do Sybase e geração de arquivo `.txt` no **Layout Oficial de Importação Contábil do Domínio** (mantendo o banco Sybase protegido de escrita direta).
 

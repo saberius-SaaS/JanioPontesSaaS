@@ -48,6 +48,7 @@ from app.services.dominio.audit_engine import (
 )
 from app.services.dominio.integration_modules_service import (
     alimentar_cfo_e_reforma_por_dominio,
+    executar_inteligencia_continua_lote,
     gerar_relatorio_auditoria_pdf,
 )
 
@@ -82,5 +83,6 @@ __all__ = [
     "executar_auditoria_preventiva",
     "silenciar_achado",
     "alimentar_cfo_e_reforma_por_dominio",
+    "executar_inteligencia_continua_lote",
     "gerar_relatorio_auditoria_pdf",
 ]

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.timezone import hoje_br
 from app.models.cliente import Cliente
 from app.models.dominio import (
+    DominioApuracaoFiscal,
     DominioAuditAchado,
     DominioAuditSilenciamento,
     DominioContabilSaldo,
@@ -23,6 +24,7 @@ from app.models.dominio import (
 from app.models.obrigacao import Obrigacao
 from app.models.tarefa import Tarefa
 from app.services.dominio.audit_rules_cruzado import avaliar_regras_cruzadas
+from app.services.dominio.audit_rules_declaracoes import avaliar_matriz_declaracoes
 from app.services.dominio.audit_rules_lucro import avaliar_regras_lucro
 from app.services.dominio.audit_rules_simples import avaliar_regras_simples
 
@@ -195,6 +197,17 @@ def executar_auditoria_preventiva(
         .scalars()
         .all()
     )
+    apuracoes = (
+        db.execute(
+            select(DominioApuracaoFiscal).where(
+                DominioApuracaoFiscal.tenant_id == tenant_id,
+                DominioApuracaoFiscal.cliente_id == cliente_id,
+                DominioApuracaoFiscal.competencia == competencia,
+            )
+        )
+        .scalars()
+        .all()
+    )
     tarefas = (
         db.execute(
             select(Tarefa).where(
@@ -214,6 +227,18 @@ def executar_auditoria_preventiva(
     else:
         candidatos.extend(avaliar_regras_lucro(resumos))
     candidatos.extend(avaliar_regras_cruzadas(resumos, saldos, folhas, tarefas))
+    candidatos.extend(
+        avaliar_matriz_declaracoes(
+            regime=regime,
+            resumos=resumos,
+            docs_fiscais=docs_fiscais,
+            apuracoes=apuracoes,
+            saldos=saldos,
+            folhas=folhas,
+            tarefas=tarefas,
+            rbt12=rbt12,
+        )
+    )
 
     silenciadas = _carregar_regras_silenciadas(db, tenant_id, cliente_id)
     ativos = [c for c in candidatos if c["regra_codigo"] not in silenciadas]

@@ -26,10 +26,13 @@ from app.services.dominio.cdc_service import (
 from app.services.dominio.sync_cadastro_service import calibrar_sinais_competencia
 from app.services.dominio.obrigacoes_dinamicas_service import registrar_apuracoes_fiscais
 from app.services.dominio.analytical_ingestion_service import (
+    registrar_canceladas_denegadas,
     registrar_contabil_saldos,
     registrar_fiscal_documentos,
     registrar_fiscal_resumo,
     registrar_folha_resumo,
+    registrar_icms_saldo_credor_anterior,
+    registrar_servicos_retencoes,
 )
 
 
@@ -158,6 +161,18 @@ def ingerir_lote(
         lote.processado_em = agora_br()
     elif payload.query_id == "Q09_FISCAL_DOCS_AUDITORIA" and payload.records and payload.competencia:
         registrar_fiscal_documentos(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q10_FISCAL_CANCELADAS_DENEGADAS" and payload.records and payload.competencia:
+        registrar_canceladas_denegadas(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q11_FISCAL_SERVICOS_RETENCOES" and payload.records and payload.competencia:
+        registrar_servicos_retencoes(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q12_ICMS_SALDO_CREDOR_ANTERIOR" and payload.records and payload.competencia:
+        registrar_icms_saldo_credor_anterior(db, agente.tenant_id, payload.competencia, payload.records)
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
     elif payload.query_id == "Q01_CDC_AUDADOS_DELTAS" and payload.records:

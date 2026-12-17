@@ -195,6 +195,76 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "ORDER BY s.ddoc_sai DESC, s.nume_sai DESC"
         ),
     ),
+    "Q10_FISCAL_CANCELADAS_DENEGADAS": QuerySpec(
+        query_id="Q10_FISCAL_CANCELADAS_DENEGADAS",
+        timeout_seconds=15,
+        is_heavy=True,
+        description="Notas fiscais canceladas ou denegadas (saídas, entradas e serviços) por empresa e competência.",
+        sql=(
+            "SELECT TOP 500 codi_emp, codi_doc, tipo_op, numero_nf, serie, data_emissao, "
+            "chave_nfe, cancelada, situacao, valor_contabil "
+            "FROM ("
+            "  SELECT codi_emp, codi_sai AS codi_doc, 'SAIDA' AS tipo_op, "
+            "  CAST(nume_sai AS VARCHAR(30)) AS numero_nf, seri_sai AS serie, "
+            "  ddoc_sai AS data_emissao, chave_nfe_sai AS chave_nfe, "
+            "  COALESCE(cancelada_sai, 'N') AS cancelada, CAST(situ_sai AS VARCHAR(10)) AS situacao, "
+            "  vcon_sai AS valor_contabil "
+            "  FROM bethadba.efsaidas "
+            "  WHERE codi_emp = ? AND dsai_sai BETWEEN ? AND ? "
+            "  AND (cancelada_sai = 'S' OR situ_sai IN ('C', 'D', '2', '3', '4', '5')) "
+            "  UNION ALL "
+            "  SELECT codi_emp, codi_ent AS codi_doc, 'ENTRADA' AS tipo_op, "
+            "  CAST(codi_ent AS VARCHAR(30)) AS numero_nf, '' AS serie, "
+            "  ddoc_ent AS data_emissao, chave_nfe_ent AS chave_nfe, "
+            "  'S' AS cancelada, CAST(situ_ent AS VARCHAR(10)) AS situacao, "
+            "  vcon_ent AS valor_contabil "
+            "  FROM bethadba.efentradas "
+            "  WHERE codi_emp = ? AND dent_ent BETWEEN ? AND ? "
+            "  AND situ_ent IN ('C', 'D', '2', '3', '4', '5') "
+            "  UNION ALL "
+            "  SELECT codi_emp, codi_ser AS codi_doc, 'SERVICO' AS tipo_op, "
+            "  CAST(codi_ser AS VARCHAR(30)) AS numero_nf, '' AS serie, "
+            "  ddoc_ser AS data_emissao, chave_eletronica AS chave_nfe, "
+            "  'S' AS cancelada, 'C' AS situacao, vcon_ser AS valor_contabil "
+            "  FROM bethadba.efservicos "
+            "  WHERE codi_emp = ? AND dser_ser BETWEEN ? AND ? AND cancelada_ser = 'S'"
+            ") d ORDER BY data_emissao DESC"
+        ),
+    ),
+    "Q11_FISCAL_SERVICOS_RETENCOES": QuerySpec(
+        query_id="Q11_FISCAL_SERVICOS_RETENCOES",
+        timeout_seconds=15,
+        is_heavy=True,
+        description="Serviços prestados/tomados com fatos geradores de retenção (IRRF, CSRF) e guias DARF/IRRF.",
+        sql=(
+            "SELECT s.codi_emp, 'SERVICO_RETENCAO' AS tipo_op, "
+            "CAST(COALESCE(s.cfps_ser, '') AS VARCHAR(10)) AS cfop, "
+            "COUNT(*) AS qtd_docs, SUM(COALESCE(s.vcon_ser, 0)) AS valor_contabil, "
+            "SUM(CASE WHEN COALESCE(s.fatoirrf_ser, 'N') = 'S' OR COALESCE(s.fatocrf_ser, 'N') = 'S' "
+            "  THEN COALESCE(s.vcon_ser, 0) ELSE 0 END) AS base_retencao, "
+            "COALESCE((SELECT SUM(CASE WHEN COALESCE(d.SALDO, 0) > 0 THEN d.SALDO ELSE COALESCE(d.PRINCIPAL, 0) END) "
+            "  FROM bethadba.EFVDARF_IRRF d WHERE d.CODI_EMP = s.codi_emp AND d.COMPETENCIA = ?), 0) AS retencoes "
+            "FROM bethadba.efservicos s "
+            "WHERE s.codi_emp = ? AND s.dser_ser BETWEEN ? AND ? "
+            "AND COALESCE(s.cancelada_ser, 'N') <> 'S' "
+            "GROUP BY s.codi_emp, s.cfps_ser"
+        ),
+    ),
+    "Q12_ICMS_SALDO_CREDOR_ANTERIOR": QuerySpec(
+        query_id="Q12_ICMS_SALDO_CREDOR_ANTERIOR",
+        timeout_seconds=15,
+        is_heavy=False,
+        description="Saldos anteriores de ICMS/IPI em EFVIMPOSTOS_A_PAGAR e contas contábeis de ICMS a recuperar.",
+        sql=(
+            "SELECT CODI_EMP AS codi_emp, 'ICMS_SALDO_CREDOR_ANT' AS tributo, "
+            "SUM(CASE WHEN COALESCE(SALDO, 0) < 0 THEN ABS(SALDO) ELSE 0 END) AS valor_apurado, "
+            "MAX(COMPETENCIA) AS competencia_ref "
+            "FROM bethadba.EFVIMPOSTOS_A_PAGAR "
+            "WHERE CODI_EMP = ? AND COMPETENCIA < ? "
+            "AND (UPPER(IMPOSTO) LIKE '%ICMS%' OR UPPER(IMPOSTO) LIKE '%IPI%') "
+            "GROUP BY CODI_EMP"
+        ),
+    ),
 }
 
 
