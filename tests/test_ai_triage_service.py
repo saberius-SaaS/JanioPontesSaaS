@@ -466,6 +466,8 @@ def test_interceptar_e_processar_dialogo_cordial_ola_sem_area(db):
         "sender": {"phone_number": "+5534999721001", "name": "Janio Pontes"}
     }
 
+    chatwoot_service.limpar_ativo_departamento("+5534999721001")
+
     with patch.object(chatwoot_service, "send_message_with_attachments", new_callable=AsyncMock) as m_send, \
          patch("app.services.central_atendimento.lifecycle.lifecycle_service.travar_bot_conta_principal", new_callable=AsyncMock) as m_travar:
 

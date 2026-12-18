@@ -587,7 +587,10 @@ async function confirmarSyncCompetencia(comandoNome = 'SYNC_COMPETENCIA') {
   });
   if (!resp.ok) {
     const errData = await resp.json().catch(() => ({}));
-    showToast('Atenção', errData.detail || `Não foi possível enfileirar ${comandoNome}.`, 'warning');
+    const errMsg = typeof errData.detail === 'string'
+      ? errData.detail
+      : (errData.detail?.mensagem || errData.detail?.message || errData.detail?.erro || (errData.detail ? JSON.stringify(errData.detail) : `Não foi possível enfileirar ${comandoNome}.`));
+    showToast('Atenção', errMsg, 'warning');
     return;
   }
   fecharModalSyncCompetencia();
