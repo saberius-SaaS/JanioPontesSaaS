@@ -55,7 +55,15 @@ git add .
 $gitStatus = git status --porcelain
 if ($gitStatus) {
     git commit -m "$commitMessage"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Falha no git commit. Abortando deploy." -ForegroundColor Red
+        exit 1
+    }
     git push origin main
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Falha no git push origin main. Abortando deploy." -ForegroundColor Red
+        exit 1
+    }
     Write-Host "Codigo enviado ao GitHub!" -ForegroundColor Green
 }
 else {
@@ -189,7 +197,11 @@ if ($LASTEXITCODE -eq 0) {
     }
 
     if (Test-Path ".\scripts\sync_to_drive.ps1") {
-        & ".\scripts\sync_to_drive.ps1"
+        Write-Host "Iniciando espelho para Google Drive em background..." -ForegroundColor Gray
+        Start-Job -ScriptBlock {
+            param($scriptPath)
+            & $scriptPath
+        } -ArgumentList (Resolve-Path ".\scripts\sync_to_drive.ps1").Path | Out-Null
     }
 }
 else {
