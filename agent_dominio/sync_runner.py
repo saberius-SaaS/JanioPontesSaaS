@@ -199,6 +199,20 @@ class DominioSyncRunner:
                     return
                 resumo = self._run_reconciliar_particao(cmd.get("parametros") or {})
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=resumo)
+            elif nome == "CARGA_ENTRADA_ST_6M":
+                params = cmd.get("parametros") or {}
+                single_codi = self._extract_single_codi_emp(params)
+                if self.safety_guard.is_circuit_open() or (
+                    not self.safety_guard.is_heavy_window_open() and single_codi is None
+                ):
+                    self.client.ack_command(
+                        cmd_id,
+                        status="CONCLUIDO",
+                        resultado={"deferred": True, "motivo": "Proteção operacional ativa (janela comercial sem codi_emp único)."},
+                    )
+                    return
+                resumo = self._run_carga_entrada_st_6m(params)
+                self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=resumo)
             else:
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado={"info": f"Comando {nome} agendado para Marco 2+."})
         except Exception as exc:
@@ -406,6 +420,16 @@ class DominioSyncRunner:
                         "Q09_FISCAL_DOCS_AUDITORIA", q09, chunk_size=500, competencia=comp_str
                     )
 
+            if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0:
+                self.safety_guard.throttle()
+                q13, _ = self._exec_reader_query(
+                    "Q13_FISCAL_PRODUTOS_ST",
+                    (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
+                    **q_kwargs,
+                )
+                if q13:
+                    self._enqueue_in_chunks("Q13_FISCAL_PRODUTOS_ST", q13, chunk_size=500, competencia=comp_str)
+
             if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0 or int(sinal.get("qtd_servicos") or 0) > 0:
                 self.safety_guard.throttle()
                 q10, _ = self._exec_reader_query(
@@ -457,6 +481,46 @@ class DominioSyncRunner:
             "empresas_processadas": empresas_processadas,
             "interrompido_seguranca": interrompido,
         }
+
+    def _run_carga_entrada_st_6m(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
+        """Executa carga retroativa de entradas por produto (últimos 6 meses) via Q13B."""
+        from calendar import monthrange
+        from datetime import date as _date
+
+        comp_str, _, _ = self._parse_competencia(parametros)
+        mes_base, ano_base = (int(x) for x in comp_str.split("/"))
+        single_codi = self._extract_single_codi_emp(parametros)
+        meses_enviados = 0
+        registros_enviados = 0
+
+        for offset in range(6):
+            m = mes_base - offset
+            a = ano_base
+            while m <= 0:
+                m += 12
+                a -= 1
+            comp_m = f"{m:02d}/{a:04d}"
+            d_ini = _date(a, m, 1).isoformat()
+            d_fim = _date(a, m, monthrange(a, m)[1]).isoformat()
+            if single_codi is not None:
+                codis = [single_codi]
+            else:
+                sinais, _ = self.reader.execute_query(
+                    "Q03_SINAIS_COMPETENCIA", (d_ini, d_fim, d_ini, d_fim, d_ini, d_fim, d_ini)
+                )
+                codis = [int(s["codi_emp"]) for s in sinais if int(s.get("qtd_entradas") or 0) > 0]
+            for codi in codis:
+                self.safety_guard.throttle()
+                rows, _ = self._exec_reader_query(
+                    "Q13B_FISCAL_ENTRADAS_PRODUTOS_ST",
+                    (codi, d_ini, d_fim),
+                    allow_business_hours=(single_codi is not None),
+                )
+                if rows:
+                    self._enqueue_in_chunks("Q13_FISCAL_PRODUTOS_ST", rows, chunk_size=500, competencia=comp_m)
+                    registros_enviados += len(rows)
+            meses_enviados += 1
+        return {"competencia_base": comp_str, "meses": meses_enviados, "registros": registros_enviados}
 
     def _enqueue_in_chunks(
         self,

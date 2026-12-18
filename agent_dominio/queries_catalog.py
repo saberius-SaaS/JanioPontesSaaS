@@ -289,6 +289,61 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "GROUP BY CODI_EMP"
         ),
     ),
+    "Q13_FISCAL_PRODUTOS_ST": QuerySpec(
+        query_id="Q13_FISCAL_PRODUTOS_ST",
+        timeout_seconds=15,
+        is_heavy=True,
+        description="Movimentação agregada por produto (saídas e entradas) para auditoria de ICMS-ST.",
+        sql=(
+            "SELECT m.codi_emp, 'SAIDA' AS tipo_op, "
+            "CAST(m.codi_pdi AS VARCHAR(60)) AS codigo_produto, "
+            "p.desc_pdi AS descricao_produto, p.cncm_pdi AS ncm, "
+            "m.cfop_msp AS cfop, m.cst_msp AS cst, "
+            "COUNT(*) AS qtd_docs, SUM(COALESCE(m.VALOR_CONTABIL_MSP, 0)) AS valor_contabil, "
+            "SUM(COALESCE(m.valor_icms_msp, 0)) AS valor_icms, "
+            "SUM(COALESCE(m.valor_subtri_msp, 0)) AS valor_icms_st, "
+            "CAST(MAX(m.data_msp) AS VARCHAR(20)) AS ultima_movimentacao "
+            "FROM bethadba.efmvspro m "
+            "JOIN bethadba.efsaidas s ON s.codi_emp = m.codi_emp AND s.codi_sai = m.codi_sai "
+            "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
+            "WHERE m.codi_emp = ? AND m.data_msp BETWEEN ? AND ? "
+            "AND COALESCE(s.cancelada_sai, 'N') <> 'S' "
+            "GROUP BY m.codi_emp, m.codi_pdi, p.desc_pdi, p.cncm_pdi, m.cfop_msp, m.cst_msp "
+            "UNION ALL "
+            "SELECT m.codi_emp, 'ENTRADA' AS tipo_op, "
+            "CAST(m.codi_pdi AS VARCHAR(60)) AS codigo_produto, "
+            "p.desc_pdi AS descricao_produto, p.cncm_pdi AS ncm, "
+            "m.cfop_mep AS cfop, m.cst_mep AS cst, "
+            "COUNT(*) AS qtd_docs, SUM(COALESCE(m.VALOR_CONTABIL_MEP, 0)) AS valor_contabil, "
+            "SUM(COALESCE(m.valor_icms_mep, 0)) AS valor_icms, "
+            "SUM(COALESCE(m.valor_subtri_mep, 0)) AS valor_icms_st, "
+            "CAST(MAX(m.data_mep) AS VARCHAR(20)) AS ultima_movimentacao "
+            "FROM bethadba.efmvepro m "
+            "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
+            "WHERE m.codi_emp = ? AND m.data_mep BETWEEN ? AND ? "
+            "GROUP BY m.codi_emp, m.codi_pdi, p.desc_pdi, p.cncm_pdi, m.cfop_mep, m.cst_mep"
+        ),
+    ),
+    "Q13B_FISCAL_ENTRADAS_PRODUTOS_ST": QuerySpec(
+        query_id="Q13B_FISCAL_ENTRADAS_PRODUTOS_ST",
+        timeout_seconds=15,
+        is_heavy=True,
+        description="Carga retroativa de entradas por produto (6 meses) para auditoria de ICMS-ST.",
+        sql=(
+            "SELECT m.codi_emp, 'ENTRADA' AS tipo_op, "
+            "CAST(m.codi_pdi AS VARCHAR(60)) AS codigo_produto, "
+            "p.desc_pdi AS descricao_produto, p.cncm_pdi AS ncm, "
+            "m.cfop_mep AS cfop, m.cst_mep AS cst, "
+            "COUNT(*) AS qtd_docs, SUM(COALESCE(m.VALOR_CONTABIL_MEP, 0)) AS valor_contabil, "
+            "SUM(COALESCE(m.valor_icms_mep, 0)) AS valor_icms, "
+            "SUM(COALESCE(m.valor_subtri_mep, 0)) AS valor_icms_st, "
+            "CAST(MAX(m.data_mep) AS VARCHAR(20)) AS ultima_movimentacao "
+            "FROM bethadba.efmvepro m "
+            "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
+            "WHERE m.codi_emp = ? AND m.data_mep BETWEEN ? AND ? "
+            "GROUP BY m.codi_emp, m.codi_pdi, p.desc_pdi, p.cncm_pdi, m.cfop_mep, m.cst_mep"
+        ),
+    ),
 }
 
 

@@ -18,6 +18,7 @@ from app.models.dominio import (
     DominioAuditSilenciamento,
     DominioContabilSaldo,
     DominioFiscalDocumento,
+    DominioFiscalProdutoST,
     DominioFiscalResumoTributario,
     DominioFolhaResumo,
 )
@@ -27,6 +28,10 @@ from app.services.dominio.audit_rules_cruzado import avaliar_regras_cruzadas
 from app.services.dominio.audit_rules_declaracoes import avaliar_matriz_declaracoes
 from app.services.dominio.audit_rules_lucro import avaliar_regras_lucro
 from app.services.dominio.audit_rules_simples import avaliar_regras_simples
+from app.services.dominio.audit_rules_st import (
+    avaliar_regras_icms_st_produto,
+    competencias_janela_retroativa,
+)
 
 
 def inferir_departamento_regra(regra_codigo: str) -> str:
@@ -219,6 +224,31 @@ def executar_auditoria_preventiva(
         .scalars()
         .all()
     )
+    janela_6m = competencias_janela_retroativa(competencia, meses=6)
+    produtos_st_saidas = (
+        db.execute(
+            select(DominioFiscalProdutoST).where(
+                DominioFiscalProdutoST.tenant_id == tenant_id,
+                DominioFiscalProdutoST.cliente_id == cliente_id,
+                DominioFiscalProdutoST.competencia == competencia,
+                DominioFiscalProdutoST.tipo_op == "SAIDA",
+            )
+        )
+        .scalars()
+        .all()
+    )
+    produtos_st_entradas = (
+        db.execute(
+            select(DominioFiscalProdutoST).where(
+                DominioFiscalProdutoST.tenant_id == tenant_id,
+                DominioFiscalProdutoST.cliente_id == cliente_id,
+                DominioFiscalProdutoST.competencia.in_(janela_6m),
+                DominioFiscalProdutoST.tipo_op == "ENTRADA",
+            )
+        )
+        .scalars()
+        .all()
+    )
 
     candidatos: List[Dict[str, Any]] = []
     regime = (cliente.regime or "").upper()
@@ -227,6 +257,7 @@ def executar_auditoria_preventiva(
     else:
         candidatos.extend(avaliar_regras_lucro(resumos))
     candidatos.extend(avaliar_regras_cruzadas(resumos, saldos, folhas, tarefas))
+    candidatos.extend(avaliar_regras_icms_st_produto(produtos_st_saidas, produtos_st_entradas))
     candidatos.extend(
         avaliar_matriz_declaracoes(
             regime=regime,

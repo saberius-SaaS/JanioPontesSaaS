@@ -257,3 +257,27 @@ class DominioFiscalDocumento(TenantMixin, Base):
     valor_contabil = Column(Numeric(15, 2), nullable=False, default=0)
     base_calculo = Column(Numeric(15, 2), nullable=False, default=0)
     valor_icms = Column(Numeric(15, 2), nullable=False, default=0)
+
+
+class DominioFiscalProdutoST(TenantMixin, Base):
+    """Movimentação agregada por produto (Q13) para auditoria Entrada × Saída de ICMS-ST."""
+
+    __tablename__ = "dominio_fiscal_produtos_st"
+    __table_args__ = {"comment": "Produtos fiscais para auditoria de ICMS-ST (RLS)"}
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=gerar_uuid)
+    cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="CASCADE"), nullable=False, index=True)
+    codi_emp = Column(Integer, nullable=False, index=True)
+    competencia = Column(String(10), nullable=False, index=True)
+    tipo_op = Column(String(12), nullable=False, index=True)  # ENTRADA | SAIDA
+    codigo_produto = Column(String(60), nullable=False, index=True)
+    descricao_produto = Column(String(200), nullable=True)
+    ncm = Column(String(16), nullable=True)
+    cfop = Column(String(10), nullable=True)
+    cst_csosn = Column(String(10), nullable=True)
+    qtd_docs = Column(Integer, nullable=False, default=0)
+    quantidade = Column(Numeric(15, 4), nullable=False, default=0)
+    valor_contabil = Column(Numeric(15, 2), nullable=False, default=0)
+    valor_icms = Column(Numeric(15, 2), nullable=False, default=0)
+    valor_icms_st = Column(Numeric(15, 2), nullable=False, default=0)
+    ultima_movimentacao = Column(String(20), nullable=True)

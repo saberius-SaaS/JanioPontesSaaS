@@ -57,7 +57,7 @@ def _validar_janela_comando_dominio(
     agora=None,
 ) -> None:
     """Em horário comercial (07:30-18:30 Seg-Sex), SYNC_COMPETENCIA exige 1 único codi_emp."""
-    if comando not in ("SYNC_COMPETENCIA", "PREVIA_SYNC_COMPETENCIA"):
+    if comando not in ("SYNC_COMPETENCIA", "PREVIA_SYNC_COMPETENCIA", "CARGA_ENTRADA_ST_6M"):
         return
     dt = agora or agora_br()
     if dt.weekday() >= 5 or not (time(7, 30) <= dt.time() < time(18, 30)):

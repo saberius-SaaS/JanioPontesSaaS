@@ -14,6 +14,7 @@ from app.models.dominio import (
     DominioContabilSaldo,
     DominioEmpresaVinculo,
     DominioFiscalDocumento,
+    DominioFiscalProdutoST,
     DominioFiscalResumoTributario,
     DominioFolhaResumo,
 )
@@ -381,6 +382,62 @@ def registrar_icms_saldo_credor_anterior(
                 tributo="ICMS_SALDO_CREDOR_ANT",
                 valor_apurado=rec.get("valor_apurado") or 0,
                 status_fechamento=str(rec.get("competencia_ref") or "ANTERIOR")[:30],
+            )
+        )
+        gravados += 1
+    db.flush()
+    return gravados
+
+
+def registrar_fiscal_produtos_st(
+    db: Session,
+    tenant_id: uuid.UUID,
+    competencia: str,
+    records: List[Dict[str, Any]],
+) -> int:
+    """Substitui de forma idempotente os produtos fiscais (Q13) por (tenant, codi_emp, competencia, tipo_op)."""
+    mapa = _mapa_vinculos(db, tenant_id)
+    pares_lote = {
+        (int(r["codi_emp"]), str(r.get("tipo_op") or "ENTRADA").upper())
+        for r in records
+        if r.get("codi_emp") and int(r["codi_emp"]) in mapa
+    }
+    for codi, tipo_op in pares_lote:
+        db.execute(
+            delete(DominioFiscalProdutoST).where(
+                DominioFiscalProdutoST.tenant_id == tenant_id,
+                DominioFiscalProdutoST.codi_emp == codi,
+                DominioFiscalProdutoST.competencia == competencia,
+                DominioFiscalProdutoST.tipo_op == tipo_op,
+            )
+        )
+
+    gravados = 0
+    for rec in records:
+        codi = rec.get("codi_emp")
+        codigo_prod = str(rec.get("codigo_produto") or rec.get("codi_pdi") or "").strip()
+        if not codi or int(codi) not in mapa or not codigo_prod:
+            continue
+        vinculo = mapa[int(codi)]
+        tipo_op = str(rec.get("tipo_op") or "ENTRADA").upper()[:12]
+        db.add(
+            DominioFiscalProdutoST(
+                tenant_id=tenant_id,
+                cliente_id=vinculo.cliente_id,
+                codi_emp=int(codi),
+                competencia=competencia,
+                tipo_op=tipo_op,
+                codigo_produto=codigo_prod[:60],
+                descricao_produto=str(rec.get("descricao_produto") or rec.get("desc_pdi") or "")[:200] or None,
+                ncm=str(rec.get("ncm") or "")[:16] or None,
+                cfop=str(rec.get("cfop") or "")[:10] or None,
+                cst_csosn=str(rec.get("cst_csosn") or rec.get("cst") or "")[:10] or None,
+                qtd_docs=int(rec.get("qtd_docs") or 0),
+                quantidade=rec.get("quantidade") or 0,
+                valor_contabil=rec.get("valor_contabil") or 0,
+                valor_icms=rec.get("valor_icms") or 0,
+                valor_icms_st=rec.get("valor_icms_st") or 0,
+                ultima_movimentacao=str(rec.get("ultima_movimentacao") or "")[:20] or None,
             )
         )
         gravados += 1

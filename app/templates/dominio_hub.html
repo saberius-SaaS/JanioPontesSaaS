@@ -535,8 +535,9 @@
         Em horário comercial (07:30–18:30 Seg–Sex), <code>SYNC_COMPETENCIA</code> exige <strong>1 única empresa</strong> selecionada (com timeout reduzido e circuit breaker ativo). Todas as empresas: após 18:30 BRT ou fim de semana.
       </p>
     </div>
-    <div class="flex justify-end gap-2 pt-2">
+    <div class="flex flex-wrap justify-end gap-2 pt-2">
       <button onclick="fecharModalSyncCompetencia()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer">Cancelar</button>
+      <button onclick="confirmarSyncCompetencia('CARGA_ENTRADA_ST_6M')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">Carga Entradas ST (6M)</button>
       <button onclick="confirmarSyncCompetencia('PREVIA_SYNC_COMPETENCIA')" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">Prévia (Sem Gravar)</button>
       <button onclick="confirmarSyncCompetencia('SYNC_COMPETENCIA')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Enfileirar Sync Real</button>
     </div>

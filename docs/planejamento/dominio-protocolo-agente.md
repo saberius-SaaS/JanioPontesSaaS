@@ -56,6 +56,7 @@ Todas as consultas rodam com `SET TEMPORARY OPTION ISOLATION_LEVEL = 0` (`READ U
 | **`Q06_CONTABIL_SALDOS_MES`** | `ctcontas` + `ctlancto` | Soma de débitos/créditos por conta analítica ativa (`tipo_cta='A'`, `SITUACAO_CTA='A'`) | `846 ms` | Agrega 3,88M de lançamentos diretamente no Sybase em ~17–30 linhas úteis por empresa/mês. |
 | **`Q07_FOLHA_AGREGADA_MES`** | `fomovtoserv` + `FOESOCIAL_CONTROLE_PERIODOS` | Indicadores agregados (`SIMULACAO=0`, sem CPF/nome/salário individual) | `437 ms` | Alimenta cálculo do **Fator R**, conferência de encargos e sinais de DP. |
 | **`Q08_CHECK_PARTICAO_HASH`** | `efentradas`, `efsaidas`, `efservicos`, `ctlancto` | `COUNT(*)`, `SUM(valor)`, `MAX(pk)` por `codi_emp` + `:competencia` | `448 ms` | Reconciliação periódica para detectar exclusões/reimportações em lote. |
+| **`Q13_FISCAL_PRODUTOS_ST`** | `efmvspro`+`efsaidas`+`efprodutos` e `efmvepro`+`efprodutos` | Movimentação agregada por produto (`codi_pdi`, `ncm`, `cfop`, `cst`) por `codi_emp` + `:competencia` | Sub-segundo por empresa | Base da auditoria Entrada × Saída de ICMS-ST; carga inicial de 6 meses via comando `CARGA_ENTRADA_ST_6M` (`Q13B_FISCAL_ENTRADAS_PRODUTOS_ST`). |
 
 ---
 

@@ -29,6 +29,7 @@ from app.services.dominio.analytical_ingestion_service import (
     registrar_canceladas_denegadas,
     registrar_contabil_saldos,
     registrar_fiscal_documentos,
+    registrar_fiscal_produtos_st,
     registrar_fiscal_resumo,
     registrar_folha_resumo,
     registrar_icms_saldo_credor_anterior,
@@ -180,6 +181,10 @@ def ingerir_lote(
         lote.processado_em = agora_br()
     elif payload.query_id == "Q12_ICMS_SALDO_CREDOR_ANTERIOR" and payload.records and payload.competencia:
         registrar_icms_saldo_credor_anterior(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q13_FISCAL_PRODUTOS_ST" and payload.records and payload.competencia:
+        registrar_fiscal_produtos_st(db, agente.tenant_id, payload.competencia, payload.records)
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
     elif payload.query_id == "Q01_CDC_AUDADOS_DELTAS" and payload.records:
