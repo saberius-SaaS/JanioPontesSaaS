@@ -57,7 +57,7 @@ def test_sybase_reader_allow_business_hours_mas_respeita_circuit_breaker(monkeyp
 
 def test_sync_runner_horario_comercial_exige_codi_emp_unico_e_usa_q03b(tmp_path, monkeypatch):
     spooler = LocalSpooler(os.path.join(str(tmp_path), "spool.db"))
-    guard = SybaseSafetyGuard(max_latency_ms=800)
+    guard = SybaseSafetyGuard(max_latency_ms=800, sleep_fn=lambda _: None)
     monkeypatch.setattr(guard, "is_heavy_window_open", lambda now=None: False)
 
     executed_queries = []
