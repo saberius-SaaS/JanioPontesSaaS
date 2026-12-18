@@ -46,7 +46,7 @@
      ```python
      pypdf = pytest.importorskip("pypdf", reason="pypdf não instalado no ambiente local (Drive)")
      ```
-   - Isso garante que o `deploy.ps1` local nunca seja interrompido por falha de coleta de módulos ausentes. Qualquer download/instalação intensiva de dependências deve ser feita exclusivamente na área reserva local `c:\Projetos\JanioPontesSaaS`.
+   - Isso garante que o `deploy.ps1` local nunca seja interrompido por falha de coleta de módulos ausentes. A raiz ativa de desenvolvimento e `venv` fica em `C:\Projetos\JanioPontesSaaS`, mantendo `G:\Meu Drive\JanioPontesSaas` apenas como espelho de backup via `scripts/sync_to_drive.ps1`.
 
 5. **ATUAÇÃO DIRETA NA SOLUÇÃO DE PROBLEMAS & FLUXO DE TESTES/DEPLOY PELO USUÁRIO (P0)**:
    - A IA possui autorização expressa para atuar diretamente com ferramentas e comandos de terminal (`run_command`) para diagnósticos, inspeções, investigações e correções necessárias à resolução dos problemas.
