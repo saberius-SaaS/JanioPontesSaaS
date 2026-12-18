@@ -187,6 +187,10 @@ if ($LASTEXITCODE -eq 0) {
             & $scriptPath -Project $proj -Region $reg -Service $svc
         } -ArgumentList $GCP_PROJECT, $CLOUDRUN_REGION, $CLOUDRUN_SVC, (Resolve-Path ".\scripts\cleanup_artifact_registry.ps1").Path | Out-Null
     }
+
+    if (Test-Path ".\scripts\sync_to_drive.ps1") {
+        & ".\scripts\sync_to_drive.ps1"
+    }
 }
 else {
     Write-Host "`nErro durante o deploy no Cloud Run." -ForegroundColor Red
