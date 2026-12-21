@@ -242,3 +242,84 @@ def test_agent_carga_entrada_st_6m_mocked():
     assert res["meses"] == 6
     assert res["registros"] == 6
     assert spooler.enqueue_batch.call_count == 6
+
+
+def test_ingestao_q13_multiplos_lotes_preserva_todos_itens(db):
+    tenant, cliente, _, agente = _setup_empresa(db, codi_emp=703, regime="LUCRO PRESUMIDO")
+
+    ingerir_lote(
+        db,
+        agente,
+        IngestRequest(
+            batch_uuid=uuid.uuid4(),
+            query_id="Q13_FISCAL_PRODUTOS_ST",
+            competencia="12/2026",
+            records=[
+                {
+                    "codi_emp": 703,
+                    "tipo_op": "ENTRADA",
+                    "codigo_produto": "P100",
+                    "cfop": "1403",
+                    "cst": "060",
+                    "valor_contabil": 100.0,
+                }
+            ],
+        ),
+    )
+    ingerir_lote(
+        db,
+        agente,
+        IngestRequest(
+            batch_uuid=uuid.uuid4(),
+            query_id="Q13_FISCAL_PRODUTOS_ST",
+            competencia="12/2026",
+            records=[
+                {
+                    "codi_emp": 703,
+                    "tipo_op": "ENTRADA",
+                    "codigo_produto": "P200",
+                    "cfop": "1403",
+                    "cst": "060",
+                    "valor_contabil": 200.0,
+                }
+            ],
+        ),
+    )
+
+    itens = db.query(DominioFiscalProdutoST).filter_by(
+        tenant_id=tenant.id, cliente_id=cliente.id, competencia="12/2026", tipo_op="ENTRADA"
+    ).all()
+    codigos = {i.codigo_produto for i in itens}
+    assert codigos == {"P100", "P200"}
+
+
+def test_auditoria_st_sem_saidas_com_entradas_emite_atencao(db):
+    tenant, cliente, _, agente = _setup_empresa(db, codi_emp=704, regime="SIMPLES NACIONAL")
+
+    ingerir_lote(
+        db,
+        agente,
+        IngestRequest(
+            batch_uuid=uuid.uuid4(),
+            query_id="Q13_FISCAL_PRODUTOS_ST",
+            competencia="11/2026",
+            records=[
+                {
+                    "codi_emp": 704,
+                    "tipo_op": "ENTRADA",
+                    "codigo_produto": "P300",
+                    "cfop": "1403",
+                    "cst": "060",
+                    "valor_contabil": 300.0,
+                }
+            ],
+        ),
+    )
+
+    res = executar_auditoria_preventiva(db, tenant_id=tenant.id, cliente_id=cliente.id, competencia="12/2026")
+    achado = db.query(DominioAuditAchado).filter_by(
+        cliente_id=cliente.id, competencia="12/2026", regra_codigo="PROD_ICMS_ST_BASE_SAIDA_AUSENTE"
+    ).first()
+    assert res["achados_abertos"] == 1
+    assert achado is not None
+    assert achado.severidade == "ATENCAO"

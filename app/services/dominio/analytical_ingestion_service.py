@@ -395,51 +395,76 @@ def registrar_fiscal_produtos_st(
     competencia: str,
     records: List[Dict[str, Any]],
 ) -> int:
-    """Substitui de forma idempotente os produtos fiscais (Q13) por (tenant, codi_emp, competencia, tipo_op)."""
+    """Grava de forma idempotente (upsert por item) os produtos fiscais (Q13) preservando múltiplos lotes."""
     mapa = _mapa_vinculos(db, tenant_id)
-    pares_lote = {
-        (int(r["codi_emp"]), str(r.get("tipo_op") or "ENTRADA").upper())
-        for r in records
-        if r.get("codi_emp") and int(r["codi_emp"]) in mapa
-    }
-    for codi, tipo_op in pares_lote:
-        db.execute(
-            delete(DominioFiscalProdutoST).where(
-                DominioFiscalProdutoST.tenant_id == tenant_id,
-                DominioFiscalProdutoST.codi_emp == codi,
-                DominioFiscalProdutoST.competencia == competencia,
-                DominioFiscalProdutoST.tipo_op == tipo_op,
-            )
-        )
-
     gravados = 0
     for rec in records:
         codi = rec.get("codi_emp")
-        codigo_prod = str(rec.get("codigo_produto") or rec.get("codi_pdi") or "").strip()
+        codigo_prod = str(rec.get("codigo_produto") or rec.get("codi_pdi") or "").strip()[:60]
         if not codi or int(codi) not in mapa or not codigo_prod:
             continue
-        vinculo = mapa[int(codi)]
+        codi_int = int(codi)
+        vinculo = mapa[codi_int]
         tipo_op = str(rec.get("tipo_op") or "ENTRADA").upper()[:12]
-        db.add(
-            DominioFiscalProdutoST(
-                tenant_id=tenant_id,
-                cliente_id=vinculo.cliente_id,
-                codi_emp=int(codi),
-                competencia=competencia,
-                tipo_op=tipo_op,
-                codigo_produto=codigo_prod[:60],
-                descricao_produto=str(rec.get("descricao_produto") or rec.get("desc_pdi") or "")[:200] or None,
-                ncm=str(rec.get("ncm") or "")[:16] or None,
-                cfop=str(rec.get("cfop") or "")[:10] or None,
-                cst_csosn=str(rec.get("cst_csosn") or rec.get("cst") or "")[:10] or None,
-                qtd_docs=int(rec.get("qtd_docs") or 0),
-                quantidade=rec.get("quantidade") or 0,
-                valor_contabil=rec.get("valor_contabil") or 0,
-                valor_icms=rec.get("valor_icms") or 0,
-                valor_icms_st=rec.get("valor_icms_st") or 0,
-                ultima_movimentacao=str(rec.get("ultima_movimentacao") or "")[:20] or None,
+        cfop = str(rec.get("cfop") or "")[:10] or None
+        cst_csosn = str(rec.get("cst_csosn") or rec.get("cst") or "")[:10] or None
+
+        existente = (
+            db.execute(
+                select(DominioFiscalProdutoST).where(
+                    DominioFiscalProdutoST.tenant_id == tenant_id,
+                    DominioFiscalProdutoST.codi_emp == codi_int,
+                    DominioFiscalProdutoST.competencia == competencia,
+                    DominioFiscalProdutoST.tipo_op == tipo_op,
+                    DominioFiscalProdutoST.codigo_produto == codigo_prod,
+                    DominioFiscalProdutoST.cfop == cfop,
+                    DominioFiscalProdutoST.cst_csosn == cst_csosn,
+                )
             )
+            .scalars()
+            .first()
         )
+
+        descricao = str(rec.get("descricao_produto") or rec.get("desc_pdi") or "")[:200] or None
+        ncm = str(rec.get("ncm") or "")[:16] or None
+        qtd_docs = int(rec.get("qtd_docs") or 0)
+        quantidade = rec.get("quantidade") or 0
+        valor_contabil = rec.get("valor_contabil") or 0
+        valor_icms = rec.get("valor_icms") or 0
+        valor_icms_st = rec.get("valor_icms_st") or 0
+        ultima_mov = str(rec.get("ultima_movimentacao") or "")[:20] or None
+
+        if existente:
+            existente.cliente_id = vinculo.cliente_id
+            existente.descricao_produto = descricao
+            existente.ncm = ncm
+            existente.qtd_docs = qtd_docs
+            existente.quantidade = quantidade
+            existente.valor_contabil = valor_contabil
+            existente.valor_icms = valor_icms
+            existente.valor_icms_st = valor_icms_st
+            existente.ultima_movimentacao = ultima_mov
+        else:
+            db.add(
+                DominioFiscalProdutoST(
+                    tenant_id=tenant_id,
+                    cliente_id=vinculo.cliente_id,
+                    codi_emp=codi_int,
+                    competencia=competencia,
+                    tipo_op=tipo_op,
+                    codigo_produto=codigo_prod,
+                    descricao_produto=descricao,
+                    ncm=ncm,
+                    cfop=cfop,
+                    cst_csosn=cst_csosn,
+                    qtd_docs=qtd_docs,
+                    quantidade=quantidade,
+                    valor_contabil=valor_contabil,
+                    valor_icms=valor_icms,
+                    valor_icms_st=valor_icms_st,
+                    ultima_movimentacao=ultima_mov,
+                )
+            )
         gravados += 1
     db.flush()
     return gravados
