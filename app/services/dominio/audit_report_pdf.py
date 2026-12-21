@@ -5,9 +5,8 @@ e com detalhamento completo dos documentos fiscais relacionados.
 """
 from decimal import Decimal
 import io
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
-from xml.sax.saxutils import escape
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,15 +15,22 @@ from app.core.timezone import agora_br
 from app.models.cliente import Cliente
 from app.models.dominio import DominioAuditAchado, DominioEmpresaVinculo, DominioFiscalDocumento
 from app.services.dominio.audit_engine import inferir_departamento_regra
+from app.services.dominio.audit_report_pdf_layout import (
+    build_empresa_header,
+    build_indice_empresas_table,
+    build_styles as _styles,
+    draw_chrome as _draw_chrome,
+    fmt_brl as _fmt_brl,
+    make_p as _p,
+)
 
 try:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import (
         KeepTogether,
-        Paragraph,
+        PageBreak,
         SimpleDocTemplate,
         Spacer,
         Table,
@@ -33,30 +39,15 @@ try:
 except ImportError:  # pragma: no cover
     colors = None
     A4 = None
-    ParagraphStyle = None
-    getSampleStyleSheet = None
     mm = None
     KeepTogether = None
-    Paragraph = None
+    PageBreak = None
     SimpleDocTemplate = None
     Spacer = None
     Table = None
     TableStyle = None
 
 DEPARTAMENTOS_VALIDOS = ("FISCAL", "CONTABIL", "TRABALHISTA")
-
-
-def _fmt_brl(valor: Any) -> str:
-    try:
-        num = Decimal(str(valor or 0))
-    except Exception:
-        num = Decimal("0.00")
-    s = f"{num:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"R$ {s}"
-
-
-def _p(text: Any, style: Any) -> Any:
-    return Paragraph(escape(str(text or "-")), style)
 
 
 def _normalizar_depto(departamento: Optional[str]) -> Optional[str]:
@@ -76,49 +67,6 @@ def _departamento_achado(achado: DominioAuditAchado) -> str:
     if dep in DEPARTAMENTOS_VALIDOS:
         return dep
     return inferir_departamento_regra(achado.regra_codigo)
-
-
-def _draw_chrome(canvas_obj: Any, doc: Any, competencia: str, depto_label: str, gerado_em: str) -> None:
-    canvas_obj.saveState()
-    w, h = A4
-    # Cabeçalho institucional
-    canvas_obj.setFillColor(colors.HexColor("#0F172A"))
-    canvas_obj.rect(0, h - 18 * mm, w, 18 * mm, stroke=0, fill=1)
-    canvas_obj.setFillColor(colors.white)
-    canvas_obj.setFont("Helvetica-Bold", 10)
-    canvas_obj.drawString(14 * mm, h - 8.5 * mm, "JANIO PONTES CONTABILIDADE  |  AUDITORIA PREVENTIVA DOMÍNIO")
-    canvas_obj.setFont("Helvetica", 8)
-    canvas_obj.setFillColor(colors.HexColor("#CBD5E1"))
-    canvas_obj.drawString(
-        14 * mm,
-        h - 13.5 * mm,
-        f"Competência: {competencia}   •   Departamento: {depto_label}   •   Emissão: {gerado_em}",
-    )
-
-    # Rodapé
-    canvas_obj.setStrokeColor(colors.HexColor("#E2E8F0"))
-    canvas_obj.setLineWidth(0.5)
-    canvas_obj.line(14 * mm, 12 * mm, w - 14 * mm, 12 * mm)
-    canvas_obj.setFillColor(colors.HexColor("#64748B"))
-    canvas_obj.setFont("Helvetica", 7.5)
-    canvas_obj.drawString(14 * mm, 7.5 * mm, "Relatório Técnico Interno — Uso exclusivo das equipes de trabalho")
-    canvas_obj.drawRightString(w - 14 * mm, 7.5 * mm, f"Página {canvas_obj.getPageNumber()}")
-    canvas_obj.restoreState()
-
-
-def _styles() -> Dict[str, Any]:
-    base = getSampleStyleSheet()
-    return {
-        "h1": ParagraphStyle("JP_H1", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=colors.HexColor("#0F172A")),
-        "h2": ParagraphStyle("JP_H2", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=10, leading=13, textColor=colors.HexColor("#0F172A")),
-        "body": ParagraphStyle("JP_Body", parent=base["Normal"], fontName="Helvetica", fontSize=8.5, leading=11.5, textColor=colors.HexColor("#334155")),
-        "small": ParagraphStyle("JP_Small", parent=base["Normal"], fontName="Helvetica", fontSize=7.5, leading=10, textColor=colors.HexColor("#475569")),
-        "th": ParagraphStyle("JP_TH", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=7.5, leading=9.5, textColor=colors.white),
-        "td": ParagraphStyle("JP_TD", parent=base["Normal"], fontName="Helvetica", fontSize=7.2, leading=9.5, textColor=colors.HexColor("#1E293B")),
-        "td_mono": ParagraphStyle("JP_TDM", parent=base["Normal"], fontName="Courier", fontSize=6.8, leading=8.8, textColor=colors.HexColor("#334155")),
-        "kpi_lbl": ParagraphStyle("JP_KL", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=7, leading=9, textColor=colors.HexColor("#64748B")),
-        "kpi_val": ParagraphStyle("JP_KV", parent=base["Normal"], fontName="Helvetica-Bold", fontSize=11, leading=14, textColor=colors.HexColor("#0F172A")),
-    }
 
 
 def _doc_to_dict(d: DominioFiscalDocumento) -> Dict[str, Any]:
@@ -423,31 +371,45 @@ def gerar_relatorio_auditoria_pdf(
             por_empresa.items(),
             key=lambda kv: (clientes.get(kv[0]).cliente if clientes.get(kv[0]) else str(kv[0])),
         )
+        resumo_empresas: List[Tuple[str, str, str, str, int, int, Decimal]] = []
         for cliente_id, lista_achados in empresas_ordenadas:
+            cli = clientes.get(cliente_id)
+            vinc = vinculos.get(cliente_id)
+            razao = cli.cliente if cli else f"Cliente {cliente_id}"
+            cnpj = (cli.cnpj if cli else None) or (vinc.cnpj if vinc else "-")
+            codi_emp = str(vinc.codi_emp) if vinc else "-"
+            regime = (cli.regime if cli else None) or (vinc.regime_dominio if vinc else "-")
+            crit_emp = sum(1 for a in lista_achados if (a.severidade or "").upper() == "CRITICO")
+            imp_emp = sum(Decimal(str(a.impacto_financeiro_estimado or 0)) for a in lista_achados)
+            resumo_empresas.append((razao, codi_emp, cnpj, regime, len(lista_achados), crit_emp, imp_emp))
+
+        story.extend(build_indice_empresas_table(resumo_empresas, st))
+
+        for cliente_id, lista_achados in empresas_ordenadas:
+            story.append(PageBreak())
             cli = clientes.get(cliente_id)
             vinc = vinculos.get(cliente_id)
             razao = cli.cliente if cli else f"Cliente {cliente_id}"
             cnpj = (cli.cnpj if cli else None) or (vinc.cnpj if vinc else "-")
             codi_emp = vinc.codi_emp if vinc else "-"
             regime = (cli.regime if cli else None) or (vinc.regime_dominio if vinc else "-")
+            crit_emp = sum(1 for a in lista_achados if (a.severidade or "").upper() == "CRITICO")
+            deptos_emp = sorted({_departamento_achado(a) for a in lista_achados})
             imp_emp = sum(Decimal(str(a.impacto_financeiro_estimado or 0)) for a in lista_achados)
 
-            banner = Table(
-                [[
-                    _p(f"{razao}  (Cód. Domínio: {codi_emp})", st["th"]),
-                    _p(f"CNPJ: {cnpj}  •  Regime: {regime}  •  Impacto: {_fmt_brl(imp_emp)}", st["th"]),
-                ]],
-                colWidths=[102 * mm, 80 * mm],
+            story.extend(
+                build_empresa_header(
+                    razao=razao,
+                    codi_emp=codi_emp,
+                    cnpj=cnpj,
+                    regime=regime,
+                    qtd_achados=len(lista_achados),
+                    qtd_criticos=crit_emp,
+                    deptos_label=", ".join(deptos_emp) if deptos_emp else "-",
+                    impacto_emp=imp_emp,
+                    st=st,
+                )
             )
-            banner.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#0F172A")),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ]))
-            story.append(banner)
-            story.append(Spacer(1, 2.5 * mm))
 
             for a in lista_achados:
                 exp = a.explicacao_tecnica_json or {}
