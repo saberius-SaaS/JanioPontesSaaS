@@ -28,9 +28,9 @@ def test_diagnosticar_extrato_ofx_identifica_faltante_e_excedente():
         id=conta_id,
         tenant_id=tenant_id,
         nome="Itaú Principal",
-        banco="0341",
+        banco_codigo="0341",
         agencia="0321",
-        numero_conta="309130",
+        conta="309130",
         saldo_inicial=Decimal("1000.00"),
     )
     mov_conciliada = SimpleNamespace(
@@ -40,8 +40,7 @@ def test_diagnosticar_extrato_ofx_identifica_faltante_e_excedente():
         valor=Decimal("100.00"),
         descricao="PIX A",
         origem="ofx",
-        fitid="F1",
-        hash_unico="h1",
+        identificador_externo="ofx:F1",
     )
     mov_excedente = SimpleNamespace(
         id=uuid4(),
@@ -50,8 +49,7 @@ def test_diagnosticar_extrato_ofx_identifica_faltante_e_excedente():
         valor=Decimal("25.00"),
         descricao="LANCAMENTO DUPLICADO",
         origem="manual",
-        fitid=None,
-        hash_unico="h2",
+        identificador_externo=None,
     )
 
     db = MagicMock()
@@ -67,7 +65,7 @@ def test_diagnosticar_extrato_ofx_identifica_faltante_e_excedente():
 
     with patch(
         "app.services.financeiro.auditoria_ofx_service.verificar_compatibilidade_conta_ofx",
-        return_value={"compativel": True},
+        return_value=None,
     ):
         res = diagnosticar_extrato_ofx(db, tenant_id, conta_id, _make_ofx_bytes())
 

@@ -79,7 +79,7 @@ def diagnosticar_extrato_ofx(
 
     meta = extrair_metadados_ofx(conteudo_bytes)
     transacoes = parse_transacoes_ofx(conteudo_bytes)
-    compat = verificar_compatibilidade_conta_ofx(conta, meta)
+    compat_erro = verificar_compatibilidade_conta_ofx(conta, meta)
 
     dt_inicio = date.fromisoformat(meta["dt_start"]) if meta.get("dt_start") else None
     dt_fim = date.fromisoformat(meta["dt_end"]) if meta.get("dt_end") else None
@@ -110,16 +110,15 @@ def diagnosticar_extrato_ofx(
     usados_saas = set()
     conciliados_count = 0
 
-    # 1. Match exato por FITID ou hash_unico
-    saas_por_fitid = {m.fitid: m for m in movs_saas if m.fitid}
-    saas_por_hash = {m.hash_unico: m for m in movs_saas if m.hash_unico}
+    # 1. Match exato por identificador_externo (ofx:<fitid>) ou hash
+    saas_por_ext = {m.identificador_externo: m for m in movs_saas if m.identificador_externo}
 
     for idx, tx in enumerate(transacoes):
         h = _hash_tx_ofx(conta.id, tx)
-        fitid_tx = _extrair_fitid_tx(tx)
-        m = saas_por_fitid.get(fitid_tx) if fitid_tx else None
+        ext_tx = tx.get("identificador_externo")
+        m = saas_por_ext.get(ext_tx) if ext_tx else None
         if not m:
-            m = saas_por_hash.get(h)
+            m = saas_por_ext.get(f"ofx:{h}")
         if m and m.id not in usados_saas:
             val_tx = Decimal(str(tx["valor"])).quantize(Decimal("0.01"))
             val_m = Decimal(str(m.valor or 0)).quantize(Decimal("0.01"))
@@ -197,7 +196,7 @@ def diagnosticar_extrato_ofx(
             "valor": float(Decimal(str(m.valor or 0)).quantize(Decimal("0.01"))),
             "descricao": m.descricao,
             "origem": m.origem,
-            "fitid": m.fitid,
+            "fitid": m.identificador_externo,
         }
         for m in movs_saas
         if m.id not in usados_saas
@@ -211,7 +210,7 @@ def diagnosticar_extrato_ofx(
         "conta": {
             "id": str(conta.id),
             "nome": conta.nome,
-            "banco": conta.banco,
+            "banco": conta.banco_codigo,
             "saldo_inicial": float(conta.saldo_inicial or 0),
         },
         "periodo": {
@@ -232,7 +231,7 @@ def diagnosticar_extrato_ofx(
             "excedentes": len(excedentes),
             "divergentes": len(divergentes),
         },
-        "aviso_conta": None if compat.get("compativel") else compat.get("motivo"),
+        "aviso_conta": compat_erro,
         "faltantes": faltantes,
         "excedentes": excedentes,
         "divergentes": divergentes,
@@ -274,11 +273,13 @@ def aplicar_ajustes_auditoria_ofx(
             desc = (item.get("descricao") or "Lançamento OFX")[:255]
             fitid = item.get("fitid")
             h = _hash_tx_ofx(conta.id, {"data": dt, "tipo": tipo, "valor": val, "fitid": fitid, "descricao": desc})
+            ident_ext = f"ofx:{fitid[:100]}" if fitid else f"ofx:{h}"
             existe = (
                 db.query(FinanceiroMovimentacao.id)
                 .filter(
                     FinanceiroMovimentacao.tenant_id == tenant_id,
-                    FinanceiroMovimentacao.hash_unico == h,
+                    FinanceiroMovimentacao.conta_bancaria_id == conta.id,
+                    FinanceiroMovimentacao.identificador_externo == ident_ext,
                 )
                 .first()
             )
@@ -290,14 +291,14 @@ def aplicar_ajustes_auditoria_ofx(
                 conta_bancaria_id=conta.id,
                 plano_conta_id=plano_id,
                 data_competencia=dt,
+                data_caixa=dt,
                 tipo=tipo,
                 valor=val,
                 descricao=desc,
                 origem="ofx",
-                fitid=fitid,
-                hash_unico=h,
+                identificador_externo=ident_ext,
                 afeta_resultado=True,
-                conciliado_em=agora_br(),
+                conciliado=True,
             )
             db.add(mov)
             importados += 1
@@ -352,12 +353,13 @@ def aplicar_ajustes_auditoria_ofx(
                     tenant_id=tenant_id,
                     conta_bancaria_id=conta.id,
                     data_competencia=dt_aj,
+                    data_caixa=dt_aj,
                     tipo=tipo_aj,
                     valor=val_aj,
                     descricao=desc_aj,
                     origem="ajuste_conciliacao",
                     afeta_resultado=False,
-                    conciliado_em=agora_br(),
+                    conciliado=True,
                 )
             )
             ajuste_criado = True
