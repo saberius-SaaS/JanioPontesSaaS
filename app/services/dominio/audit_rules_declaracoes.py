@@ -148,7 +148,10 @@ def _auditar_dctfweb_reinf_dp(
     tarefas: List[Tarefa],
 ) -> List[Dict[str, Any]]:
     achados: List[Dict[str, Any]] = []
-    nomes_tarefas = " ".join((t.obrigacao_nome or t.notas_validacao or "").upper() for t in tarefas)
+    nomes_tarefas = " ".join(
+        ((t.obrigacao_obj.nome if getattr(t, "obrigacao_obj", None) else None) or getattr(t, "notas_validacao", None) or "").upper()
+        for t in tarefas
+    )
 
     # 1) Retenções em serviços sem tarefa EFD-Reinf / DCTFWeb
     total_ret = sum(Decimal(str(r.retencoes or 0)) for r in resumos if float(r.retencoes or 0) > 0)

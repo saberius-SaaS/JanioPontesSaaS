@@ -137,6 +137,6 @@ def avaliar_regras_icms_st_produto(
                     "(ou executar Carga de Entradas ST 6M) e corrigir CST/CSOSN/CFOP da venda."
                 ),
             },
-            "evidencias": divergencias[:50],
+            "evidencias": divergencias,
         }
     ]
