@@ -63,7 +63,7 @@
   </div>
 
   <!-- FORMULARIO DE ENVIO -->
-  <form id="chat-send-form" class="flex gap-1.5 sm:gap-2 items-center">
+  <form id="chat-send-form" class="flex gap-1.5 sm:gap-2 items-center relative">
     <input type="file" id="chat-file-input" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.mp3,.mp4,.ogg" class="hidden" />
     <button 
       type="button" 
@@ -73,6 +73,52 @@
     >
       <i class="fa-solid fa-paperclip text-sm sm:text-base group-hover:scale-110 transition-transform"></i>
     </button>
+
+    <!-- BOTÃO & POPOVER: SELETOR DE EMOJIS -->
+    <div class="relative shrink-0">
+      <button 
+        type="button" 
+        id="btn-trigger-emoji-picker" 
+        title="Inserir emoji"
+        class="h-9 sm:h-10 w-9 sm:w-10 bg-slate-100 hover:bg-amber-50 text-slate-500 hover:text-amber-600 border border-slate-200/90 rounded-xl transition flex items-center justify-center text-base shadow-2xs group shrink-0"
+      >
+        <i class="fa-regular fa-face-smile text-sm sm:text-base group-hover:scale-110 transition-transform"></i>
+      </button>
+      <div id="emoji-picker-popover" class="hidden absolute left-0 bottom-12 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 z-50">
+        <div class="flex items-center gap-1 pb-2 mb-2 border-b border-slate-100 text-xs">
+          <button type="button" data-emoji-cat="rostos" class="emoji-cat-tab px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold transition" title="Rostos e Emoções">😊</button>
+          <button type="button" data-emoji-cat="gestos" class="emoji-cat-tab px-2 py-1 rounded-lg text-slate-500 hover:bg-slate-100 transition" title="Gestos e Pessoas">👍</button>
+          <button type="button" data-emoji-cat="negocios" class="emoji-cat-tab px-2 py-1 rounded-lg text-slate-500 hover:bg-slate-100 transition" title="Escritório e Negócios">📎</button>
+          <button type="button" data-emoji-cat="simbolos" class="emoji-cat-tab px-2 py-1 rounded-lg text-slate-500 hover:bg-slate-100 transition" title="Símbolos e Avisos">✅</button>
+        </div>
+        <div id="emoji-picker-grid" class="grid grid-cols-7 gap-1 max-h-44 overflow-y-auto custom-scrollbar text-lg text-center"></div>
+      </div>
+    </div>
+
+    <!-- BOTÃO & POPOVER: COMPARTILHAR CONTATO REGISTRADO -->
+    <div class="relative shrink-0">
+      <button 
+        type="button" 
+        id="btn-trigger-share-contact" 
+        title="Compartilhar contato registrado"
+        class="h-9 sm:h-10 w-9 sm:w-10 bg-slate-100 hover:bg-emerald-50 text-slate-500 hover:text-emerald-600 border border-slate-200/90 rounded-xl transition flex items-center justify-center text-sm shadow-2xs group shrink-0"
+      >
+        <i class="fa-regular fa-address-book text-sm sm:text-base group-hover:scale-110 transition-transform"></i>
+      </button>
+      <div id="share-contact-popover" class="hidden absolute left-0 bottom-12 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 z-50">
+        <div class="flex items-center justify-between mb-1.5 px-1">
+          <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+            <span>📇</span> Compartilhar Contato
+          </span>
+          <button type="button" id="btn-close-share-contact" class="text-slate-400 hover:text-slate-700 text-sm font-bold leading-none">&times;</button>
+        </div>
+        <input type="text" id="share-contact-search" placeholder="Buscar por nome, telefone ou empresa..." class="w-full px-2.5 py-1.5 mb-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white" />
+        <div id="share-contact-list" class="space-y-1 max-h-52 overflow-y-auto custom-scrollbar text-xs">
+          <div class="text-slate-400 italic text-center py-3">Carregando contatos...</div>
+        </div>
+      </div>
+    </div>
+
     <textarea 
       id="chat-message-input" 
       rows="2" 

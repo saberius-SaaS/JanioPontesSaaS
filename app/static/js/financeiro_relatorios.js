@@ -30,7 +30,8 @@ function selecionarSubAbaRel(sub) {
 
 function alternarModoDre() {
     const modo = document.getElementById('dre-visao')?.value || 'periodo';
-    document.getElementById('form-dre-periodo')?.classList.toggle('hidden', modo !== 'periodo');
+    const isPeriodoOuContabil = modo === 'periodo' || modo === 'contabil';
+    document.getElementById('form-dre-periodo')?.classList.toggle('hidden', !isPeriodoOuContabil);
     document.getElementById('form-dre-comparativa')?.classList.toggle('hidden', modo !== 'comparativa');
     document.getElementById('form-dre-comparativa')?.classList.toggle('flex', modo === 'comparativa');
 }
@@ -45,6 +46,10 @@ async function carregarSelectBancosFluxo() {
 
 async function consultarDreDetalhada(e) {
     if (e) e.preventDefault();
+    const modo = document.getElementById('dre-visao')?.value || 'periodo';
+    if (modo === 'contabil') {
+        return consultarDreContabil();
+    }
     const inicio = document.getElementById('dre-inicio').value;
     const fim = document.getElementById('dre-fim').value;
     const regime = document.getElementById('dre-regime').value;
@@ -195,6 +200,90 @@ function editarClassificacaoDoDrilldown(movId, planoId, nomeConta, inicio, fim, 
 
 function fecharModalDrilldown() {
     document.getElementById('modal-dre-drilldown')?.classList.add('hidden');
+}
+
+function exportarDreContabilPdf() {
+    const inicio = document.getElementById('dre-inicio')?.value;
+    const fim = document.getElementById('dre-fim')?.value;
+    const regime = document.getElementById('dre-regime')?.value || 'competencia';
+    if (!inicio || !fim) {
+        showToast('Atenção', 'Informe Data Início e Data Fim para exportar o PDF.', 'warning');
+        return;
+    }
+    window.open(`/api/financeiro/gerencial/relatorios/dre-contabil/pdf?data_inicio=${inicio}&data_fim=${fim}&regime=${regime}`, '_blank');
+}
+
+async function consultarDreContabil() {
+    const inicio = document.getElementById('dre-inicio').value;
+    const fim = document.getElementById('dre-fim').value;
+    const regime = document.getElementById('dre-regime').value;
+    const box = document.getElementById('resultado-dre');
+    try {
+        const resp = await fetch(`/api/financeiro/gerencial/relatorios/dre-contabil?data_inicio=${inicio}&data_fim=${fim}&regime=${regime}`);
+        const d = await resp.json();
+        if (!resp.ok) throw new Error(d.detail || 'Erro ao gerar DRE Contábil');
+
+        const r = d.resumo || {};
+        const tot = d.totais || {};
+        const fmtSaldo = (v, dc) => `${formatarMoeda(Math.abs(Number(v || 0)))}${dc ? ' <span class="text-[10px] font-bold text-slate-500">' + dc + '</span>' : ''}`;
+
+        const linhasHtml = (d.linhas || []).map(ln => {
+            const pad = Math.min(ln.nivel || 0, 5) * 16;
+            const trClass = ln.is_sintetica
+                ? (ln.nivel === 0 ? 'bg-slate-100 font-bold text-slate-900 border-b border-slate-300' : 'bg-slate-50 font-semibold text-slate-800 border-b border-slate-200')
+                : 'border-b border-slate-100 text-slate-700 hover:bg-sky-50/70 cursor-pointer';
+            const onclickAttr = ln.is_sintetica
+                ? ''
+                : `onclick="abrirDreDrilldown('${ln.plano_conta_id || ''}', '${escapeHtml(ln.codigo + ' · ' + ln.nome)}', '${inicio}', '${fim}', '${regime}', false)"`;
+            return `
+                <tr ${onclickAttr} class="text-xs ${trClass}">
+                    <td class="py-2 pr-3 font-mono whitespace-nowrap">${escapeHtml(ln.codigo)}</td>
+                    <td class="py-2 pr-3" style="padding-left:${pad}px">${escapeHtml(ln.nome)}</td>
+                    <td class="py-2 pr-3 uppercase text-[10px] text-slate-400">${escapeHtml(ln.tipo)}</td>
+                    <td class="py-2 pr-3 text-right whitespace-nowrap">${fmtSaldo(ln.saldo_anterior, ln.dc_anterior)}</td>
+                    <td class="py-2 pr-3 text-right whitespace-nowrap text-rose-700">${ln.debito ? formatarMoeda(ln.debito) : '-'}</td>
+                    <td class="py-2 pr-3 text-right whitespace-nowrap text-emerald-700">${ln.credito ? formatarMoeda(ln.credito) : '-'}</td>
+                    <td class="py-2 text-right whitespace-nowrap">${fmtSaldo(ln.saldo_atual, ln.dc_atual)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                <div class="p-3 rounded-lg bg-slate-50"><p class="text-[11px] text-slate-500">Receita Bruta</p><p class="font-bold text-emerald-700">${formatarMoeda(r.receita_bruta)}</p></div>
+                <div class="p-3 rounded-lg bg-slate-50"><p class="text-[11px] text-slate-500">Receita Líquida</p><p class="font-bold text-slate-800">${formatarMoeda(r.receita_liquida)}</p></div>
+                <div class="p-3 rounded-lg bg-slate-50"><p class="text-[11px] text-slate-500">Custos + Desp. + Imp.</p><p class="font-bold text-rose-600">${formatarMoeda(Number(r.custos || 0) + Number(r.despesas || 0) + Number(r.impostos || 0))}</p></div>
+                <div class="p-3 rounded-lg bg-slate-50"><p class="text-[11px] text-slate-500">Resultado Líquido</p><p class="font-bold ${r.resultado_liquido >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatarMoeda(r.resultado_liquido)}</p></div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-[11px] uppercase text-slate-400 border-b border-slate-200">
+                            <th class="py-2 pr-3">Código</th>
+                            <th class="py-2 pr-3">Conta Contábil</th>
+                            <th class="py-2 pr-3">Tipo</th>
+                            <th class="py-2 pr-3 text-right">Saldo Anterior</th>
+                            <th class="py-2 pr-3 text-right">Débito</th>
+                            <th class="py-2 pr-3 text-right">Crédito</th>
+                            <th class="py-2 text-right">Saldo Atual</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${linhasHtml || '<tr><td colspan="7" class="py-6 text-center text-slate-400">Sem lançamentos classificados no período.</td></tr>'}
+                        <tr class="bg-slate-800 text-white text-xs font-bold">
+                            <td class="py-2 px-2" colspan="3">TOTAIS DO PERÍODO (DÉBITO / CRÉDITO)</td>
+                            <td class="py-2 pr-3 text-right">-</td>
+                            <td class="py-2 pr-3 text-right">${formatarMoeda(tot.debito || 0)}</td>
+                            <td class="py-2 pr-3 text-right">${formatarMoeda(tot.credito || 0)}</td>
+                            <td class="py-2 pr-2 text-right">-</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } catch (err) {
+        box.innerHTML = `<p class="text-rose-600">${escapeHtml(err.message)}</p>`;
+    }
 }
 
 function exportarDreCsv() {

@@ -122,6 +122,9 @@ window.CentralAtendimento = window.CentralAtendimento || {};
             const btnSendMessage = document.getElementById('btn-send-message');
             const btnFileSelect = document.getElementById('btn-trigger-file-select');
             const btnQuickPopover = document.getElementById('btn-quick-replies-popover');
+            const btnEmojiPicker = document.getElementById('btn-trigger-emoji-picker');
+            const btnShareContact = document.getElementById('btn-trigger-share-contact');
+            const actionButtons = [btnSendMessage, btnFileSelect, btnQuickPopover, btnEmojiPicker, btnShareContact];
 
             if (isExpired && !isPrivate) {
                 if (banner) banner.classList.remove('hidden');
@@ -130,18 +133,13 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                     messageInput.placeholder = '⚠️ Janela de 24h fechada. Aguardando o cliente responder ou dispare um Template Meta acima...';
                     messageInput.classList.add('bg-amber-50/50', 'border-amber-300', 'cursor-not-allowed');
                 }
-                if (btnSendMessage) {
-                    btnSendMessage.disabled = true;
-                    btnSendMessage.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
-                }
-                if (btnFileSelect) {
-                    btnFileSelect.disabled = true;
-                    btnFileSelect.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
-                }
-                if (btnQuickPopover) {
-                    btnQuickPopover.disabled = true;
-                    btnQuickPopover.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
-                }
+                actionButtons.forEach(btn => {
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                    }
+                });
+                this.closeComposerPopovers();
             } else {
                 if (banner) banner.classList.add('hidden');
                 if (messageInput) {
@@ -151,18 +149,180 @@ window.CentralAtendimento = window.CentralAtendimento || {};
                         : 'Digite sua resposta pública para o cliente (WhatsApp)...';
                     messageInput.classList.remove('bg-amber-50/50', 'border-amber-300', 'cursor-not-allowed');
                 }
-                if (btnSendMessage) {
-                    btnSendMessage.disabled = false;
-                    btnSendMessage.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                actionButtons.forEach(btn => {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                    }
+                });
+            }
+        },
+
+        insertTextAtCursor(text) {
+            const input = document.getElementById('chat-message-input');
+            if (!input || input.disabled) return;
+            const start = input.selectionStart != null ? input.selectionStart : input.value.length;
+            const end = input.selectionEnd != null ? input.selectionEnd : input.value.length;
+            const before = input.value.substring(0, start);
+            const after = input.value.substring(end);
+            input.value = before + text + after;
+            const newPos = start + text.length;
+            input.focus();
+            input.setSelectionRange(newPos, newPos);
+        },
+
+        closeComposerPopovers() {
+            const emojiPop = document.getElementById('emoji-picker-popover');
+            const contactPop = document.getElementById('share-contact-popover');
+            if (emojiPop) emojiPop.classList.add('hidden');
+            if (contactPop) contactPop.classList.add('hidden');
+        },
+
+        emojiCategories: {
+            rostos: ['😀','😁','😂','🤣','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤔','🤗','😐','😮','😴','😅','😢','😭','😡','🤯','🙏','🥳','🤩','😏','😔'],
+            gestos: ['👍','👎','👏','🙌','🤝','✌️','🤞','👌','🤙','👋','💪','👆','👇','👈','👉','☝️','🙋','🤦','🤷','👨‍💼','👩‍💼','👥','👤','❤️','💙','💚','🧡','✨'],
+            negocios: ['📎','📄','📑','📊','📈','📉','💼','🏢','🏦','💰','💳','🧾','📅','📆','⏰','📞','📱','📧','📩','💬','🔒','🔑','📌','📍','🔗','🗂️','📁','🖥️'],
+            simbolos: ['✅','❌','⚠️','ℹ️','❓','❗','⭐','🔥','🎯','🚀','💡','🔔','🎉','🎊','💯','⏳','🔄','➡️','⬅️','⬆️','⬇️','🟢','🟡','🔴','🔵','⚪','🆕','✔️']
+        },
+
+        renderEmojiGrid(cat = 'rostos') {
+            const grid = document.getElementById('emoji-picker-grid');
+            if (!grid) return;
+            const list = this.emojiCategories[cat] || this.emojiCategories.rostos;
+            grid.innerHTML = list.map(em =>
+                `<button type="button" class="btn-pick-emoji hover:bg-amber-50 rounded-lg p-1 transition cursor-pointer leading-none" data-emoji="${em}">${em}</button>`
+            ).join('');
+
+            grid.querySelectorAll('.btn-pick-emoji').forEach(btn => {
+                btn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    this.insertTextAtCursor(btn.dataset.emoji);
+                });
+            });
+        },
+
+        async loadAndRenderShareContacts(searchTerm = '') {
+            const listEl = document.getElementById('share-contact-list');
+            if (!listEl) return;
+
+            if (!CA.state.contacts || CA.state.contacts.length === 0) {
+                listEl.innerHTML = '<div class="text-slate-400 italic text-center py-3">Carregando contatos...</div>';
+                try {
+                    const data = await CA.api.fetchContacts();
+                    if (data && data.status === 'success') {
+                        CA.state.contacts = data.contatos || [];
+                    }
+                } catch (err) {
+                    console.error('Erro ao carregar contatos para compartilhamento:', err);
+                    listEl.innerHTML = '<div class="text-red-500 text-center py-3">Erro ao carregar contatos.</div>';
+                    return;
                 }
-                if (btnFileSelect) {
-                    btnFileSelect.disabled = false;
-                    btnFileSelect.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+            }
+
+            const q = (searchTerm || '').trim().toLowerCase();
+            let filtered = CA.state.contacts || [];
+            if (q) {
+                filtered = filtered.filter(c =>
+                    (c.nome && c.nome.toLowerCase().includes(q)) ||
+                    (c.telefone && c.telefone.toLowerCase().includes(q)) ||
+                    (c.cliente_nome && c.cliente_nome.toLowerCase().includes(q)) ||
+                    (c.email && c.email.toLowerCase().includes(q))
+                );
+            }
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '<div class="text-slate-400 italic text-center py-3">Nenhum contato encontrado.</div>';
+                return;
+            }
+
+            const escape = (s) => (typeof CA.escapeHtml === 'function' ? CA.escapeHtml(s || '') : String(s || ''));
+            listEl.innerHTML = filtered.slice(0, 40).map((ct, idx) => `
+                <button type="button" class="btn-insert-shared-contact w-full text-left p-2 rounded-xl hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition flex flex-col gap-0.5" data-contact-idx="${idx}">
+                    <span class="font-bold text-slate-800 truncate">${escape(ct.nome)}</span>
+                    <span class="text-[10px] text-slate-500 font-mono">${escape(ct.telefone)}${ct.cliente_nome ? ' • ' + escape(ct.cliente_nome) : ''}</span>
+                </button>
+            `).join('');
+
+            listEl.querySelectorAll('.btn-insert-shared-contact').forEach(btn => {
+                btn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    const ct = filtered[Number(btn.dataset.contactIdx)];
+                    if (!ct) return;
+                    const lines = [`📇 *Contato:* ${ct.nome}`];
+                    if (ct.telefone) lines.push(`📱 *Telefone:* ${ct.telefone}`);
+                    if (ct.email) lines.push(`📧 *E-mail:* ${ct.email}`);
+                    if (ct.cargo_funcao) lines.push(`💼 *Cargo:* ${ct.cargo_funcao}`);
+                    if (ct.cliente_nome) lines.push(`🏢 *Empresa:* ${ct.cliente_nome}`);
+                    this.insertTextAtCursor(lines.join('\n'));
+                    this.closeComposerPopovers();
+                });
+            });
+        },
+
+        initComposerExtras() {
+            const btnEmoji = document.getElementById('btn-trigger-emoji-picker');
+            const emojiPop = document.getElementById('emoji-picker-popover');
+            const btnContact = document.getElementById('btn-trigger-share-contact');
+            const contactPop = document.getElementById('share-contact-popover');
+            const btnCloseContact = document.getElementById('btn-close-share-contact');
+            const searchContact = document.getElementById('share-contact-search');
+
+            if (btnEmoji && emojiPop && !btnEmoji.dataset.boundExtras) {
+                btnEmoji.dataset.boundExtras = '1';
+                this.renderEmojiGrid('rostos');
+                btnEmoji.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (contactPop) contactPop.classList.add('hidden');
+                    emojiPop.classList.toggle('hidden');
+                });
+                emojiPop.querySelectorAll('.emoji-cat-tab').forEach(tab => {
+                    tab.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        emojiPop.querySelectorAll('.emoji-cat-tab').forEach(t => {
+                            t.className = 'emoji-cat-tab px-2 py-1 rounded-lg text-slate-500 hover:bg-slate-100 transition';
+                        });
+                        tab.className = 'emoji-cat-tab px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold transition';
+                        this.renderEmojiGrid(tab.dataset.emojiCat);
+                    });
+                });
+                emojiPop.addEventListener('click', (e) => e.stopPropagation());
+            }
+
+            if (btnContact && contactPop && !btnContact.dataset.boundExtras) {
+                btnContact.dataset.boundExtras = '1';
+                btnContact.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (emojiPop) emojiPop.classList.add('hidden');
+                    const willOpen = contactPop.classList.contains('hidden');
+                    contactPop.classList.toggle('hidden');
+                    if (willOpen) {
+                        if (searchContact) {
+                            searchContact.value = '';
+                            setTimeout(() => searchContact.focus(), 50);
+                        }
+                        this.loadAndRenderShareContacts('');
+                    }
+                });
+                if (btnCloseContact) {
+                    btnCloseContact.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        contactPop.classList.add('hidden');
+                    });
                 }
-                if (btnQuickPopover) {
-                    btnQuickPopover.disabled = false;
-                    btnQuickPopover.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+                if (searchContact) {
+                    searchContact.addEventListener('input', () => {
+                        this.loadAndRenderShareContacts(searchContact.value);
+                    });
                 }
+                contactPop.addEventListener('click', (e) => e.stopPropagation());
+            }
+
+            if (!this._boundOutsideClick) {
+                this._boundOutsideClick = true;
+                document.addEventListener('click', () => this.closeComposerPopovers());
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') this.closeComposerPopovers();
+                });
             }
         },
 
@@ -305,5 +465,11 @@ window.CentralAtendimento = window.CentralAtendimento || {};
     // Auto-registro no namespace CA.chat para backward compatibility
     CA.chat = CA.chat || {};
     Object.assign(CA.chat, CA.chatComposer);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => CA.chatComposer.initComposerExtras());
+    } else {
+        CA.chatComposer.initComposerExtras();
+    }
 
 })(window.CentralAtendimento);

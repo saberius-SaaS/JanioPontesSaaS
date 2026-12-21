@@ -18,8 +18,12 @@
                 <div class="flex items-center gap-2">
                     <select id="dre-visao" onchange="alternarModoDre()" class="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-slate-50">
                         <option value="periodo">DRE por Período + AV%</option>
+                        <option value="contabil">DRE Contábil (Hierárquica)</option>
                         <option value="comparativa">Comparativo Mensal (Jan–Dez)</option>
                     </select>
+                    <button type="button" onclick="exportarDreContabilPdf()" class="px-3 py-1.5 text-xs font-medium border border-rose-200 text-rose-700 bg-rose-50/60 rounded-lg hover:bg-rose-100 cursor-pointer">
+                        <i class="fa-solid fa-file-pdf mr-1"></i>PDF
+                    </button>
                     <button type="button" onclick="exportarDreCsv()" class="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer">
                         <i class="fa-solid fa-file-csv mr-1"></i>CSV
                     </button>

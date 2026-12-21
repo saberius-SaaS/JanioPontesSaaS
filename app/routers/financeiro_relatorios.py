@@ -22,6 +22,10 @@ from app.services.financeiro.relatorios_avancados_service import (
     obter_atencao_hoje_e_mes,
     obter_dre_drilldown,
 )
+from app.services.financeiro.dre_contabil_service import (
+    exportar_dre_contabil_pdf,
+    gerar_dre_contabil,
+)
 from app.services.financeiro.relatorios_service import (
     exportar_dre_csv,
     gerar_aging_inadimplencia,
@@ -57,6 +61,53 @@ def dre_detalhada(
         data_inicio=data_inicio,
         data_fim=data_fim,
         regime=regime,
+    )
+
+
+@router.get("/dre-contabil")
+def dre_contabil(
+    data_inicio: date = Query(...),
+    data_fim: date = Query(...),
+    regime: str = Query("competencia", pattern="^(competencia|caixa)$"),
+    ocultar_zeradas: bool = Query(default=True),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    return gerar_dre_contabil(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        regime=regime,
+        ocultar_zeradas=ocultar_zeradas,
+    )
+
+
+@router.get("/dre-contabil/pdf")
+def dre_contabil_pdf(
+    data_inicio: date = Query(...),
+    data_fim: date = Query(...),
+    regime: str = Query("competencia", pattern="^(competencia|caixa)$"),
+    ocultar_zeradas: bool = Query(default=True),
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    dados = gerar_dre_contabil(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
+        regime=regime,
+        ocultar_zeradas=ocultar_zeradas,
+    )
+    try:
+        conteudo = exportar_dre_contabil_pdf(dados)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return Response(
+        content=conteudo,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="dre_contabil_{data_inicio}_{data_fim}.pdf"'},
     )
 
 
