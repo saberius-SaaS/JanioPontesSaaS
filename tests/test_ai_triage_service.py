@@ -458,6 +458,7 @@ def test_interceptar_e_processar_dialogo_cordial_ola_sem_area(db, monkeypatch):
     from app.core.chatwoot_service import chatwoot_service
     from app.core.config import settings
 
+    monkeypatch.setattr(settings, "AI_TRIAGE_ENABLED", True)
     monkeypatch.setattr(settings, "AI_TRIAGE_ADMIN_PHONES", ["+5534999721001"], raising=False)
 
     payload_ola = {

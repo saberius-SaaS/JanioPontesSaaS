@@ -99,6 +99,7 @@ class ComandoCreateRequest(BaseModel):
         "PREVIA_SYNC_COMPETENCIA",
         "RECONCILIAR_PARTICAO",
         "DIAGNOSTICO_SAUDE",
+        "CARGA_ENTRADA_ST_6M",
     ]
     parametros: Optional[Dict[str, Any]] = None
 

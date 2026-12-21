@@ -346,6 +346,7 @@ def test_relay_service_admin_reset_comando_limpa_cache_e_conversa(monkeypatch):
     from app.core.chatwoot_service import chatwoot_service
     from app.core.config import settings
 
+    monkeypatch.setattr(settings, "AI_TRIAGE_ENABLED", True)
     monkeypatch.setattr(settings, "AI_TRIAGE_ADMIN_PHONES", ["+5534999721001"], raising=False)
 
     payload = {
