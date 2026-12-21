@@ -28,21 +28,37 @@ async function executarAuditoriaOfx() {
     fd.append("conta_id", contaId);
     fd.append("arquivo", arquivo);
 
+    let resp;
     try {
-        const resp = await fetch("/api/financeiro/gerencial/conciliacao/auditar-ofx", {
+        resp = await fetch("/api/financeiro/gerencial/conciliacao/auditar-ofx", {
             method: "POST",
             body: fd,
         });
-        const data = await resp.json();
-        if (!resp.ok) {
-            showToast("Erro", data.detail || "Falha ao auditar OFX.", "error");
-            return;
-        }
+    } catch (e) {
+        showToast("Erro", `Falha de rede ao auditar OFX: ${e.message || e}`, "error");
+        return;
+    }
+
+    let data = null;
+    try {
+        const raw = await resp.text();
+        data = raw ? JSON.parse(raw) : null;
+    } catch (e) {
+        showToast("Erro", `Resposta inválida do servidor (HTTP ${resp.status}).`, "error");
+        return;
+    }
+
+    if (!resp.ok) {
+        showToast("Erro", (data && data.detail) || `Falha ao auditar OFX (HTTP ${resp.status}).`, "error");
+        return;
+    }
+
+    try {
         _auditoriaOfxAtual = data;
         renderizarModalAuditoriaOfx(data);
         document.getElementById("modal-auditoria-ofx").classList.remove("hidden");
     } catch (e) {
-        showToast("Erro", "Erro de comunicação ao auditar OFX.", "error");
+        showToast("Erro", `Erro ao exibir auditoria OFX: ${e.message || e}`, "error");
     }
 }
 
