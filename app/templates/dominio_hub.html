@@ -315,21 +315,27 @@
             <th class="px-5 py-2.5">Entradas (6M)</th>
             <th class="px-5 py-2.5">Saídas ({{ competencia_ativa }})</th>
             <th class="px-5 py-2.5">Status</th>
+            <th class="px-5 py-2.5">Resultado ICMS-ST</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           {% for item in prontidao_st %}
           <tr class="hover:bg-slate-50/70">
-            <td class="px-5 py-2.5 font-mono font-bold text-slate-800">Emp {{ item.codi_emp }}</td>
+            <td class="px-5 py-2.5 font-mono font-bold text-slate-800">
+              Emp {{ item.codi_emp }}{% if item.empresa_nome %} <span class="font-sans font-normal text-slate-500">— {{ item.empresa_nome }}</span>{% endif %}
+            </td>
             <td class="px-5 py-2.5 font-mono text-slate-700">{{ item.entradas_6m }}</td>
             <td class="px-5 py-2.5 font-mono text-slate-700">{{ item.saidas_mes }}</td>
             <td class="px-5 py-2.5">
               <span class="px-2 py-0.5 rounded text-[11px] font-bold {{ item.status_cls }}">{{ item.status_label }}</span>
             </td>
+            <td class="px-5 py-2.5">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold {{ item.resultado_cls }}">{{ item.resultado_label }}</span>
+            </td>
           </tr>
           {% else %}
           <tr>
-            <td colspan="4" class="px-5 py-4 text-center text-slate-400">Nenhum dado de produto ST carregado para {{ competencia_ativa }}.</td>
+            <td colspan="5" class="px-5 py-4 text-center text-slate-400">Nenhum dado de produto ST carregado para {{ competencia_ativa }}.</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -394,12 +400,13 @@
                 {% for ev in evs[:6] %}
                 <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
                   {% if ev is mapping %}
+                    {% if ev.get('codigo_produto') %}Prod {{ ev.get('codigo_produto') }}{% if ev.get('descricao_produto') %} ({{ ev.get('descricao_produto') }}){% endif %} · {% endif %}
                     {% if ev.get('cfop') %}CFOP {{ ev.get('cfop') }}{% endif %}
                     {% if ev.get('cst') %} · CST {{ ev.get('cst') }}{% endif %}
                     {% if ev.get('ncm') %} · NCM {{ ev.get('ncm') }}{% endif %}
                     {% if ev.get('qtd_docs') %} · {{ ev.get('qtd_docs') }} doc(s){% endif %}
-                    {% if ev.get('valor_contabil') is not none %} · R$ {{ '%.2f'|format(ev.get('valor_contabil')) }}{% endif %}
-                    {% if not ev.get('cfop') %}{{ ev }}{% endif %}
+                    {% if ev.get('valor_contabil_saida') is not none %} · R$ {{ '%.2f'|format(ev.get('valor_contabil_saida')) }}{% elif ev.get('valor_contabil') is not none %} · R$ {{ '%.2f'|format(ev.get('valor_contabil')) }}{% endif %}
+                    {% if not ev.get('cfop') and not ev.get('codigo_produto') %}{{ ev }}{% endif %}
                   {% else %}
                     {{ ev }}
                   {% endif %}

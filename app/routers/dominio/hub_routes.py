@@ -122,11 +122,24 @@ async def pagina_dominio_hub(
         select(DominioAuditAchado)
         .where(DominioAuditAchado.tenant_id == tid, DominioAuditAchado.competencia == comp_ativa)
         .order_by(desc(DominioAuditAchado.criado_em))
-        .limit(50)
+        .limit(200)
     ).scalars().all()
 
     clientes_map = {c.id: c.cliente for c in clientes}
     codi_emp_map = {v.cliente_id: v.codi_emp for v in vinculos}
+    cliente_por_codi = {v.codi_emp: v.cliente_id for v in vinculos}
+
+    regras_st = ("PROD_ICMS_ST_SEM_ENTRADA_ST", "PROD_ICMS_ST_BASE_SAIDA_AUSENTE")
+    achados_st_rows = db.execute(
+        select(DominioAuditAchado).where(
+            DominioAuditAchado.tenant_id == tid,
+            DominioAuditAchado.competencia == comp_ativa,
+            DominioAuditAchado.regra_codigo.in_(regras_st),
+        )
+    ).scalars().all()
+    achados_st_map = {}
+    for ast in achados_st_rows:
+        achados_st_map.setdefault(ast.cliente_id, []).append(ast)
 
     janela_6m = competencias_janela_retroativa(comp_ativa, meses=6)
     lotes_q13_pendentes = db.execute(
@@ -170,12 +183,32 @@ async def pagina_dominio_hub(
             st_label, st_cls = "FALTA SAÍDA (SYNC_COMPETENCIA)", "bg-rose-100 text-rose-700"
         else:
             st_label, st_cls = "FALTA ENTRADA 6M (CARGA_ENTRADA_ST_6M)", "bg-amber-100 text-amber-800"
+        cid_st = cliente_por_codi.get(codi)
+        ast_list = achados_st_map.get(cid_st, []) if cid_st else []
+        ast_abertos = [a for a in ast_list if a.status == "ABERTO"]
+        if not cid_st:
+            res_label, res_cls = "Empresa sem vínculo", "bg-slate-100 text-slate-600"
+        elif any(a.regra_codigo == "PROD_ICMS_ST_SEM_ENTRADA_ST" for a in ast_abertos):
+            impacto_st = sum(float(a.impacto_financeiro_estimado or 0) for a in ast_abertos)
+            res_label = f"DIVERGÊNCIA ST (R$ {impacto_st:.2f})"
+            res_cls = "bg-rose-100 text-rose-700"
+        elif any(a.regra_codigo == "PROD_ICMS_ST_BASE_SAIDA_AUSENTE" for a in ast_abertos):
+            res_label, res_cls = "BASE SAÍDA AUSENTE", "bg-amber-100 text-amber-800"
+        elif ast_list:
+            res_label, res_cls = "RESOLVIDO / SILENCIADO", "bg-emerald-100 text-emerald-700"
+        elif ent_q > 0 and sai_q > 0:
+            res_label, res_cls = "SEM DIVERGÊNCIA ST", "bg-slate-100 text-slate-700"
+        else:
+            res_label, res_cls = "AGUARDANDO BASE", "bg-slate-100 text-slate-500"
         prontidao_st.append({
             "codi_emp": codi,
+            "empresa_nome": clientes_map.get(cid_st, "") if cid_st else "",
             "entradas_6m": ent_q,
             "saidas_mes": sai_q,
             "status_label": st_label,
             "status_cls": st_cls,
+            "resultado_label": res_label,
+            "resultado_cls": res_cls,
         })
 
     return templates.TemplateResponse(
