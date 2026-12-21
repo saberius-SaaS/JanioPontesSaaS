@@ -451,11 +451,14 @@ def test_processamento_anexo_documento(db):
     assert "• Anexo Recebido: Documento" in res.briefing_nota_privada
 
 
-def test_interceptar_e_processar_dialogo_cordial_ola_sem_area(db):
+def test_interceptar_e_processar_dialogo_cordial_ola_sem_area(db, monkeypatch):
     """Valida que saudações como 'Olá' são interceptadas pelo Concierge, respondidas cordialmente e travam o Typebot."""
     import asyncio
     from unittest.mock import patch, AsyncMock
     from app.core.chatwoot_service import chatwoot_service
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "AI_TRIAGE_ADMIN_PHONES", ["+5534999721001"], raising=False)
 
     payload_ola = {
         "event": "message_created",
