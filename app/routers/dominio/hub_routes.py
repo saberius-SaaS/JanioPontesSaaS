@@ -8,7 +8,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_login
@@ -20,8 +20,10 @@ from app.models.dominio import (
     DominioAuditAchado,
     DominioComando,
     DominioEmpresaVinculo,
+    DominioFiscalProdutoST,
     DominioSyncLote,
 )
+from app.services.dominio.audit_rules_st import competencias_janela_retroativa
 from app.models.usuario import Usuario
 from app.schemas.dominio import (
     AgenteCreateRequest,
@@ -126,6 +128,56 @@ async def pagina_dominio_hub(
     clientes_map = {c.id: c.cliente for c in clientes}
     codi_emp_map = {v.cliente_id: v.codi_emp for v in vinculos}
 
+    janela_6m = competencias_janela_retroativa(comp_ativa, meses=6)
+    lotes_q13_pendentes = db.execute(
+        select(func.count(DominioSyncLote.id)).where(
+            DominioSyncLote.tenant_id == tid,
+            DominioSyncLote.query_id == "Q13_FISCAL_PRODUTOS_ST",
+            DominioSyncLote.status != "PROCESSADO",
+        )
+    ).scalar() or 0
+
+    entradas_rows = db.execute(
+        select(DominioFiscalProdutoST.codi_emp, func.count(DominioFiscalProdutoST.id))
+        .where(
+            DominioFiscalProdutoST.tenant_id == tid,
+            DominioFiscalProdutoST.competencia.in_(janela_6m),
+            DominioFiscalProdutoST.tipo_op == "ENTRADA",
+        )
+        .group_by(DominioFiscalProdutoST.codi_emp)
+    ).all()
+    saidas_rows = db.execute(
+        select(DominioFiscalProdutoST.codi_emp, func.count(DominioFiscalProdutoST.id))
+        .where(
+            DominioFiscalProdutoST.tenant_id == tid,
+            DominioFiscalProdutoST.competencia == comp_ativa,
+            DominioFiscalProdutoST.tipo_op == "SAIDA",
+        )
+        .group_by(DominioFiscalProdutoST.codi_emp)
+    ).all()
+    entradas_map = {int(c): int(q) for c, q in entradas_rows}
+    saidas_map = {int(c): int(q) for c, q in saidas_rows}
+
+    prontidao_st = []
+    for codi in sorted(set(entradas_map.keys()) | set(saidas_map.keys())):
+        ent_q = entradas_map.get(codi, 0)
+        sai_q = saidas_map.get(codi, 0)
+        if lotes_q13_pendentes > 0:
+            st_label, st_cls = "PROCESSANDO LOTES", "bg-amber-100 text-amber-800"
+        elif ent_q > 0 and sai_q > 0:
+            st_label, st_cls = "PRONTO PARA AUDITAR", "bg-emerald-100 text-emerald-700"
+        elif ent_q > 0 and sai_q == 0:
+            st_label, st_cls = "FALTA SAÍDA (SYNC_COMPETENCIA)", "bg-rose-100 text-rose-700"
+        else:
+            st_label, st_cls = "FALTA ENTRADA 6M (CARGA_ENTRADA_ST_6M)", "bg-amber-100 text-amber-800"
+        prontidao_st.append({
+            "codi_emp": codi,
+            "entradas_6m": ent_q,
+            "saidas_mes": sai_q,
+            "status_label": st_label,
+            "status_cls": st_cls,
+        })
+
     return templates.TemplateResponse(
         request,
         "dominio_hub.html",
@@ -144,6 +196,8 @@ async def pagina_dominio_hub(
             "achados": achados,
             "mes_atual": mes_atual,
             "competencia_ativa": comp_ativa,
+            "lotes_q13_pendentes": lotes_q13_pendentes,
+            "prontidao_st": prontidao_st,
         },
     )
 
