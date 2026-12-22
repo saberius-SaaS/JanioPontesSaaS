@@ -2,6 +2,7 @@
 Endpoints Zero Trust do Agente Local Domínio (/api/v1/dominio/*).
 """
 import gzip
+import io
 import json
 import uuid
 from datetime import datetime, timezone
@@ -33,6 +34,7 @@ from app.services.dominio import (
 router = APIRouter(prefix="/api/v1/dominio", tags=["Dominio Agent API"])
 
 MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024
+MAX_COMPRESSED_BYTES = 2 * 1024 * 1024
 
 
 async def _authenticate_agent_request(
@@ -68,23 +70,27 @@ async def _authenticate_agent_request(
     if not ok:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=reason)
 
-    try:
-        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-    except Exception:
-        pass
+    is_pg = bool(getattr(getattr(db, "bind", None), "dialect", None) and db.bind.dialect.name == "postgresql")
+    if is_pg:
+        db.execute(text("SELECT set_config('app.bypass_rls', 'on', true)"))
 
     agente = db.execute(select(DominioAgente).where(DominioAgente.id == agent_uuid)).scalars().first()
     if not agente:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agente não cadastrado.")
 
-    try:
-        db.execute(text("SET LOCAL app.current_tenant = :tid"), {"tid": str(agente.tenant_id)})
-    except Exception:
-        pass
+    if is_pg:
+        db.execute(
+            text("SELECT set_config('app.current_tenant', :tid, true)"),
+            {"tid": str(agente.tenant_id)},
+        )
+        db.execute(text("SELECT set_config('app.bypass_rls', 'off', true)"))
 
     if request.headers.get("Content-Encoding", "").lower() == "gzip":
+        if len(raw_body) > MAX_COMPRESSED_BYTES:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Payload comprimido excede limite.")
         try:
-            body_bytes = gzip.decompress(raw_body)
+            with gzip.GzipFile(fileobj=io.BytesIO(raw_body)) as gz:
+                body_bytes = gz.read(MAX_DECOMPRESSED_BYTES + 1)
         except Exception:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Payload gzip inválido.")
         if len(body_bytes) > MAX_DECOMPRESSED_BYTES:

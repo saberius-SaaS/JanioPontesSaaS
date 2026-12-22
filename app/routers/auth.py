@@ -4,6 +4,8 @@ Fluxo: Google Identity Services (One Tap) → validação backend → JWT em coo
 Fallback: OAuth 2.0 Authorization Code Flow (redirect) para navegadores mobile.
 """
 from datetime import timedelta
+import hmac
+import secrets
 import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, status
@@ -262,17 +264,27 @@ def auth_google_redirect(request: Request):
     else:
         redirect_uri = "https://app.janiopontes.com.br/auth/google/callback"
         
+    state = secrets.token_urlsafe(32)
+    is_local = "localhost" in host or "127.0.0.1" in host
     params = urllib.parse.urlencode({
         "client_id": GOOGLE_CLIENT_ID,
         "redirect_uri": redirect_uri,
         "response_type": "code",
         "scope": GOOGLE_SCOPES,
         "access_type": "online",
-        "state": "default_state_jpsaas", # State simplificado (sem cookies)
+        "state": state,
         "prompt": "select_account",
         "hd": "janiopontes.com.br",
     })
     response = RedirectResponse(url=f"{GOOGLE_AUTH_URL}?{params}", status_code=302)
+    response.set_cookie(
+        key="oauth_state",
+        value=state,
+        httponly=True,
+        secure=not is_local,
+        samesite="lax",
+        max_age=300,
+    )
     return response
 
 
@@ -293,6 +305,11 @@ def auth_google_callback(
 
     if not code:
         raise HTTPException(status_code=400, detail="Código de autorização ausente.")
+
+    # SEC-014: Validação anti-CSRF do parâmetro state
+    expected_state = request.cookies.get("oauth_state", "")
+    if not expected_state or not state or not hmac.compare_digest(state, expected_state):
+        raise HTTPException(status_code=400, detail="Estado OAuth inválido ou expirado.")
 
     # Mesma lógica do redirect
     host = request.url.hostname or ""

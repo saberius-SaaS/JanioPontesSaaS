@@ -2,6 +2,7 @@
 Rotas ADMIN do Motor de Auditoria Preventiva, Integração CFO/Reforma e Relatório PDF (Marco 3).
 """
 from datetime import date
+import re
 from typing import Optional
 import uuid
 
@@ -176,20 +177,33 @@ async def baixar_pdf_auditoria(
     current_user: Usuario = Depends(require_login),
 ):
     _require_admin(current_user)
+    comp_clean = competencia.strip()
+    if not re.fullmatch(r"\d{2}/\d{4}", comp_clean):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Competência inválida. Use o formato MM/AAAA.",
+        )
+    dep_clean = (departamento or "").strip().upper()
+    if dep_clean and dep_clean not in {"FISCAL", "CONTABIL", "PESSOAL", "SOCIETARIO", "TODOS", "ALL"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Departamento inválido.",
+        )
     try:
         pdf_bytes = gerar_relatorio_auditoria_pdf(
             db,
             tenant_id=current_user.tenant_id,
-            competencia=competencia,
-            departamento=departamento,
+            competencia=comp_clean,
+            departamento=dep_clean or None,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
-    dep_suf = f"_{departamento.strip().upper()}" if departamento and departamento.strip().upper() not in ("TODOS", "ALL", "") else ""
+    dep_suf = f"_{dep_clean}" if dep_clean and dep_clean not in ("TODOS", "ALL") else ""
+    safe_comp = comp_clean.replace("/", "-")
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="auditoria_dominio{dep_suf}_{competencia.replace("/", "-")}.pdf"'
+            "Content-Disposition": f'attachment; filename="auditoria_dominio{dep_suf}_{safe_comp}.pdf"'
         },
     )

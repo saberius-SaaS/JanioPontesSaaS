@@ -71,13 +71,25 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# Configuração de CORS
+# Configuração de CORS (SEC-013: allowlist explícita)
+_raw_cors_origins = os.getenv("CORS_ALLOW_ORIGINS", "")
+if _raw_cors_origins.strip():
+    _cors_origins = [o.strip() for o in _raw_cors_origins.split(",") if o.strip()]
+elif ENVIRONMENT == "production":
+    _cors_origins = ["https://app.janiopontes.com.br"]
+else:
+    _cors_origins = [
+        "https://app.janiopontes.com.br",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "HX-Request", "HX-Trigger", "HX-Target", "HX-Current-URL"],
 )
 
 # Arquivos estáticos (CSS, JS, Imagens)

@@ -61,11 +61,13 @@ async def trigger_gerador(
     if current_user.nivel not in ['ADMIN', 'MASTER']:
         return RedirectResponse(url="/", status_code=303)
         
-    try:
-        db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
-        db.execute(text(f"SET LOCAL app.current_tenant = '{str(current_user.tenant_id)}';"))
-    except Exception:
-        pass
+    is_pg = bool(getattr(getattr(db, "bind", None), "dialect", None) and db.bind.dialect.name == "postgresql")
+    if is_pg:
+        db.execute(
+            text("SELECT set_config('app.current_tenant', :tid, true)"),
+            {"tid": str(current_user.tenant_id)},
+        )
+        db.execute(text("SELECT set_config('app.bypass_rls', 'off', true)"))
 
     force_comp = None
     if competencia and competencia.strip():

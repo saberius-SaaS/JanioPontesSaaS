@@ -15,4 +15,14 @@ tests/
 test.db
 *.gsheet
 *.log
+.env
+.env.*
+credentials.json
+*.pfx
+*.pem
+*.key
+deploy.ps1
+scripts/
+typebot/
+chatwoot/
 
