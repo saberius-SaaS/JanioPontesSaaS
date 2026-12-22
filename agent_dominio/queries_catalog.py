@@ -122,7 +122,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         query_id="Q04_FISCAL_RESUMO_TRIBUTARIO",
         timeout_seconds=15,
         is_heavy=True,
-        description="Resumo tributário de saídas por CFOP/CST/NCM filtrando codi_emp.",
+        description="Resumo tributário de saídas e entradas por CFOP/CST/NCM filtrando codi_emp.",
         sql=(
             "SELECT s.codi_emp, 'SAIDA' AS tipo_op, m.cfop_msp AS cfop, m.cst_msp AS cst, p.cncm_pdi AS ncm, "
             "COUNT(*) AS qtd_docs, SUM(m.VALOR_CONTABIL_MSP) AS valor_contabil, "
@@ -131,7 +131,15 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "JOIN bethadba.efsaidas s ON s.codi_emp = m.codi_emp AND s.codi_sai = m.codi_sai "
             "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
             "WHERE m.codi_emp = ? AND m.data_msp BETWEEN ? AND ? "
-            "GROUP BY s.codi_emp, m.cfop_msp, m.cst_msp, p.cncm_pdi"
+            "GROUP BY s.codi_emp, m.cfop_msp, m.cst_msp, p.cncm_pdi "
+            "UNION ALL "
+            "SELECT m.codi_emp, 'ENTRADA' AS tipo_op, m.cfop_mep AS cfop, m.cst_mep AS cst, p.cncm_pdi AS ncm, "
+            "COUNT(*) AS qtd_docs, SUM(COALESCE(m.VALOR_CONTABIL_MEP, 0)) AS valor_contabil, "
+            "SUM(COALESCE(m.bicms_mep, 0)) AS base_calculo, SUM(COALESCE(m.valor_icms_mep, 0)) AS valor_icms "
+            "FROM bethadba.efmvepro m "
+            "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
+            "WHERE m.codi_emp = ? AND m.data_mep BETWEEN ? AND ? "
+            "GROUP BY m.codi_emp, m.cfop_mep, m.cst_mep, p.cncm_pdi"
         ),
     ),
     "Q05_APURACOES_GUIAS": QuerySpec(

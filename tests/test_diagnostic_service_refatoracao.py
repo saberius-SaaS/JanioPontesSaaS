@@ -103,19 +103,21 @@ def test_diagnosticar_conversa_sucesso_sincronizado():
 
 def test_verificar_status_sincronizacao_detecta_mensagens_retidas():
     """Valida detecção de mensagens retidas na Conta 1 ausentes na conta setorial."""
+    import time
     from app.services.central_atendimento.diagnostic_service import diagnostic_service
 
+    agora = int(time.time())
     sector_conv = {
         "id": 200,
-        "created_at": 1700000000,
+        "created_at": agora - 120,
         "meta": {"sender": {"name": "Cliente VIP", "phone_number": "+5534888888888"}}
     }
     sector_msgs = [
-        {"id": 10, "message_type": 0, "private": False, "content": "Primeira mensagem", "created_at": 1700000005}
+        {"id": 10, "message_type": 0, "private": False, "content": "Primeira mensagem", "created_at": agora - 110}
     ]
     main_msgs = [
-        {"id": 10, "message_type": 0, "private": False, "content": "Primeira mensagem", "created_at": 1700000005},
-        {"id": 11, "message_type": 0, "private": False, "content": "Mensagem urgente pendente", "created_at": 1700000050}
+        {"id": 10, "message_type": 0, "private": False, "content": "Primeira mensagem", "created_at": agora - 110},
+        {"id": 11, "message_type": 0, "private": False, "content": "Mensagem urgente pendente", "created_at": agora - 60}
     ]
 
     with patch("app.core.chatwoot_service.chatwoot_service._request", new_callable=AsyncMock) as mock_req, \

@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Optional, Dict, Any, List
 from fastapi import HTTPException
 
@@ -19,6 +20,9 @@ from ._common import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Janela máxima (24h) para detectar mensagens pendentes da Conta 1, alinhada à janela Meta.
+SYNC_LOOKBACK_SECONDS = 86400
 
 
 class DiagnosticInspectorMixin:
@@ -96,6 +100,10 @@ class DiagnosticInspectorMixin:
             if valid_ts:
                 sector_created_ts = min(valid_ts)
 
+        cutoff_ts = int(time.time()) - SYNC_LOOKBACK_SECONDS
+        if sector_created_ts > 0:
+            cutoff_ts = max(cutoff_ts, sector_created_ts - 5)
+
         missing_messages = []
         if main_msgs:
             main_incoming = [
@@ -108,9 +116,9 @@ class DiagnosticInspectorMixin:
                 if _is_opcao_triagem(raw_content):
                     continue
 
-                # Corte temporal: mensagens anteriores à criação da conversa setorial pertencem à triagem
+                # Corte temporal: ignora mensagens anteriores à conversa setorial ou fora da janela de 24h
                 m_ts = _parse_timestamp(m.get("created_at"))
-                if sector_created_ts > 0 and m_ts > 0 and m_ts < (sector_created_ts - 5):
+                if m_ts <= 0 or m_ts < cutoff_ts:
                     continue
 
                 c_text = _normalizar_texto_comparacao(raw_content)
@@ -234,6 +242,10 @@ class DiagnosticInspectorMixin:
             main_msgs_res = await chatwoot_service.get_conversation_messages(main_conv_id, account_id=main_acc)
             main_msgs = main_msgs_res if isinstance(main_msgs_res, list) else (main_msgs_res.get("payload", []) if isinstance(main_msgs_res, dict) else [])
 
+            cutoff_ts = int(time.time()) - SYNC_LOOKBACK_SECONDS
+            if sector_created_ts > 0:
+                cutoff_ts = max(cutoff_ts, sector_created_ts - 5)
+
             missing_messages = []
             for m in main_msgs:
                 if m.get("message_type") in (0, "incoming") and not m.get("private"):
@@ -242,9 +254,9 @@ class DiagnosticInspectorMixin:
                     if _is_opcao_triagem(raw_content):
                         continue
 
-                    # 2. Corte temporal: mensagens enviadas antes da abertura da conversa no setor
+                    # 2. Corte temporal: ignora mensagens anteriores à conversa setorial ou fora da janela de 24h
                     m_ts = _parse_timestamp(m.get("created_at"))
-                    if sector_created_ts > 0 and m_ts > 0 and m_ts < (sector_created_ts - 5):
+                    if m_ts <= 0 or m_ts < cutoff_ts:
                         continue
 
                     raw = raw_content.strip().lower()

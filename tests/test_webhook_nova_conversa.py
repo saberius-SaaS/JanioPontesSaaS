@@ -368,12 +368,14 @@ def test_sync_status_e_sincronizacao_contextual(client):
         mock_req.side_effect = mock_req_handler
 
         # Mensagens no setor: não tem a mensagem "preciso de ajuda urgente"
+        import time
+        agora = int(time.time())
         async def side_effect_msgs(conv_id, account_id):
             if account_id == 3:
                 return [{"id": 1, "message_type": "outgoing", "content": "Olá!", "private": False}]
             if account_id == 1:
                 return [
-                    {"id": 2, "message_type": "incoming", "content": "preciso de ajuda urgente", "private": False, "created_at": 1700000000}
+                    {"id": 2, "message_type": "incoming", "content": "preciso de ajuda urgente", "private": False, "created_at": agora - 60}
                 ]
             return []
 

@@ -408,11 +408,16 @@ class DominioSyncRunner:
                 break
             codi_emp = int(sinal["codi_emp"])
             q_kwargs = {"allow_business_hours": allow_bh, "timeout_override": timeout_ov}
-            if int(sinal.get("qtd_saidas") or 0) > 0:
+            if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0:
                 self.safety_guard.throttle()
-                q04, _ = self._exec_reader_query("Q04_FISCAL_RESUMO_TRIBUTARIO", (codi_emp, data_ini, data_fim), **q_kwargs)
+                q04, _ = self._exec_reader_query(
+                    "Q04_FISCAL_RESUMO_TRIBUTARIO",
+                    (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
+                    **q_kwargs,
+                )
                 if q04:
                     self._enqueue_in_chunks("Q04_FISCAL_RESUMO_TRIBUTARIO", q04, competencia=comp_str)
+            if int(sinal.get("qtd_saidas") or 0) > 0:
                 self.safety_guard.throttle()
                 q09, _ = self._exec_reader_query("Q09_FISCAL_DOCS_AUDITORIA", (codi_emp, data_ini, data_fim), **q_kwargs)
                 if q09:

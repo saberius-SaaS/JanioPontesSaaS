@@ -61,13 +61,15 @@ def test_diagnostico_conversa_detecta_mensagem_retida_na_conta_1(mock_user, clie
         "labels": ["sistema", "proativo"]
     }
 
+    import time
+    agora = int(time.time())
     sector_messages = [
         {
             "id": 1001,
             "message_type": 1,
             "private": False,
             "content": "[WhatsApp Enviado] Olá, confirmamos seu atendimento?",
-            "created_at": 1791893500
+            "created_at": agora - 120
         }
     ]
 
@@ -77,7 +79,7 @@ def test_diagnostico_conversa_detecta_mensagem_retida_na_conta_1(mock_user, clie
             "message_type": 0,
             "private": False,
             "content": "OK",
-            "created_at": 1791893600
+            "created_at": agora - 60
         }
     ]
 
@@ -253,18 +255,20 @@ def test_sync_status_detecta_e_sincroniza_mensagem_real_posterior(mock_user, cli
     """
     mock_user.return_value = admin_user
 
+    import time
+    agora = int(time.time())
     sector_conv_payload = {
         "id": 90,
         "account_id": 2,
         "status": "open",
-        "created_at": 1791893500,
+        "created_at": agora - 120,
         "meta": {"sender": {"id": 101, "name": "Cliente VIP", "phone_number": "+5534999998888"}}
     }
 
     # Conta 1 recebeu uma mensagem legítima após a conversa do setor ter sido criada
     main_messages = [
-        {"id": 2001, "message_type": 0, "private": False, "content": "Depto Societário", "created_at": 1791893480},
-        {"id": 2002, "message_type": 0, "private": False, "content": "Segue o contrato assinado em anexo", "created_at": 1791893600},
+        {"id": 2001, "message_type": 0, "private": False, "content": "Depto Societário", "created_at": agora - 140},
+        {"id": 2002, "message_type": 0, "private": False, "content": "Segue o contrato assinado em anexo", "created_at": agora - 60},
     ]
 
     async def mock_request(method, endpoint, account_id=None, **kwargs):
@@ -274,7 +278,7 @@ def test_sync_status_detecta_e_sincroniza_mensagem_real_posterior(mock_user, cli
 
     async def mock_get_messages(conversation_id, account_id=None):
         if conversation_id == 90 and account_id == 2:
-            return [{"id": 1001, "message_type": 0, "content": "Atendimento transferido", "created_at": 1791893500}]
+            return [{"id": 1001, "message_type": 0, "content": "Atendimento transferido", "created_at": agora - 120}]
         elif conversation_id == 507 and account_id == 1:
             return main_messages
         return []
