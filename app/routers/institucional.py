@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+import html
 import logging
 
 from app.database import get_db
@@ -27,12 +28,16 @@ async def enviar_contato(
     from app.core.email_service import email_service
     
     assunto = f"Novo Contato via Site - {nome}"
+    safe_nome = html.escape(nome, quote=True)
+    safe_email = html.escape(email, quote=True)
+    safe_telefone = html.escape(telefone, quote=True)
+    safe_mensagem = html.escape(mensagem, quote=True).replace("\n", "<br>")
     corpo_html = f"""
     <h3>Novo contato recebido pelo site institucional:</h3>
-    <p><b>Nome:</b> {nome}</p>
-    <p><b>E-mail:</b> {email}</p>
-    <p><b>Telefone:</b> {telefone}</p>
-    <p><b>Mensagem:</b><br>{mensagem}</p>
+    <p><b>Nome:</b> {safe_nome}</p>
+    <p><b>E-mail:</b> {safe_email}</p>
+    <p><b>Telefone:</b> {safe_telefone}</p>
+    <p><b>Mensagem:</b><br>{safe_mensagem}</p>
     """
     
     # Envia para o email do administrador

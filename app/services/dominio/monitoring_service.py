@@ -46,6 +46,8 @@ def verificar_saude_dominio(
 
     agentes_offline: List[Dict[str, Any]] = []
     for ag in agentes:
+        if ag.status == "INATIVO":
+            continue
         hb = para_brasilia(ag.ultimo_heartbeat_em) if ag.ultimo_heartbeat_em else None
         if hb is None or hb < limite_hb:
             if ag.status != "OFFLINE":

@@ -83,10 +83,10 @@ Histórico de períodos anteriores:
 
     try:
         model = genai.GenerativeModel(MODELO_GEMINI, system_instruction=instrucao_sistema)
-        response = model.generate_content(prompt)
-        return response.text
+        response = model.generate_content(prompt, request_options={"timeout": 20})
+        return _sanitize_ia_html(response.text)
     except Exception as e:
-        return f"<p>Erro ao gerar resumo da IA: {str(e)}</p>"
+        return f"<p>Não foi possível gerar o resumo da IA no momento ({type(e).__name__}).</p>"
 
 
 async def responder_cliente(mensagem: str, historico_chat: List[Dict[str, str]], dados_financeiros_cliente: Dict[str, Any]) -> str:
@@ -153,7 +153,24 @@ DADOS FINANCEIROS DA EMPRESA:
 
     try:
         model = genai.GenerativeModel(MODELO_GEMINI, system_instruction=prompt_sistema)
-        response = model.generate_content(mensagens_formatadas)
+        response = model.generate_content(mensagens_formatadas, request_options={"timeout": 20})
         return response.text
     except Exception as e:
-        return f"Desculpe, ocorreu um erro ao processar sua solicitação: {str(e)}"
+        return f"Desculpe, ocorreu um erro ao processar sua solicitação ({type(e).__name__})."
+
+
+def _sanitize_ia_html(raw_html: str) -> str:
+    """SEC-025: Sanitiza HTML gerado por IA mantendo apenas tags seguras de formatação."""
+    try:
+        import nh3
+        return nh3.clean(raw_html or "", tags={"p", "strong", "em", "br", "b", "i", "ul", "ol", "li"})
+    except ImportError:
+        import html as _html
+        import re
+        escaped = _html.escape(raw_html or "", quote=True)
+        return re.sub(
+            r"&lt;(/?)(p|strong|em|br|b|i|ul|ol|li)\s*/?&gt;",
+            lambda m: f"<{m.group(1)}{m.group(2).lower()}>",
+            escaped,
+            flags=re.IGNORECASE,
+        )

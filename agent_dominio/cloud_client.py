@@ -25,9 +25,11 @@ class DominioCloudClient:
         http_client: Optional[httpx.Client] = None,
     ):
         self.base_url = base_url.rstrip("/")
+        if not self.base_url.startswith("https://"):
+            raise ValueError("base_url do DominioCloudClient deve usar HTTPS (https://).")
         self.agent_id = agent_id.strip()
         self.hmac_secret = hmac_secret.strip()
-        self._client = http_client or httpx.Client(timeout=timeout_seconds)
+        self._client = http_client or httpx.Client(timeout=timeout_seconds, verify=True)
 
     def _build_signed_headers(self, method: str, path: str, body_bytes: bytes, compressed: bool) -> Dict[str, str]:
         ts = str(int(time.time()))

@@ -21,8 +21,8 @@ credentials.json
 *.pfx
 *.pem
 *.key
-deploy.ps1
-scripts/
-typebot/
-chatwoot/
+/deploy.ps1
+/scripts/
+/typebot/
+/chatwoot/
 

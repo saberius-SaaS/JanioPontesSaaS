@@ -214,7 +214,11 @@ class DominioSyncRunner:
                 resumo = self._run_carga_entrada_st_6m(params)
                 self.client.ack_command(cmd_id, status="CONCLUIDO", resultado=resumo)
             else:
-                self.client.ack_command(cmd_id, status="CONCLUIDO", resultado={"info": f"Comando {nome} agendado para Marco 2+."})
+                self.client.ack_command(
+                    cmd_id,
+                    status="ERRO",
+                    erro_mensagem=f"Comando desconhecido ou não suportado: {nome}",
+                )
         except Exception as exc:
             self.client.ack_command(cmd_id, status="ERRO", erro_mensagem=str(exc))
 

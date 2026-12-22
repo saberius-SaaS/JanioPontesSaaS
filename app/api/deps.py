@@ -1,3 +1,4 @@
+import hmac
 import os
 from typing import Optional
 
@@ -263,7 +264,7 @@ def verify_scheduler_key(x_scheduler_key: str = Header(None)) -> bool:
     Protege as rotas de CRON/Scheduler com uma chave secreta.
     O Cloud Scheduler envia este header em cada chamada.
     """
-    if x_scheduler_key != SCHEDULER_API_KEY:
+    if not x_scheduler_key or not hmac.compare_digest(x_scheduler_key, SCHEDULER_API_KEY):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Chave de agendamento inválida"
