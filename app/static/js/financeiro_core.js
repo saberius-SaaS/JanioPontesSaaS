@@ -94,6 +94,9 @@ function abrirAba(nome, opts = {}) {
         const sub = opts.subAba || (nome === 'plano' || nome === 'integracoes' ? 'config' : 'dre');
         if (typeof selecionarSubAbaRel === 'function') selecionarSubAbaRel(sub);
     }
+    if (alvo === 'comportamento' && typeof carregarComportamentoNegocio === 'function') {
+        carregarComportamentoNegocio();
+    }
 }
 
 async function executarSyncOmie(url, btnId, label) {

@@ -1,0 +1,174 @@
+<!-- FLUXO 6: Análise de Comportamento do Negócio -->
+<section id="panel-comportamento" class="tab-panel hidden space-y-6">
+    <!-- Barra de Filtros -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-base font-bold text-slate-900">
+                <i class="fa-solid fa-chart-line text-sky-600 mr-1.5"></i>Análise de Comportamento do Negócio
+            </h2>
+            <p class="text-xs text-slate-500">Evolução de contratos, faturamento realizado vs. previsto, mapa plurianual, waterfall de MRR, retenção (cohort), curva ABC e saúde da carteira.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="comp-filtro-meses" onchange="carregarComportamentoNegocio()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+                <option value="12">Evolução: 12 meses</option>
+                <option value="24" selected>Evolução: 24 meses</option>
+                <option value="36">Evolução: 36 meses</option>
+            </select>
+            <select id="comp-filtro-anos" onchange="carregarComportamentoNegocio()" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+                <option value="3" selected>Mapa: Últimos 3 anos</option>
+                <option value="4">Mapa: Últimos 4 anos</option>
+                <option value="5">Mapa: Últimos 5 anos</option>
+            </select>
+            <button onclick="carregarComportamentoNegocio()" class="text-xs px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-lg cursor-pointer">
+                <i class="fa-solid fa-rotate mr-1"></i>Atualizar
+            </button>
+        </div>
+    </div>
+
+    <!-- KPIs Executivos -->
+    <div id="comp-kpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm animate-pulse h-24"></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm animate-pulse h-24"></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm animate-pulse h-24"></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm animate-pulse h-24"></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm animate-pulse h-24"></div>
+    </div>
+
+    <!-- Gráficos de Evolução Mensal -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-800 mb-3">
+                <i class="fa-solid fa-file-signature text-emerald-600 mr-1.5"></i>Evolução de Contratos (Ativos, Novos e Encerrados)
+            </h3>
+            <div class="relative h-72"><canvas id="chart-comp-contratos"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-800 mb-3">
+                <i class="fa-solid fa-sack-dollar text-sky-600 mr-1.5"></i>Faturamento Realizado vs. Previsto e Inadimplência
+            </h3>
+            <div class="relative h-72"><canvas id="chart-comp-faturamento"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Mapa de Comportamento Anual (Heatmap Ano x Mês) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-table-cells text-amber-600 mr-1.5"></i>Mapa de Comportamento Anual (Ano × Mês)
+                </h3>
+                <p class="text-[11px] text-slate-500">Compare sazonalidade e tendência anual nos últimos anos.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+                <button onclick="renderizarMapaAnual('ativos')" data-mapa-metrica="ativos" class="comp-mapa-btn text-xs px-2.5 py-1 rounded-md bg-sky-600 text-white font-semibold cursor-pointer">Ativos</button>
+                <button onclick="renderizarMapaAnual('novos')" data-mapa-metrica="novos" class="comp-mapa-btn text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium cursor-pointer">Novos</button>
+                <button onclick="renderizarMapaAnual('encerrados')" data-mapa-btn="encerrados" class="comp-mapa-btn text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium cursor-pointer">Encerrados</button>
+                <button onclick="renderizarMapaAnual('faturamento_realizado')" data-mapa-metrica="faturamento_realizado" class="comp-mapa-btn text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium cursor-pointer">Faturamento</button>
+                <button onclick="renderizarMapaAnual('churn_logo_pct')" data-mapa-metrica="churn_logo_pct" class="comp-mapa-btn text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-medium cursor-pointer">Churn %</button>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                        <th class="px-2 py-2 text-left font-semibold">Ano</th>
+                        <th class="px-1.5 py-2 text-center">Jan</th><th class="px-1.5 py-2 text-center">Fev</th>
+                        <th class="px-1.5 py-2 text-center">Mar</th><th class="px-1.5 py-2 text-center">Abr</th>
+                        <th class="px-1.5 py-2 text-center">Mai</th><th class="px-1.5 py-2 text-center">Jun</th>
+                        <th class="px-1.5 py-2 text-center">Jul</th><th class="px-1.5 py-2 text-center">Ago</th>
+                        <th class="px-1.5 py-2 text-center">Set</th><th class="px-1.5 py-2 text-center">Out</th>
+                        <th class="px-1.5 py-2 text-center">Nov</th><th class="px-1.5 py-2 text-center">Dez</th>
+                        <th class="px-2 py-2 text-right font-semibold">Consolidado</th>
+                    </tr>
+                </thead>
+                <tbody id="comp-mapa-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Waterfall de MRR & Cohort de Retenção -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-water text-sky-600 mr-1.5"></i>Ponte de Receita (Waterfall MRR — 12m)
+                </h3>
+                <span id="comp-waterfall-periodo" class="text-[11px] text-slate-400"></span>
+            </div>
+            <div class="relative h-64"><canvas id="chart-comp-waterfall"></canvas></div>
+            <div id="comp-waterfall-resumo" class="grid grid-cols-4 gap-2 mt-3 text-center text-xs"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-800 mb-3">
+                <i class="fa-solid fa-layer-group text-emerald-600 mr-1.5"></i>Curva de Retenção por Safra (Cohort)
+            </h3>
+            <p class="text-[11px] text-slate-500 mb-3">% de contratos iniciados em cada ano que permaneceram ativos após 3, 6, 12, 24 e 36 meses.</p>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                            <th class="px-2 py-2 text-left">Safra</th>
+                            <th class="px-2 py-2 text-center">Contratos</th>
+                            <th class="px-2 py-2 text-center">M+3</th>
+                            <th class="px-2 py-2 text-center">M+6</th>
+                            <th class="px-2 py-2 text-center">M+12</th>
+                            <th class="px-2 py-2 text-center">M+24</th>
+                            <th class="px-2 py-2 text-center">M+36</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comp-cohort-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Curva ABC (Concentração) & Saúde dos Contratos (Risco de Churn) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-ranking-star text-amber-600 mr-1.5"></i>Concentração de Carteira (Curva ABC / Top 10)
+                </h3>
+                <span id="comp-abc-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                            <th class="px-2 py-2 text-left">#</th>
+                            <th class="px-2 py-2 text-left">Cliente</th>
+                            <th class="px-2 py-2 text-right">MRR</th>
+                            <th class="px-2 py-2 text-right">% Part.</th>
+                            <th class="px-2 py-2 text-right">% Acum.</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comp-abc-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-shield-halved text-rose-600 mr-1.5"></i>Saúde dos Contratos (Risco de Perda)
+                </h3>
+                <span class="text-[11px] text-slate-400">Clientes ativos com títulos em atraso</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                            <th class="px-2 py-2 text-left">Cliente</th>
+                            <th class="px-2 py-2 text-center">Títulos</th>
+                            <th class="px-2 py-2 text-center">Maior Atraso</th>
+                            <th class="px-2 py-2 text-right">Em Atraso</th>
+                            <th class="px-2 py-2 text-center">Risco</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comp-saude-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
