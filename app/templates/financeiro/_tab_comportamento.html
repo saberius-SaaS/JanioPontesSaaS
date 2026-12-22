@@ -157,6 +157,33 @@
         </div>
     </div>
 
+    <!-- Contratos Ativos por Regime Tributário (R$ e SM) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-landmark text-emerald-600 mr-1.5"></i>Contratos Ativos por Regime Tributário (R$ e SM)
+                </h3>
+                <p class="text-[11px] text-slate-500">Distribuição da carteira ativa por regime tributário cadastrado no cliente.</p>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                        <th class="px-2 py-2 text-left font-semibold">Regime Tributário</th>
+                        <th class="px-2 py-2 text-center font-semibold">Contratos</th>
+                        <th class="px-2 py-2 text-right font-semibold">Valor Mensal (R$)</th>
+                        <th class="px-2 py-2 text-right font-semibold text-sky-700">Valor (SM)</th>
+                        <th class="px-2 py-2 text-right font-semibold">Ticket Médio</th>
+                        <th class="px-2 py-2 text-right font-semibold">% Part.</th>
+                    </tr>
+                </thead>
+                <tbody id="comp-regime-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- Curva ABC (Concentração) & Saúde dos Contratos (Risco de Churn) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">

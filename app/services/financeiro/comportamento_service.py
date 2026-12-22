@@ -105,9 +105,15 @@ def gerar_analise_comportamento(
         .filter(FinanceiroContrato.tenant_id == tenant_id)
         .all()
     )
-    clientes_map: dict[UUID, str] = {
-        cl.id: (cl.cliente or "Sem nome")
-        for cl in db.query(Cliente.id, Cliente.cliente).filter(Cliente.tenant_id == tenant_id).all()
+    clientes_rows = (
+        db.query(Cliente.id, Cliente.cliente, Cliente.regime)
+        .filter(Cliente.tenant_id == tenant_id)
+        .all()
+    )
+    clientes_map: dict[UUID, str] = {cl.id: (cl.cliente or "Sem nome") for cl in clientes_rows}
+    clientes_regime_map: dict[UUID, str] = {
+        cl.id: ((cl.regime or "").strip().upper() or "NÃO INFORMADO")
+        for cl in clientes_rows
     }
     titulos: list[FinanceiroTitulo] = (
         db.query(FinanceiroTitulo)
@@ -411,6 +417,31 @@ def gerar_analise_comportamento(
             "saldo_sm": round(entradas_sm - perdas_sm, 2),
         })
 
+    # 9. Contratos ativos por Regime Tributário (R$ e Salários Mínimos)
+    por_regime_agg: dict[str, dict[str, Any]] = defaultdict(lambda: {"qtd_contratos": 0, "valor_mensal": 0.0})
+    for c in contratos:
+        if _contrato_ativo_no_fechamento(c, fim_atual):
+            reg = clientes_regime_map.get(c.cliente_id, "NÃO INFORMADO")
+            por_regime_agg[reg]["qtd_contratos"] += 1
+            por_regime_agg[reg]["valor_mensal"] += float(c.valor_mensal or 0)
+
+    total_mrr_reg = sum(v["valor_mensal"] for v in por_regime_agg.values())
+    por_regime = sorted(
+        [
+            {
+                "regime": reg,
+                "qtd_contratos": info["qtd_contratos"],
+                "valor_mensal": round(info["valor_mensal"], 2),
+                "valor_sm": round(info["valor_mensal"] / sm_atual, 2) if sm_atual > 0 else 0.0,
+                "ticket_medio": round(info["valor_mensal"] / info["qtd_contratos"], 2) if info["qtd_contratos"] > 0 else 0.0,
+                "participacao_pct": round((info["valor_mensal"] / total_mrr_reg) * 100.0, 1) if total_mrr_reg > 0 else 0.0,
+            }
+            for reg, info in por_regime_agg.items()
+        ],
+        key=lambda x: x["valor_mensal"],
+        reverse=True,
+    )
+
     return {
         "referencia": hoje.isoformat(),
         "kpis": kpis,
@@ -420,6 +451,7 @@ def gerar_analise_comportamento(
         "cohorts": cohorts,
         "curva_abc": curva_abc,
         "saude_contratos": saude_lista[:20],
+        "por_regime": por_regime,
         "quadro_salarios_minimos": {
             "salario_minimo_atual": sm_atual,
             "linhas": list(reversed(linhas_sm)),

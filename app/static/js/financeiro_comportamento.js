@@ -25,6 +25,7 @@ async function carregarComportamentoNegocio() {
         renderizarWaterfallMrr(data.waterfall_mrr);
         renderizarCohort(data.cohorts);
         renderizarQuadroSalariosMinimos(data.quadro_salarios_minimos);
+        renderizarPorRegime(data.por_regime);
         renderizarCurvaAbc(data.curva_abc);
         renderizarSaudeContratos(data.saude_contratos);
     } catch (err) {
@@ -234,6 +235,24 @@ function renderizarQuadroSalariosMinimos(q) {
                 <td class="px-2 py-2 text-right ${saldoCls}">${sinal}${Number(l.saldo_sm).toFixed(2)} SM</td>
             </tr>`;
     }).join('');
+}
+
+function renderizarPorRegime(lista) {
+    const tbody = document.getElementById('comp-regime-body');
+    if (!tbody) return;
+    if (!lista || !lista.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-3 py-6 text-center text-slate-400">Nenhum contrato ativo encontrado.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = lista.map(r => `
+        <tr class="hover:bg-slate-50">
+            <td class="px-2 py-2 font-semibold text-slate-800">${escapeHtml(r.regime)}</td>
+            <td class="px-2 py-2 text-center text-slate-700">${r.qtd_contratos}</td>
+            <td class="px-2 py-2 text-right font-medium text-slate-800">${formatarMoeda(r.valor_mensal)}</td>
+            <td class="px-2 py-2 text-right font-bold text-sky-700">${Number(r.valor_sm).toFixed(2)} SM</td>
+            <td class="px-2 py-2 text-right text-slate-600">${formatarMoeda(r.ticket_medio)}</td>
+            <td class="px-2 py-2 text-right font-semibold text-emerald-700">${r.participacao_pct}%</td>
+        </tr>`).join('');
 }
 
 function renderizarCurvaAbc(abc) {

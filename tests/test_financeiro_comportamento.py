@@ -55,8 +55,8 @@ def test_gerar_analise_comportamento_completo():
         ),
     ]
     clientes = [
-        SimpleNamespace(id=c1_id, cliente="Empresa Alfa Ltda"),
-        SimpleNamespace(id=c2_id, cliente="Empresa Beta ME"),
+        SimpleNamespace(id=c1_id, cliente="Empresa Alfa Ltda", regime="SIMPLES"),
+        SimpleNamespace(id=c2_id, cliente="Empresa Beta ME", regime="LUCRO PRESUMIDO"),
     ]
     titulos = [
         SimpleNamespace(
