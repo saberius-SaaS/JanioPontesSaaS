@@ -1,6 +1,7 @@
 """Webhook receiver com processamento real em segundo plano para eventos da Omie."""
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 from datetime import timedelta
@@ -92,11 +93,14 @@ async def receber_webhook_omie(
 ):
     """Recebe notificações da Omie e dispara atualização assíncrona real dos dados locais."""
     expected_token = settings.OMIE_WEBHOOK_TOKEN
-    if expected_token and x_omie_token != expected_token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de webhook Omie inválido.",
-        )
+    if expected_token:
+        if not x_omie_token or not hmac.compare_digest(x_omie_token, expected_token):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token de webhook Omie inválido.",
+            )
+    else:
+        log.warning("[OMIE WEBHOOK][SEC-018][LOG-ONLY] OMIE_WEBHOOK_TOKEN não configurado em ambiente.")
 
     try:
         payload: Dict[str, Any] = await request.json()

@@ -352,3 +352,41 @@ Esta seção consolida a ordem de execução das ações necessárias **por grav
 1. **Bloco A (Baixo Risco no Código):** `SEC-004`/`SEC-020` (RLS agente + `ferramentas.py`), `SEC-012` (`.gcloudignore`), `SEC-013`/`SEC-014` (CORS + OAuth `state`), `SEC-034` (`Content-Disposition`), `SEC-017` (gzip bomb), `SEC-025`/`SEC-033` (XSS `nh3` + `html.escape`).
 2. **Bloco B (Coordenado com Infra/Credenciais):** Rotação de segredos (`SEC-003`) + webhooks em *log-only* → bloqueio (`SEC-006`, `SEC-007`, `SEC-018`) + auth da Central com tratamento `401` no JS (`SEC-001`, `SEC-002`).
 3. **Bloco C (Janela fora do expediente — pós 17h BRT):** Portal (`SEC-005`, `SEC-010`, `SEC-011`), RLS financeiro (`SEC-009`), certificados (`SEC-008`), Docker não-root (`SEC-026`) e manutenção das VMs (`SEC-027`).
+
+---
+
+## 6. Registro de Execução (Correções Aplicadas)
+
+### 2026-12-22 — Bloco A (Baixo Risco / Zero Impacto Operacional)
+
+| ID | Status | Arquivo(s) Alterado(s) | Resumo da Correção |
+|---|---|---|---|
+| **SEC-004** | ✅ Aplicado | `app/routers/dominio/agent_api.py` | Substituído `SET LOCAL` por `SELECT set_config(..., true)` (apenas em PostgreSQL, sem `except: pass`) e `app.bypass_rls = 'off'` após resolver o agente. |
+| **SEC-012** | ✅ Aplicado | `.gcloudignore` | Bloqueio de `.env`, `.env.*`, `credentials.json`, `*.pfx`, `*.pem`, `*.key`, `/deploy.ps1`, `/scripts/`, `/typebot/` e `/chatwoot/` (ancorados com `/` na raiz para preservar `app/services/chatwoot/`). |
+| **SEC-013** | ✅ Aplicado | `app/main.py` | CORS restrito à allowlist explícita (`CORS_ALLOW_ORIGINS`, padrão `https://app.janiopontes.com.br` em produção). |
+| **SEC-014** | ✅ Aplicado | `app/routers/auth.py` | Parâmetro `state` OAuth Google aleatório (`secrets.token_urlsafe(32)`) em cookie `HttpOnly; SameSite=Lax; Max-Age=300`, validado com `hmac.compare_digest`. |
+| **SEC-017** | ✅ Aplicado | `app/routers/dominio/agent_api.py` | Limite de payload gzip comprimido (`2 MB`) e descompressão streaming (`gzip.GzipFile(...).read(MAX_DECOMPRESSED_BYTES + 1)`). |
+| **SEC-020** *(parcial)* | ✅ Aplicado | `app/routers/ferramentas.py` | Substituído `SET LOCAL` com f-string/`bypass_rls = 'on'` por `set_config` parametrizado e `bypass_rls = 'off'` (PostgreSQL). |
+| **SEC-025** | ✅ Aplicado | `app/core/ia_service.py` | Adicionada função `_sanitize_ia_html()` (`nh3` com fallback via `html.escape` + allowlist mínima de tags) em `gerar_resumo_executivo()`. |
+| **SEC-033** *(parcial)* | ✅ Aplicado | `app/routers/institucional.py` | Aplicado `html.escape()` em `nome`, `email`, `telefone` e `mensagem` no e-mail de contato do site. |
+| **SEC-034** | ✅ Aplicado | `app/routers/dominio/auditoria_routes.py` | Validação de `competencia` (`^\d{2}/\d{4}$`) e allowlist de `departamento` antes de compor `Content-Disposition`. |
+| **SEC-036** *(parcial)* | ✅ Aplicado | `app/api/deps.py` | `verify_scheduler_key` atualizado para usar `hmac.compare_digest` (tempo constante). |
+| **SEC-040** | ✅ Aplicado | `agent_dominio/cloud_client.py` | Validação obrigatória de `https://` em `base_url` e `verify=True` explícito no `httpx.Client`. |
+| **SEC-041** *(parcial)* | ✅ Aplicado | `agent_dominio/sync_runner.py`, `app/services/dominio/monitoring_service.py` | Comandos desconhecidos retornam `status="ERRO"` em vez de `CONCLUIDO`; monitoramento preserva status `INATIVO`. |
+| **SEC-047** *(parcial)* | ✅ Aplicado | `app/core/ia_service.py` | Timeout explícito (`request_options={"timeout": 20}`) nas chamadas Gemini e remoção de vazamento de `str(e)` na resposta. |
+
+> [!NOTE]
+> **Incidente corrigido no rollout (`jp-saas-app-00721-g42`):** A regra `chatwoot/` sem `/` inicial em `.gcloudignore` excluiu `app/services/chatwoot/` no upload do Cloud Build (`ModuleNotFoundError: No module named 'app.services.chatwoot'`). Corrigido ancorando `/chatwoot/`, `/typebot/`, `/scripts/` e `/deploy.ps1` na raiz do repositório.
+
+### 2026-12-22 — Bloco B (Preparação Sem Risco / Modo Log-Only)
+
+| ID | Status | Arquivo(s) Alterado(s) | Resumo da Correção |
+|---|---|---|---|
+| **SEC-001 / SEC-002** *(prep)* | 🟡 Preparado | `app/static/js/central/api.js` | Interceptador para `/api/central/*` que, ao receber `401`, exibe aviso `"Sessão expirada"` e redireciona para `/login`. *(Ativação de `require_login` e remoção do fallback admin pendentes para janela pós 17h BRT.)* |
+| **SEC-006** *(log-only)* | 🟡 Log-Only | `app/routers/webhook.py` | Valida `X-Chatwoot-Signature` (HMAC-SHA256) via `CHATWOOT_WEBHOOK_SECRET` registrando apenas warning em caso de ausência/divergência (sem bloquear tráfego). |
+| **SEC-007** *(log-only)* | 🟡 Log-Only | `app/routers/chatwoot_router.py` | Valida `X-Typebot-Webhook-Secret` via `hmac.compare_digest` com `TYPEBOT_WEBHOOK_SECRET` registrando apenas warning (sem bloquear tráfego). |
+| **SEC-018** *(log-only)* | 🟡 Log-Only | `app/routers/omie_webhook.py` | Substituído `!=` por `hmac.compare_digest` e adicionado warning quando `OMIE_WEBHOOK_TOKEN` não estiver configurado. |
+
+### Próximos Passos
+- **Bloco B (Ativação pós 17h BRT / Infra):** ativar `require_login` na Central (`SEC-001`/`SEC-002`), configurar segredos e ativar bloqueio `401` nos webhooks (`SEC-006`/`SEC-007`/`SEC-018`) e rotacionar chaves via Secret Manager (`SEC-003`).
+- **Bloco C (Janela fora do expediente — pós 17h BRT):** `SEC-005` / `SEC-010` / `SEC-011` (Portal), `SEC-009` (RLS financeiro), `SEC-008` (certificados), `SEC-026` (Docker não-root) e `SEC-027` (VMs Chatwoot/Typebot).

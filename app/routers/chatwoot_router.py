@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, model_validator
 from typing import Optional
 import logging
@@ -140,11 +140,22 @@ MAPA_SINONIMOS_AREA = {
 
 
 @router.post("/rotear-area")
-async def rotear_area(payload: RouteAreaRequest):
+async def rotear_area(payload: RouteAreaRequest, request: Request):
     """
     Endpoint chamado pelo Typebot quando o cliente escolhe a área de atendimento.
     Direciona a conversa para a Conta e Inbox do Chatwoot correspondentes.
     """
+    import hmac
+    import os
+
+    expected_secret = os.getenv("TYPEBOT_WEBHOOK_SECRET", "").strip()
+    received_secret = request.headers.get("X-Typebot-Webhook-Secret", "").strip()
+    if expected_secret:
+        if not received_secret or not hmac.compare_digest(received_secret, expected_secret):
+            logger.warning("[ROTEAMENTO][SEC-007][LOG-ONLY] Header X-Typebot-Webhook-Secret ausente ou inválido.")
+    else:
+        logger.debug("[ROTEAMENTO][SEC-007][LOG-ONLY] TYPEBOT_WEBHOOK_SECRET não configurado.")
+
     logger.info(f"[ROTEAMENTO RECEBIDO] Payload processado: {payload.model_dump()}")
     if not payload.area:
         logger.error("[ROTEAMENTO ERRO] Nenhuma área informada no payload.")

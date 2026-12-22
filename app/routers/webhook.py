@@ -134,6 +134,20 @@ async def chatwoot_webhook(request: Request, db: Session = Depends(get_db)):
     """
     Endpoint de Webhook em tempo real do Chatwoot.
     """
+    import hmac
+    import hashlib
+    import os
+
+    raw_body = await request.body()
+    wh_secret = os.getenv("CHATWOOT_WEBHOOK_SECRET", "").strip()
+    sig_header = request.headers.get("X-Chatwoot-Signature", "").strip()
+    if wh_secret:
+        expected_sig = hmac.new(wh_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+        if not sig_header or not hmac.compare_digest(sig_header.replace("sha256=", ""), expected_sig):
+            logger.warning("[WEBHOOK][SEC-006][LOG-ONLY] Assinatura X-Chatwoot-Signature ausente ou inválida.")
+    else:
+        logger.debug("[WEBHOOK][SEC-006][LOG-ONLY] CHATWOOT_WEBHOOK_SECRET não configurado.")
+
     payload = await request.json()
 
     event_type = payload.get("event")

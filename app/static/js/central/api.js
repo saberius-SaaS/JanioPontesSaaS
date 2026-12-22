@@ -7,6 +7,32 @@ window.CentralAtendimento = window.CentralAtendimento || {};
 (function(CA) {
     'use strict';
 
+    // SEC-001/SEC-002 prep: redireciona para /login caso a sessão expire em chamadas da Central
+    let _redirectingToLogin = false;
+    function _handleCentralUnauthorized(res) {
+        if (res && res.status === 401 && !_redirectingToLogin) {
+            _redirectingToLogin = true;
+            if (typeof window.showToast === 'function') {
+                window.showToast('Sessão expirada', 'Faça login novamente para continuar na Central.', 'warning');
+            }
+            setTimeout(() => { window.location.href = '/login'; }, 800);
+        }
+        return res;
+    }
+
+    const _origFetch = window.fetch ? window.fetch.bind(window) : null;
+    if (_origFetch && !window.__centralFetchWrapped) {
+        window.__centralFetchWrapped = true;
+        window.fetch = async function(input, init) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const res = await _origFetch(input, init);
+            if (url.includes('/api/central/')) {
+                return _handleCentralUnauthorized(res);
+            }
+            return res;
+        };
+    }
+
     CA.api = {
         async fetchConversations(area, statusFilter, query) {
             const params = new URLSearchParams({
