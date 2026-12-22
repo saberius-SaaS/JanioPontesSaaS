@@ -19,6 +19,10 @@
                 <option value="4">Mapa: Últimos 4 anos</option>
                 <option value="5">Mapa: Últimos 5 anos</option>
             </select>
+            <label class="flex items-center gap-1 text-xs text-slate-600 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1">
+                <span>SM R$</span>
+                <input id="comp-filtro-sm" type="number" step="0.01" min="1" placeholder="Auto" class="w-20 bg-transparent text-slate-800 font-semibold focus:outline-none">
+            </label>
             <button onclick="carregarComportamentoNegocio()" class="text-xs px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-lg cursor-pointer">
                 <i class="fa-solid fa-rotate mr-1"></i>Atualizar
             </button>
@@ -120,6 +124,36 @@
                     <tbody id="comp-cohort-body" class="divide-y divide-slate-100"></tbody>
                 </table>
             </div>
+        </div>
+    </div>
+
+    <!-- Quadro em Salários Mínimos (SM) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-scale-balanced text-sky-600 mr-1.5"></i>Contratos Ativos, Entradas e Perdas em Salários Mínimos (SM)
+                </h3>
+                <p class="text-[11px] text-slate-500">Converte o MRR ativo, os novos contratos (entradas) e os encerramentos (perdas) para o salário mínimo vigente de cada ano.</p>
+            </div>
+            <span id="comp-sm-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700"></span>
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+            <table class="w-full text-xs border-collapse">
+                <thead class="sticky top-0 bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <tr>
+                        <th class="px-2 py-2 text-left font-semibold">Mês/Ano</th>
+                        <th class="px-2 py-2 text-right font-semibold">SM Ref.</th>
+                        <th class="px-2 py-2 text-center font-semibold">Ativos (Qtd)</th>
+                        <th class="px-2 py-2 text-right font-semibold">Ativos (R$)</th>
+                        <th class="px-2 py-2 text-right font-semibold text-sky-700">Ativos (SM)</th>
+                        <th class="px-2 py-2 text-right font-semibold text-emerald-700">Entradas (Qtd / SM)</th>
+                        <th class="px-2 py-2 text-right font-semibold text-rose-700">Perdas (Qtd / SM)</th>
+                        <th class="px-2 py-2 text-right font-semibold">Saldo (SM)</th>
+                    </tr>
+                </thead>
+                <tbody id="comp-sm-body" class="divide-y divide-slate-100"></tbody>
+            </table>
         </div>
     </div>
 

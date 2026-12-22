@@ -15,6 +15,27 @@ from app.models.financeiro import FinanceiroContrato, FinanceiroTitulo
 from app.models.financeiro_gerencial import FinanceiroMovimentacao
 
 
+SALARIO_MINIMO_POR_ANO: dict[int, float] = {
+    2020: 1045.00,
+    2021: 1100.00,
+    2022: 1212.00,
+    2023: 1320.00,
+    2024: 1412.00,
+    2025: 1518.00,
+    2026: 1621.00,
+}
+
+
+def _salario_minimo_ano(ano: int, override_atual: float | None = None, ano_atual: int | None = None) -> float:
+    if override_atual and override_atual > 0 and ano_atual is not None and ano == ano_atual:
+        return float(override_atual)
+    if ano in SALARIO_MINIMO_POR_ANO:
+        return SALARIO_MINIMO_POR_ANO[ano]
+    if ano > max(SALARIO_MINIMO_POR_ANO):
+        return SALARIO_MINIMO_POR_ANO[max(SALARIO_MINIMO_POR_ANO)]
+    return SALARIO_MINIMO_POR_ANO[min(SALARIO_MINIMO_POR_ANO)]
+
+
 def _ultimo_dia_mes(ano: int, mes: int) -> date:
     return date(ano, mes, calendar.monthrange(ano, mes)[1])
 
@@ -72,6 +93,7 @@ def gerar_analise_comportamento(
     tenant_id: UUID,
     meses_evolucao: int = 24,
     anos_mapa: int = 3,
+    salario_minimo: float | None = None,
 ) -> dict[str, Any]:
     """Consolida KPIs, evolução mensal, mapa anual, waterfall, cohort, curva ABC e saúde de contratos."""
     hoje = agora_br().date()
@@ -140,9 +162,11 @@ def gerar_analise_comportamento(
                     if dias > info["maior_atraso_dias"]:
                         info["maior_atraso_dias"] = dias
 
-        if t.data_pagamento and status in ("pago", "liquidado", "recebido", "baixado"):
-            chave_pg = (t.data_pagamento.year, t.data_pagamento.month)
-            fat_realizado_titulos[chave_pg] += valor_pago
+        if status in ("pago", "liquidado", "recebido", "baixado"):
+            dt_pg = t.data_pagamento or t.data_vencimento
+            if dt_pg:
+                chave_pg = (dt_pg.year, dt_pg.month)
+                fat_realizado_titulos[chave_pg] += valor_pago
 
     fat_realizado: dict[tuple[int, int], float] = {}
     for ch in set(fat_movimentacoes.keys()) | set(fat_realizado_titulos.keys()):
@@ -364,6 +388,29 @@ def gerar_analise_comportamento(
         })
     saude_lista.sort(key=lambda x: (0 if x["risco"] == "alto" else 1, -x["valor_atrasado"]))
 
+    # 8. Quadro em Salários Mínimos (ativos, entradas e perdas)
+    sm_atual = _salario_minimo_ano(hoje.year, salario_minimo, hoje.year)
+    linhas_sm = []
+    for item in evolucao_mensal:
+        sm_ref = _salario_minimo_ano(item["ano"], salario_minimo, hoje.year)
+        mrr_sm = round(item["mrr"] / sm_ref, 2) if sm_ref > 0 else 0.0
+        entradas_sm = round(item["mrr_novos"] / sm_ref, 2) if sm_ref > 0 else 0.0
+        perdas_sm = round(item["mrr_encerrados"] / sm_ref, 2) if sm_ref > 0 else 0.0
+        linhas_sm.append({
+            "label": item["label"],
+            "ano": item["ano"],
+            "mes": item["mes"],
+            "sm_referencia": sm_ref,
+            "ativos": item["ativos"],
+            "mrr": item["mrr"],
+            "mrr_sm": mrr_sm,
+            "novos": item["novos"],
+            "entradas_sm": entradas_sm,
+            "encerrados": item["encerrados"],
+            "perdas_sm": perdas_sm,
+            "saldo_sm": round(entradas_sm - perdas_sm, 2),
+        })
+
     return {
         "referencia": hoje.isoformat(),
         "kpis": kpis,
@@ -373,4 +420,8 @@ def gerar_analise_comportamento(
         "cohorts": cohorts,
         "curva_abc": curva_abc,
         "saude_contratos": saude_lista[:20],
+        "quadro_salarios_minimos": {
+            "salario_minimo_atual": sm_atual,
+            "linhas": list(reversed(linhas_sm)),
+        },
     }

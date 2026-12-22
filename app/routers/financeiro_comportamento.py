@@ -16,6 +16,7 @@ router = APIRouter(prefix="/api/financeiro/gerencial/comportamento", tags=["Fina
 def obter_comportamento_negocio(
     meses: int = Query(default=24, ge=6, le=60),
     anos_mapa: int = Query(default=3, ge=3, le=5),
+    salario_minimo: float | None = Query(default=None, gt=0),
     db: Session = Depends(get_db),
     current_user: models.Usuario = Depends(require_admin),
 ):
@@ -24,4 +25,5 @@ def obter_comportamento_negocio(
         tenant_id=current_user.tenant_id,
         meses_evolucao=meses,
         anos_mapa=anos_mapa,
+        salario_minimo=salario_minimo,
     )

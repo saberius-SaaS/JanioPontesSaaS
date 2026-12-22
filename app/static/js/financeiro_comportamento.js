@@ -8,8 +8,10 @@ let _compChartWaterfall = null;
 async function carregarComportamentoNegocio() {
     const meses = document.getElementById('comp-filtro-meses')?.value || 24;
     const anos = document.getElementById('comp-filtro-anos')?.value || 3;
+    const smVal = document.getElementById('comp-filtro-sm')?.value;
+    const smParam = smVal && Number(smVal) > 0 ? `&salario_minimo=${encodeURIComponent(smVal)}` : '';
     try {
-        const resp = await fetch(`/api/financeiro/gerencial/comportamento?meses=${meses}&anos_mapa=${anos}`);
+        const resp = await fetch(`/api/financeiro/gerencial/comportamento?meses=${meses}&anos_mapa=${anos}${smParam}`);
         const data = await lerJsonSeguro(resp);
         if (!resp.ok) {
             showToast('Erro', data.detail || 'Falha ao carregar análise de comportamento.', 'error');
@@ -22,6 +24,7 @@ async function carregarComportamentoNegocio() {
         renderizarMapaAnual('ativos');
         renderizarWaterfallMrr(data.waterfall_mrr);
         renderizarCohort(data.cohorts);
+        renderizarQuadroSalariosMinimos(data.quadro_salarios_minimos);
         renderizarCurvaAbc(data.curva_abc);
         renderizarSaudeContratos(data.saude_contratos);
     } catch (err) {
@@ -202,6 +205,35 @@ function renderizarCohort(cohorts) {
             <td class="px-2 py-2 text-center text-slate-600">${c.contratos_iniciais}</td>
             ${cell(c.retencao.m3)}${cell(c.retencao.m6)}${cell(c.retencao.m12)}${cell(c.retencao.m24)}${cell(c.retencao.m36)}
         </tr>`).join('');
+}
+
+function renderizarQuadroSalariosMinimos(q) {
+    const tbody = document.getElementById('comp-sm-body');
+    const badge = document.getElementById('comp-sm-badge');
+    const inputSm = document.getElementById('comp-filtro-sm');
+    if (!tbody || !q) return;
+    if (badge) badge.textContent = `SM Atual Ref.: ${formatarMoeda(q.salario_minimo_atual)}`;
+    if (inputSm && !inputSm.value) inputSm.placeholder = String(q.salario_minimo_atual);
+    const linhas = q.linhas || [];
+    if (!linhas.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-3 py-6 text-center text-slate-400">Sem dados para o período.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = linhas.map(l => {
+        const saldoCls = l.saldo_sm > 0 ? 'text-emerald-700 font-bold' : (l.saldo_sm < 0 ? 'text-rose-700 font-bold' : 'text-slate-400');
+        const sinal = l.saldo_sm > 0 ? '+' : '';
+        return `
+            <tr class="hover:bg-slate-50">
+                <td class="px-2 py-2 font-semibold text-slate-800">${escapeHtml(l.label)}</td>
+                <td class="px-2 py-2 text-right text-slate-500">${formatarMoeda(l.sm_referencia)}</td>
+                <td class="px-2 py-2 text-center text-slate-700">${l.ativos}</td>
+                <td class="px-2 py-2 text-right text-slate-700">${formatarMoeda(l.mrr)}</td>
+                <td class="px-2 py-2 text-right font-bold text-sky-700">${Number(l.mrr_sm).toFixed(2)} SM</td>
+                <td class="px-2 py-2 text-right text-emerald-700">+${l.novos} / +${Number(l.entradas_sm).toFixed(2)} SM</td>
+                <td class="px-2 py-2 text-right text-rose-700">-${l.encerrados} / -${Number(l.perdas_sm).toFixed(2)} SM</td>
+                <td class="px-2 py-2 text-right ${saldoCls}">${sinal}${Number(l.saldo_sm).toFixed(2)} SM</td>
+            </tr>`;
+    }).join('');
 }
 
 function renderizarCurvaAbc(abc) {
