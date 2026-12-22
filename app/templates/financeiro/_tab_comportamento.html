@@ -23,9 +23,34 @@
                 <span>SM R$</span>
                 <input id="comp-filtro-sm" type="number" step="0.01" min="1" placeholder="Auto" class="w-20 bg-transparent text-slate-800 font-semibold focus:outline-none">
             </label>
+            <button type="button" onclick="abrirModalSmPorAno()" class="text-xs px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold rounded-lg cursor-pointer" title="Configurar valor do Salário Mínimo por ano (ex.: 2027)">
+                <i class="fa-solid fa-calendar-days mr-1"></i>SM por Ano
+            </button>
             <button onclick="carregarComportamentoNegocio()" class="text-xs px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-lg cursor-pointer">
                 <i class="fa-solid fa-rotate mr-1"></i>Atualizar
             </button>
+        </div>
+    </div>
+
+    <!-- Modal: Salário Mínimo por Ano -->
+    <div id="comp-modal-sm-anos" class="hidden fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-calendar-days text-sky-600 mr-1.5"></i>Salário Mínimo por Ano</h3>
+                <button type="button" onclick="fecharModalSmPorAno()" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-xs text-slate-500">Os valores oficiais até 2026 já vêm preenchidos. Você pode ajustar qualquer ano ou adicionar novos anos (ex.: 2027).</p>
+            <div id="comp-sm-anos-lista" class="max-h-60 overflow-y-auto space-y-1.5 pr-1"></div>
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <input id="comp-sm-novo-ano" type="number" min="2000" max="2100" placeholder="Ano (ex: 2027)" class="w-28 text-xs border border-slate-300 rounded-lg px-2 py-1.5">
+                <input id="comp-sm-novo-valor" type="number" step="0.01" min="1" placeholder="Valor R$" class="flex-1 text-xs border border-slate-300 rounded-lg px-2 py-1.5">
+                <button type="button" onclick="adicionarAnoSm()" class="text-xs px-2.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg cursor-pointer">Adicionar</button>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="limparOverridesSm()" class="text-xs px-3 py-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer mr-auto">Restaurar padrão</button>
+                <button type="button" onclick="fecharModalSmPorAno()" class="text-xs px-3 py-1.5 border border-slate-300 text-slate-700 rounded-lg cursor-pointer">Cancelar</button>
+                <button type="button" onclick="salvarSmPorAno()" class="text-xs px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-lg cursor-pointer">Salvar e Aplicar</button>
+            </div>
         </div>
     </div>
 
@@ -180,6 +205,33 @@
                     </tr>
                 </thead>
                 <tbody id="comp-regime-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Auditoria de Contratos Não Faturados (Últimos 6 meses) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-800">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1.5"></i>Auditoria de Contratos Não Faturados (Últimos 6 meses)
+                </h3>
+                <p class="text-[11px] text-slate-500">Contratos ativos sem NFS-e emitida nem título a receber gerado no respectivo mês.</p>
+            </div>
+            <span id="comp-naofat-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700"></span>
+        </div>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto">
+            <table class="w-full text-xs border-collapse">
+                <thead class="sticky top-0 bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <tr>
+                        <th class="px-2 py-2 text-left font-semibold">Período</th>
+                        <th class="px-2 py-2 text-left font-semibold">Contrato</th>
+                        <th class="px-2 py-2 text-left font-semibold">Cliente</th>
+                        <th class="px-2 py-2 text-center font-semibold">Dia Venc.</th>
+                        <th class="px-2 py-2 text-right font-semibold">Valor Mensal</th>
+                    </tr>
+                </thead>
+                <tbody id="comp-naofat-body" class="divide-y divide-slate-100"></tbody>
             </table>
         </div>
     </div>

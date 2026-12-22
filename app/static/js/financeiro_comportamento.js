@@ -5,13 +5,33 @@ let _compChartContratos = null;
 let _compChartFaturamento = null;
 let _compChartWaterfall = null;
 
+const _COMP_SM_STORAGE_KEY = 'comp_sm_por_ano_custom';
+
+function _obterSmOverridesLocal() {
+    try {
+        const raw = localStorage.getItem(_COMP_SM_STORAGE_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return obj && typeof obj === 'object' ? obj : {};
+    } catch (_) {
+        return {};
+    }
+}
+
+function _salvarSmOverridesLocal(obj) {
+    try {
+        localStorage.setItem(_COMP_SM_STORAGE_KEY, JSON.stringify(obj || {}));
+    } catch (_) { /* ignore storage errors */ }
+}
+
 async function carregarComportamentoNegocio() {
     const meses = document.getElementById('comp-filtro-meses')?.value || 24;
     const anos = document.getElementById('comp-filtro-anos')?.value || 3;
     const smVal = document.getElementById('comp-filtro-sm')?.value;
     const smParam = smVal && Number(smVal) > 0 ? `&salario_minimo=${encodeURIComponent(smVal)}` : '';
+    const overrides = _obterSmOverridesLocal();
+    const smAnoParam = Object.keys(overrides).length > 0 ? `&sm_por_ano=${encodeURIComponent(JSON.stringify(overrides))}` : '';
     try {
-        const resp = await fetch(`/api/financeiro/gerencial/comportamento?meses=${meses}&anos_mapa=${anos}${smParam}`);
+        const resp = await fetch(`/api/financeiro/gerencial/comportamento?meses=${meses}&anos_mapa=${anos}${smParam}${smAnoParam}`);
         const data = await lerJsonSeguro(resp);
         if (!resp.ok) {
             showToast('Erro', data.detail || 'Falha ao carregar análise de comportamento.', 'error');
@@ -26,6 +46,7 @@ async function carregarComportamentoNegocio() {
         renderizarCohort(data.cohorts);
         renderizarQuadroSalariosMinimos(data.quadro_salarios_minimos);
         renderizarPorRegime(data.por_regime);
+        renderizarAuditoriaNaoFaturados(data.auditoria_nao_faturados);
         renderizarCurvaAbc(data.curva_abc);
         renderizarSaudeContratos(data.saude_contratos);
     } catch (err) {
@@ -237,6 +258,67 @@ function renderizarQuadroSalariosMinimos(q) {
     }).join('');
 }
 
+let _smModalTemp = {};
+
+function _renderizarListaSmModal() {
+    const lista = document.getElementById('comp-sm-anos-lista');
+    if (!lista) return;
+    const anos = Object.keys(_smModalTemp).sort((a, b) => Number(b) - Number(a));
+    lista.innerHTML = anos.map(ano => `
+        <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-slate-700 w-16">${escapeHtml(ano)}</span>
+            <input type="number" step="0.01" min="1" value="${_smModalTemp[ano]}" data-sm-ano="${escapeHtml(ano)}"
+                class="flex-1 border border-slate-300 rounded-lg px-2 py-1 text-right font-medium text-slate-800">
+        </div>`).join('');
+}
+
+function abrirModalSmPorAno() {
+    const modal = document.getElementById('comp-modal-sm-anos');
+    if (!modal) return;
+    const base = _compDadosCache?.quadro_salarios_minimos?.tabela_sm || {};
+    _smModalTemp = { ...base, ..._obterSmOverridesLocal() };
+    _renderizarListaSmModal();
+    modal.classList.remove('hidden');
+}
+
+function fecharModalSmPorAno() {
+    document.getElementById('comp-modal-sm-anos')?.classList.add('hidden');
+}
+
+function adicionarAnoSm() {
+    const anoEl = document.getElementById('comp-sm-novo-ano');
+    const valEl = document.getElementById('comp-sm-novo-valor');
+    const ano = parseInt(anoEl?.value || '', 10);
+    const val = parseFloat(valEl?.value || '');
+    if (!ano || ano < 2000 || ano > 2100 || !val || val <= 0) {
+        showToast('Atenção', 'Informe um ano válido (2000–2100) e um valor maior que zero.', 'warning');
+        return;
+    }
+    _smModalTemp[String(ano)] = val;
+    if (anoEl) anoEl.value = '';
+    if (valEl) valEl.value = '';
+    _renderizarListaSmModal();
+}
+
+function salvarSmPorAno() {
+    const inputs = document.querySelectorAll('#comp-sm-anos-lista input[data-sm-ano]');
+    const overrides = {};
+    inputs.forEach(inp => {
+        const ano = inp.getAttribute('data-sm-ano');
+        const val = parseFloat(inp.value);
+        if (ano && val > 0) overrides[ano] = val;
+    });
+    _salvarSmOverridesLocal(overrides);
+    fecharModalSmPorAno();
+    carregarComportamentoNegocio();
+}
+
+function limparOverridesSm() {
+    _salvarSmOverridesLocal({});
+    fecharModalSmPorAno();
+    carregarComportamentoNegocio();
+}
+
 function renderizarPorRegime(lista) {
     const tbody = document.getElementById('comp-regime-body');
     if (!tbody) return;
@@ -252,6 +334,28 @@ function renderizarPorRegime(lista) {
             <td class="px-2 py-2 text-right font-bold text-sky-700">${Number(r.valor_sm).toFixed(2)} SM</td>
             <td class="px-2 py-2 text-right text-slate-600">${formatarMoeda(r.ticket_medio)}</td>
             <td class="px-2 py-2 text-right font-semibold text-emerald-700">${r.participacao_pct}%</td>
+        </tr>`).join('');
+}
+
+function renderizarAuditoriaNaoFaturados(aud) {
+    const tbody = document.getElementById('comp-naofat-body');
+    const badge = document.getElementById('comp-naofat-badge');
+    if (!tbody || !aud) return;
+    if (badge) {
+        badge.textContent = `${aud.total_ocorrencias} ocorrência(s) | ${formatarMoeda(aud.valor_total_nao_faturado)}`;
+    }
+    const itens = aud.itens || [];
+    if (!itens.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-emerald-600 font-medium">Todos os contratos ativos possuem faturamento nos últimos 6 meses.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = itens.map(item => `
+        <tr class="hover:bg-slate-50">
+            <td class="px-2 py-2 font-semibold text-slate-800">${escapeHtml(item.label)}</td>
+            <td class="px-2 py-2 text-slate-600">${escapeHtml(item.numero_contrato)}</td>
+            <td class="px-2 py-2 font-medium text-slate-800 truncate max-w-[220px]">${escapeHtml(item.cliente_nome)}</td>
+            <td class="px-2 py-2 text-center text-slate-600">${escapeHtml(String(item.dia_vencimento))}</td>
+            <td class="px-2 py-2 text-right font-semibold text-amber-700">${formatarMoeda(item.valor_mensal)}</td>
         </tr>`).join('');
 }
 

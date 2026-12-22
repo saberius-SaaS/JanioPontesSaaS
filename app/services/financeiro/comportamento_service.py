@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 
 from app.core.timezone import agora_br
 from app.models import Cliente
-from app.models.financeiro import FinanceiroContrato, FinanceiroTitulo
-from app.models.financeiro_gerencial import FinanceiroMovimentacao
+from app.models.financeiro import FinanceiroContrato, FinanceiroNFSe, FinanceiroTitulo
+from app.services.financeiro.auditoria_nao_faturados_service import auditar_contratos_nao_faturados
 
 
 SALARIO_MINIMO_POR_ANO: dict[int, float] = {
@@ -26,7 +26,14 @@ SALARIO_MINIMO_POR_ANO: dict[int, float] = {
 }
 
 
-def _salario_minimo_ano(ano: int, override_atual: float | None = None, ano_atual: int | None = None) -> float:
+def _salario_minimo_ano(
+    ano: int,
+    override_atual: float | None = None,
+    ano_atual: int | None = None,
+    overrides_por_ano: dict[int, float] | None = None,
+) -> float:
+    if overrides_por_ano and ano in overrides_por_ano and overrides_por_ano[ano] > 0:
+        return float(overrides_por_ano[ano])
     if override_atual and override_atual > 0 and ano_atual is not None and ano == ano_atual:
         return float(override_atual)
     if ano in SALARIO_MINIMO_POR_ANO:
@@ -94,6 +101,7 @@ def gerar_analise_comportamento(
     meses_evolucao: int = 24,
     anos_mapa: int = 3,
     salario_minimo: float | None = None,
+    salarios_minimos_por_ano: dict[int, float] | None = None,
 ) -> dict[str, Any]:
     """Consolida KPIs, evolução mensal, mapa anual, waterfall, cohort, curva ABC e saúde de contratos."""
     hoje = agora_br().date()
@@ -124,24 +132,23 @@ def gerar_analise_comportamento(
         .all()
     )
 
-    movimentos: list[FinanceiroMovimentacao] = (
-        db.query(FinanceiroMovimentacao)
-        .filter(
-            FinanceiroMovimentacao.tenant_id == tenant_id,
-            FinanceiroMovimentacao.tipo == "entrada",
-            FinanceiroMovimentacao.afeta_resultado.is_(True),
-        )
+    nfses: list[FinanceiroNFSe] = (
+        db.query(FinanceiroNFSe)
+        .filter(FinanceiroNFSe.tenant_id == tenant_id)
         .all()
     )
 
-    # Indexar faturamento realizado (FinanceiroMovimentacao prioritário; títulos pagos como fallback)
-    fat_movimentacoes: dict[tuple[int, int], float] = defaultdict(float)
-    for m in movimentos:
-        dt = m.data_caixa or m.data_competencia
-        if dt:
-            fat_movimentacoes[(dt.year, dt.month)] += float(m.valor or 0)
+    # Faturamento realizado = NFS-e emitidas na Omie (por data_emissao)
+    # Fallback para documentos de cobrança emitidos (FinanceiroTitulo receber não cancelado) quando não houver NFS-e no mês
+    fat_nfse: dict[tuple[int, int], float] = defaultdict(float)
+    for nf in nfses:
+        st_nf = (nf.status or "").strip().lower()
+        if st_nf in ("cancelada", "cancelado", "inutilizada"):
+            continue
+        if nf.data_emissao:
+            fat_nfse[(nf.data_emissao.year, nf.data_emissao.month)] += float(nf.valor or 0)
 
-    fat_realizado_titulos: dict[tuple[int, int], float] = defaultdict(float)
+    fat_emitido_titulos: dict[tuple[int, int], float] = defaultdict(float)
     fat_previsto: dict[tuple[int, int], float] = defaultdict(float)
     inadimplencia_mes: dict[tuple[int, int], float] = defaultdict(float)
     atrasos_por_cliente: dict[UUID, dict[str, Any]] = defaultdict(
@@ -153,11 +160,11 @@ def gerar_analise_comportamento(
         if status == "cancelado":
             continue
         valor = float(t.valor or 0)
-        valor_pago = float(t.valor_pago if t.valor_pago is not None else t.valor or 0)
 
         if t.data_vencimento:
             chave_venc = (t.data_vencimento.year, t.data_vencimento.month)
             fat_previsto[chave_venc] += valor
+            fat_emitido_titulos[chave_venc] += valor
             if status not in ("pago", "liquidado", "recebido", "baixado") and t.data_vencimento < hoje:
                 inadimplencia_mes[chave_venc] += valor
                 if t.cliente_id:
@@ -168,15 +175,9 @@ def gerar_analise_comportamento(
                     if dias > info["maior_atraso_dias"]:
                         info["maior_atraso_dias"] = dias
 
-        if status in ("pago", "liquidado", "recebido", "baixado"):
-            dt_pg = t.data_pagamento or t.data_vencimento
-            if dt_pg:
-                chave_pg = (dt_pg.year, dt_pg.month)
-                fat_realizado_titulos[chave_pg] += valor_pago
-
     fat_realizado: dict[tuple[int, int], float] = {}
-    for ch in set(fat_movimentacoes.keys()) | set(fat_realizado_titulos.keys()):
-        fat_realizado[ch] = fat_movimentacoes[ch] if fat_movimentacoes.get(ch, 0) > 0 else fat_realizado_titulos.get(ch, 0.0)
+    for ch in set(fat_nfse.keys()) | set(fat_emitido_titulos.keys()):
+        fat_realizado[ch] = fat_nfse[ch] if fat_nfse.get(ch, 0) > 0 else fat_emitido_titulos.get(ch, 0.0)
 
     def calcular_mes(ano: int, mes: int) -> dict[str, Any]:
         ini = _primeiro_dia_mes(ano, mes)
@@ -395,10 +396,16 @@ def gerar_analise_comportamento(
     saude_lista.sort(key=lambda x: (0 if x["risco"] == "alto" else 1, -x["valor_atrasado"]))
 
     # 8. Quadro em Salários Mínimos (ativos, entradas e perdas)
-    sm_atual = _salario_minimo_ano(hoje.year, salario_minimo, hoje.year)
+    overrides_sm = {
+        int(k): float(v)
+        for k, v in (salarios_minimos_por_ano or {}).items()
+        if v is not None and float(v) > 0
+    }
+    sm_atual = _salario_minimo_ano(hoje.year, salario_minimo, hoje.year, overrides_sm)
+    tabela_sm = {**SALARIO_MINIMO_POR_ANO, **overrides_sm}
     linhas_sm = []
     for item in evolucao_mensal:
-        sm_ref = _salario_minimo_ano(item["ano"], salario_minimo, hoje.year)
+        sm_ref = _salario_minimo_ano(item["ano"], salario_minimo, hoje.year, overrides_sm)
         mrr_sm = round(item["mrr"] / sm_ref, 2) if sm_ref > 0 else 0.0
         entradas_sm = round(item["mrr_novos"] / sm_ref, 2) if sm_ref > 0 else 0.0
         perdas_sm = round(item["mrr_encerrados"] / sm_ref, 2) if sm_ref > 0 else 0.0
@@ -442,6 +449,17 @@ def gerar_analise_comportamento(
         reverse=True,
     )
 
+    # 10. Auditoria de Contratos Não Faturados (últimos 6 meses)
+    auditoria_nao_faturados = auditar_contratos_nao_faturados(
+        hoje=hoje,
+        contratos=contratos,
+        titulos=titulos,
+        nfses=nfses,
+        clientes_map=clientes_map,
+        contrato_ativo_fn=_contrato_ativo_no_fechamento,
+        meses_auditoria=6,
+    )
+
     return {
         "referencia": hoje.isoformat(),
         "kpis": kpis,
@@ -452,8 +470,10 @@ def gerar_analise_comportamento(
         "curva_abc": curva_abc,
         "saude_contratos": saude_lista[:20],
         "por_regime": por_regime,
+        "auditoria_nao_faturados": auditoria_nao_faturados,
         "quadro_salarios_minimos": {
             "salario_minimo_atual": sm_atual,
+            "tabela_sm": {str(k): float(v) for k, v in sorted(tabela_sm.items())},
             "linhas": list(reversed(linhas_sm)),
         },
     }

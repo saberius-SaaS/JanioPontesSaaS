@@ -8,7 +8,7 @@ from uuid import uuid4
 from app.services.financeiro.comportamento_service import gerar_analise_comportamento
 
 
-def _mock_db(contratos, clientes, titulos, movimentos=None):
+def _mock_db(contratos, clientes, titulos, nfses=None):
     db = MagicMock()
 
     def query_side_effect(*args):
@@ -19,8 +19,8 @@ def _mock_db(contratos, clientes, titulos, movimentos=None):
             q.filter.return_value.all.return_value = contratos
         elif name == "FinanceiroTitulo":
             q.filter.return_value.all.return_value = titulos
-        elif name == "FinanceiroMovimentacao":
-            q.filter.return_value.all.return_value = movimentos or []
+        elif name == "FinanceiroNFSe":
+            q.filter.return_value.all.return_value = nfses or []
         else:
             q.filter.return_value.all.return_value = clientes
         return q
@@ -63,6 +63,7 @@ def test_gerar_analise_comportamento_completo():
             tenant_id=tenant_id,
             natureza="receber",
             cliente_id=c1_id,
+            contrato_id=None,
             valor=Decimal("1000.00"),
             valor_pago=Decimal("1000.00"),
             data_vencimento=date(2026, 12, 10),
@@ -73,6 +74,7 @@ def test_gerar_analise_comportamento_completo():
             tenant_id=tenant_id,
             natureza="receber",
             cliente_id=c1_id,
+            contrato_id=None,
             valor=Decimal("1000.00"),
             valor_pago=None,
             data_vencimento=date(2026, 11, 10),
@@ -81,18 +83,17 @@ def test_gerar_analise_comportamento_completo():
         ),
     ]
 
-    movimentos = [
+    nfses = [
         SimpleNamespace(
             tenant_id=tenant_id,
-            tipo="entrada",
-            afeta_resultado=True,
+            cliente_id=c1_id,
             valor=Decimal("1500.00"),
-            data_caixa=date(2026, 12, 10),
-            data_competencia=date(2026, 12, 1),
+            data_emissao=date(2026, 12, 10),
+            status="emitida",
         )
     ]
 
-    db = _mock_db(contratos, clientes, titulos, movimentos)
+    db = _mock_db(contratos, clientes, titulos, nfses)
     res = gerar_analise_comportamento(db=db, tenant_id=tenant_id, meses_evolucao=12, anos_mapa=3)
 
     assert "kpis" in res
