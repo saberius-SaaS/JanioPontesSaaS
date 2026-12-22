@@ -8,7 +8,7 @@ from uuid import uuid4
 from app.services.financeiro.comportamento_service import gerar_analise_comportamento
 
 
-def _mock_db(contratos, clientes, titulos):
+def _mock_db(contratos, clientes, titulos, movimentos=None):
     db = MagicMock()
 
     def query_side_effect(*args):
@@ -19,6 +19,8 @@ def _mock_db(contratos, clientes, titulos):
             q.filter.return_value.all.return_value = contratos
         elif name == "FinanceiroTitulo":
             q.filter.return_value.all.return_value = titulos
+        elif name == "FinanceiroMovimentacao":
+            q.filter.return_value.all.return_value = movimentos or []
         else:
             q.filter.return_value.all.return_value = clientes
         return q
@@ -79,10 +81,22 @@ def test_gerar_analise_comportamento_completo():
         ),
     ]
 
-    db = _mock_db(contratos, clientes, titulos)
+    movimentos = [
+        SimpleNamespace(
+            tenant_id=tenant_id,
+            tipo="entrada",
+            afeta_resultado=True,
+            valor=Decimal("1500.00"),
+            data_caixa=date(2026, 12, 10),
+            data_competencia=date(2026, 12, 1),
+        )
+    ]
+
+    db = _mock_db(contratos, clientes, titulos, movimentos)
     res = gerar_analise_comportamento(db=db, tenant_id=tenant_id, meses_evolucao=12, anos_mapa=3)
 
     assert "kpis" in res
+    assert res["kpis"]["faturamento_realizado"] == 1500.0
     assert "evolucao_mensal" in res and len(res["evolucao_mensal"]) == 12
     assert "mapa_anual" in res and len(res["mapa_anual"]) == 3
     assert "waterfall_mrr" in res

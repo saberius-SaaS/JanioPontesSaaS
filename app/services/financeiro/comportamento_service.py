@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.timezone import agora_br
 from app.models import Cliente
 from app.models.financeiro import FinanceiroContrato, FinanceiroTitulo
+from app.models.financeiro_gerencial import FinanceiroMovimentacao
 
 
 def _ultimo_dia_mes(ano: int, mes: int) -> date:
@@ -33,19 +34,22 @@ def _somar_meses(ano: int, mes: int, qtd: int) -> tuple[int, int]:
 
 
 def _contrato_ativo_no_fechamento(c: FinanceiroContrato, fim_mes: date) -> bool:
-    """Determina se o contrato estava vigente no último dia do mês informado."""
-    if not c.vigencia_inicio:
-        return False
-    if c.vigencia_inicio > fim_mes:
-        return False
-    if c.vigencia_fim and c.vigencia_fim <= fim_mes:
-        return False
-    status = (c.status or "").strip().lower()
-    # Se o mês é o atual ou futuro e o contrato não está ativo, não conta como ativo
+    """Determina se o contrato estava vigente no fechamento do mês informado."""
     hoje = agora_br().date()
-    if fim_mes >= _primeiro_dia_mes(hoje.year, hoje.month) and status not in ("ativo", "vigente"):
-        if not c.vigencia_fim:
-            return False
+    eh_mes_atual_ou_futuro = fim_mes >= _primeiro_dia_mes(hoje.year, hoje.month)
+    status = (c.status or "").strip().lower()
+    esta_ativo = status in ("ativo", "vigente")
+
+    if c.vigencia_inicio and c.vigencia_inicio > fim_mes:
+        return False
+
+    if eh_mes_atual_ou_futuro:
+        return esta_ativo
+
+    if not c.vigencia_inicio:
+        return esta_ativo
+    if c.vigencia_fim and c.vigencia_fim < fim_mes:
+        return False
     return True
 
 
@@ -92,8 +96,24 @@ def gerar_analise_comportamento(
         .all()
     )
 
-    # Indexar faturamento realizado (data_pagamento) e previsto (data_vencimento) por (ano, mes)
-    fat_realizado: dict[tuple[int, int], float] = defaultdict(float)
+    movimentos: list[FinanceiroMovimentacao] = (
+        db.query(FinanceiroMovimentacao)
+        .filter(
+            FinanceiroMovimentacao.tenant_id == tenant_id,
+            FinanceiroMovimentacao.tipo == "entrada",
+            FinanceiroMovimentacao.afeta_resultado.is_(True),
+        )
+        .all()
+    )
+
+    # Indexar faturamento realizado (FinanceiroMovimentacao prioritário; títulos pagos como fallback)
+    fat_movimentacoes: dict[tuple[int, int], float] = defaultdict(float)
+    for m in movimentos:
+        dt = m.data_caixa or m.data_competencia
+        if dt:
+            fat_movimentacoes[(dt.year, dt.month)] += float(m.valor or 0)
+
+    fat_realizado_titulos: dict[tuple[int, int], float] = defaultdict(float)
     fat_previsto: dict[tuple[int, int], float] = defaultdict(float)
     inadimplencia_mes: dict[tuple[int, int], float] = defaultdict(float)
     atrasos_por_cliente: dict[UUID, dict[str, Any]] = defaultdict(
@@ -110,7 +130,7 @@ def gerar_analise_comportamento(
         if t.data_vencimento:
             chave_venc = (t.data_vencimento.year, t.data_vencimento.month)
             fat_previsto[chave_venc] += valor
-            if status not in ("pago", "liquidado", "recebido") and t.data_vencimento < hoje:
+            if status not in ("pago", "liquidado", "recebido", "baixado") and t.data_vencimento < hoje:
                 inadimplencia_mes[chave_venc] += valor
                 if t.cliente_id:
                     info = atrasos_por_cliente[t.cliente_id]
@@ -120,9 +140,13 @@ def gerar_analise_comportamento(
                     if dias > info["maior_atraso_dias"]:
                         info["maior_atraso_dias"] = dias
 
-        if t.data_pagamento and status in ("pago", "liquidado", "recebido"):
+        if t.data_pagamento and status in ("pago", "liquidado", "recebido", "baixado"):
             chave_pg = (t.data_pagamento.year, t.data_pagamento.month)
-            fat_realizado[chave_pg] += valor_pago
+            fat_realizado_titulos[chave_pg] += valor_pago
+
+    fat_realizado: dict[tuple[int, int], float] = {}
+    for ch in set(fat_movimentacoes.keys()) | set(fat_realizado_titulos.keys()):
+        fat_realizado[ch] = fat_movimentacoes[ch] if fat_movimentacoes.get(ch, 0) > 0 else fat_realizado_titulos.get(ch, 0.0)
 
     def calcular_mes(ano: int, mes: int) -> dict[str, Any]:
         ini = _primeiro_dia_mes(ano, mes)
