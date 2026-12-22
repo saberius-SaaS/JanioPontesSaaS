@@ -264,8 +264,18 @@ def auth_google_redirect(request: Request):
     else:
         redirect_uri = "https://app.janiopontes.com.br/auth/google/callback"
         
-    state = secrets.token_urlsafe(32)
-    is_local = "localhost" in host or "127.0.0.1" in host
+    from datetime import datetime as dt_class, timezone as tz
+    from jose import jwt
+
+    state = jwt.encode(
+        {
+            "purpose": "oauth_state",
+            "nonce": secrets.token_urlsafe(16),
+            "exp": dt_class.now(tz.utc) + timedelta(minutes=10),
+        },
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
     params = urllib.parse.urlencode({
         "client_id": GOOGLE_CLIENT_ID,
         "redirect_uri": redirect_uri,
@@ -276,16 +286,7 @@ def auth_google_redirect(request: Request):
         "prompt": "select_account",
         "hd": "janiopontes.com.br",
     })
-    response = RedirectResponse(url=f"{GOOGLE_AUTH_URL}?{params}", status_code=302)
-    response.set_cookie(
-        key="oauth_state",
-        value=state,
-        httponly=True,
-        secure=not is_local,
-        samesite="lax",
-        max_age=300,
-    )
-    return response
+    return RedirectResponse(url=f"{GOOGLE_AUTH_URL}?{params}", status_code=302)
 
 
 # ─────────────────────────────────────────────
@@ -306,9 +307,17 @@ def auth_google_callback(
     if not code:
         raise HTTPException(status_code=400, detail="Código de autorização ausente.")
 
-    # SEC-014: Validação anti-CSRF do parâmetro state
-    expected_state = request.cookies.get("oauth_state", "")
-    if not expected_state or not state or not hmac.compare_digest(state, expected_state):
+    # SEC-014: Validação anti-CSRF stateless do parâmetro state (JWT assinado).
+    # Evita dependência do cookie oauth_state, que o Firebase Hosting remove (só preserva __session).
+    from jose import jwt, JWTError
+
+    if not state:
+        raise HTTPException(status_code=400, detail="Estado OAuth inválido ou expirado.")
+    try:
+        state_payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        if state_payload.get("purpose") != "oauth_state":
+            raise HTTPException(status_code=400, detail="Estado OAuth inválido ou expirado.")
+    except JWTError:
         raise HTTPException(status_code=400, detail="Estado OAuth inválido ou expirado.")
 
     # Mesma lógica do redirect
