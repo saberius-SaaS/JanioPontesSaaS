@@ -159,8 +159,8 @@ $ENV_VARS = @(
 
 $IMAGE_URI = "us-east1-docker.pkg.dev/${GCP_PROJECT}/cloud-run-source-deploy/${CLOUDRUN_SVC}:latest"
 
-Write-Host "1. Enviando codigo e construindo imagem via Cloud Build (High-CPU 8 vCPUs)..." -ForegroundColor Yellow
-gcloud builds submit --tag $IMAGE_URI --region $CLOUDRUN_REGION --machine-type=e2-highcpu-8 .
+Write-Host "1. Enviando codigo e construindo imagem via Cloud Build com cache (High-CPU 8 vCPUs)..." -ForegroundColor Yellow
+gcloud builds submit --config cloudbuild.yaml --substitutions "_IMAGE_URI=$IMAGE_URI" --region $CLOUDRUN_REGION .
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Falha no Cloud Build. Deploy cancelado." -ForegroundColor Red
     exit 1
