@@ -203,12 +203,13 @@ def registrar_atuacao(
     # Regra de Permissão para Conclusão / Cancelamento
     if dados.status_novo in [StatusProcesso.CONCLUIDO, StatusProcesso.CANCELADO]:
         is_criador = (processo.criado_por_id == usuario_atual.id)
+        is_responsavel = (processo.responsavel_atual_id == usuario_atual.id)
         is_admin_or_master = usuario_atual.nivel in ["ADMIN", "MASTER"]
         
-        if not (is_criador or is_admin_or_master):
+        if not (is_criador or is_responsavel or is_admin_or_master):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Apenas o criador do processo ou Administradores/Gestores podem finalizar ou cancelar o processo."
+                detail="Apenas o criador do processo, o responsável atual ou Administradores/Gestores podem finalizar ou cancelar o processo."
             )
 
     # Armazena estado anterior para a auditoria

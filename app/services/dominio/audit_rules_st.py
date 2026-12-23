@@ -58,28 +58,6 @@ def avaliar_regras_icms_st_produto(
     """
     saidas_st = [s for s in saidas_competencia if (s.tipo_op or "").upper() == "SAIDA" and _saida_em_st(s)]
     if not saidas_st:
-        if not saidas_competencia and entradas_janela:
-            return [
-                {
-                    "regra_codigo": "PROD_ICMS_ST_BASE_SAIDA_AUSENTE",
-                    "severidade": "ATENCAO",
-                    "impacto_financeiro_estimado": 0.0,
-                    "explicacao": {
-                        "titulo": "Auditoria ICMS-ST pendente: nenhuma saída por produto carregada na competência",
-                        "acao_recomendada": (
-                            "Há histórico de entradas nos últimos 6 meses, mas nenhuma saída por produto foi recebida "
-                            "para esta competência (ex.: apenas Carga Entradas ST 6M executada). "
-                            "Execute SYNC_COMPETENCIA real para validar as vendas em ST."
-                        ),
-                    },
-                    "evidencias": [
-                        {
-                            "motivo": "SEM_SAIDAS_PRODUTO_NA_COMPETENCIA",
-                            "qtd_entradas_janela_6m": len(entradas_janela),
-                        }
-                    ],
-                }
-            ]
         return []
 
     entradas_por_produto: Dict[str, List[DominioFiscalProdutoST]] = {}

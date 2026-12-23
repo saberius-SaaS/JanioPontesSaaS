@@ -293,7 +293,7 @@ def test_ingestao_q13_multiplos_lotes_preserva_todos_itens(db):
     assert codigos == {"P100", "P200"}
 
 
-def test_auditoria_st_sem_saidas_com_entradas_emite_atencao(db):
+def test_auditoria_st_sem_saidas_com_entradas_nao_gera_achado(db):
     tenant, cliente, _, agente = _setup_empresa(db, codi_emp=704, regime="SIMPLES NACIONAL")
 
     ingerir_lote(
@@ -320,6 +320,5 @@ def test_auditoria_st_sem_saidas_com_entradas_emite_atencao(db):
     achado = db.query(DominioAuditAchado).filter_by(
         cliente_id=cliente.id, competencia="12/2026", regra_codigo="PROD_ICMS_ST_BASE_SAIDA_AUSENTE"
     ).first()
-    assert res["achados_abertos"] == 1
-    assert achado is not None
-    assert achado.severidade == "ATENCAO"
+    assert res["achados_abertos"] == 0
+    assert achado is None

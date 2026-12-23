@@ -180,7 +180,7 @@ async def pagina_dominio_hub(
         elif ent_q > 0 and sai_q > 0:
             st_label, st_cls = "PRONTO PARA AUDITAR", "bg-emerald-100 text-emerald-700"
         elif ent_q > 0 and sai_q == 0:
-            st_label, st_cls = "FALTA SAÍDA (SYNC_COMPETENCIA)", "bg-rose-100 text-rose-700"
+            st_label, st_cls = "SEM SAÍDA DE PRODUTO", "bg-slate-100 text-slate-600"
         else:
             st_label, st_cls = "FALTA ENTRADA 6M (CARGA_ENTRADA_ST_6M)", "bg-amber-100 text-amber-800"
         cid_st = cliente_por_codi.get(codi)

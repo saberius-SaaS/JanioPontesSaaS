@@ -33,7 +33,13 @@ def test_criacao_e_atuacao_processo_interno(db):
         nome="Carlos Admin",
         nivel="ADMIN"
     )
-    db.add_all([usuario_criador, usuario_fiscal, usuario_admin])
+    usuario_terceiro = models.Usuario(
+        tenant_id=tenant.id,
+        email="terceiro@teste.com",
+        nome="Ana Terceira",
+        nivel="USER"
+    )
+    db.add_all([usuario_criador, usuario_fiscal, usuario_admin, usuario_terceiro])
     db.commit()
 
     # 1. Criação do Processo pelo Criador
@@ -64,20 +70,20 @@ def test_criacao_e_atuacao_processo_interno(db):
     assert processo.status == StatusProcesso.EM_ANDAMENTO
     assert len(processo.atuacoes) == 2
 
-    # 3. Tentativa de finalização por um usuário não autorizado (Maria Fiscal que não é a criadora nem admin)
+    # 3. Tentativa de finalização por um usuário não autorizado (não é criador, responsável atual nem admin)
     dados_finalizar = ProcessoAtuacaoCreate(
         descricao="Tentando concluir sem autorização",
         status_novo=StatusProcesso.CONCLUIDO
     )
     with pytest.raises(Exception):
-        registrar_atuacao(db, tenant.id, usuario_fiscal, processo.id, dados_finalizar)
+        registrar_atuacao(db, tenant.id, usuario_terceiro, processo.id, dados_finalizar)
 
-    # 4. Finalização válida pelo Criador (João Criador)
+    # 4. Finalização válida pelo Responsável Atual (Maria Fiscal)
     dados_conclusao = ProcessoAtuacaoCreate(
         descricao="Ajuste efetuado pelo financeiro e comprovante validado com cliente. Processo concluído.",
         status_novo=StatusProcesso.CONCLUIDO
     )
-    registrar_atuacao(db, tenant.id, usuario_criador, processo.id, dados_conclusao)
+    registrar_atuacao(db, tenant.id, usuario_fiscal, processo.id, dados_conclusao)
     assert processo.status == StatusProcesso.CONCLUIDO
 
 

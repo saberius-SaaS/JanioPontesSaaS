@@ -167,8 +167,12 @@ async def detalhe_processo_page(
 
     usuarios = db.query(models.Usuario).filter(models.Usuario.tenant_id == current_user.tenant_id, models.Usuario.ativo == True).order_by(models.Usuario.nome).all()
 
-    # Verifica se o usuário atual pode finalizar (criador ou admin/master)
-    pode_finalizar = (processo.criado_por_id == current_user.id) or (current_user.nivel in ["ADMIN", "MASTER"])
+    # Verifica se o usuário atual pode finalizar (criador, responsável atual ou admin/master)
+    pode_finalizar = (
+        (processo.criado_por_id == current_user.id)
+        or (processo.responsavel_atual_id == current_user.id)
+        or (current_user.nivel in ["ADMIN", "MASTER"])
+    )
 
     return templates.TemplateResponse(
         request=request,
