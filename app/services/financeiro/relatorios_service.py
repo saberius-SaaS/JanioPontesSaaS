@@ -56,12 +56,15 @@ def obter_visao_consolidada(db: Session, tenant_id: UUID) -> Dict:
 
     hoje = agora_br().date()
     inicio_mes = hoje.replace(day=1)
-    dre_mes = gerar_dre_detalhada(
+    from app.services.financeiro.dre_contabil_service import gerar_dre_contabil
+
+    dre_mes = gerar_dre_contabil(
         db=db,
         tenant_id=tenant_id,
         data_inicio=inicio_mes,
         data_fim=hoje,
         regime="competencia",
+        ocultar_zeradas=True,
     )
 
     return {
