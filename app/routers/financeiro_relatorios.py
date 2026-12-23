@@ -2,15 +2,22 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import models
 from app.api.deps import require_admin
 from app.database import get_db
+from app.models.financeiro_gerencial import (
+    FinanceiroContaBancaria,
+    FinanceiroMovimentacao,
+    FinanceiroPlanoConta,
+)
 from app.services.financeiro.consultas_export_service import (
     consultar_lancamentos_unificados,
     exportar_consulta_csv,
@@ -278,3 +285,109 @@ def aging_inadimplencia(
     current_user: models.Usuario = Depends(require_admin),
 ):
     return gerar_aging_inadimplencia(db=db, tenant_id=current_user.tenant_id)
+
+
+class DreLancamentoDCRequest(BaseModel):
+    conta_bancaria_id: UUID
+    conta_debito_id: UUID
+    conta_credito_id: UUID
+    valor: Decimal = Field(..., gt=0)
+    data: date
+    descricao: str = Field(..., min_length=2, max_length=500)
+
+
+@router.post("/dre-lancamento-dc")
+def criar_dre_lancamento_dc(
+    payload: DreLancamentoDCRequest,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(require_admin),
+):
+    """Registra lançamento manual em partidas dobradas (Débito/Crédito) entre contas da DRE."""
+    if payload.conta_debito_id == payload.conta_credito_id:
+        raise HTTPException(
+            status_code=400,
+            detail="A conta de débito e a conta de crédito devem ser diferentes.",
+        )
+
+    tenant_id = current_user.tenant_id
+    banco = (
+        db.query(FinanceiroContaBancaria)
+        .filter(
+            FinanceiroContaBancaria.id == payload.conta_bancaria_id,
+            FinanceiroContaBancaria.tenant_id == tenant_id,
+        )
+        .first()
+    )
+    if not banco:
+        raise HTTPException(status_code=404, detail="Conta bancária não encontrada.")
+
+    debito = (
+        db.query(FinanceiroPlanoConta)
+        .filter(
+            FinanceiroPlanoConta.id == payload.conta_debito_id,
+            FinanceiroPlanoConta.tenant_id == tenant_id,
+        )
+        .first()
+    )
+    if not debito:
+        raise HTTPException(status_code=404, detail="Conta de débito não encontrada.")
+
+    credito = (
+        db.query(FinanceiroPlanoConta)
+        .filter(
+            FinanceiroPlanoConta.id == payload.conta_credito_id,
+            FinanceiroPlanoConta.tenant_id == tenant_id,
+        )
+        .first()
+    )
+    if not credito:
+        raise HTTPException(status_code=404, detail="Conta de crédito não encontrada.")
+
+    grupo_id = uuid4()
+    desc_limpa = payload.descricao.strip()
+    autor = getattr(current_user, "email", None) or getattr(current_user, "nome", None) or "admin"
+
+    mov_debito = FinanceiroMovimentacao(
+        tenant_id=tenant_id,
+        conta_bancaria_id=banco.id,
+        plano_conta_id=debito.id,
+        origem="manual",
+        tipo="saida",
+        valor=payload.valor,
+        data_competencia=payload.data,
+        data_caixa=payload.data,
+        descricao=f"[D] {desc_limpa}",
+        transferencia_grupo_id=grupo_id,
+        afeta_resultado=True,
+        conciliado=True,
+        criado_por=autor,
+    )
+    mov_credito = FinanceiroMovimentacao(
+        tenant_id=tenant_id,
+        conta_bancaria_id=banco.id,
+        plano_conta_id=credito.id,
+        origem="manual",
+        tipo="entrada",
+        valor=payload.valor,
+        data_competencia=payload.data,
+        data_caixa=payload.data,
+        descricao=f"[C] {desc_limpa}",
+        transferencia_grupo_id=grupo_id,
+        afeta_resultado=True,
+        conciliado=True,
+        criado_por=autor,
+    )
+
+    db.add(mov_debito)
+    db.add(mov_credito)
+    db.commit()
+    db.refresh(mov_debito)
+    db.refresh(mov_credito)
+
+    return {
+        "ok": True,
+        "transferencia_grupo_id": str(grupo_id),
+        "debito_id": str(mov_debito.id),
+        "credito_id": str(mov_credito.id),
+        "valor": float(payload.valor),
+    }
