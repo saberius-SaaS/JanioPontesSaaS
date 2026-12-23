@@ -71,13 +71,14 @@ def _contrato_ativo_no_fechamento(c: FinanceiroContrato, fim_mes: date) -> bool:
     if c.vigencia_inicio and c.vigencia_inicio > fim_mes:
         return False
 
+    if c.vigencia_fim and c.vigencia_fim <= fim_mes:
+        return False
+
     if eh_mes_atual_ou_futuro:
         return esta_ativo
 
-    if not c.vigencia_inicio:
+    if not c.vigencia_inicio or not c.vigencia_fim:
         return esta_ativo
-    if c.vigencia_fim and c.vigencia_fim < fim_mes:
-        return False
     return True
 
 

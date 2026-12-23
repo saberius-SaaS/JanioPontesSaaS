@@ -17,6 +17,11 @@
    - Qualquer nova implementação, ajuste ou correção deve ser tratada com nível máximo de cautela (zero quebra de fluxos existentes, zero instabilidade em tempo real, preservação estrita do estado da UI e integridade das mensagens).
    - Toda alteração deve ser meticulosamente testada em isolamento, garantindo que regras de negócio da Meta (janela 24h, templates HSM, injeção de webhooks, roteamento multi-conta) sejam 100% respeitadas tanto no backend quanto no frontend.
 
+2. **Compatibilidade Obrigatória com Infraestrutura Real (Firebase Hosting + Cloud Run — P0)**:
+   - O sistema em produção opera atrás do **Firebase Hosting** (`app.janiopontes.com.br` → Cloud Run), que **descarta todos os cookies exceto `__session`**.
+   - É terminantemente proibido criar novos cookies customizados (ex: `oauth_state`, `csrf_token`, etc.) que não sejam `__session`. Para fluxos OAuth, CSRF ou estado temporário entre redirects, utilize obrigatoriamente **estado stateless assinado (JWT/HMAC com expiração)** via `settings.SECRET_KEY`.
+   - Toda alteração envolvendo **cookies, headers, redirects OAuth, CORS ou webhooks** deve considerar explicitamente as diferenças entre `localhost`/`pytest` e o proxy Firebase Hosting + Cloud Run em produção.
+
 ## 🧪 Testes Automatizados (Performance & Isolation - P0)
 
 1. **PROIBIÇÃO TOTAL DE REQUISIÇÕES HTTP REAIS (ZERO NETWORK CALLS)**:
