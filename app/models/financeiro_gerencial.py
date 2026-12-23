@@ -57,7 +57,7 @@ class FinanceiroMovimentacao(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    conta_bancaria_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_contas_bancarias.id", ondelete="CASCADE"), nullable=False, index=True)
+    conta_bancaria_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_contas_bancarias.id", ondelete="SET NULL"), nullable=True, index=True)
     plano_conta_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_plano_contas.id", ondelete="SET NULL"), nullable=True, index=True)
     cliente_id = Column(UUID(as_uuid=True), ForeignKey("clientes.id", ondelete="SET NULL"), nullable=True)
     titulo_id = Column(UUID(as_uuid=True), ForeignKey("financeiro_titulos.id", ondelete="SET NULL"), nullable=True)

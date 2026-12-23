@@ -73,7 +73,7 @@ async function abrirModalDreLancamentoDC() {
     }
 
     if (selBanco) {
-        selBanco.innerHTML = optsBanco || '<option value="">Nenhuma conta bancária</option>';
+        selBanco.innerHTML = '<option value="">Sem vínculo bancário (apenas gerencial)</option>' + optsBanco;
     }
 }
 
@@ -111,7 +111,7 @@ async function salvarDreLancamentoDC(e) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                conta_bancaria_id: bancoId,
+                conta_bancaria_id: bancoId || null,
                 conta_debito_id: debitoId,
                 conta_credito_id: creditoId,
                 valor,

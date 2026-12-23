@@ -288,7 +288,7 @@ def aging_inadimplencia(
 
 
 class DreLancamentoDCRequest(BaseModel):
-    conta_bancaria_id: UUID
+    conta_bancaria_id: Optional[UUID] = None
     conta_debito_id: UUID
     conta_credito_id: UUID
     valor: Decimal = Field(..., gt=0)
@@ -310,16 +310,19 @@ def criar_dre_lancamento_dc(
         )
 
     tenant_id = current_user.tenant_id
-    banco = (
-        db.query(FinanceiroContaBancaria)
-        .filter(
-            FinanceiroContaBancaria.id == payload.conta_bancaria_id,
-            FinanceiroContaBancaria.tenant_id == tenant_id,
+    banco = None
+    if payload.conta_bancaria_id is not None:
+        banco = (
+            db.query(FinanceiroContaBancaria)
+            .filter(
+                FinanceiroContaBancaria.id == payload.conta_bancaria_id,
+                FinanceiroContaBancaria.tenant_id == tenant_id,
+            )
+            .first()
         )
-        .first()
-    )
-    if not banco:
-        raise HTTPException(status_code=404, detail="Conta bancária não encontrada.")
+        if not banco:
+            raise HTTPException(status_code=404, detail="Conta bancária não encontrada.")
+    banco_id = banco.id if banco else None
 
     debito = (
         db.query(FinanceiroPlanoConta)
@@ -349,7 +352,7 @@ def criar_dre_lancamento_dc(
 
     mov_debito = FinanceiroMovimentacao(
         tenant_id=tenant_id,
-        conta_bancaria_id=banco.id,
+        conta_bancaria_id=banco_id,
         plano_conta_id=debito.id,
         origem="manual",
         tipo="saida",
@@ -364,7 +367,7 @@ def criar_dre_lancamento_dc(
     )
     mov_credito = FinanceiroMovimentacao(
         tenant_id=tenant_id,
-        conta_bancaria_id=banco.id,
+        conta_bancaria_id=banco_id,
         plano_conta_id=credito.id,
         origem="manual",
         tipo="entrada",

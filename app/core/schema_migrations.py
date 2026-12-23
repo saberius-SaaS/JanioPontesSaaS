@@ -323,6 +323,7 @@ def _run_schema_migrations(log):
                 _ensure_column(conn, "financeiro_movimentacoes", "identificador_externo", "VARCHAR(128)")
                 _ensure_column(conn, "financeiro_movimentacoes", "transferencia_grupo_id", "UUID")
                 _ensure_column(conn, "financeiro_movimentacoes", "afeta_resultado", "BOOLEAN NOT NULL DEFAULT TRUE")
+                _drop_not_null_if_needed(conn, "financeiro_movimentacoes", "conta_bancaria_id")
                 _ensure_column(conn, "financeiro_contratos", "origem", "VARCHAR(24) NOT NULL DEFAULT 'omie'")
                 _ensure_column(conn, "financeiro_contratos", "descricao", "VARCHAR(255)")
                 _ensure_column(conn, "financeiro_contratos", "plano_conta_id", "UUID")
