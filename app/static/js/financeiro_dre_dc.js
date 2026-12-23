@@ -1,6 +1,6 @@
 /* Modal de Lançamento Manual Débito / Crédito (DRE Gerencial) */
 
-function abrirModalDreLancamentoDC() {
+async function abrirModalDreLancamentoDC() {
     const modal = document.getElementById('modal-dre-lancamento-dc');
     if (!modal) return;
 
@@ -10,23 +10,19 @@ function abrirModalDreLancamentoDC() {
     const origPlano = document.getElementById('mov-plano') || document.getElementById('cons-plano');
     const origBanco = document.getElementById('mov-conta') || document.getElementById('fc-conta');
 
-    if (origPlano && selDebito && selCredito) {
-        const optsPlano = Array.from(origPlano.options)
+    let optsPlano = origPlano
+        ? Array.from(origPlano.options)
             .filter(o => o.value)
             .map(o => `<option value="${o.value}">${o.text}</option>`)
-            .join('');
-        const placeholder = '<option value="">Selecione a conta...</option>';
-        selDebito.innerHTML = placeholder + optsPlano;
-        selCredito.innerHTML = placeholder + optsPlano;
-    }
+            .join('')
+        : '';
 
-    if (origBanco && selBanco) {
-        const optsBanco = Array.from(origBanco.options)
+    let optsBanco = origBanco
+        ? Array.from(origBanco.options)
             .filter(o => o.value)
             .map(o => `<option value="${o.value}">${o.text}</option>`)
-            .join('');
-        selBanco.innerHTML = optsBanco || '<option value="">Nenhuma conta bancária</option>';
-    }
+            .join('')
+        : '';
 
     const dataEl = document.getElementById('dre-dc-data');
     if (dataEl && !dataEl.value) {
@@ -36,6 +32,49 @@ function abrirModalDreLancamentoDC() {
     document.getElementById('dre-dc-valor').value = '';
     document.getElementById('dre-dc-desc').value = '';
     modal.classList.remove('hidden');
+
+    if (!optsPlano || !optsBanco) {
+        const placeholderLoading = '<option value="">Carregando...</option>';
+        if (!optsPlano && selDebito && selCredito) {
+            selDebito.innerHTML = placeholderLoading;
+            selCredito.innerHTML = placeholderLoading;
+        }
+        if (!optsBanco && selBanco) {
+            selBanco.innerHTML = placeholderLoading;
+        }
+
+        try {
+            const [respContas, respPlanos] = await Promise.all([
+                optsBanco ? Promise.resolve(null) : fetch('/api/financeiro/gerencial/contas-bancarias'),
+                optsPlano ? Promise.resolve(null) : fetch('/api/financeiro/gerencial/plano-contas'),
+            ]);
+            if (respPlanos && respPlanos.ok) {
+                const planos = await respPlanos.json();
+                const analiticas = planos.filter(p => p.aceita_lancamento !== false && p.ativa !== false);
+                optsPlano = analiticas
+                    .map(p => `<option value="${p.id}">${p.codigo} - ${p.nome}</option>`)
+                    .join('');
+            }
+            if (respContas && respContas.ok) {
+                const contas = await respContas.json();
+                optsBanco = contas
+                    .map(c => `<option value="${c.id}">${c.nome}</option>`)
+                    .join('');
+            }
+        } catch (err) {
+            showToast('Erro', 'Não foi possível carregar as contas do Plano de Contas.', 'error');
+        }
+    }
+
+    if (selDebito && selCredito) {
+        const placeholder = '<option value="">Selecione a conta...</option>';
+        selDebito.innerHTML = placeholder + optsPlano;
+        selCredito.innerHTML = placeholder + optsPlano;
+    }
+
+    if (selBanco) {
+        selBanco.innerHTML = optsBanco || '<option value="">Nenhuma conta bancária</option>';
+    }
 }
 
 function fecharModalDreLancamentoDC() {
