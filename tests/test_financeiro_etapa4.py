@@ -38,7 +38,7 @@ def test_dre_comparativa_anual_agrupa_jan_a_dez():
     ) = [
         SimpleNamespace(id=plano_rec, codigo="3.1.1", nome="Honorários", tipo="receita", data_ref=date(2026, 1, 15), valor=Decimal("10000.00")),
         SimpleNamespace(id=plano_rec, codigo="3.1.1", nome="Honorários", tipo="receita", data_ref=date(2026, 2, 15), valor=Decimal("12000.00")),
-        SimpleNamespace(id=plano_desp, codigo="5.1.1", nome="Energia", tipo="despesa", data_ref=date(2026, 2, 20), valor=Decimal("2000.00")),
+        SimpleNamespace(id=plano_desp, codigo="3.2.1", nome="Energia", tipo="despesa", data_ref=date(2026, 2, 20), valor=Decimal("2000.00")),
     ]
     db_mock.query.return_value.filter.return_value.scalar.return_value = 1
 

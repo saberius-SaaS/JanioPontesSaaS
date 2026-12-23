@@ -22,6 +22,11 @@ from app.models.financeiro_gerencial import (
 from app.services.financeiro.movimentacoes_service import calcular_saldos_contas
 
 
+def _pertence_grupo_3(codigo: Optional[str]) -> bool:
+    """Retorna True se o código da conta pertence ao grupo 3000000 (Resultado)."""
+    return (codigo or "").strip().startswith("3")
+
+
 def obter_visao_consolidada(db: Session, tenant_id: UUID) -> Dict:
     """Retorna indicadores consolidados do negócio: saldos por banco, receber/pagar e pendências."""
     bancos = calcular_saldos_contas(db=db, tenant_id=tenant_id)
@@ -166,6 +171,8 @@ def gerar_dre_detalhada(
     grupos: Dict[str, float] = defaultdict(float)
     por_conta: Dict[str, Dict] = {}
     for r in list(rows) + list(rows_rateio):
+        if not _pertence_grupo_3(r.codigo):
+            continue
         val = float(r.total or 0)
         grupos[r.tipo] += val
         plano_id = getattr(r, "id", None)

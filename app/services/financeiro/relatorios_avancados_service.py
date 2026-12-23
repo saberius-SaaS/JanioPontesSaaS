@@ -21,6 +21,11 @@ from app.models.financeiro_gerencial import (
 )
 
 
+def _pertence_grupo_3(codigo: Optional[str]) -> bool:
+    """Retorna True se o código da conta pertence ao grupo 3000000 (Resultado)."""
+    return (codigo or "").strip().startswith("3")
+
+
 def obter_atencao_hoje_e_mes(db: Session, tenant_id: UUID) -> Dict:
     """Retorna fila de pendências prioritárias ('O que precisa da sua atenção hoje') e resumo do mês."""
     hoje = hoje_br()
@@ -188,7 +193,7 @@ def gerar_dre_comparativa_anual(
     grupos_mes: Dict[str, List[float]] = defaultdict(lambda: [0.0] * 12)
 
     for r in list(movs) + list(movs_rateio):
-        if not r.data_ref:
+        if not r.data_ref or not _pertence_grupo_3(r.codigo):
             continue
         mes_idx = r.data_ref.month - 1
         val = float(r.valor or 0)

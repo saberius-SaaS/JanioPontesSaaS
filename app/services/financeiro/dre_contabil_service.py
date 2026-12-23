@@ -27,6 +27,32 @@ except ImportError:
     SimpleDocTemplate = None
 
 
+def _pertence_grupo_3(codigo: Optional[str]) -> bool:
+    """Retorna True se o código da conta pertence ao grupo 30000000 (Resultado)."""
+    return (codigo or "").strip().startswith("3")
+
+
+def _inferir_pai_por_codigo(codigo: str, cid: str, por_codigo: Dict[str, str]) -> Optional[str]:
+    """Infere o conta_pai_id pelo código (com pontos ou numérico com zeros à direita)."""
+    cod = (codigo or "").strip()
+    if not cod:
+        return None
+    if "." in cod:
+        partes = cod.split(".")
+        while len(partes) > 1:
+            partes.pop()
+            cand = ".".join(partes)
+            if cand in por_codigo and por_codigo[cand] != cid:
+                return por_codigo[cand]
+    elif cod.isdigit() and len(cod) >= 2:
+        stripped = cod.rstrip("0")
+        for tam in range(len(stripped) - 1, 0, -1):
+            cand = stripped[:tam].ljust(len(cod), "0")
+            if cand in por_codigo and por_codigo[cand] != cid:
+                return por_codigo[cand]
+    return None
+
+
 def _codigo_sort_key(codigo: str) -> Tuple:
     """Ordena códigos contábeis numericamente por segmento (ex.: 3.1.2 < 3.1.10)."""
     partes = []
@@ -190,14 +216,8 @@ def gerar_dre_contabil(
     for c in contas:
         cid = str(c.id)
         pid = str(c.conta_pai_id) if c.conta_pai_id and str(c.conta_pai_id) in por_id else None
-        if not pid and c.codigo and "." in c.codigo:
-            partes = c.codigo.strip().split(".")
-            while len(partes) > 1:
-                partes.pop()
-                cand = ".".join(partes)
-                if cand in por_codigo and por_codigo[cand] != cid:
-                    pid = por_codigo[cand]
-                    break
+        if not pid and c.codigo:
+            pid = _inferir_pai_por_codigo(c.codigo, cid, por_codigo)
         pai_de[cid] = pid
         if pid:
             filhos[pid].append(cid)
@@ -239,9 +259,11 @@ def gerar_dre_contabil(
     for rid in raizes:
         _rollup(rid)
 
-    # Resumo gerencial do período (somente valores próprios para não duplicar sintéticas)
+    # Resumo gerencial do período (somente grupo 30000000 e valores próprios para não duplicar sintéticas)
     grupos_periodo: Dict[str, float] = defaultdict(float)
     for cid, c in por_id.items():
+        if not _pertence_grupo_3(c.codigo):
+            continue
         atu = atual_map.get(cid, {"debito": 0.0, "credito": 0.0})
         if c.tipo == "receita":
             grupos_periodo["receita"] += atu["credito"] - atu["debito"]
