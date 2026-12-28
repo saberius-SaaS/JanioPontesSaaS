@@ -381,6 +381,7 @@ def _run_schema_migrations(log):
                 DominioAuditAchado,
                 DominioAuditSilenciamento,
             )
+            from app.models.simples_apuracao import ApuracaoSimplesNacional
             _create_tables_if_missing(
                 log,
                 [
@@ -396,6 +397,7 @@ def _run_schema_migrations(log):
                     DominioContabilSaldo,
                     DominioAuditAchado,
                     DominioAuditSilenciamento,
+                    ApuracaoSimplesNacional,
                 ],
             )
             with engine.connect() as conn:
@@ -412,6 +414,7 @@ def _run_schema_migrations(log):
                     "dominio_contabil_saldos",
                     "dominio_audit_achados",
                     "dominio_audit_silenciamentos",
+                    "apuracoes_simples_nacional",
                 ):
                     _ensure_rls_and_policy(conn, tbl)
                 _ensure_column(

@@ -55,6 +55,7 @@ from app.models.dominio import (
     DominioAuditAchado,
     DominioAuditSilenciamento,
 )
+from app.models.simples_apuracao import ApuracaoSimplesNacional
 
 __all__ = [
     "Base",
@@ -120,6 +121,7 @@ __all__ = [
     "DominioContabilSaldo",
     "DominioAuditAchado",
     "DominioAuditSilenciamento",
+    "ApuracaoSimplesNacional",
 ]
 
 
