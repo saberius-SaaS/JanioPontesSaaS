@@ -313,6 +313,9 @@ def carregar_aba_cockpit(
     return {
         "aba": "declaracoes",
         "competencia": competencia,
-        "status": "PREVIA_EM_EVOLUCAO",
-        "mensagem": "Prévia validada do PGDAS-D (Fase B) e DAPI (Fase C) será exibida aqui.",
+        "status": "SEM_PREVIA",
+        "mensagem": (
+            f"Ainda não há prévia de PGDAS-D ou DAPI processada para a competência {competencia}. "
+            "Verifique se o agente local já coletou os dados desta empresa na competência ou execute a apuração."
+        ),
     }
