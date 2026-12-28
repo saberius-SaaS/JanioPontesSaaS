@@ -25,6 +25,7 @@ from app.services.dominio.cdc_service import (
 )
 from app.services.dominio.sync_cadastro_service import calibrar_sinais_competencia
 from app.services.dominio.obrigacoes_dinamicas_service import registrar_apuracoes_fiscais
+from app.services.dominio.simples.simples_ingestion_handler import registrar_simples_apuracao_mensal
 from app.services.dominio.analytical_ingestion_service import (
     registrar_canceladas_denegadas,
     registrar_contabil_saldos,
@@ -185,6 +186,17 @@ def ingerir_lote(
         lote.processado_em = agora_br()
     elif payload.query_id == "Q13_FISCAL_PRODUTOS_ST" and payload.records and payload.competencia:
         registrar_fiscal_produtos_st(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q14_SIMPLES_APURACAO_MENSAL" and payload.records and payload.competencia:
+        registrar_simples_apuracao_mensal(db, agente.tenant_id, payload.competencia, payload.records)
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id in (
+        "Q15_SIMPLES_RBT12_ANTERIOR",
+        "Q16_SIMPLES_FOLHA_ANTERIOR",
+        "Q17_SIMPLES_MONOFASICO",
+    ) and payload.records:
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
     elif payload.query_id == "Q01_CDC_AUDADOS_DELTAS" and payload.records:
