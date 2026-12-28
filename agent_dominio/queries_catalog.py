@@ -365,7 +365,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "COALESCE(ALIQUOTA_EFETIVA_CALCULADA, 0) AS aliquota_efetiva_calculada, "
             "TIPO_RECEITA AS tipo_receita "
             "FROM bethadba.efsdoimp_simples_nacional "
-            "WHERE codi_emp = ? AND data_sim = ? "
+            "WHERE codi_emp = ? AND data_sim = ? AND anexo > 0 "
             "ORDER BY anexo ASC, secao ASC, tabela ASC, faixa ASC"
         ),
     ),
@@ -373,15 +373,16 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         query_id="Q15_SIMPLES_RBT12_ANTERIOR",
         timeout_seconds=15,
         is_heavy=False,
-        description="Receita bruta dos últimos 12 meses anteriores (RBT12) para cálculo do Simples Nacional.",
+        description="Receita bruta dos últimos 12 meses anteriores (RBT12) a partir de efsdoimp_simples_nacional (anexo > 0).",
         sql=(
-            "SELECT codi_emp, periodo, "
-            "COALESCE(valor, 0) AS valor, "
-            "COALESCE(RECEITA_BRUTA_MERCADO_INTERNO, 0) AS receita_mercado_interno, "
-            "COALESCE(RECEITA_BRUTA_EXPORTACAO, 0) AS receita_exportacao "
-            "FROM bethadba.efsimples_nacional_receita_bruta_anterior "
-            "WHERE codi_emp = ? AND periodo BETWEEN ? AND ? "
-            "ORDER BY periodo ASC"
+            "SELECT codi_emp, data_sim AS periodo, "
+            "SUM(COALESCE(basen, 0) + COALESCE(bases, 0) + COALESCE(basee, 0)) AS valor, "
+            "SUM(COALESCE(basen, 0) + COALESCE(bases, 0)) AS receita_mercado_interno, "
+            "SUM(COALESCE(basee, 0)) AS receita_exportacao "
+            "FROM bethadba.efsdoimp_simples_nacional "
+            "WHERE codi_emp = ? AND anexo > 0 AND data_sim BETWEEN ? AND ? "
+            "GROUP BY codi_emp, data_sim "
+            "ORDER BY data_sim ASC"
         ),
     ),
     "Q16_SIMPLES_FOLHA_ANTERIOR": QuerySpec(

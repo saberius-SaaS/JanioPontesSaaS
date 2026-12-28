@@ -112,6 +112,8 @@ def registrar_simples_apuracao_mensal(
         receitas_por_anexo: Dict[str, Decimal] = {}
         das_dominio_total = Decimal("0")
         for row in rows:
+            if row.get("anexo") in (0, "0"):
+                continue
             anexo = _normalizar_anexo(row.get("anexo"))
             base = _to_decimal(row.get("basen")) + _to_decimal(row.get("bases")) + _to_decimal(row.get("basee"))
             valor = _to_decimal(row.get("valorn")) + _to_decimal(row.get("valors")) + _to_decimal(row.get("valore"))
