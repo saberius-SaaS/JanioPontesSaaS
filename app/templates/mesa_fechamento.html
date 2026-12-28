@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Mesa de Fechamento por Regime — {{ competencia_ativa }}{% endblock %}
+{% block title %}Mesa de Fechamento — {{ competencia_ativa }}{% endblock %}
+{% block page_title %}Mesa de Fechamento{% endblock %}
 {% block content %}
 <div class="p-6 max-w-7xl mx-auto space-y-5">
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Mesa de Fechamento por Regime</h1>
+      <h1 class="text-2xl font-bold text-slate-900">Esteira de Fechamento</h1>
       <p class="text-sm text-slate-500">Gestão por exceção: aprove em lote os clientes prontos e abra o Cockpit apenas nas pendências.</p>
     </div>
     <form method="get" action="/fechamento" class="flex flex-wrap items-center gap-2">
