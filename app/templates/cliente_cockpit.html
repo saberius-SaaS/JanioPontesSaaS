@@ -198,7 +198,10 @@ async function carregarAba(aba) {
   const box = document.getElementById('cockpitConteudo');
   box.innerHTML = '<p class="text-sm text-slate-500">Carregando...</p>';
   if (aba === 'declaracoes') {
-    const respPgdas = await fetch(`/api/dominio/simples/apuracoes/${clienteId}?competencia=${encodeURIComponent(competenciaAtiva)}`);
+    const compSimples = /^\d{2}\/\d{4}$/.test(competenciaAtiva)
+      ? `${competenciaAtiva.slice(3, 7)}-${competenciaAtiva.slice(0, 2)}`
+      : competenciaAtiva;
+    const respPgdas = await fetch(`/api/dominio/simples/apuracoes/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
     if (respPgdas.ok) {
       const ap = await respPgdas.json();
       box.innerHTML = renderDeclaracoesPGDAS(ap);
