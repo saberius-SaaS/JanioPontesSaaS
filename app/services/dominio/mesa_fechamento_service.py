@@ -43,8 +43,8 @@ def traduzir_achado_didatico(achado: DominioAuditAchado) -> Dict[str, Any]:
         "regra_codigo": achado.regra_codigo,
         "severidade": (achado.severidade or "ATENCAO").upper(),
         "status": (achado.status or "ABERTO").upper(),
-        "o_que_aconteceu": achado.titulo or achado.regra_codigo,
-        "detalhe": achado.descricao or "",
+        "o_que_aconteceu": str(getattr(achado, "titulo", None) or exp.get("titulo") or exp.get("resumo") or achado.regra_codigo),
+        "detalhe": str(getattr(achado, "descricao", None) or exp.get("descricao") or exp.get("mensagem") or exp.get("detalhe") or ""),
         "impacto_rs": float(impacto),
         "o_que_fazer": str(
             exp.get("acao_recomendada")
@@ -233,11 +233,19 @@ def carregar_aba_cockpit(
                 for t in tarefas
             ],
             "protocolos": [
-                {"id": str(p.id), "titulo": getattr(p, "titulo", None) or getattr(p, "assunto", "-"), "status": getattr(p, "status", "-")}
+                {
+                    "id": str(p.id),
+                    "titulo": getattr(p, "obrigacao", None) or getattr(p, "protocolo", None) or "-",
+                    "status": getattr(p, "status_envio", None) or "-",
+                }
                 for p in protocolos
             ],
             "solicitacoes": [
-                {"id": str(s.id), "titulo": getattr(s, "titulo", None) or getattr(s, "assunto", "-"), "status": getattr(s, "status", "-")}
+                {
+                    "id": str(s.id),
+                    "titulo": getattr(s, "pedido", None) or getattr(s, "id_tarefa", None) or "-",
+                    "status": getattr(s, "status", None) or "-",
+                }
                 for s in solicitacoes
             ],
         }
