@@ -237,6 +237,14 @@ def registrar_simples_rbt12_anterior(
 
         apuracao = _obter_ou_criar_apuracao(db, tenant_id, cliente_id, comp_norm, codi_emp)
         apuracao.rbt12 = total_rbt12.quantize(Decimal("0.01"))
+        db.flush()
+        from app.services.dominio.simples.simples_auto_builder import calcular_simples_a_partir_do_dominio
+        calcular_simples_a_partir_do_dominio(
+            db=db,
+            tenant_id=tenant_id,
+            cliente_id=cliente_id,
+            competencia=comp_norm,
+        )
         atualizadas += 1
 
     return atualizadas
@@ -281,6 +289,14 @@ def registrar_simples_folha_anterior(
 
         apuracao = _obter_ou_criar_apuracao(db, tenant_id, cliente_id, comp_norm, codi_emp)
         apuracao.folha_12m = total_folha.quantize(Decimal("0.01"))
+        db.flush()
+        from app.services.dominio.simples.simples_auto_builder import calcular_simples_a_partir_do_dominio
+        calcular_simples_a_partir_do_dominio(
+            db=db,
+            tenant_id=tenant_id,
+            cliente_id=cliente_id,
+            competencia=comp_norm,
+        )
         atualizadas += 1
 
     return atualizadas
