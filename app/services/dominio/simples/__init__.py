@@ -1,4 +1,7 @@
-"""Pacote de cálculo e auditoria do Simples Nacional (PGDAS-D)."""
+"""Pacote de cálculo, auditoria e orquestração do Simples Nacional (PGDAS-D)."""
+from app.services.dominio.simples.simples_auditor import (
+    auditar_apuracao_simples,
+)
 from app.services.dominio.simples.simples_calculator import (
     ANEXOS_LC123,
     calcular_aliquota_efetiva,
@@ -6,8 +9,11 @@ from app.services.dominio.simples.simples_calculator import (
     calcular_simples_nacional,
     obter_faixa_simples,
 )
-from app.services.dominio.simples.simples_auditor import (
-    auditar_apuracao_simples,
+from app.services.dominio.simples.simples_orchestrator import (
+    buscar_fila_pendentes_skip_locked,
+    liberar_lote_para_dominio,
+    obter_modo_simples,
+    processar_calculo_simples,
 )
 
 __all__ = [
@@ -17,4 +23,8 @@ __all__ = [
     "calcular_simples_nacional",
     "obter_faixa_simples",
     "auditar_apuracao_simples",
+    "obter_modo_simples",
+    "processar_calculo_simples",
+    "buscar_fila_pendentes_skip_locked",
+    "liberar_lote_para_dominio",
 ]
