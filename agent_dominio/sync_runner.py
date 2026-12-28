@@ -158,15 +158,23 @@ class DominioSyncRunner:
             elif nome == "PREVIA_SYNC_COMPETENCIA":
                 params = cmd.get("parametros") or {}
                 single_codi = self._extract_single_codi_emp(params)
-                if self.safety_guard.is_circuit_open() or (
-                    not self.safety_guard.is_heavy_window_open() and single_codi is None
-                ):
+                circuit_open = self.safety_guard.is_circuit_open()
+                heavy_open = self.safety_guard.is_heavy_window_open()
+                if circuit_open or (not heavy_open and single_codi is None):
+                    motivo_detalhe = (
+                        "circuit_open=True"
+                        if circuit_open
+                        else f"janela comercial sem codi_emp único (single_codi={single_codi}, params={params})"
+                    )
                     self.client.ack_command(
                         cmd_id,
                         status="CONCLUIDO",
                         resultado={
                             "deferred": True,
-                            "motivo": "Proteção operacional ativa (janela comercial sem codi_emp único ou circuit breaker).",
+                            "circuit_open": circuit_open,
+                            "heavy_window_open": heavy_open,
+                            "single_codi_emp": single_codi,
+                            "motivo": f"Proteção operacional ativa ({motivo_detalhe}).",
                         },
                     )
                     return
@@ -175,15 +183,23 @@ class DominioSyncRunner:
             elif nome == "SYNC_COMPETENCIA":
                 params = cmd.get("parametros") or {}
                 single_codi = self._extract_single_codi_emp(params)
-                if self.safety_guard.is_circuit_open() or (
-                    not self.safety_guard.is_heavy_window_open() and single_codi is None
-                ):
+                circuit_open = self.safety_guard.is_circuit_open()
+                heavy_open = self.safety_guard.is_heavy_window_open()
+                if circuit_open or (not heavy_open and single_codi is None):
+                    motivo_detalhe = (
+                        "circuit_open=True"
+                        if circuit_open
+                        else f"janela comercial sem codi_emp único (single_codi={single_codi}, params={params})"
+                    )
                     self.client.ack_command(
                         cmd_id,
                         status="CONCLUIDO",
                         resultado={
                             "deferred": True,
-                            "motivo": "Proteção operacional ativa (janela comercial sem codi_emp único ou circuit breaker).",
+                            "circuit_open": circuit_open,
+                            "heavy_window_open": heavy_open,
+                            "single_codi_emp": single_codi,
+                            "motivo": f"Proteção operacional ativa ({motivo_detalhe}).",
                         },
                     )
                     return

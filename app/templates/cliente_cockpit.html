@@ -230,11 +230,32 @@ async function carregarAba(aba) {
     else if (aba === 'inteligencia') {
       box.innerHTML = `<div class="text-sm space-y-2"><p><strong>Resumo Fiscal Carregado:</strong> ${data.possui_resumo_fiscal ? 'Sim' : 'Não'}</p><p><strong>Faturamento na competência:</strong> R$ ${Number(data.faturamento || 0).toFixed(2)}</p></div>`;
     } else {
-      box.innerHTML = `<div class="p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-700">${data.mensagem}</div>`;
+      const compSimples = /^\d{2}\/\d{4}$/.test(competenciaAtiva)
+        ? `${competenciaAtiva.slice(3, 7)}-${competenciaAtiva.slice(0, 2)}`
+        : competenciaAtiva;
+      box.innerHTML = `<div class="p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-700 space-y-3">
+        <p>${data.mensagem}</p>
+        <button type="button" onclick="gerarPreviaPgdasAuto('${compSimples}')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+          Gerar Prévia PGDAS-D (Dados do Domínio)
+        </button>
+      </div>`;
     }
   } catch (err) {
     box.innerHTML = `<p class="text-sm text-rose-600">Falha de comunicação ao carregar aba. Tente novamente.</p>`;
   }
+}
+
+async function gerarPreviaPgdasAuto(compIso) {
+  const resp = await fetch(`/api/dominio/simples/calcular-auto/${clienteId}?competencia=${encodeURIComponent(compIso)}`, {
+    method: 'POST',
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    showToast('Erro', err.detail || 'Não foi possível gerar a prévia do PGDAS-D.', 'error');
+    return;
+  }
+  showToast('Prévia Gerada', `Prévia do PGDAS-D calculada para ${competenciaAtiva}.`, 'success');
+  carregarAba('declaracoes');
 }
 
 carregarAba("{{ aba_ativa }}");

@@ -483,6 +483,7 @@
                   <span class="px-2 py-0.5 rounded bg-slate-100 font-mono">Latência: {{ res.get('latencia_ms', '-') }} ms</span>
                   <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 font-mono font-bold">Conexões ativas: {{ res.get('conexoes_ativas') if res.get('conexoes_ativas') is not none else 'N/D' }}</span>
                   <span class="px-2 py-0.5 rounded bg-slate-100 font-mono">Janela pesada: {{ 'Aberta' if res.get('heavy_window_open') else 'Fechada (07:30-18:30)' }}</span>
+                  <span class="px-2 py-0.5 rounded font-mono {% if res.get('circuit_open') %}bg-rose-100 text-rose-700 font-bold{% else %}bg-emerald-50 text-emerald-700{% endif %}">Circuit breaker: {{ 'ABERTO' if res.get('circuit_open') else 'Fechado' }}</span>
                 </div>
               {% elif c.comando == 'PREVIA_SYNC_COMPETENCIA' and res %}
                 <div class="space-y-1.5">

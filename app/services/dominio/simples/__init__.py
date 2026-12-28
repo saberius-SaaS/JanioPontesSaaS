@@ -9,6 +9,10 @@ from app.services.dominio.simples.simples_calculator import (
     calcular_simples_nacional,
     obter_faixa_simples,
 )
+from app.services.dominio.simples.simples_auto_builder import (
+    calcular_simples_a_partir_do_dominio,
+    montar_input_simples_do_dominio,
+)
 from app.services.dominio.simples.simples_orchestrator import (
     buscar_fila_pendentes_skip_locked,
     liberar_lote_para_dominio,
@@ -25,6 +29,8 @@ __all__ = [
     "auditar_apuracao_simples",
     "obter_modo_simples",
     "processar_calculo_simples",
+    "montar_input_simples_do_dominio",
+    "calcular_simples_a_partir_do_dominio",
     "buscar_fila_pendentes_skip_locked",
     "liberar_lote_para_dominio",
 ]

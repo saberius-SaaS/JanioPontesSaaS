@@ -1,0 +1,202 @@
+"""
+Construtor automático de prévia do PGDAS-D a partir dos dados já ingeridos do Domínio.
+Consolida receita mensal, RBT12, folha 12m e eventual DAS apurado no Domínio
+para alimentar o motor LC 123/2006 (`processar_calculo_simples`).
+"""
+from decimal import Decimal
+from typing import List, Optional, Tuple
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.dominio import (
+    DominioApuracaoFiscal,
+    DominioEmpresaVinculo,
+    DominioFiscalResumoTributario,
+    DominioFolhaResumo,
+)
+from app.models.simples_apuracao import ApuracaoSimplesNacional
+from app.schemas.simples_apuracao import (
+    SimplesCalculoInput,
+    SimplesReceitaAnexoItem,
+)
+from app.services.dominio.simples.simples_orchestrator import processar_calculo_simples
+
+
+def _normalizar_competencia_iso(competencia: str) -> str:
+    raw = (competencia or "").strip()
+    if "/" in raw and len(raw) == 7:
+        mes, ano = raw.split("/", 1)
+        return f"{ano}-{mes}"
+    return raw
+
+
+def _variantes_competencia(comp_iso: str) -> List[str]:
+    if "-" in comp_iso and len(comp_iso) == 7:
+        ano, mes = comp_iso.split("-", 1)
+        return [f"{ano}-{mes}", f"{mes}/{ano}"]
+    return [comp_iso]
+
+
+def _ultimos_12_meses_iso(comp_iso: str) -> List[str]:
+    """Retorna os 12 meses imediatamente anteriores à competência YYYY-MM."""
+    ano, mes = map(int, comp_iso.split("-"))
+    meses: List[str] = []
+    for _ in range(12):
+        mes -= 1
+        if mes == 0:
+            mes = 12
+            ano -= 1
+        meses.append(f"{ano:04d}-{mes:02d}")
+    return meses
+
+
+def _variantes_lista(comps_iso: List[str]) -> List[str]:
+    todas: List[str] = []
+    for c in comps_iso:
+        todas.extend(_variantes_competencia(c))
+    return todas
+
+
+def _classificar_anexo_operacao(tipo_op: str, cfop: Optional[str]) -> Tuple[str, bool]:
+    """Classificação inicial segura: SERVICO -> III (sujeito Fator R); demais -> I (Comércio)."""
+    op = (tipo_op or "").upper()
+    if op == "SERVICO":
+        return "III", True
+    cfop_str = (cfop or "").strip()
+    if cfop_str.startswith(("5101", "6101", "5102", "6102", "5405", "6405")):
+        return "I", False
+    return "I", False
+
+
+def montar_input_simples_do_dominio(
+    db: Session,
+    tenant_id: UUID,
+    cliente_id: UUID,
+    competencia: str,
+) -> SimplesCalculoInput:
+    """Monta SimplesCalculoInput a partir dos resumos fiscais e de folha do Domínio."""
+    comp_iso = _normalizar_competencia_iso(competencia)
+    comp_vars = _variantes_competencia(comp_iso)
+    ultimos_12 = _ultimos_12_meses_iso(comp_iso)
+    ultimos_12_vars = _variantes_lista(ultimos_12)
+
+    vinculo = db.execute(
+        select(DominioEmpresaVinculo).where(
+            DominioEmpresaVinculo.tenant_id == tenant_id,
+            DominioEmpresaVinculo.cliente_id == cliente_id,
+        )
+    ).scalar_one_or_none()
+
+    resumos_mes = list(
+        db.execute(
+            select(DominioFiscalResumoTributario).where(
+                DominioFiscalResumoTributario.tenant_id == tenant_id,
+                DominioFiscalResumoTributario.cliente_id == cliente_id,
+                DominioFiscalResumoTributario.competencia.in_(comp_vars),
+            )
+        ).scalars().all()
+    )
+
+    por_anexo: dict[Tuple[str, bool], Decimal] = {}
+    for r in resumos_mes:
+        if (r.tipo_op or "").upper() not in ("SAIDA", "SERVICO"):
+            continue
+        valor = Decimal(str(r.valor_contabil or 0))
+        if valor <= 0:
+            continue
+        chave = _classificar_anexo_operacao(r.tipo_op, r.cfop)
+        por_anexo[chave] = por_anexo.get(chave, Decimal("0.00")) + valor
+
+    itens_receita = [
+        SimplesReceitaAnexoItem(
+            anexo=anexo,
+            receita_mes=valor.quantize(Decimal("0.01")),
+            sujeita_fator_r=sujeita_fr,
+        )
+        for (anexo, sujeita_fr), valor in sorted(por_anexo.items())
+    ]
+
+    resumos_12m = list(
+        db.execute(
+            select(DominioFiscalResumoTributario).where(
+                DominioFiscalResumoTributario.tenant_id == tenant_id,
+                DominioFiscalResumoTributario.cliente_id == cliente_id,
+                DominioFiscalResumoTributario.competencia.in_(ultimos_12_vars),
+            )
+        ).scalars().all()
+    )
+    rbt12 = sum(
+        (
+            Decimal(str(r.valor_contabil or 0))
+            for r in resumos_12m
+            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO")
+        ),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    folhas_12m = list(
+        db.execute(
+            select(DominioFolhaResumo).where(
+                DominioFolhaResumo.tenant_id == tenant_id,
+                DominioFolhaResumo.cliente_id == cliente_id,
+                DominioFolhaResumo.competencia.in_(ultimos_12_vars),
+            )
+        ).scalars().all()
+    )
+    folha_12m = sum(
+        (Decimal(str(f.total_proventos or 0)) for f in folhas_12m),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    apuracoes_das = list(
+        db.execute(
+            select(DominioApuracaoFiscal).where(
+                DominioApuracaoFiscal.tenant_id == tenant_id,
+                DominioApuracaoFiscal.cliente_id == cliente_id,
+                DominioApuracaoFiscal.competencia.in_(comp_vars),
+            )
+        ).scalars().all()
+    )
+    das_dominio_soma = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes_das
+            if "SIMPLES" in (a.tributo or "").upper() or "DAS" in (a.tributo or "").upper()
+        ),
+        Decimal("0.00"),
+    )
+    das_dominio = das_dominio_soma.quantize(Decimal("0.01")) if das_dominio_soma > 0 else None
+
+    return SimplesCalculoInput(
+        cliente_id=cliente_id,
+        competencia=comp_iso,
+        codi_emp=str(vinculo.codi_emp) if vinculo and vinculo.codi_emp else None,
+        rbt12=rbt12,
+        folha_12m=folha_12m,
+        itens_receita=itens_receita,
+        das_dominio=das_dominio,
+    )
+
+
+def calcular_simples_a_partir_do_dominio(
+    db: Session,
+    tenant_id: UUID,
+    cliente_id: UUID,
+    competencia: str,
+    modo: Optional[str] = None,
+) -> ApuracaoSimplesNacional:
+    """Constrói os dados a partir do Domínio, calcula/audita o PGDAS-D e persiste a prévia."""
+    payload = montar_input_simples_do_dominio(
+        db=db,
+        tenant_id=tenant_id,
+        cliente_id=cliente_id,
+        competencia=competencia,
+    )
+    return processar_calculo_simples(
+        db=db,
+        tenant_id=tenant_id,
+        payload=payload,
+        modo=modo,
+    )

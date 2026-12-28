@@ -21,6 +21,7 @@ from app.schemas.simples_apuracao import (
 )
 from app.services.dominio.simples import (
     buscar_fila_pendentes_skip_locked,
+    calcular_simples_a_partir_do_dominio,
     liberar_lote_para_dominio,
     obter_modo_simples,
     processar_calculo_simples,
@@ -109,6 +110,23 @@ async def calcular_e_salvar_apuracao(
         db=db,
         tenant_id=current_user.tenant_id,
         payload=payload,
+    )
+    return _serializar_apuracao(ap)
+
+
+@router.post("/calcular-auto/{cliente_id}")
+async def calcular_simples_auto(
+    cliente_id: UUID,
+    competencia: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+) -> Dict[str, Any]:
+    """Gera a prévia do PGDAS-D automaticamente a partir dos dados já ingeridos do Domínio."""
+    ap = calcular_simples_a_partir_do_dominio(
+        db=db,
+        tenant_id=current_user.tenant_id,
+        cliente_id=cliente_id,
+        competencia=competencia,
     )
     return _serializar_apuracao(ap)
 
