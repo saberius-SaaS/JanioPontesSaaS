@@ -89,35 +89,6 @@ def montar_input_simples_do_dominio(
         )
     ).scalar_one_or_none()
 
-    resumos_mes = list(
-        db.execute(
-            select(DominioFiscalResumoTributario).where(
-                DominioFiscalResumoTributario.tenant_id == tenant_id,
-                DominioFiscalResumoTributario.cliente_id == cliente_id,
-                DominioFiscalResumoTributario.competencia.in_(comp_vars),
-            )
-        ).scalars().all()
-    )
-
-    por_anexo: dict[Tuple[str, bool], Decimal] = {}
-    for r in resumos_mes:
-        if (r.tipo_op or "").upper() not in ("SAIDA", "SERVICO"):
-            continue
-        valor = Decimal(str(r.valor_contabil or 0))
-        if valor <= 0:
-            continue
-        chave = _classificar_anexo_operacao(r.tipo_op, r.cfop)
-        por_anexo[chave] = por_anexo.get(chave, Decimal("0.00")) + valor
-
-    itens_receita = [
-        SimplesReceitaAnexoItem(
-            anexo=anexo,
-            receita_mes=valor.quantize(Decimal("0.01")),
-            sujeita_fator_r=sujeita_fr,
-        )
-        for (anexo, sujeita_fr), valor in sorted(por_anexo.items())
-    ]
-
     apuracao_existente = db.execute(
         select(ApuracaoSimplesNacional).where(
             ApuracaoSimplesNacional.tenant_id == tenant_id,
@@ -125,6 +96,61 @@ def montar_input_simples_do_dominio(
             ApuracaoSimplesNacional.competencia == comp_iso,
         )
     ).scalar_one_or_none()
+
+    # Preserva receita mensal oficial vinda de Q14 (efsdoimp_simples_nacional) quando já existir.
+    itens_receita: List[SimplesReceitaAnexoItem] = []
+    if apuracao_existente is not None and Decimal(str(apuracao_existente.receita_bruta_mes or 0)) > 0:
+        mem = apuracao_existente.memoria_calculo_json
+        if isinstance(mem, dict) and isinstance(mem.get("itens"), list) and mem["itens"]:
+            for item in mem["itens"]:
+                val = Decimal(str(item.get("receita_mes") or 0))
+                if val > 0:
+                    itens_receita.append(
+                        SimplesReceitaAnexoItem(
+                            anexo=str(item.get("anexo") or apuracao_existente.anexo_principal or "I"),
+                            receita_mes=val.quantize(Decimal("0.01")),
+                            sujeita_fator_r=bool(item.get("sujeita_fator_r", False)),
+                        )
+                    )
+        if not itens_receita:
+            anexo_oficial = str(apuracao_existente.anexo_principal or "I")
+            itens_receita = [
+                SimplesReceitaAnexoItem(
+                    anexo=anexo_oficial,
+                    receita_mes=Decimal(str(apuracao_existente.receita_bruta_mes)).quantize(Decimal("0.01")),
+                    sujeita_fator_r=(anexo_oficial in ("III", "V")),
+                )
+            ]
+
+    if not itens_receita:
+        resumos_mes = list(
+            db.execute(
+                select(DominioFiscalResumoTributario).where(
+                    DominioFiscalResumoTributario.tenant_id == tenant_id,
+                    DominioFiscalResumoTributario.cliente_id == cliente_id,
+                    DominioFiscalResumoTributario.competencia.in_(comp_vars),
+                )
+            ).scalars().all()
+        )
+
+        por_anexo: dict[Tuple[str, bool], Decimal] = {}
+        for r in resumos_mes:
+            if (r.tipo_op or "").upper() not in ("SAIDA", "SERVICO"):
+                continue
+            valor = Decimal(str(r.valor_contabil or 0))
+            if valor <= 0:
+                continue
+            chave = _classificar_anexo_operacao(r.tipo_op, r.cfop)
+            por_anexo[chave] = por_anexo.get(chave, Decimal("0.00")) + valor
+
+        itens_receita = [
+            SimplesReceitaAnexoItem(
+                anexo=anexo,
+                receita_mes=valor.quantize(Decimal("0.01")),
+                sujeita_fator_r=sujeita_fr,
+            )
+            for (anexo, sujeita_fr), valor in sorted(por_anexo.items())
+        ]
 
     rbt12_oficial = Decimal(str(apuracao_existente.rbt12 or 0)) if apuracao_existente else Decimal("0.00")
     folha_12m_oficial = Decimal(str(apuracao_existente.folha_12m or 0)) if apuracao_existente else Decimal("0.00")

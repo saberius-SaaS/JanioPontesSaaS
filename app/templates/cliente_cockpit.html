@@ -89,9 +89,13 @@ function renderDeclaracoesPGDAS(ap) {
       ${t.mensagem ? `<div class="mt-0.5 text-slate-600">${t.mensagem}</div>` : ''}
     </li>`;
   }).join('') || '<li class="text-xs text-slate-500">Nenhuma trava registrada.</li>';
-  const memoria = (ap.memoria_calculo || []).map(m =>
-    `<div class="flex justify-between text-xs py-1 border-b border-slate-100"><span>${m.descricao || m.anexo || m.item || 'Item'}</span><span class="font-mono font-medium">${m.valor != null ? fmtBRL(m.valor) : '-'}</span></div>`
-  ).join('');
+  const memoria = (ap.memoria_calculo || []).map(m => {
+    const label = m.anexo_aplicado
+      ? `Anexo ${m.anexo_aplicado}${m.faixa ? ` · Faixa ${m.faixa}` : ''}${m.receita_mes != null ? ` · Receita ${fmtBRL(m.receita_mes)}` : ''}${m.aliquota_efetiva != null ? ` · Alíq. ${(m.aliquota_efetiva * 100).toFixed(2)}%` : ''}`
+      : (m.descricao || m.anexo || m.item || 'Item');
+    const valor = m.das_item != null ? fmtBRL(m.das_item) : (m.valor != null ? fmtBRL(m.valor) : '-');
+    return `<div class="flex justify-between gap-3 text-xs py-1.5 border-b border-slate-100"><span>${label}</span><span class="font-mono font-medium whitespace-nowrap">${valor}</span></div>`;
+  }).join('');
   const acaoBtn = (ap.status === 'PRONTO' && !ap.liberado_para_dominio)
     ? `<button type="button" onclick="liberarPGDAS('${ap.id}')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Aprovar / Liberar p/ Domínio</button>`
     : (ap.liberado_para_dominio
