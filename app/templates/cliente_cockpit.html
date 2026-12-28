@@ -207,7 +207,7 @@ async function carregarAba(aba) {
       box.innerHTML = renderDeclaracoesPGDAS(ap);
       return;
     }
-    const respDapi = await fetch(`/api/dominio/dapi/previa/${clienteId}?competencia=${encodeURIComponent(competenciaAtiva)}`);
+    const respDapi = await fetch(`/api/dominio/dapi/previa/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
     if (respDapi.ok) {
       const dapi = await respDapi.json();
       if (dapi.possui_dados) {

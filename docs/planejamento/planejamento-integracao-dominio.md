@@ -155,3 +155,16 @@ flowchart LR
 
 1. **Critério do Gate 3 (Shadow Mode):** divergência de centavos `= R$ 0,00` contra a apuração manual e zero falsos negativos nas travas de auditoria.
 2. **Critério do Gate 4 (Piloto):** 1–3 empresas opt-in (`piloto_obrigacoes_ativo` / `simples_piloto_ativo` em `dominio_empresas_vinculo`) concluídas ponta a ponta com conferência humana antes de liberar o envio ao cliente.
+
+## 6. Premissa Estratégica: Máxima Automação & Menor Intervenção Humana (Zero Clique)
+
+> **Diretriz Permanente do Produto:** Toda evolução da integração SaaS ⇄ Domínio deve buscar **máxima automação e menor intervenção humana possível**. Fluxos que já possuam dados coletados do Domínio não devem exigir cliques manuais intermediários (ex: "Gerar Prévia", "Recalcular", "Carregar") para aparecerem prontos para conferência na tela.
+
+- **Princípio Operacional:** A intervenção humana deve se concentrar **apenas** em exceções, bloqueios de auditoria, aprovações de liberação e decisões estratégicas — nunca em disparo manual de cálculos ou consolidações que o SaaS já consegue executar automaticamente a partir das tabelas `dominio_*`.
+- **Padrão de Implementação:** Sempre que um endpoint de leitura de prévia/declaração (como `PGDAS-D` ou `DAPI`) não encontrar registro pré-processado, mas já existirem dados coletados do Domínio para o `(tenant_id, cliente_id, competencia)`, o próprio SaaS deve consolidar e persistir a prévia automaticamente (mantendo o botão manual apenas como contingência/reprocessamento).
+- **Evidência Técnica Registrada (28/12/2026 — Emp `5` · `11/2026`):**
+  - Verificado diretamente em `bethadba.EFVIMPOSTOS_A_PAGAR` (Sybase, somente leitura) que a guia do Simples é gravada com a sigla **`SIMPLESN`** (ex: Emp `5`, `11/2026`, saldo `R$ 22.594,53`, vencimento `21/12/2026`).
+  - Implementado `app/services/dominio/simples/simples_auto_builder.py` para consolidar automaticamente `DominioFiscalResumoTributario`, `DominioFolhaResumo` e `DominioApuracaoFiscal` (`SIMPLESN`).
+  - Ativado disparo automático **zero clique** em `GET /api/dominio/simples/apuracoes/{cliente_id}?competencia=YYYY-MM` (`app/routers/dominio/simples_routes.py`), além do endpoint manual `POST /api/dominio/simples/calcular-auto/{cliente_id}` e botão de contingência em `cliente_cockpit.html`.
+  - Melhorado diagnóstico do agente local (`agent_dominio/sync_runner.py`) e do Hub (`app/templates/dominio_hub.html`) para exibir explicitamente `circuit_open` quando um comando for adiado.
+

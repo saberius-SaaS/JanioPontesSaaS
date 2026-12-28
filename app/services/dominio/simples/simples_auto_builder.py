@@ -118,6 +118,17 @@ def montar_input_simples_do_dominio(
         for (anexo, sujeita_fr), valor in sorted(por_anexo.items())
     ]
 
+    apuracao_existente = db.execute(
+        select(ApuracaoSimplesNacional).where(
+            ApuracaoSimplesNacional.tenant_id == tenant_id,
+            ApuracaoSimplesNacional.cliente_id == cliente_id,
+            ApuracaoSimplesNacional.competencia == comp_iso,
+        )
+    ).scalar_one_or_none()
+
+    rbt12_oficial = Decimal(str(apuracao_existente.rbt12 or 0)) if apuracao_existente else Decimal("0.00")
+    folha_12m_oficial = Decimal(str(apuracao_existente.folha_12m or 0)) if apuracao_existente else Decimal("0.00")
+
     resumos_12m = list(
         db.execute(
             select(DominioFiscalResumoTributario).where(
@@ -127,7 +138,7 @@ def montar_input_simples_do_dominio(
             )
         ).scalars().all()
     )
-    rbt12 = sum(
+    rbt12_calculado = sum(
         (
             Decimal(str(r.valor_contabil or 0))
             for r in resumos_12m
@@ -135,6 +146,7 @@ def montar_input_simples_do_dominio(
         ),
         Decimal("0.00"),
     ).quantize(Decimal("0.01"))
+    rbt12 = rbt12_oficial.quantize(Decimal("0.01")) if rbt12_oficial > 0 else rbt12_calculado
 
     folhas_12m = list(
         db.execute(
@@ -145,10 +157,11 @@ def montar_input_simples_do_dominio(
             )
         ).scalars().all()
     )
-    folha_12m = sum(
+    folha_12m_calculada = sum(
         (Decimal(str(f.total_proventos or 0)) for f in folhas_12m),
         Decimal("0.00"),
     ).quantize(Decimal("0.01"))
+    folha_12m = folha_12m_oficial.quantize(Decimal("0.01")) if folha_12m_oficial > 0 else folha_12m_calculada
 
     apuracoes_das = list(
         db.execute(
