@@ -274,6 +274,7 @@ def gerar_relatorio_auditoria_pdf(
             select(DominioAuditAchado).where(
                 DominioAuditAchado.tenant_id == tenant_id,
                 DominioAuditAchado.competencia == competencia,
+                DominioAuditAchado.status == "ABERTO",
             )
         )
         .scalars()

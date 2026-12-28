@@ -120,7 +120,11 @@ async def pagina_dominio_hub(
     evidencias = verificar_evidencias_read_only(db, tid, comp_ativa)
     achados = db.execute(
         select(DominioAuditAchado)
-        .where(DominioAuditAchado.tenant_id == tid, DominioAuditAchado.competencia == comp_ativa)
+        .where(
+            DominioAuditAchado.tenant_id == tid,
+            DominioAuditAchado.competencia == comp_ativa,
+            DominioAuditAchado.status == "ABERTO",
+        )
         .order_by(desc(DominioAuditAchado.criado_em))
         .limit(200)
     ).scalars().all()

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Cockpit — {{ cliente.cliente }}{% endblock %}
+{% block content %}
+<div class="p-6 max-w-6xl mx-auto space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <a href="/fechamento?competencia={{ competencia_ativa }}" class="text-xs font-semibold text-slate-500 hover:text-slate-800 no-underline">&larr; Voltar para Mesa de Fechamento</a>
+      <h1 class="text-2xl font-bold text-slate-900 mt-1">{{ cliente.cliente }}</h1>
+      <p class="text-sm text-slate-500">{{ cliente.cnpj or 'Sem CNPJ' }} · {{ cliente.regime or 'Regime não definido' }} · Competência {{ competencia_ativa }}</p>
+    </div>
+  </div>
+
+  <div class="border-b border-slate-200 flex gap-2 overflow-x-auto">
+    {% for key, label in [('visao_geral', '1. Visão Geral 360°'), ('declaracoes', '2. Declarações do Mês'), ('auditoria', '3. Auditoria & Alertas'), ('inteligencia', '4. Inteligência & Saúde')] %}
+    <button type="button" data-aba="{{ key }}" onclick="carregarAba('{{ key }}')" class="aba-btn px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors {% if aba_ativa == key %}border-slate-900 text-slate-900{% else %}border-transparent text-slate-500 hover:text-slate-800{% endif %}">
+      {{ label }}
+    </button>
+    {% endfor %}
+  </div>
+
+  <div id="cockpitConteudo" class="bg-white border border-slate-200 rounded-xl p-5 min-h-[240px]">
+    <p class="text-sm text-slate-500">Carregando dados da aba...</p>
+  </div>
+</div>
+
+<script>
+const clienteId = "{{ cliente.id }}";
+const competenciaAtiva = "{{ competencia_ativa }}";
+
+function renderVisaoGeral(data) {
+  const c = data.cliente;
+  const tarefas = (data.tarefas || []).map(t => `<li class="py-1.5 flex justify-between text-sm"><span>${t.titulo}</span><span class="text-xs font-semibold text-slate-500">${t.status}</span></li>`).join('') || '<li class="text-sm text-slate-400">Nenhuma tarefa recente.</li>';
+  const protos = (data.protocolos || []).map(p => `<li class="py-1.5 flex justify-between text-sm"><span>${p.titulo}</span><span class="text-xs font-semibold text-slate-500">${p.status}</span></li>`).join('') || '<li class="text-sm text-slate-400">Nenhum protocolo recente.</li>';
+  const sols = (data.solicitacoes || []).map(s => `<li class="py-1.5 flex justify-between text-sm"><span>${s.titulo}</span><span class="text-xs font-semibold text-slate-500">${s.status}</span></li>`).join('') || '<li class="text-sm text-slate-400">Nenhuma solicitação recente.</li>';
+  return `
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+        <div class="text-xs font-semibold uppercase text-slate-500 mb-2">Cadastro & Vínculo Domínio</div>
+        <div class="text-sm space-y-1">
+          <div><strong>CNPJ:</strong> ${c.cnpj || '-'}</div>
+          <div><strong>Regime SaaS:</strong> ${c.regime || '-'}</div>
+          <div><strong>Código Domínio:</strong> ${c.codi_emp || 'Não vinculado'}</div>
+          <div><strong>Regime Domínio:</strong> ${c.regime_dominio || '-'}</div>
+        </div>
+      </div>
+      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+        <div class="text-xs font-semibold uppercase text-slate-500 mb-2">Últimas Tarefas</div>
+        <ul class="divide-y divide-slate-200">${tarefas}</ul>
+      </div>
+      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+        <div class="text-xs font-semibold uppercase text-slate-500 mb-2">Últimos Protocolos</div>
+        <ul class="divide-y divide-slate-200">${protos}</ul>
+      </div>
+      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+        <div class="text-xs font-semibold uppercase text-slate-500 mb-2">Solicitações Recentes</div>
+        <ul class="divide-y divide-slate-200">${sols}</ul>
+      </div>
+    </div>`;
+}
+
+function renderAuditoria(data) {
+  const itens = data.itens || [];
+  if (!itens.length) {
+    return `<div class="p-6 text-center text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200 text-sm font-medium">Nenhum alerta aberto nesta competência. Empresa pronta para seguir no fluxo.</div>`;
+  }
+  return `<div class="space-y-3">` + itens.map(a => `
+    <div class="p-4 rounded-lg border ${a.severidade === 'CRITICO' ? 'border-rose-200 bg-rose-50/50' : 'border-amber-200 bg-amber-50/50'}">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-semibold text-slate-900 text-sm">${a.o_que_aconteceu}</span>
+        <span class="text-xs font-bold ${a.severidade === 'CRITICO' ? 'text-rose-700' : 'text-amber-700'}">Impacto: R$ ${Number(a.impacto_rs || 0).toFixed(2)}</span>
+      </div>
+      <p class="text-xs text-slate-600 mt-1">${a.detalhe || ''}</p>
+      <p class="text-xs text-slate-800 mt-2"><strong>O que fazer:</strong> ${a.o_que_fazer}</p>
+    </div>`).join('') + `</div>`;
+}
+
+async function carregarAba(aba) {
+  document.querySelectorAll('.aba-btn').forEach(b => {
+    const ativo = b.dataset.aba === aba;
+    b.classList.toggle('border-slate-900', ativo);
+    b.classList.toggle('text-slate-900', ativo);
+    b.classList.toggle('border-transparent', !ativo);
+    b.classList.toggle('text-slate-500', !ativo);
+  });
+  const box = document.getElementById('cockpitConteudo');
+  box.innerHTML = '<p class="text-sm text-slate-500">Carregando...</p>';
+  const resp = await fetch(`/api/v1/dominio/mesa/cliente/${clienteId}/aba/${aba}?competencia=${encodeURIComponent(competenciaAtiva)}`);
+  const data = await resp.json();
+  if (!resp.ok) {
+    box.innerHTML = `<p class="text-sm text-rose-600">${data.detail || 'Erro ao carregar aba.'}</p>`;
+    return;
+  }
+  if (aba === 'visao_geral') box.innerHTML = renderVisaoGeral(data);
+  else if (aba === 'auditoria') box.innerHTML = renderAuditoria(data);
+  else if (aba === 'inteligencia') {
+    box.innerHTML = `<div class="text-sm space-y-2"><p><strong>Resumo Fiscal Carregado:</strong> ${data.possui_resumo_fiscal ? 'Sim' : 'Não'}</p><p><strong>Faturamento na competência:</strong> R$ ${Number(data.faturamento || 0).toFixed(2)}</p></div>`;
+  } else {
+    box.innerHTML = `<div class="p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-700">${data.mensagem}</div>`;
+  }
+}
+
+carregarAba("{{ aba_ativa }}");
+</script>
+{% endblock %}

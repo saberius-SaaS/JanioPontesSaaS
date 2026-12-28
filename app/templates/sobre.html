@@ -17,7 +17,7 @@
             Este documento contém informações sensíveis e essenciais para a continuidade do Janio Pontes SaaS. Em caso de ausência permanente ou incapacidade do idealizador e gestor principal (Janio Pontes), este documento deve ser entregue a um Engenheiro de Software ou Desenvolvedor Full-Stack Sênior para assumir a manutenção e evolução do sistema.
         </p>
         <p class="text-xs text-slate-400 mt-2 italic">
-            <i class="fa-solid fa-calendar-check mr-1"></i> Última revisão: 24/11/2026
+            <i class="fa-solid fa-calendar-check mr-1"></i> Última revisão: 26/12/2026
         </p>
     </div>
 </div>
@@ -36,7 +36,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-1">Módulos Operacionais & Fiscais</span>
-                <p class="text-xs text-slate-600">Tarefas e Rotinas Recorrentes, Protocolos Digitais com Rastreamento, Reforma Tributária (Simulador LC 214/2024 IBS/CBS com Parecer e Relatórios em PDF), Gestão MEI (cadastro e movimentações), Processos Internos com Workflow, Controle Societário (Licenças, Alvarás, AVCB, Inscrição Municipal), Balancetes com Resumo Executivo IA, Gestão de Certificados Digitais, Compliance de Prazos e Solicitações Recorrentes Automáticas.</p>
+                <p class="text-xs text-slate-600">Tarefas e Rotinas Recorrentes, Protocolos Digitais com Rastreamento, Reforma Tributária (Simulador LC 214/2024 IBS/CBS com Parecer e Relatórios em PDF), Planejamento Tributário, Gestão MEI (cadastro e movimentações), Processos Internos com Workflow, Controle Societário (Licenças, Alvarás, AVCB, Inscrição Municipal), Balancetes com Resumo Executivo IA, Gestão de Certificados Digitais, Compliance de Prazos, Solicitações Recorrentes Automáticas, Financeiro Administrativo (Contratos Omie, Títulos, Conciliação Bancária, Webhook Omie ERP e Relatórios Gerenciais) e Integração Domínio Sistemas (Thomson Reuters).</p>
             </div>
             <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span class="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-1">Comunicação, Atendimento & Clientes</span>
@@ -101,7 +101,7 @@
         <ul class="space-y-3 text-sm text-slate-600 mb-5">
             <li class="flex items-start gap-2"><i class="fa-solid fa-cloud text-slate-400 mt-1 w-4"></i> <span><strong>Projeto GCP Oficial:</strong> <code>jp-saas-producao</code></span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-server text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Run (App Principal):</strong> Serviço <code>jp-saas-app</code> (us-east1, port 8080, 2 workers Uvicorn, escalabilidade automática até 10 instâncias).</span></li>
-            <li class="flex items-start gap-2"><i class="fa-solid fa-microchip text-slate-400 mt-1 w-4"></i> <span><strong>Compute Engine (VM Chatwoot/Typebot):</strong> Instância <code>chatwoot-server-us</code> (us-east1-c, e2-medium) — Executa Chatwoot, Typebot e Redis nativamente via Docker Compose.</span></li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-microchip text-slate-400 mt-1 w-4"></i> <span><strong>Compute Engine (VM Chatwoot):</strong> Instância <code>chatwoot-server-us</code> (us-east1-c, e2-medium) — Executa Chatwoot e Redis nativamente via Docker Compose.</span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-database text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud SQL (PostgreSQL):</strong> Instância <code>jpsaas-db-us</code> (us-east1, conexões via unix socket seguro <code>/cloudsql/...</code>).</span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-hard-drive text-slate-400 mt-1 w-4"></i> <span><strong>Google Cloud Storage (GCS):</strong> Bucket de Documentos <code>janio-pontes-saas-docs-us</code> e Bucket de Backups <code>jp-saas-backups-producao</code>.</span></li>
             <li class="flex items-start gap-2"><i class="fa-solid fa-globe text-slate-400 mt-1 w-4"></i> <span><strong>Firebase Hosting:</strong> Proxy reverso CDN gerenciando certificados SSL e tráfego de <code>app.janiopontes.com.br</code> direcionado ao Cloud Run.</span></li>
@@ -231,11 +231,11 @@
                 </ol>
             </div>
 
-            <!-- Chatwoot & Typebot -->
+            <!-- Chatwoot -->
             <div class="bg-slate-50 p-4 rounded-lg border border-slate-100">
-                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-server mr-1"></i> Instância Chatwoot / Typebot (VM)</h4>
+                <h4 class="font-bold text-content-primary text-xs uppercase tracking-widest mb-2"><i class="fa-solid fa-server mr-1"></i> Instância Chatwoot (VM)</h4>
                 <ul class="space-y-2 text-xs text-slate-600 ml-4 list-disc mb-3">
-                    <li><strong>Backup da VM:</strong> Script agendado <code>/opt/jpsaas/backup.sh</code> (executado via cron diariamente às 02:00h) que realiza o dump do Postgres do Chatwoot e compacta a mídia de <code>/data/storage</code>, enviando para <code>gs://jp-saas-backups-producao/chatwoot-typebot/</code>.</li>
+                    <li><strong>Backup da VM:</strong> Script agendado <code>/opt/jpsaas/backup.sh</code> (executado via cron diariamente às 02:00h) que realiza o dump do Postgres do Chatwoot e compacta a mídia de <code>/data/storage</code>, enviando para o prefixo legado <code>gs://jp-saas-backups-producao/chatwoot-typebot/</code>.</li>
                     <li><strong>Ponto de Recuperação (RPO):</strong> Máximo de 12 a 24 horas (intervalo entre backups da madrugada).</li>
                 </ul>
                 <p class="text-xs text-slate-700 font-semibold mb-1">Passos para Restauração (VM Corrompida ou Nova VM):</p>
@@ -301,7 +301,7 @@
                     Opera com <strong>1 linha física oficial WhatsApp Cloud API (+553433186219)</strong> vinculada à Conta Principal e roteia as conversas para as 6 contas setorizadas e isoladas no Chatwoot:
                 </p>
                 <ul class="space-y-1 text-xs text-slate-600 ml-4 list-disc">
-                    <li><strong>Conta 1 (Principal/Triagem):</strong> Linha Física WhatsApp + Bot Typebot (Inbox 1)</li>
+                    <li><strong>Conta 1 (Principal/Triagem):</strong> Linha Física WhatsApp + IA Triage Nativa (Gemini) (Inbox 1)</li>
                     <li><strong>Conta 2 (Diretoria):</strong> Inbox 13 (+5534331862192)</li>
                     <li><strong>Conta 3 (Societário):</strong> Inbox 14 (+5534331862193)</li>
                     <li><strong>Conta 4 (Pessoal):</strong> Inbox 15 (+5534331862194)</li>
@@ -342,7 +342,7 @@
                 <ul class="space-y-1.5 text-xs text-slate-600 ml-4 list-disc">
                     <li><strong>Interface 3 Colunas:</strong> Painel lateral com lista filtrada por perfil/setor (RBAC), chat centralizado com notas privadas e Raio-X do cliente com dados contábeis em tempo real.</li>
                     <li><strong>Respostas Rápidas com RLS:</strong> Tabela <code>respostas_rapidas</code> com isolamento por usuário. Atendentes cadastram e editam atalhos com acionamento por botão rápido (⚡).</li>
-                    <li><strong>Arquitetura IA Nativa:</strong> Inteligência artificial (Google Gemini <code>gemini-3.8-flash</code>) operando diretamente no backend FastAPI, integrada com CRM ativo e histórico cadastral sem intermediários externos.</li>
+                    <li><strong>Arquitetura IA Nativa (Sem Typebot):</strong> Inteligência artificial (Google Gemini <code>gemini-3.8-flash</code>) operando diretamente no backend FastAPI, integrada com CRM ativo e histórico cadastral — substituindo integralmente o antigo Typebot.</li>
                 </ul>
             </div>
 

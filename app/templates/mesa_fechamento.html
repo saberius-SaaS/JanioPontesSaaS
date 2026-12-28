@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Mesa de Fechamento por Regime — {{ competencia_ativa }}{% endblock %}
+{% block content %}
+<div class="p-6 max-w-7xl mx-auto space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Mesa de Fechamento por Regime</h1>
+      <p class="text-sm text-slate-500">Gestão por exceção: aprove em lote os clientes prontos e abra o Cockpit apenas nas pendências.</p>
+    </div>
+    <form method="get" action="/fechamento" class="flex flex-wrap items-center gap-2">
+      <input type="text" name="competencia" value="{{ competencia_ativa }}" placeholder="MM/AAAA" class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-28" />
+      <select name="regime" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+        <option value="TODOS" {% if regime_filtro == 'TODOS' %}selected{% endif %}>Todos os regimes</option>
+        <option value="SIMPLES" {% if regime_filtro == 'SIMPLES' %}selected{% endif %}>Simples Nacional</option>
+        <option value="PRESUMIDO" {% if regime_filtro == 'PRESUMIDO' %}selected{% endif %}>Lucro Presumido</option>
+        <option value="REAL" {% if regime_filtro == 'REAL' %}selected{% endif %}>Lucro Real</option>
+        <option value="MEI" {% if regime_filtro == 'MEI' %}selected{% endif %}>MEI</option>
+        <option value="OUTROS" {% if regime_filtro == 'OUTROS' %}selected{% endif %}>Outros</option>
+      </select>
+      <select name="status_filtro" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+        <option value="TODOS" {% if status_filtro == 'TODOS' %}selected{% endif %}>Todos os status</option>
+        <option value="PRONTO" {% if status_filtro == 'PRONTO' %}selected{% endif %}>Prontos</option>
+        <option value="PENDENCIA" {% if status_filtro == 'PENDENCIA' %}selected{% endif %}>Com Pendência</option>
+        <option value="BLOQUEADO" {% if status_filtro == 'BLOQUEADO' %}selected{% endif %}>Bloqueados</option>
+        <option value="SEM_VINCULO" {% if status_filtro == 'SEM_VINCULO' %}selected{% endif %}>Sem Vínculo</option>
+      </select>
+      <input type="text" name="busca" value="{{ busca }}" placeholder="Empresa ou CNPJ..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-48" />
+      <button type="submit" class="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Filtrar</button>
+    </form>
+  </div>
+
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=PRONTO" class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 no-underline">
+      <div class="text-xs font-semibold text-emerald-700 uppercase">Prontos (Lote)</div>
+      <div class="text-2xl font-bold text-emerald-900 mt-1">{{ mesa.resumo_status.PRONTO }}</div>
+    </a>
+    <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=PENDENCIA" class="bg-amber-50 border border-amber-200 rounded-xl p-4 no-underline">
+      <div class="text-xs font-semibold text-amber-700 uppercase">Com Pendência</div>
+      <div class="text-2xl font-bold text-amber-900 mt-1">{{ mesa.resumo_status.PENDENCIA }}</div>
+    </a>
+    <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=BLOQUEADO" class="bg-rose-50 border border-rose-200 rounded-xl p-4 no-underline">
+      <div class="text-xs font-semibold text-rose-700 uppercase">Bloqueados</div>
+      <div class="text-2xl font-bold text-rose-900 mt-1">{{ mesa.resumo_status.BLOQUEADO }}</div>
+    </a>
+    <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=SEM_VINCULO" class="bg-slate-50 border border-slate-200 rounded-xl p-4 no-underline">
+      <div class="text-xs font-semibold text-slate-600 uppercase">Sem Vínculo</div>
+      <div class="text-2xl font-bold text-slate-800 mt-1">{{ mesa.resumo_status.SEM_VINCULO }}</div>
+    </a>
+  </div>
+
+  <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-4 py-3">
+    <span class="text-sm text-slate-600">Exibindo <strong>{{ mesa.linhas|length }}</strong> de {{ mesa.total_empresas }} empresas ativas</span>
+    <button type="button" id="btnAprovarLote" onclick="aprovarProntosLote()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50" disabled>
+      Liberar selecionados p/ Domínio
+    </button>
+  </div>
+
+  <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+          <tr>
+            <th class="px-4 py-3 w-10"><input type="checkbox" id="chkTodosProntos" onchange="toggleTodosProntos(this)" /></th>
+            <th class="px-4 py-3">Empresa</th>
+            <th class="px-4 py-3">Regime</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3 text-right">Alertas</th>
+            <th class="px-4 py-3 text-right">Impacto (R$)</th>
+            <th class="px-4 py-3">Responsável</th>
+            <th class="px-4 py-3 text-right">Ação</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for row in mesa.linhas %}
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3">
+              {% if row.semaforo == 'PRONTO' %}
+              <input type="checkbox" class="chk-pronto" value="{{ row.cliente_id }}" onchange="atualizarBotaoLote()" />
+              {% endif %}
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-semibold text-slate-900">{{ row.razao_social }}</div>
+              <div class="text-xs text-slate-500">{{ row.cnpj }}{% if row.codi_emp %} · Domínio #{{ row.codi_emp }}{% endif %}</div>
+            </td>
+            <td class="px-4 py-3 text-slate-700">{{ row.regime_label }}</td>
+            <td class="px-4 py-3">
+              {% if row.semaforo == 'PRONTO' %}
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">PRONTO</span>
+              {% elif row.semaforo == 'BLOQUEADO' %}
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">BLOQUEADO</span>
+              {% elif row.semaforo == 'PENDENCIA' %}
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">PENDÊNCIA</span>
+              {% else %}
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">SEM VÍNCULO</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-3 text-right font-medium text-slate-700">{{ row.qtd_achados }}</td>
+            <td class="px-4 py-3 text-right font-medium {% if row.impacto_rs > 0 %}text-rose-700{% else %}text-slate-500{% endif %}">R$ {{ "%.2f"|format(row.impacto_rs) }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ row.responsavel }}</td>
+            <td class="px-4 py-3 text-right">
+              <a href="/clientes/{{ row.cliente_id }}/cockpit?competencia={{ competencia_ativa }}{% if row.qtd_achados > 0 %}&aba=auditoria{% endif %}" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700 no-underline">
+                Cockpit
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Nenhuma empresa encontrada para os filtros selecionados.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleTodosProntos(master) {
+  document.querySelectorAll('.chk-pronto').forEach(cb => { cb.checked = master.checked; });
+  atualizarBotaoLote();
+}
+function atualizarBotaoLote() {
+  const count = document.querySelectorAll('.chk-pronto:checked').length;
+  const btn = document.getElementById('btnAprovarLote');
+  btn.disabled = count === 0;
+  btn.textContent = count > 0 ? `Liberar ${count} selecionado(s) p/ Domínio` : 'Liberar selecionados p/ Domínio';
+}
+async function aprovarProntosLote() {
+  const ids = Array.from(document.querySelectorAll('.chk-pronto:checked')).map(cb => cb.value);
+  if (ids.length === 0) return;
+  const ok = await showConfirm(`Liberar ${ids.length} empresa(s) pronta(s) para entrega no Domínio na competência {{ competencia_ativa }}?`, 'Aprovação em Lote');
+  if (!ok) return;
+  const resp = await fetch('/api/v1/dominio/mesa/aprovar-lote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ competencia: '{{ competencia_ativa }}', cliente_ids: ids })
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    showToast('Erro', data.detail || 'Falha ao liberar lote.', 'error');
+    return;
+  }
+  showToast('Lote liberado', `${data.aprovados_count} empresa(s) marcada(s) como PRONTO para o Domínio.`, 'success');
+}
+</script>
+{% endblock %}
