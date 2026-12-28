@@ -98,6 +98,7 @@ async def pagina_dominio_hub(
         return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
 
     tid = current_user.tenant_id
+    saude_dominio = verificar_saude_dominio(db, tenant_id=tid)
     agentes = db.execute(
         select(DominioAgente).where(DominioAgente.tenant_id == tid).order_by(DominioAgente.criado_em.desc())
     ).scalars().all()
@@ -113,7 +114,6 @@ async def pagina_dominio_hub(
     comandos = db.execute(
         select(DominioComando).where(DominioComando.tenant_id == tid).order_by(desc(DominioComando.criado_em)).limit(20)
     ).scalars().all()
-    saude_dominio = verificar_saude_dominio(db, tenant_id=tid)
     divergencias = listar_divergencias_cadastrais(db, tid)
     mes_atual = hoje_br().strftime("%m/%Y")
     comp_ativa = competencia.strip() if competencia and re.fullmatch(r"\d{2}/\d{4}", competencia.strip()) else mes_atual

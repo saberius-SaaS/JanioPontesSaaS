@@ -46,7 +46,7 @@ async def scheduler_dominio_health_check(
     db: Session = Depends(get_db),
     _auth: bool = Depends(verify_scheduler_key),
 ):
-    """Verifica agentes sem heartbeat (> 15 min no expediente) e lotes presos (> 30 min)."""
+    """Verifica agentes sem heartbeat (> 3 min no expediente) e lotes presos (> 30 min)."""
     try:
         db.execute(text("SET LOCAL app.bypass_rls = 'on';"))
     except Exception:

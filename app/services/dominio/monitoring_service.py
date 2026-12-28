@@ -23,12 +23,12 @@ def verificar_saude_dominio(
     db: Session,
     *,
     tenant_id: Optional[uuid.UUID] = None,
-    max_heartbeat_min: int = 15,
+    max_heartbeat_min: int = 3,
     max_lote_pendente_min: int = 30,
     now_br: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """
-    Detecta agentes sem heartbeat (> 15 min no expediente) e lotes PENDENTE (> 30 min).
+    Detecta agentes sem heartbeat (> 3 min no expediente) e lotes PENDENTE (> 30 min).
     """
     agora = now_br or agora_br()
     em_expediente = _esta_em_expediente(agora)
