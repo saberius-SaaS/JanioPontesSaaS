@@ -101,7 +101,7 @@ Todo o investimento técnico dos **Marcos 0 a 5** está preservado e serve de ba
 - [x] Criar o **Cockpit do Cliente** (URL dedicada / drawer full-screen com *lazy load* por aba). *(Implementado em `cliente_cockpit.html`.)*
 - [x] Implementar **Aba 1 (Visão Geral 360°):** cadastro, regime, tarefas abertas, últimos protocolos entregues (lidos/não lidos) e solicitações abertas.
 - [x] Implementar **Aba 3 (Auditoria & Alertas)** e **Aba 4 (Inteligência & Saúde)** consumindo os dados já persistidos do Domínio.
-- [ ] Rebaixar `/dominio-hub` a painel técnico exclusivo de `ADMIN` (infraestrutura e logs).
+- [x] Rebaixar `/dominio-hub` a painel técnico exclusivo de `ADMIN` (infraestrutura e logs). *(Protegido por `ADMIN` em `app/routers/dominio/hub_routes.py`.)*
 
 ### Fase B — Fluxo Ponta a Ponta nº 1: **PGDAS-D (Simples Nacional)**
 *Objetivo: eliminar a conferência manual do Simples Nacional. O SaaS audita, valida e libera como `PRONTO` para que o analista gere/transmita no próprio **Domínio** (custo `R$ 0,00` com API governamental).*
@@ -114,7 +114,7 @@ Todo o investimento técnico dos **Marcos 0 a 5** está preservado e serve de ba
 - [x] **S1 — Banco & Contratos:** criar `app/models/simples_apuracao.py` (`apuracoes_simples_nacional` com RLS em `app/core/schema_migrations.py`) e `app/schemas/simples_apuracao.py`.
 - [x] **S2 — Motor de Auditoria & Cálculo:** criar `app/services/dominio/simples/` (`simples_calculator.py` Anexos I–V + `simples_auditor.py` com as 5 travas: Movimento Zerado, Consistência `R$ 0,05`, Fator R `>= 0,28`, Desvio `> 50%` vs média 3m, Conferência Cruzada `R$ 0,02`) + testes síncronos.
 - [x] **S3 — Endpoints & Orquestrador (`DRY_RUN` padrão):** criar `app/routers/dominio/simples_routes.py` e `simples_orchestrator.py` com `SKIP LOCKED`.
-- [ ] **S4 — Extrator Local (`Q14`–`Q17`, pois `Q13` já é `Q13_FISCAL_PRODUTOS_ST`):** validar colunas reais `bethadba.*` (`efsimples`/apurações, folha 12m, RBT12) no Sybase read-only, adicionar `Q14`–`Q17` em `agent_dominio/queries_catalog.py`, acoplar ao `sync_runner.py` e espelhar para `C:\Projetos\JanioPontesSaaS\agent_dominio`.
+- [ ] **S4 — Extrator Local (`Q14`–`Q17`, pois `Q13` já é `Q13_FISCAL_PRODUTOS_ST`):** *(Parcial: colunas reais `bethadba.*` validadas read-only e `Q14`–`Q17` adicionadas em `agent_dominio/queries_catalog.py`; pendente acoplar ao `sync_runner.py`.)*
 - [x] **Prévia Validada no Cockpit (Aba 2):** exibir memória de cálculo do **PGDAS-D**, divergências didáticas e botão **Aprovar / Liberar para Entrega no Domínio** em lote para empresas `Prontas`. *(Conectado em `cliente_cockpit.html` via `/api/dominio/simples/apuracoes/{cliente_id}` e `/api/dominio/simples/liberar-lote`.)*
 - [ ] **S5 (Opcional Futuro) — Transmissão Direta SERPRO:** ativar `SerproIntegraContadorAdapter` apenas se houver decisão futura de substituir a transmissão manual no Domínio pela API paga do SERPRO.
 

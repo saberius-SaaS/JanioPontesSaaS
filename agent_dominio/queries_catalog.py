@@ -352,6 +352,67 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "GROUP BY m.codi_emp, m.codi_pdi, p.desc_pdi, p.cncm_pdi, m.cfop_mep, m.cst_mep"
         ),
     ),
+    "Q14_SIMPLES_APURACAO_MENSAL": QuerySpec(
+        query_id="Q14_SIMPLES_APURACAO_MENSAL",
+        timeout_seconds=15,
+        is_heavy=False,
+        description="Apuração mensal oficial do Simples Nacional (efsdoimp_simples_nacional) por anexo/faixa.",
+        sql=(
+            "SELECT codi_emp, data_sim, anexo, secao, tabela, faixa, "
+            "COALESCE(basen, 0) AS basen, COALESCE(bases, 0) AS bases, COALESCE(basee, 0) AS basee, "
+            "COALESCE(valorn, 0) AS valorn, COALESCE(valors, 0) AS valors, COALESCE(valore, 0) AS valore, "
+            "COALESCE(aliquotan, 0) AS aliquotan, "
+            "COALESCE(ALIQUOTA_EFETIVA_CALCULADA, 0) AS aliquota_efetiva_calculada, "
+            "TIPO_RECEITA AS tipo_receita "
+            "FROM bethadba.efsdoimp_simples_nacional "
+            "WHERE codi_emp = ? AND data_sim = ? "
+            "ORDER BY anexo ASC, secao ASC, tabela ASC, faixa ASC"
+        ),
+    ),
+    "Q15_SIMPLES_RBT12_ANTERIOR": QuerySpec(
+        query_id="Q15_SIMPLES_RBT12_ANTERIOR",
+        timeout_seconds=15,
+        is_heavy=False,
+        description="Receita bruta dos últimos 12 meses anteriores (RBT12) para cálculo do Simples Nacional.",
+        sql=(
+            "SELECT codi_emp, periodo, "
+            "COALESCE(valor, 0) AS valor, "
+            "COALESCE(RECEITA_BRUTA_MERCADO_INTERNO, 0) AS receita_mercado_interno, "
+            "COALESCE(RECEITA_BRUTA_EXPORTACAO, 0) AS receita_exportacao "
+            "FROM bethadba.efsimples_nacional_receita_bruta_anterior "
+            "WHERE codi_emp = ? AND periodo BETWEEN ? AND ? "
+            "ORDER BY periodo ASC"
+        ),
+    ),
+    "Q16_SIMPLES_FOLHA_ANTERIOR": QuerySpec(
+        query_id="Q16_SIMPLES_FOLHA_ANTERIOR",
+        timeout_seconds=15,
+        is_heavy=False,
+        description="Folha de salários e CPP dos últimos 12 meses anteriores para apuração do Fator R.",
+        sql=(
+            "SELECT codi_emp, periodo, "
+            "COALESCE(valor, 0) AS valor, "
+            "COALESCE(VALOR_INSS_CPP, 0) AS valor_inss_cpp, "
+            "conferido "
+            "FROM bethadba.efsimples_nacional_folha_anterior "
+            "WHERE codi_emp = ? AND periodo BETWEEN ? AND ? "
+            "ORDER BY periodo ASC"
+        ),
+    ),
+    "Q17_SIMPLES_MONOFASICO": QuerySpec(
+        query_id="Q17_SIMPLES_MONOFASICO",
+        timeout_seconds=15,
+        is_heavy=False,
+        description="Agregado mensal de itens monofásicos de PIS/COFINS no Simples Nacional.",
+        sql=(
+            "SELECT CODI_EMP AS codi_emp, ANEXO AS anexo, SECAO AS secao, TABELA AS tabela, "
+            "CODI_ACU AS codi_acu, TRIBUTACAO_PISCOFINS_TIPO AS tributacao_piscofins_tipo, "
+            "SUM(COALESCE(VALOR, 0)) AS valor "
+            "FROM bethadba.EFMVSPRO_SIMPLES_NACIONAL_MONOFASICO "
+            "WHERE CODI_EMP = ? AND COMPETENCIA = ? "
+            "GROUP BY CODI_EMP, ANEXO, SECAO, TABELA, CODI_ACU, TRIBUTACAO_PISCOFINS_TIPO"
+        ),
+    ),
 }
 
 
