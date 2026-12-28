@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import uuid
 
 from app.services.dominio.mesa_fechamento_service import (
+    _classificar_semaforo,
     normalizar_regime,
     traduzir_achado_didatico,
 )
@@ -38,3 +39,14 @@ def test_traduzir_achado_didatico_campos_obrigatorios():
     assert res["o_que_fazer"] == "Ajustar CST no Domínio e aguardar nova coleta."
     assert res["departamento"] == "FISCAL"
     assert res["severidade"] == "CRITICO"
+
+
+def test_classificar_semaforo_estados():
+    critico = SimpleNamespace(severidade="CRITICO")
+    atencao = SimpleNamespace(severidade="ATENCAO")
+
+    assert _classificar_semaforo(False, [], possui_coleta=False) == "SEM_VINCULO"
+    assert _classificar_semaforo(True, [critico, atencao], possui_coleta=True) == "BLOQUEADO"
+    assert _classificar_semaforo(True, [atencao], possui_coleta=True) == "PENDENCIA"
+    assert _classificar_semaforo(True, [], possui_coleta=False) == "SEM_COLETA"
+    assert _classificar_semaforo(True, [], possui_coleta=True) == "PRONTO"

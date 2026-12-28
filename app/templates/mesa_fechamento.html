@@ -22,6 +22,7 @@
         <option value="PRONTO" {% if status_filtro == 'PRONTO' %}selected{% endif %}>Prontos</option>
         <option value="PENDENCIA" {% if status_filtro == 'PENDENCIA' %}selected{% endif %}>Com Pendência</option>
         <option value="BLOQUEADO" {% if status_filtro == 'BLOQUEADO' %}selected{% endif %}>Bloqueados</option>
+        <option value="SEM_COLETA" {% if status_filtro == 'SEM_COLETA' %}selected{% endif %}>Sem Coleta</option>
         <option value="SEM_VINCULO" {% if status_filtro == 'SEM_VINCULO' %}selected{% endif %}>Sem Vínculo</option>
       </select>
       <input type="text" name="busca" value="{{ busca }}" placeholder="Empresa ou CNPJ..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-48" />
@@ -29,7 +30,7 @@
     </form>
   </div>
 
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
     <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=PRONTO" class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 no-underline">
       <div class="text-xs font-semibold text-emerald-700 uppercase">Prontos (Lote)</div>
       <div class="text-2xl font-bold text-emerald-900 mt-1">{{ mesa.resumo_status.PRONTO }}</div>
@@ -41,6 +42,10 @@
     <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=BLOQUEADO" class="bg-rose-50 border border-rose-200 rounded-xl p-4 no-underline">
       <div class="text-xs font-semibold text-rose-700 uppercase">Bloqueados</div>
       <div class="text-2xl font-bold text-rose-900 mt-1">{{ mesa.resumo_status.BLOQUEADO }}</div>
+    </a>
+    <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=SEM_COLETA" class="bg-sky-50 border border-sky-200 rounded-xl p-4 no-underline">
+      <div class="text-xs font-semibold text-sky-700 uppercase">Sem Coleta</div>
+      <div class="text-2xl font-bold text-sky-900 mt-1">{{ mesa.resumo_status.SEM_COLETA }}</div>
     </a>
     <a href="/fechamento?competencia={{ competencia_ativa }}&regime={{ regime_filtro }}&status_filtro=SEM_VINCULO" class="bg-slate-50 border border-slate-200 rounded-xl p-4 no-underline">
       <div class="text-xs font-semibold text-slate-600 uppercase">Sem Vínculo</div>
@@ -90,6 +95,8 @@
               <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">BLOQUEADO</span>
               {% elif row.semaforo == 'PENDENCIA' %}
               <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">PENDÊNCIA</span>
+              {% elif row.semaforo == 'SEM_COLETA' %}
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">SEM COLETA</span>
               {% else %}
               <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">SEM VÍNCULO</span>
               {% endif %}

@@ -57,6 +57,7 @@ def traduzir_achado_didatico(achado: DominioAuditAchado) -> Dict[str, Any]:
 def _classificar_semaforo(
     vinculado: bool,
     achados_abertos: List[DominioAuditAchado],
+    possui_coleta: bool = True,
 ) -> str:
     if not vinculado:
         return "SEM_VINCULO"
@@ -64,6 +65,8 @@ def _classificar_semaforo(
         return "BLOQUEADO"
     if achados_abertos:
         return "PENDENCIA"
+    if not possui_coleta:
+        return "SEM_COLETA"
     return "PRONTO"
 
 
@@ -109,15 +112,27 @@ def montar_mesa_fechamento(
     for a in achados_abertos:
         achados_por_cliente.setdefault(a.cliente_id, []).append(a)
 
+    clientes_com_coleta = set(
+        db.execute(
+            select(DominioFiscalResumoTributario.cliente_id).where(
+                DominioFiscalResumoTributario.tenant_id == tenant_id,
+                DominioFiscalResumoTributario.competencia == competencia,
+            )
+        )
+        .scalars()
+        .all()
+    )
+
     resumo_regime: Dict[str, int] = {r: 0 for r in REGIMES_CANONICOS}
-    resumo_status: Dict[str, int] = {"PRONTO": 0, "PENDENCIA": 0, "BLOQUEADO": 0, "SEM_VINCULO": 0}
+    resumo_status: Dict[str, int] = {"PRONTO": 0, "PENDENCIA": 0, "BLOQUEADO": 0, "SEM_COLETA": 0, "SEM_VINCULO": 0}
     linhas_all: List[Dict[str, Any]] = []
 
     for c in clientes:
         vinc = vinculos.get(c.id)
         reg_canon = normalizar_regime(c.regime or (vinc.regime_dominio if vinc else None))
         achs = achados_por_cliente.get(c.id, [])
-        semaforo = _classificar_semaforo(vinc is not None, achs)
+        possui_coleta = c.id in clientes_com_coleta
+        semaforo = _classificar_semaforo(vinc is not None, achs, possui_coleta=possui_coleta)
         impacto = sum(Decimal(str(a.impacto_financeiro_estimado or 0)) for a in achs)
         criticos = sum(1 for a in achs if (a.severidade or "").upper() == "CRITICO")
 
@@ -152,7 +167,7 @@ def montar_mesa_fechamento(
             continue
         linhas.append(item)
 
-    ordem_sev = {"BLOQUEADO": 0, "PENDENCIA": 1, "SEM_VINCULO": 2, "PRONTO": 3}
+    ordem_sev = {"BLOQUEADO": 0, "PENDENCIA": 1, "SEM_COLETA": 2, "SEM_VINCULO": 3, "PRONTO": 4}
     linhas.sort(key=lambda x: (ordem_sev.get(x["semaforo"], 9), -x["impacto_rs"], x["razao_social"]))
 
     return {
@@ -272,18 +287,27 @@ def carregar_aba_cockpit(
         }
 
     if aba_key == "inteligencia":
-        resumo = db.execute(
-            select(DominioFiscalResumoTributario).where(
-                DominioFiscalResumoTributario.tenant_id == tenant_id,
-                DominioFiscalResumoTributario.cliente_id == cliente_id,
-                DominioFiscalResumoTributario.competencia == competencia,
+        resumos = (
+            db.execute(
+                select(DominioFiscalResumoTributario).where(
+                    DominioFiscalResumoTributario.tenant_id == tenant_id,
+                    DominioFiscalResumoTributario.cliente_id == cliente_id,
+                    DominioFiscalResumoTributario.competencia == competencia,
+                )
             )
-        ).scalars().first()
+            .scalars()
+            .all()
+        )
+        faturamento = sum(
+            Decimal(str(r.valor_contabil or 0))
+            for r in resumos
+            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO")
+        )
         return {
             "aba": "inteligencia",
             "competencia": competencia,
-            "possui_resumo_fiscal": resumo is not None,
-            "faturamento": float(getattr(resumo, "receita_bruta", 0) or 0) if resumo else 0.0,
+            "possui_resumo_fiscal": len(resumos) > 0,
+            "faturamento": float(faturamento),
         }
 
     return {
