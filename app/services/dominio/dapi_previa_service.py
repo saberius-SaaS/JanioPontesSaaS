@@ -1,0 +1,257 @@
+"""
+Serviço de Prévia Validada da DAPI (ICMS-MG) — Fase C.
+Consolida débitos, créditos, saldo credor anterior, ST/DIFAL, créditos vedados
+e notas canceladas/denegadas a partir dos dados já coletados do Domínio (Q03/Q04/Q05/Q10/Q12).
+"""
+from decimal import Decimal
+from typing import Any, Dict, List, Optional
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.dominio import (
+    DominioApuracaoFiscal,
+    DominioEmpresaVinculo,
+    DominioFiscalDocumento,
+    DominioFiscalResumoTributario,
+)
+from app.models.tarefa import Tarefa
+
+CFOPS_VEDADOS_CREDITO_ICMS = ("1556", "2556", "1551", "2551", "1407", "2407")
+CSTS_ISENTOS_ICMS = ("040", "041", "060", "40", "41", "60")
+TOLERANCIA_BATIMENTO = Decimal("1.00")
+
+
+def _normalizar_competencias(competencia: str) -> List[str]:
+    """Retorna variantes YYYY-MM e MM/YYYY para compatibilidade com a base."""
+    raw = (competencia or "").strip()
+    if "-" in raw and len(raw) == 7:
+        ano, mes = raw.split("-", 1)
+        return [f"{ano}-{mes}", f"{mes}/{ano}"]
+    if "/" in raw and len(raw) == 7:
+        mes, ano = raw.split("/", 1)
+        return [f"{ano}-{mes}", f"{mes}/{ano}"]
+    return [raw]
+
+
+def _buscar_vinculo(db: Session, tenant_id: UUID, cliente_id: UUID) -> Optional[DominioEmpresaVinculo]:
+    stmt = select(DominioEmpresaVinculo).where(
+        DominioEmpresaVinculo.tenant_id == tenant_id,
+        DominioEmpresaVinculo.cliente_id == cliente_id,
+    )
+    return db.execute(stmt).scalar_one_or_none()
+
+
+def montar_previa_dapi(
+    db: Session,
+    tenant_id: UUID,
+    cliente_id: UUID,
+    competencia: str,
+) -> Dict[str, Any]:
+    """Monta a memória de cálculo e o semáforo de validação da DAPI (ICMS-MG)."""
+    vinculo = _buscar_vinculo(db, tenant_id, cliente_id)
+    comps = _normalizar_competencias(competencia)
+    comp_canon = comps[0]
+
+    resumos: List[DominioFiscalResumoTributario] = []
+    docs: List[DominioFiscalDocumento] = []
+    apuracoes: List[DominioApuracaoFiscal] = []
+
+    if vinculo is not None:
+        codi_emp = vinculo.codi_emp
+        resumos = list(
+            db.execute(
+                select(DominioFiscalResumoTributario).where(
+                    DominioFiscalResumoTributario.tenant_id == tenant_id,
+                    DominioFiscalResumoTributario.codi_emp == codi_emp,
+                    DominioFiscalResumoTributario.competencia.in_(comps),
+                )
+            ).scalars().all()
+        )
+        docs = list(
+            db.execute(
+                select(DominioFiscalDocumento).where(
+                    DominioFiscalDocumento.tenant_id == tenant_id,
+                    DominioFiscalDocumento.codi_emp == codi_emp,
+                    DominioFiscalDocumento.competencia.in_(comps),
+                )
+            ).scalars().all()
+        )
+        apuracoes = list(
+            db.execute(
+                select(DominioApuracaoFiscal).where(
+                    DominioApuracaoFiscal.tenant_id == tenant_id,
+                    DominioApuracaoFiscal.codi_emp == codi_emp,
+                    DominioApuracaoFiscal.competencia.in_(comps),
+                )
+            ).scalars().all()
+        )
+
+    debitos_icms = sum(
+        (Decimal(str(r.valor_icms or 0)) for r in resumos if (r.tipo_op or "").upper() == "SAIDA"),
+        Decimal("0.00"),
+    )
+    creditos_icms = sum(
+        (Decimal(str(r.valor_icms or 0)) for r in resumos if (r.tipo_op or "").upper() == "ENTRADA"),
+        Decimal("0.00"),
+    )
+    saldo_credor_anterior = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if (a.tributo or "").upper() == "ICMS_SALDO_CREDOR_ANT"
+        ),
+        Decimal("0.00"),
+    )
+    icms_apurado_guia = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if "ICMS" in (a.tributo or "").upper()
+            and (a.tributo or "").upper() not in ("ICMS_SALDO_CREDOR_ANT", "ICMS_ST", "ICMS-ST")
+            and "DIFAL" not in (a.tributo or "").upper()
+        ),
+        Decimal("0.00"),
+    )
+    icms_st_total = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if "ST" in (a.tributo or "").upper() and "ICMS" in (a.tributo or "").upper()
+        ),
+        Decimal("0.00"),
+    )
+    difal_total = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if "DIFAL" in (a.tributo or "").upper()
+        ),
+        Decimal("0.00"),
+    )
+
+    creditos_vedados = Decimal("0.00")
+    for r in resumos:
+        if (r.tipo_op or "").upper() != "ENTRADA":
+            continue
+        cfop = (r.cfop or "").strip()
+        cst = (r.cst_csosn or "").strip()
+        icms_ipi = Decimal(str(r.valor_icms or 0)) + Decimal(str(r.valor_ipi or 0))
+        if icms_ipi > 0 and (cfop in CFOPS_VEDADOS_CREDITO_ICMS or cst in CSTS_ISENTOS_ICMS):
+            creditos_vedados += icms_ipi
+
+    canc_docs = [
+        d for d in docs if (d.cancelada or "").upper() == "S" and float(d.valor_contabil or 0) > 0
+    ]
+    total_canceladas = sum((Decimal(str(d.valor_contabil or 0)) for d in canc_docs), Decimal("0.00"))
+
+    icms_liquido_estimado = max(Decimal("0.00"), debitos_icms - creditos_icms - saldo_credor_anterior)
+    diferenca_batimento = abs(icms_liquido_estimado - icms_apurado_guia) if icms_apurado_guia > 0 else Decimal("0.00")
+
+    divergencias: List[Dict[str, Any]] = []
+    if creditos_vedados > 0:
+        divergencias.append(
+            {
+                "codigo": "DAPI_CREDITO_VEDADO",
+                "severidade": "CRITICO",
+                "o_que_aconteceu": "Foram identificados créditos de ICMS/IPI em entradas de uso/consumo, ativo ou CST isento/ST.",
+                "impacto_rs": round(float(creditos_vedados), 2),
+                "o_que_fazer": "Estornar os créditos vedados no Domínio e aguardar nova coleta antes de transmitir a DAPI.",
+            }
+        )
+    if canc_docs:
+        divergencias.append(
+            {
+                "codigo": "DAPI_NOTA_CANCELADA_VALOR",
+                "severidade": "ALTO",
+                "o_que_aconteceu": f"{len(canc_docs)} nota(s) cancelada(s)/denegada(s) ainda constam com valor na competência.",
+                "impacto_rs": round(float(total_canceladas), 2),
+                "o_que_fazer": "Conferir se as notas canceladas foram zeradas na apuração da DAPI no Domínio.",
+            }
+        )
+    if icms_apurado_guia > 0 and diferenca_batimento > TOLERANCIA_BATIMENTO:
+        divergencias.append(
+            {
+                "codigo": "DAPI_BATIMENTO_ICMS",
+                "severidade": "CRITICO",
+                "o_que_aconteceu": "O ICMS líquido calculado pelas notas diverge do valor apurado na guia do Domínio.",
+                "impacto_rs": round(float(diferenca_batimento), 2),
+                "o_que_fazer": "Conciliar débitos, créditos, saldo credor anterior e ajustes de apuração no Domínio.",
+            }
+        )
+
+    possui_dados = bool(resumos or apuracoes or docs)
+    status_previa = "PENDENCIA" if divergencias else ("PRONTO" if possui_dados else "SEM_DADOS")
+
+    return {
+        "declaracao": "DAPI (ICMS-MG)",
+        "cliente_id": str(cliente_id),
+        "codi_emp": vinculo.codi_emp if vinculo else None,
+        "competencia": comp_canon,
+        "status": status_previa,
+        "possui_dados": possui_dados,
+        "memoria": {
+            "debitos_icms": round(float(debitos_icms), 2),
+            "creditos_icms": round(float(creditos_icms), 2),
+            "saldo_credor_anterior": round(float(saldo_credor_anterior), 2),
+            "icms_liquido_estimado": round(float(icms_liquido_estimado), 2),
+            "icms_apurado_guia": round(float(icms_apurado_guia), 2),
+            "diferenca_batimento": round(float(diferenca_batimento), 2),
+            "icms_st_total": round(float(icms_st_total), 2),
+            "difal_total": round(float(difal_total), 2),
+            "creditos_vedados": round(float(creditos_vedados), 2),
+            "notas_canceladas_qtd": len(canc_docs),
+            "notas_canceladas_valor": round(float(total_canceladas), 2),
+        },
+        "divergencias": divergencias,
+    }
+
+
+def aprovar_lote_dapi(
+    db: Session,
+    tenant_id: UUID,
+    cliente_ids: List[UUID],
+    competencia: str,
+    usuario_id: UUID,
+) -> Dict[str, Any]:
+    """
+    Aprova em lote os clientes PRONTOS da DAPI.
+    Para clientes com divergência, gera tarefa AUDITAR no departamento FISCAL.
+    """
+    aprovados: List[str] = []
+    excecoes_tarefas: List[str] = []
+    ignorados: List[str] = []
+
+    for cid in cliente_ids:
+        previa = montar_previa_dapi(db, tenant_id, cid, competencia)
+        if previa["status"] == "PRONTO":
+            aprovados.append(str(cid))
+        elif previa["status"] == "PENDENCIA":
+            resumo_div = "; ".join(d["codigo"] for d in previa["divergencias"])
+            tarefa = Tarefa(
+                tenant_id=tenant_id,
+                cliente_id=cid,
+                responsavel_id=usuario_id,
+                departamento="FISCAL",
+                competencia=previa["competencia"],
+                status="PENDENTE",
+                notas_validacao=f"[AUDITAR DAPI {previa['competencia']}] Divergências: {resumo_div}",
+            )
+            db.add(tarefa)
+            excecoes_tarefas.append(str(cid))
+        else:
+            ignorados.append(str(cid))
+
+    if excecoes_tarefas:
+        db.commit()
+
+    return {
+        "competencia": competencia,
+        "aprovados_count": len(aprovados),
+        "aprovados": aprovados,
+        "tarefas_auditar_count": len(excecoes_tarefas),
+        "tarefas_auditar": excecoes_tarefas,
+        "ignorados_count": len(ignorados),
+        "ignorados": ignorados,
+    }

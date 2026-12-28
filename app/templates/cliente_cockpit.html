@@ -146,6 +146,47 @@ async function liberarPGDAS(apuracaoId) {
   carregarAba('declaracoes');
 }
 
+function renderDeclaracoesDAPI(dapi) {
+  const m = dapi.memoria || {};
+  const divs = dapi.divergencias || [];
+  const badgeCls = dapi.status === 'PRONTO'
+    ? 'bg-emerald-100 text-emerald-700'
+    : 'bg-amber-100 text-amber-800';
+  const cards = [
+    ['Débitos ICMS (Saídas)', m.debitos_icms, false],
+    ['Créditos ICMS (Entradas)', m.creditos_icms, false],
+    ['Saldo Credor Anterior', m.saldo_credor_anterior, false],
+    ['ICMS Líquido Estimado', m.icms_liquido_estimado, false],
+    ['ICMS Apurado (Guia)', m.icms_apurado_guia, (m.diferenca_batimento || 0) > 1],
+    ['ICMS-ST', m.icms_st_total, false],
+    ['DIFAL', m.difal_total, false],
+    ['Créditos Vedados', m.creditos_vedados, (m.creditos_vedados || 0) > 0],
+    ['Notas Canceladas (R$)', m.notas_canceladas_valor, (m.notas_canceladas_qtd || 0) > 0],
+  ];
+  const grid = cards.map(([label, val, alerta]) => `
+    <div class="p-3 rounded-lg border ${alerta ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-slate-50'}">
+      <div class="text-xs text-slate-500">${label}</div>
+      <div class="text-sm font-semibold ${alerta ? 'text-rose-700' : 'text-slate-900'}">R$ ${Number(val || 0).toFixed(2)}</div>
+    </div>`).join('');
+  const divHtml = divs.length
+    ? `<div class="space-y-2 mt-4">${divs.map(d => `
+        <div class="p-3 rounded-lg border border-rose-200 bg-rose-50 text-xs text-rose-900 space-y-1">
+          <div class="font-semibold">${d.o_que_aconteceu}</div>
+          <div><strong>Impacto:</strong> R$ ${Number(d.impacto_rs || 0).toFixed(2)}</div>
+          <div><strong>O que fazer:</strong> ${d.o_que_fazer}</div>
+        </div>`).join('')}</div>`
+    : `<div class="mt-4 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">Nenhuma divergência detectada na prévia da DAPI.</div>`;
+  return `
+    <div class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-900">Prévia Validada — ${dapi.declaracao} (${dapi.competencia})</h3>
+        <span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${dapi.status}</span>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-3">${grid}</div>
+      ${divHtml}
+    </div>`;
+}
+
 async function carregarAba(aba) {
   document.querySelectorAll('.aba-btn').forEach(b => {
     const ativo = b.dataset.aba === aba;
@@ -162,6 +203,14 @@ async function carregarAba(aba) {
       const ap = await respPgdas.json();
       box.innerHTML = renderDeclaracoesPGDAS(ap);
       return;
+    }
+    const respDapi = await fetch(`/api/dominio/dapi/previa/${clienteId}?competencia=${encodeURIComponent(competenciaAtiva)}`);
+    if (respDapi.ok) {
+      const dapi = await respDapi.json();
+      if (dapi.possui_dados) {
+        box.innerHTML = renderDeclaracoesDAPI(dapi);
+        return;
+      }
     }
   }
   try {

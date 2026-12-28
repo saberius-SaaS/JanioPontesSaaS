@@ -482,6 +482,8 @@ class DominioSyncRunner:
                 if q07:
                     self._enqueue_in_chunks("Q07_FOLHA_AGREGADA_MES", q07, competencia=comp_str)
 
+            self._sync_simples_queries(codi_emp, comp_str, data_ini, q_kwargs)
+
             empresas_processadas += 1
 
         return {
@@ -490,6 +492,37 @@ class DominioSyncRunner:
             "empresas_processadas": empresas_processadas,
             "interrompido_seguranca": interrompido,
         }
+
+    def _sync_simples_queries(
+        self,
+        codi_emp: int,
+        comp_str: str,
+        data_ini: str,
+        q_kwargs: Dict[str, Any],
+    ) -> None:
+        """Executa Q14-Q17 (Simples Nacional) para a empresa na competência."""
+        mes_s, ano_s = comp_str.split("/", 1)
+        ano, mes = int(ano_s), int(mes_s)
+        # Janela de 12 meses anteriores à competência
+        ano_ini, mes_ini = ano - 1, mes
+        if mes == 1:
+            ano_fim, mes_fim = ano - 1, 12
+        else:
+            ano_fim, mes_fim = ano, mes - 1
+        ultimo_dia_fim = calendar.monthrange(ano_fim, mes_fim)[1]
+        rbt_ini = f"{ano_ini:04d}-{mes_ini:02d}-01"
+        rbt_fim = f"{ano_fim:04d}-{mes_fim:02d}-{ultimo_dia_fim:02d}"
+
+        for query_id, params in (
+            ("Q14_SIMPLES_APURACAO_MENSAL", (codi_emp, data_ini)),
+            ("Q15_SIMPLES_RBT12_ANTERIOR", (codi_emp, rbt_ini, rbt_fim)),
+            ("Q16_SIMPLES_FOLHA_ANTERIOR", (codi_emp, rbt_ini, rbt_fim)),
+            ("Q17_SIMPLES_MONOFASICO", (codi_emp, data_ini)),
+        ):
+            self.safety_guard.throttle()
+            rows, _ = self._exec_reader_query(query_id, params, **q_kwargs)
+            if rows:
+                self._enqueue_in_chunks(query_id, rows, competencia=comp_str)
 
     def _run_carga_entrada_st_6m(self, parametros: Dict[str, Any]) -> Dict[str, Any]:
         """Executa carga retroativa de entradas por produto (últimos 6 meses) via Q13B."""

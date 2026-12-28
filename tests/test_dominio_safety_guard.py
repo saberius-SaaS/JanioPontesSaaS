@@ -171,7 +171,7 @@ def test_sync_competencia_executa_q03_a_q07_na_janela_noturna_com_throttle(tmp_p
 
     assert res["comandos_executados"] == 1
     assert res["heavy_window_open"] is True
-    # Empresa 10: Q04, Q09, Q13, Q10, Q05, Q12, Q06, Q07; Empresa 20 (sem saídas/folha): Q05, Q12, Q06
+    # Empresa 10: Q04, Q09, Q13, Q10, Q05, Q12, Q06, Q07, Q14-Q17 (12); Empresa 20: Q05, Q12, Q06, Q14-Q17 (7)
     qids = [c[0] for c in chamadas]
     assert "Q03_SINAIS_COMPETENCIA" in qids
     assert qids.count("Q04_FISCAL_RESUMO_TRIBUTARIO") == 1
@@ -182,7 +182,11 @@ def test_sync_competencia_executa_q03_a_q07_na_janela_noturna_com_throttle(tmp_p
     assert qids.count("Q12_ICMS_SALDO_CREDOR_ANTERIOR") == 2
     assert qids.count("Q06_CONTABIL_SALDOS_MES") == 2
     assert qids.count("Q07_FOLHA_AGREGADA_MES") == 1
-    assert len(pausas) == 11
+    assert qids.count("Q14_SIMPLES_APURACAO_MENSAL") == 2
+    assert qids.count("Q15_SIMPLES_RBT12_ANTERIOR") == 2
+    assert qids.count("Q16_SIMPLES_FOLHA_ANTERIOR") == 2
+    assert qids.count("Q17_SIMPLES_MONOFASICO") == 2
+    assert len(pausas) == 19
 
     # Garante que todos os lotes foram enviados com competencia="11/2026"
     competencias_enviadas = {call.kwargs["competencia"] for call in client.push_batch.call_args_list}
