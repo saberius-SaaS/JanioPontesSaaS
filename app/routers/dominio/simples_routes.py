@@ -93,10 +93,36 @@ async def obter_apuracao_cliente(
     )
     ap = db.execute(stmt).scalar_one_or_none()
     if ap is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Apuração do Simples Nacional não encontrada para este cliente e competência.",
-        )
+        from app.models.dominio import DominioApuracaoFiscal, DominioFiscalResumoTributario
+
+        ano, mes = competencia.split("-", 1)
+        comp_vars = [competencia, f"{mes}/{ano}"]
+        tem_resumo = db.execute(
+            select(DominioFiscalResumoTributario.id).where(
+                DominioFiscalResumoTributario.tenant_id == current_user.tenant_id,
+                DominioFiscalResumoTributario.cliente_id == cliente_id,
+                DominioFiscalResumoTributario.competencia.in_(comp_vars),
+            ).limit(1)
+        ).first()
+        tem_apuracao = db.execute(
+            select(DominioApuracaoFiscal.id).where(
+                DominioApuracaoFiscal.tenant_id == current_user.tenant_id,
+                DominioApuracaoFiscal.cliente_id == cliente_id,
+                DominioApuracaoFiscal.competencia.in_(comp_vars),
+            ).limit(1)
+        ).first()
+        if tem_resumo or tem_apuracao:
+            ap = calcular_simples_a_partir_do_dominio(
+                db=db,
+                tenant_id=current_user.tenant_id,
+                cliente_id=cliente_id,
+                competencia=competencia,
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Apuração do Simples Nacional não encontrada para este cliente e competência.",
+            )
     return _serializar_apuracao(ap)
 
 
