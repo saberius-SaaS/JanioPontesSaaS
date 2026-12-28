@@ -92,7 +92,7 @@ async def obter_apuracao_cliente(
         ApuracaoSimplesNacional.competencia == competencia,
     )
     ap = db.execute(stmt).scalar_one_or_none()
-    if ap is None:
+    if ap is None or not ap.liberado_para_dominio:
         from app.models.dominio import DominioApuracaoFiscal, DominioFiscalResumoTributario
 
         ano, mes = competencia.split("-", 1)

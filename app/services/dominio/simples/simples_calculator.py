@@ -86,11 +86,11 @@ def obter_faixa_simples(anexo: str, rbt12: Decimal) -> Tuple[int, Decimal, Decim
 
 
 def calcular_aliquota_efetiva(rbt12: Decimal, aliquota_nominal: Decimal, parcela_deduzir: Decimal) -> Decimal:
-    """Fórmula LC 123/2006: ((RBT12 * AliqNom) - PD) / RBT12."""
+    """Fórmula LC 123/2006: ((RBT12 * AliqNom) - PD) / RBT12 sem arredondamento prévio."""
     if rbt12 <= 0:
-        return _q4(aliquota_nominal)
+        return aliquota_nominal
     efetiva = ((rbt12 * aliquota_nominal) - parcela_deduzir) / rbt12
-    return _q4(max(Decimal("0.0000"), efetiva))
+    return max(Decimal("0"), efetiva)
 
 
 def calcular_simples_nacional(dados: SimplesCalculoInput) -> Tuple[Decimal, Decimal, Optional[Decimal], Optional[str], List[SimplesMemoriaItem]]:
@@ -130,7 +130,7 @@ def calcular_simples_nacional(dados: SimplesCalculoInput) -> Tuple[Decimal, Deci
                 faixa=faixa,
                 aliquota_nominal=aliq_nom,
                 parcela_deduzir=pd,
-                aliquota_efetiva=aliq_efetiva,
+                aliquota_efetiva=_q4(aliq_efetiva),
                 das_item=das_item,
             )
         )
