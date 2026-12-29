@@ -405,6 +405,8 @@ class DominioSyncRunner:
         """Executa Q03-Q12 na janela segura (ou unitário em horário comercial) com throttle e circuit breaker."""
         comp_str, data_ini, data_fim = self._parse_competencia(parametros)
         filtro_codi_int = self._extract_single_codi_emp(parametros)
+        codi_emps_raw = parametros.get("codi_emps")
+        codi_emps_filtro = {int(x) for x in codi_emps_raw} if codi_emps_raw else None
         allow_bh = (filtro_codi_int is not None) and (not self.safety_guard.is_heavy_window_open())
         timeout_ov = 8 if allow_bh else None
 
@@ -415,97 +417,108 @@ class DominioSyncRunner:
             allow_business_hours=allow_bh,
             timeout_override=timeout_ov,
         )
+        if codi_emps_filtro is not None:
+            sinais = [s for s in sinais if int(s.get("codi_emp") or 0) in codi_emps_filtro]
         if sinais:
             self._enqueue_in_chunks("Q03_SINAIS_COMPETENCIA", sinais, competencia=comp_str)
 
         empresas_processadas = 0
+        empresas_com_erro: List[Dict[str, Any]] = []
+        empresas_pendentes: List[int] = []
         interrompido = False
-        for sinal in sinais:
+        for idx, sinal in enumerate(sinais):
             if self.safety_guard.is_circuit_open() or (
                 not allow_bh and not self.safety_guard.is_heavy_window_open()
             ):
                 interrompido = True
+                empresas_pendentes.extend(int(s["codi_emp"]) for s in sinais[idx:])
                 break
             codi_emp = int(sinal["codi_emp"])
             q_kwargs = {"allow_business_hours": allow_bh, "timeout_override": timeout_ov}
-            if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0:
-                self.safety_guard.throttle()
-                q04, _ = self._exec_reader_query(
-                    "Q04_FISCAL_RESUMO_TRIBUTARIO",
-                    (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
-                    **q_kwargs,
-                )
-                if q04:
-                    self._enqueue_in_chunks("Q04_FISCAL_RESUMO_TRIBUTARIO", q04, competencia=comp_str)
-            if int(sinal.get("qtd_saidas") or 0) > 0:
-                self.safety_guard.throttle()
-                q09, _ = self._exec_reader_query("Q09_FISCAL_DOCS_AUDITORIA", (codi_emp, data_ini, data_fim), **q_kwargs)
-                if q09:
-                    self._enqueue_in_chunks(
-                        "Q09_FISCAL_DOCS_AUDITORIA", q09, chunk_size=500, competencia=comp_str
+            try:
+                if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0:
+                    self.safety_guard.throttle()
+                    q04, _ = self._exec_reader_query(
+                        "Q04_FISCAL_RESUMO_TRIBUTARIO",
+                        (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
+                        **q_kwargs,
                     )
+                    if q04:
+                        self._enqueue_in_chunks("Q04_FISCAL_RESUMO_TRIBUTARIO", q04, competencia=comp_str)
+                if int(sinal.get("qtd_saidas") or 0) > 0:
+                    self.safety_guard.throttle()
+                    q09, _ = self._exec_reader_query("Q09_FISCAL_DOCS_AUDITORIA", (codi_emp, data_ini, data_fim), **q_kwargs)
+                    if q09:
+                        self._enqueue_in_chunks(
+                            "Q09_FISCAL_DOCS_AUDITORIA", q09, chunk_size=500, competencia=comp_str
+                        )
 
-            if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0:
-                self.safety_guard.throttle()
-                q13, _ = self._exec_reader_query(
-                    "Q13_FISCAL_PRODUTOS_ST",
-                    (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
-                    **q_kwargs,
-                )
-                if q13:
-                    self._enqueue_in_chunks("Q13_FISCAL_PRODUTOS_ST", q13, chunk_size=500, competencia=comp_str)
-
-            if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0 or int(sinal.get("qtd_servicos") or 0) > 0:
-                self.safety_guard.throttle()
-                q10, _ = self._exec_reader_query(
-                    "Q10_FISCAL_CANCELADAS_DENEGADAS",
-                    (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
-                    **q_kwargs,
-                )
-                if q10:
-                    self._enqueue_in_chunks(
-                        "Q10_FISCAL_CANCELADAS_DENEGADAS", q10, chunk_size=500, competencia=comp_str
+                if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0:
+                    self.safety_guard.throttle()
+                    q13, _ = self._exec_reader_query(
+                        "Q13_FISCAL_PRODUTOS_ST",
+                        (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
+                        **q_kwargs,
                     )
+                    if q13:
+                        self._enqueue_in_chunks("Q13_FISCAL_PRODUTOS_ST", q13, chunk_size=500, competencia=comp_str)
 
-            if int(sinal.get("qtd_servicos") or 0) > 0:
+                if int(sinal.get("qtd_saidas") or 0) > 0 or int(sinal.get("qtd_entradas") or 0) > 0 or int(sinal.get("qtd_servicos") or 0) > 0:
+                    self.safety_guard.throttle()
+                    q10, _ = self._exec_reader_query(
+                        "Q10_FISCAL_CANCELADAS_DENEGADAS",
+                        (codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim, codi_emp, data_ini, data_fim),
+                        **q_kwargs,
+                    )
+                    if q10:
+                        self._enqueue_in_chunks(
+                            "Q10_FISCAL_CANCELADAS_DENEGADAS", q10, chunk_size=500, competencia=comp_str
+                        )
+
+                if int(sinal.get("qtd_servicos") or 0) > 0:
+                    self.safety_guard.throttle()
+                    q11, _ = self._exec_reader_query(
+                        "Q11_FISCAL_SERVICOS_RETENCOES",
+                        (data_ini, codi_emp, data_ini, data_fim),
+                        **q_kwargs,
+                    )
+                    if q11:
+                        self._enqueue_in_chunks("Q11_FISCAL_SERVICOS_RETENCOES", q11, competencia=comp_str)
+
                 self.safety_guard.throttle()
-                q11, _ = self._exec_reader_query(
-                    "Q11_FISCAL_SERVICOS_RETENCOES",
-                    (data_ini, codi_emp, data_ini, data_fim),
-                    **q_kwargs,
-                )
-                if q11:
-                    self._enqueue_in_chunks("Q11_FISCAL_SERVICOS_RETENCOES", q11, competencia=comp_str)
+                q05, _ = self._exec_reader_query("Q05_APURACOES_GUIAS", (codi_emp, data_ini), **q_kwargs)
+                if q05:
+                    self._enqueue_in_chunks("Q05_APURACOES_GUIAS", q05, competencia=comp_str)
 
-            self.safety_guard.throttle()
-            q05, _ = self._exec_reader_query("Q05_APURACOES_GUIAS", (codi_emp, data_ini), **q_kwargs)
-            if q05:
-                self._enqueue_in_chunks("Q05_APURACOES_GUIAS", q05, competencia=comp_str)
-
-            self.safety_guard.throttle()
-            q12, _ = self._exec_reader_query("Q12_ICMS_SALDO_CREDOR_ANTERIOR", (codi_emp, data_ini), **q_kwargs)
-            if q12:
-                self._enqueue_in_chunks("Q12_ICMS_SALDO_CREDOR_ANTERIOR", q12, competencia=comp_str)
-
-            self.safety_guard.throttle()
-            q06, _ = self._exec_reader_query("Q06_CONTABIL_SALDOS_MES", (codi_emp, data_ini, data_fim), **q_kwargs)
-            if q06:
-                self._enqueue_in_chunks("Q06_CONTABIL_SALDOS_MES", q06, competencia=comp_str)
-
-            if int(sinal.get("qtd_folha") or 0) > 0:
                 self.safety_guard.throttle()
-                q07, _ = self._exec_reader_query("Q07_FOLHA_AGREGADA_MES", (codi_emp, data_ini), **q_kwargs)
-                if q07:
-                    self._enqueue_in_chunks("Q07_FOLHA_AGREGADA_MES", q07, competencia=comp_str)
+                q12, _ = self._exec_reader_query("Q12_ICMS_SALDO_CREDOR_ANTERIOR", (codi_emp, data_ini), **q_kwargs)
+                if q12:
+                    self._enqueue_in_chunks("Q12_ICMS_SALDO_CREDOR_ANTERIOR", q12, competencia=comp_str)
 
-            self._sync_simples_queries(codi_emp, comp_str, data_ini, q_kwargs)
+                self.safety_guard.throttle()
+                q06, _ = self._exec_reader_query("Q06_CONTABIL_SALDOS_MES", (codi_emp, data_ini, data_fim), **q_kwargs)
+                if q06:
+                    self._enqueue_in_chunks("Q06_CONTABIL_SALDOS_MES", q06, competencia=comp_str)
 
-            empresas_processadas += 1
+                if int(sinal.get("qtd_folha") or 0) > 0:
+                    self.safety_guard.throttle()
+                    q07, _ = self._exec_reader_query("Q07_FOLHA_AGREGADA_MES", (codi_emp, data_ini), **q_kwargs)
+                    if q07:
+                        self._enqueue_in_chunks("Q07_FOLHA_AGREGADA_MES", q07, competencia=comp_str)
+
+                self._sync_simples_queries(codi_emp, comp_str, data_ini, q_kwargs)
+
+                empresas_processadas += 1
+            except Exception as exc:
+                empresas_com_erro.append({"codi_emp": codi_emp, "erro": str(exc)})
+                empresas_pendentes.append(codi_emp)
 
         return {
             "competencia": comp_str,
             "sinais": len(sinais),
             "empresas_processadas": empresas_processadas,
+            "empresas_com_erro": empresas_com_erro,
+            "empresas_pendentes": sorted(set(empresas_pendentes)),
             "interrompido_seguranca": interrompido,
         }
 

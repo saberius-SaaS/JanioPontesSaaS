@@ -299,16 +299,37 @@ async def criar_comando_agente(
     ).scalars().first()
     if not agente:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agente não encontrado.")
-    _validar_janela_comando_dominio(payload.comando, payload.parametros)
-    cmd = enfileirar_comando(
-        db,
-        tenant_id=current_user.tenant_id,
-        agente_id=agente.id,
-        comando=payload.comando,
-        parametros=payload.parametros,
-        solicitado_por=current_user.email,
-    )
-    return {"id": str(cmd.id), "comando": cmd.comando, "status": cmd.status}
+
+    agendado_apos_expediente = False
+    if payload.comando == "SYNC_COMPETENCIA":
+        dt = agora_br()
+        params = payload.parametros or {}
+        sem_empresa_unica = not params.get("codi_emp") or bool(params.get("codi_emps"))
+        em_horario_comercial = dt.weekday() < 5 and (time(7, 30) <= dt.time() < time(18, 30))
+        if em_horario_comercial and sem_empresa_unica:
+            agendado_apos_expediente = True
+    else:
+        _validar_janela_comando_dominio(payload.comando, payload.parametros)
+
+    try:
+        cmd = enfileirar_comando(
+            db,
+            tenant_id=current_user.tenant_id,
+            agente_id=agente.id,
+            comando=payload.comando,
+            parametros=payload.parametros,
+            solicitado_por=current_user.email,
+            evitar_duplicado=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+    resp = {"id": str(cmd.id), "comando": cmd.comando, "status": cmd.status}
+    if agendado_apos_expediente:
+        resp["mensagem"] = (
+            "Sync programado na fila e será executado automaticamente após o horário comercial (18:30 BRT)."
+        )
+    return resp
 
 
 @router.post("/api/v1/dominio/hub/vinculos")

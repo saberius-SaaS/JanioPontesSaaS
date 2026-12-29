@@ -24,21 +24,26 @@ def _comando_pendente_existe(
     agente_id,
     comando: str,
     competencia: str | None = None,
+    apenas_global: bool = True,
 ) -> bool:
-    pendentes = (
+    ativos = (
         db.execute(
             select(DominioComando).where(
                 DominioComando.agente_id == agente_id,
                 DominioComando.comando == comando,
-                DominioComando.status == "PENDENTE",
+                DominioComando.status.in_(("PENDENTE", "ENTREGUE")),
             )
         )
         .scalars()
         .all()
     )
-    if competencia is None:
-        return len(pendentes) > 0
-    return any((c.parametros_json or {}).get("competencia") == competencia for c in pendentes)
+    for c in ativos:
+        params = c.parametros_json or {}
+        if apenas_global and (params.get("codi_emp") or params.get("codi_emps")):
+            continue
+        if competencia is None or params.get("competencia") == competencia:
+            return True
+    return False
 
 
 @router.post("/scheduler/dominio/health-check")
@@ -74,10 +79,8 @@ async def scheduler_dominio_sync_noturno(
 
     hoje = hoje_br()
     comp_atual = hoje.strftime("%m/%Y")
-    competencias = [comp_atual]
-    if hoje.day <= 10:
-        mes_anterior = (hoje.replace(day=1) - timedelta(days=1)).strftime("%m/%Y")
-        competencias.append(mes_anterior)
+    mes_anterior = (hoje.replace(day=1) - timedelta(days=1)).strftime("%m/%Y")
+    competencias = [comp_atual, mes_anterior]
 
     agentes = (
         db.execute(select(DominioAgente).where(DominioAgente.status != "INATIVO"))
@@ -110,16 +113,16 @@ async def scheduler_dominio_sync_noturno(
                 )
                 enfileirados += 1
 
-        if not _comando_pendente_existe(db, ag.id, "RECONCILIAR_PARTICAO", comp_atual):
-            enfileirar_comando(
-                db,
-                tenant_id=ag.tenant_id,
-                agente_id=ag.id,
-                comando="RECONCILIAR_PARTICAO",
-                parametros={"competencia": comp_atual, "origem": "SCHEDULER_NOTURNO"},
-                solicitado_por="cloud-scheduler",
-            )
-            enfileirados += 1
+            if not _comando_pendente_existe(db, ag.id, "RECONCILIAR_PARTICAO", comp):
+                enfileirar_comando(
+                    db,
+                    tenant_id=ag.tenant_id,
+                    agente_id=ag.id,
+                    comando="RECONCILIAR_PARTICAO",
+                    parametros={"competencia": comp, "origem": "SCHEDULER_NOTURNO"},
+                    solicitado_por="cloud-scheduler",
+                )
+                enfileirados += 1
 
     return {
         "executado_em": agora_br().isoformat(),

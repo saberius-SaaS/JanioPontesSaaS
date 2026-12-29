@@ -234,13 +234,51 @@ def ingerir_lote(
     return lote, False
 
 
+def _normalizar_escopo_comando(parametros: Optional[dict]) -> Tuple[Optional[str], Optional[int], Optional[Tuple[int, ...]]]:
+    params = parametros or {}
+    comp = str(params.get("competencia") or "").strip() or None
+    codi_raw = params.get("codi_emp")
+    codi_emp = int(codi_raw) if codi_raw is not None and not isinstance(codi_raw, bool) else None
+    codis_raw = params.get("codi_emps")
+    codi_emps = tuple(sorted({int(x) for x in codis_raw})) if codis_raw else None
+    return comp, codi_emp, codi_emps
+
+
+def buscar_comando_ativo_equivalente(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    agente_id: uuid.UUID,
+    comando: str,
+    parametros: Optional[dict] = None,
+) -> Optional[DominioComando]:
+    """Localiza comando PENDENTE ou ENTREGUE com mesmo comando, competência e escopo."""
+    escopo_alvo = _normalizar_escopo_comando(parametros)
+    ativos = (
+        db.execute(
+            select(DominioComando).where(
+                DominioComando.tenant_id == tenant_id,
+                DominioComando.agente_id == agente_id,
+                DominioComando.comando == comando,
+                DominioComando.status.in_(("PENDENTE", "ENTREGUE")),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for c in ativos:
+        if _normalizar_escopo_comando(c.parametros_json) == escopo_alvo:
+            return c
+    return None
+
+
 def confirmar_comando(
     db: Session,
     agente: DominioAgente,
     comando_id: uuid.UUID,
     ack: CommandAckRequest,
 ) -> Optional[DominioComando]:
-    """Registra conclusão ou erro de um comando entregue ao agente."""
+    """Registra conclusão, erro ou reenfileiramento (deferred/retomada) de um comando."""
     cmd = (
         db.execute(
             select(DominioComando).where(
@@ -255,10 +293,53 @@ def confirmar_comando(
     if not cmd:
         return None
 
+    resultado = ack.resultado or {}
+    if resultado.get("deferred") is True:
+        # Mantém na fila PENDENTE para executar automaticamente quando a janela abrir
+        cmd.status = "PENDENTE"
+        cmd.entregue_em = None
+        cmd.concluido_em = None
+        cmd.resultado_json = resultado
+        cmd.erro_mensagem = ack.erro_mensagem
+        db.commit()
+        db.refresh(cmd)
+        return cmd
+
     cmd.status = ack.status
     cmd.concluido_em = agora_br()
     cmd.resultado_json = ack.resultado
     cmd.erro_mensagem = ack.erro_mensagem
+
+    pendentes_retry = resultado.get("empresas_pendentes") or []
+    if (
+        cmd.comando == "SYNC_COMPETENCIA"
+        and pendentes_retry
+        and isinstance(pendentes_retry, list)
+    ):
+        comp = resultado.get("competencia") or (cmd.parametros_json or {}).get("competencia")
+        params_retry = {
+            "competencia": comp,
+            "codi_emps": sorted({int(x) for x in pendentes_retry}),
+            "origem": "RETRY_AUTOMATICO",
+        }
+        if not buscar_comando_ativo_equivalente(
+            db,
+            tenant_id=agente.tenant_id,
+            agente_id=agente.id,
+            comando="SYNC_COMPETENCIA",
+            parametros=params_retry,
+        ):
+            db.add(
+                DominioComando(
+                    tenant_id=agente.tenant_id,
+                    agente_id=agente.id,
+                    comando="SYNC_COMPETENCIA",
+                    parametros_json=params_retry,
+                    status="PENDENTE",
+                    solicitado_por="retry-automatico",
+                )
+            )
+
     db.commit()
     db.refresh(cmd)
     return cmd
@@ -272,10 +353,21 @@ def enfileirar_comando(
     comando: str,
     parametros: Optional[dict] = None,
     solicitado_por: Optional[str] = None,
+    evitar_duplicado: bool = False,
 ) -> DominioComando:
     """Enfileira comando tipado da allowlist para entrega no próximo heartbeat."""
     if comando not in ALLOWED_COMMANDS:
         raise ValueError(f"Comando não permitido: {comando}")
+    if evitar_duplicado:
+        existente = buscar_comando_ativo_equivalente(
+            db,
+            tenant_id=tenant_id,
+            agente_id=agente_id,
+            comando=comando,
+            parametros=parametros,
+        )
+        if existente is not None:
+            raise ValueError("Já existe um sync programado para esta competência/escopo.")
 
     cmd = DominioComando(
         tenant_id=tenant_id,
