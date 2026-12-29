@@ -232,8 +232,29 @@ def montar_previa_dapi(
             }
         )
 
+    tem_icms_resumo = any(
+        (Decimal(str(r.valor_icms or 0)) != 0)
+        or (Decimal(str(r.valor_ipi or 0)) != 0)
+        for r in resumos
+    )
+    tem_icms_apuracao = any(
+        ("ICMS" in (a.tributo or "").upper()) or ("DIFAL" in (a.tributo or "").upper())
+        for a in apuracoes
+    )
+    obrigado = tem_icms_resumo or tem_icms_apuracao
+    if tem_icms_apuracao:
+        motivo_obrigatoriedade = "Empresa possui apuração de ICMS/DIFAL no Domínio."
+    elif tem_icms_resumo:
+        motivo_obrigatoriedade = "Empresa possui movimentação fiscal com ICMS/IPI no Domínio."
+    else:
+        motivo_obrigatoriedade = "Sem evidência de ICMS/IPI ou apuração estadual na competência."
+
     possui_dados = bool(resumos or apuracoes or docs)
-    status_previa = "PENDENCIA" if divergencias else ("PRONTO" if possui_dados else "SEM_DADOS")
+    status_previa = (
+        "SEM_DADOS"
+        if not possui_dados
+        else ("NAO_APLICAVEL" if not obrigado else ("PENDENCIA" if divergencias else "PRONTO"))
+    )
 
     aprovacao = db.execute(
         select(ApuracaoDapi).where(
@@ -251,6 +272,8 @@ def montar_previa_dapi(
         "cliente_id": str(cliente_id),
         "codi_emp": vinculo.codi_emp if vinculo else None,
         "competencia": comp_canon,
+        "obrigado": obrigado,
+        "motivo_obrigatoriedade": motivo_obrigatoriedade,
         "status": status_previa,
         "possui_dados": possui_dados,
         "liberado_para_dominio": liberado,

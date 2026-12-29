@@ -319,7 +319,7 @@ async function carregarAba(aba) {
       const respDapi = await fetch(`/api/dominio/dapi/previa/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
       if (respDapi.ok) {
         const dapi = await respDapi.json();
-        if (dapi.possui_dados) {
+        if (dapi.obrigado && dapi.possui_dados) {
           blocos.push(renderDeclaracoesDAPI(dapi));
         }
       }
