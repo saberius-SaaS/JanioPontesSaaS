@@ -38,6 +38,7 @@ TRIBUTOS_NAO_GUIA_ICMS = (
     "ICMS_SALDO_CREDOR_ANT",
     "ICMS_ST",
     "ICMS-ST",
+    "ICMS_SUB_APURACAO_RET",
     *TRIBUTOS_AJUSTE_DEBITO_ICMS,
     *TRIBUTOS_AJUSTE_CREDITO_ICMS,
 )
@@ -151,11 +152,20 @@ def montar_previa_dapi(
         ),
         Decimal("0.00"),
     )
+    icms_sub_apuracao_ret = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if (a.tributo or "").upper() == "ICMS_SUB_APURACAO_RET"
+        ),
+        Decimal("0.00"),
+    )
+    icms_apurado_total = icms_apurado_guia + icms_sub_apuracao_ret
     icms_st_total = sum(
         (
             Decimal(str(a.valor_apurado or 0))
             for a in apuracoes
-            if "ST" in (a.tributo or "").upper() and "ICMS" in (a.tributo or "").upper()
+            if (a.tributo or "").upper() in ("ICMS_ST", "ICMS-ST", "ICMS ST", "ICMSST")
         ),
         Decimal("0.00"),
     )
@@ -187,7 +197,7 @@ def montar_previa_dapi(
         Decimal("0.00"),
         debitos_icms - creditos_icms - saldo_credor_anterior + ajustes_apuracao_liquido,
     )
-    diferenca_batimento = abs(icms_liquido_estimado - icms_apurado_guia) if icms_apurado_guia > 0 else Decimal("0.00")
+    diferenca_batimento = abs(icms_liquido_estimado - icms_apurado_total) if icms_apurado_total > 0 else Decimal("0.00")
 
     divergencias: List[Dict[str, Any]] = []
     if creditos_vedados > 0:
@@ -210,7 +220,7 @@ def montar_previa_dapi(
                 "o_que_fazer": "Conferir se as notas canceladas foram zeradas na apuração da DAPI no Domínio.",
             }
         )
-    if icms_apurado_guia > 0 and diferenca_batimento > TOLERANCIA_BATIMENTO:
+    if icms_apurado_total > 0 and diferenca_batimento > TOLERANCIA_BATIMENTO:
         divergencias.append(
             {
                 "codigo": "DAPI_BATIMENTO_ICMS",
@@ -253,6 +263,8 @@ def montar_previa_dapi(
             "ajustes_apuracao_liquido": round(float(ajustes_apuracao_liquido), 2),
             "icms_liquido_estimado": round(float(icms_liquido_estimado), 2),
             "icms_apurado_guia": round(float(icms_apurado_guia), 2),
+            "icms_sub_apuracao_ret": round(float(icms_sub_apuracao_ret), 2),
+            "icms_apurado_total": round(float(icms_apurado_total), 2),
             "diferenca_batimento": round(float(diferenca_batimento), 2),
             "icms_st_total": round(float(icms_st_total), 2),
             "difal_total": round(float(difal_total), 2),
