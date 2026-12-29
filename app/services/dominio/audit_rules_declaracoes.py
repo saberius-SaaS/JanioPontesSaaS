@@ -72,7 +72,7 @@ def _auditar_dapi_sped_fiscal(
                 "DECL_SPED_CREDITO_INDEVIDO",
                 "CRITICO",
                 float(cred_indevido),
-                "Crédito indevido de ICMS/IPI em entrada (DAPI / SPED Fiscal)",
+                "Crédito indevido de ICMS/IPI em entrada (EFD ICMS/IPI)",
                 "Estornar créditos de ICMS/IPI em CFOPs 1556/2556/1551/2551 ou CST 040/041/060 antes do SPED.",
                 ev_cred,
             )
@@ -125,7 +125,7 @@ def _auditar_dapi_sped_fiscal(
                     "DECL_DAPI_BATIMENTO_ICMS",
                     "CRITICO",
                     float(diff),
-                    "Divergência no batimento de ICMS (Notas Fiscais × Saldo Credor × Apuração DAPI)",
+                    "Divergência no batimento de ICMS (Notas Fiscais × Saldo Credor × Apuração EFD ICMS/IPI)",
                     "Conciliar débitos/créditos de ICMS, saldo credor anterior e ajustes de apuração.",
                     [
                         {

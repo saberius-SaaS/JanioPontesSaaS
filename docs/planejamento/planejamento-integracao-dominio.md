@@ -20,7 +20,7 @@ Abrir 119 clientes um a um para conferir dados em modais **não elimina trabalho
 | **Amarelo/Vermelho — Exceção** | ~20–30% | Bloqueado ou com divergência explicada em `R$` e linguagem simples. | **1 clique** abre o **Cockpit do Cliente** já focado na aba e no problema. |
 
 ### Regra de Execução
-- **Uma declaração ponta a ponta por vez:** não construir telas genéricas vazias. Fechar o ciclo completo (coletar → auditar → prévia validada → liberar `PRONTO` para transmissão no Domínio → acompanhar protocolo/entrega) para **PGDAS-D**, depois **DAPI**, depois as demais. Transmissão direta via API governamental (ex.: SERPRO) fica como **opcional futuro**.
+- **Uma declaração ponta a ponta por vez:** não construir telas genéricas vazias. Fechar o ciclo completo (coletar → auditar → prévia validada → liberar `PRONTO` para transmissão no Domínio → acompanhar protocolo/entrega) para **PGDAS-D**, depois **EFD ICMS/IPI (DAPI Virtual)**, depois as demais. Transmissão direta via API governamental (ex.: SERPRO) fica como **opcional futuro**.
 - **Separar Operação de Backoffice Técnico:**
   - **Dia a dia da equipe:** Nova **Mesa de Fechamento por Regime** + **Cockpit do Cliente**.
   - **Admin/Infraestrutura:** `/dominio-hub` permanece apenas como painel técnico exclusivo de `ADMIN` (saúde do agente `JP01`, lotes, CDC, erros).
@@ -40,7 +40,7 @@ flowchart TD
 
     subgraph Abas["Abas do Cockpit do Cliente"]
         A1["1. Visão Geral 360°<br>(Cadastro, tarefas, protocolos lidos/não lidos, solicitações)"]
-        A2["2. Declarações do Mês<br>(Dinâmica por regime + Prévia Validada: PGDAS, DAPI, etc.)"]
+        A2["2. Declarações do Mês<br>(Dinâmica por regime + Prévia Validada: PGDAS, EFD ICMS/IPI, etc.)"]
         A3["3. Auditoria & Alertas<br>(Divergências em R$, causa, ação/silenciamento)"]
         A4["4. Inteligência & Saúde<br>(Fator R, sublimite, CFO Virtual, Reforma)"]
     end
@@ -61,7 +61,7 @@ flowchart TD
 ### 2.2 Cockpit do Cliente (`/clientes/{id}/cockpit` ou Drawer Full-Screen)
 - URL própria para permitir abrir mais de uma empresa e compartilhar o link direto com a equipe.
 - **Aba 1 — Visão Geral (360°):** dados de cadastro, regime, status no Domínio × SaaS, próximas tarefas abertas, últimos protocolos entregues (lidos/não lidos) e solicitações abertas na Central.
-- **Aba 2 — Declarações do Mês (dinâmica por regime):** exibe somente as obrigações aplicáveis à empresa na competência, com **prévia validada** (ex.: **PGDAS-D**, **DAPI**, **DCTFWeb / EFD-Reinf**, **EFD-Contribuições / SPED Fiscal**), status de validação e explicação didática do que precisa ser ajustado.
+- **Aba 2 — Declarações do Mês (dinâmica por regime):** exibe somente as obrigações aplicáveis à empresa na competência, com **prévia validada** (ex.: **PGDAS-D**, **EFD ICMS/IPI (DAPI Virtual)**, **DCTFWeb / EFD-Reinf**, **EFD-Contribuições / SPED Contábil**), status de validação e explicação didática do que precisa ser ajustado.
   - *Clareza obrigatória entre **Transmitida** vs. **Prévia Validada**:* o SaaS **audita, calcula e gera a prévia validada** para conferência e liberação de entrega no próprio **Domínio** (custo zero de API). Transmissão automática (ex.: SERPRO) fica marcada como opcional futuro, evitando falsa sensação de entrega ao Fisco.
 - **Aba 3 — Auditoria & Alertas:** achados do Domínio para aquele cliente, valor em risco/economia (`R$`), evidências e workflow de aprovar/corrigir/silenciar.
   - *Padrão didático obrigatório (nunca exibir apenas código técnico como `LP_LR_CFOP_CST_INCOERENTE`):* todo alerta deve trazer 3 campos curtos em português simples: **(1) O que aconteceu**, **(2) Impacto (`R$`)** e **(3) O que fazer** (ex.: corrigir no Domínio e aguardar nova coleta, ou silenciar se houver base legal).
@@ -118,10 +118,11 @@ Todo o investimento técnico dos **Marcos 0 a 5** está preservado e serve de ba
 - [x] **Prévia Validada no Cockpit (Aba 2):** exibir memória de cálculo do **PGDAS-D**, divergências didáticas e botão **Aprovar / Liberar para Entrega no Domínio** em lote para empresas `Prontas`. *(Conectado em `cliente_cockpit.html` via `/api/dominio/simples/apuracoes/{cliente_id}` e `/api/dominio/simples/liberar-lote`.)*
 - [ ] **S5 (Opcional Futuro) — Transmissão Direta SERPRO:** ativar `SerproIntegraContadorAdapter` apenas se houver decisão futura de substituir a transmissão manual no Domínio pela API paga do SERPRO.
 
-### Fase C — Fluxo Ponta a Ponta nº 2: **DAPI (ICMS-MG)**
-*Objetivo: entregar a prévia validada da DAPI no Cockpit usando os cruzamentos já coletados (`Q03`/`Q04`/`Q05`/`Q10`/`Q12`).*
-- [x] Montar a **memória de prévia da DAPI** (débitos, créditos, saldo credor anterior, ST/DIFAL e notas canceladas/denegadas). *(Implementado em `app/services/dominio/dapi_previa_service.py`.)*
-- [x] Exibir a **Prévia Validada da DAPI** na **Aba 2 (Declarações do Mês)** do Cockpit para empresas sujeitas à obrigação, com destaque visual apenas nos pontos divergentes. *(Conectado em `cliente_cockpit.html` via `/api/dominio/dapi/previa/{cliente_id}`.)*
+### Fase C — Fluxo Ponta a Ponta nº 2: **EFD ICMS/IPI (DAPI Virtual)**
+*Nota de Vigência (`01/07/2026`): a DAPI tradicional foi desobrigada e substituída pela **EFD ICMS/IPI (DAPI Virtual)**. O planejamento e as telas passam a tratar exclusivamente da obrigação vigente.*
+*Objetivo: entregar a prévia validada da EFD ICMS/IPI (DAPI Virtual) no Cockpit usando os cruzamentos já coletados (`Q03`/`Q04`/`Q05`/`Q10`/`Q12`).*
+- [x] Montar a **memória de prévia da EFD ICMS/IPI (DAPI Virtual)** (débitos, créditos, saldo credor anterior, ST/DIFAL e notas canceladas/denegadas). *(Implementado em `app/services/dominio/dapi_previa_service.py`.)*
+- [x] Exibir a **Prévia Validada da EFD ICMS/IPI (DAPI Virtual)** na **Aba 2 (Declarações do Mês)** do Cockpit para empresas sujeitas à obrigação, com destaque visual apenas nos pontos divergentes. *(Conectado em `cliente_cockpit.html` via `/api/dominio/dapi/previa/{cliente_id}`.)*
 - [x] Habilitar aprovação em lote dos clientes `Prontos` (zero divergência) e tarefa `AUDITAR` automática apenas para exceções. *(Endpoint `POST /api/dominio/dapi/aprovar-lote` em `app/routers/dominio/dapi_routes.py`.)*
 
 ### Fase D — Demais Declarações no Cockpit (Incremental)
@@ -161,7 +162,7 @@ flowchart LR
 > **Diretriz Permanente do Produto:** Toda evolução da integração SaaS ⇄ Domínio deve buscar **máxima automação e menor intervenção humana possível**. Fluxos que já possuam dados coletados do Domínio não devem exigir cliques manuais intermediários (ex: "Gerar Prévia", "Recalcular", "Carregar") para aparecerem prontos para conferência na tela.
 
 - **Princípio Operacional:** A intervenção humana deve se concentrar **apenas** em exceções, bloqueios de auditoria, aprovações de liberação e decisões estratégicas — nunca em disparo manual de cálculos ou consolidações que o SaaS já consegue executar automaticamente a partir das tabelas `dominio_*`.
-- **Padrão de Implementação:** Sempre que um endpoint de leitura de prévia/declaração (como `PGDAS-D` ou `DAPI`) não encontrar registro pré-processado, mas já existirem dados coletados do Domínio para o `(tenant_id, cliente_id, competencia)`, o próprio SaaS deve consolidar e persistir a prévia automaticamente (mantendo o botão manual apenas como contingência/reprocessamento).
+- **Padrão de Implementação:** Sempre que um endpoint de leitura de prévia/declaração (como `PGDAS-D` ou `EFD ICMS/IPI`) não encontrar registro pré-processado, mas já existirem dados coletados do Domínio para o `(tenant_id, cliente_id, competencia)`, o próprio SaaS deve consolidar e persistir a prévia automaticamente (mantendo o botão manual apenas como contingência/reprocessamento).
 - **Evidência Técnica Registrada (28/12/2026 — Emp `5` · `11/2026`):**
   - Verificado diretamente em `bethadba.EFVIMPOSTOS_A_PAGAR` (Sybase, somente leitura) que a guia do Simples é gravada com a sigla **`SIMPLESN`** (ex: Emp `5`, `11/2026`, saldo `R$ 22.594,53`, vencimento `21/12/2026`).
   - Implementado `app/services/dominio/simples/simples_auto_builder.py` para consolidar automaticamente `DominioFiscalResumoTributario`, `DominioFolhaResumo` e `DominioApuracaoFiscal` (`SIMPLESN`).

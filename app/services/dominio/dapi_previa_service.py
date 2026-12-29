@@ -1,5 +1,6 @@
 """
-Serviço de Prévia Validada da DAPI (ICMS-MG) — Fase C.
+Serviço de Prévia Validada da EFD ICMS/IPI (DAPI Virtual) — Fase C.
+(Substituiu a DAPI tradicional em 01/07/2026.)
 Consolida débitos, créditos, saldo credor anterior, ST/DIFAL, créditos vedados
 e notas canceladas/denegadas a partir dos dados já coletados do Domínio (Q03/Q04/Q05/Q10/Q12).
 """
@@ -70,7 +71,7 @@ def montar_previa_dapi(
     cliente_id: UUID,
     competencia: str,
 ) -> Dict[str, Any]:
-    """Monta a memória de cálculo e o semáforo de validação da DAPI (ICMS-MG)."""
+    """Monta a memória de cálculo e o semáforo de validação da EFD ICMS/IPI (DAPI Virtual)."""
     vinculo = _buscar_vinculo(db, tenant_id, cliente_id)
     comps = _normalizar_competencias(competencia)
     comp_canon = comps[0]
@@ -207,7 +208,7 @@ def montar_previa_dapi(
                 "severidade": "CRITICO",
                 "o_que_aconteceu": "Foram identificados créditos de ICMS/IPI em entradas de uso/consumo, ativo ou CST isento/ST.",
                 "impacto_rs": round(float(creditos_vedados), 2),
-                "o_que_fazer": "Estornar os créditos vedados no Domínio e aguardar nova coleta antes de transmitir a DAPI.",
+                "o_que_fazer": "Estornar os créditos vedados no Domínio e aguardar nova coleta antes de transmitir a EFD ICMS/IPI.",
             }
         )
     if canc_docs:
@@ -217,7 +218,7 @@ def montar_previa_dapi(
                 "severidade": "ALTO",
                 "o_que_aconteceu": f"{len(canc_docs)} nota(s) cancelada(s)/denegada(s) ainda constam com valor na competência.",
                 "impacto_rs": round(float(total_canceladas), 2),
-                "o_que_fazer": "Conferir se as notas canceladas foram zeradas na apuração da DAPI no Domínio.",
+                "o_que_fazer": "Conferir se as notas canceladas foram zeradas na apuração da EFD ICMS/IPI no Domínio.",
             }
         )
     if icms_apurado_total > 0 and diferenca_batimento > TOLERANCIA_BATIMENTO:
@@ -246,7 +247,7 @@ def montar_previa_dapi(
     aprovado_em_iso = aprovacao.aprovado_em.isoformat() if (aprovacao and aprovacao.aprovado_em) else None
 
     return {
-        "declaracao": "DAPI (ICMS-MG)",
+        "declaracao": "EFD ICMS/IPI (DAPI Virtual)",
         "cliente_id": str(cliente_id),
         "codi_emp": vinculo.codi_emp if vinculo else None,
         "competencia": comp_canon,
@@ -284,7 +285,7 @@ def aprovar_lote_dapi(
     usuario_id: UUID,
 ) -> Dict[str, Any]:
     """
-    Aprova em lote os clientes PRONTOS da DAPI.
+    Aprova em lote os clientes PRONTOS da EFD ICMS/IPI (DAPI Virtual).
     Para clientes com divergência, gera tarefa AUDITAR no departamento FISCAL.
     """
     aprovados: List[str] = []
@@ -335,7 +336,7 @@ def aprovar_lote_dapi(
                 id_controle=f"DAPI-{comp_iso}-{str(cid)[:8]}",
                 departamento="FISCAL",
                 status="PENDENTE",
-                notas_validacao=f"[AUDITAR DAPI {comp_iso}] Divergências: {resumo_div}",
+                notas_validacao=f"[AUDITAR EFD ICMS/IPI {comp_iso}] Divergências: {resumo_div}",
             )
             db.add(tarefa)
             excecoes_tarefas.append(str(cid))

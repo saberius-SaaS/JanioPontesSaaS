@@ -185,7 +185,7 @@ function renderDeclaracoesDAPI(dapi) {
           <div><strong>Impacto:</strong> R$ ${Number(d.impacto_rs || 0).toFixed(2)}</div>
           <div><strong>O que fazer:</strong> ${d.o_que_fazer}</div>
         </div>`).join('')}</div>`
-    : `<div class="mt-4 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">Nenhuma divergência detectada na prévia da DAPI.</div>`;
+    : `<div class="mt-4 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">Nenhuma divergência detectada na prévia da EFD ICMS/IPI (DAPI Virtual).</div>`;
   const acaoDapiBtn = (dapi.status === 'PRONTO' && !dapi.liberado_para_dominio)
     ? `<button type="button" onclick="aprovarDAPI('${dapi.competencia}')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Aprovar / Liberar p/ Domínio</button>`
     : (dapi.liberado_para_dominio
@@ -278,7 +278,7 @@ function renderDeclaracoesSPED(s) {
 }
 
 async function aprovarDAPI(competenciaIso) {
-  const confirmado = await showConfirm('Liberar esta apuração da DAPI (ICMS-MG) como PRONTA para transmissão no Domínio?', 'Confirmar liberação');
+  const confirmado = await showConfirm('Liberar esta apuração da EFD ICMS/IPI (DAPI Virtual) como PRONTA para transmissão no Domínio?', 'Confirmar liberação');
   if (!confirmado) return;
   const resp = await fetch('/api/dominio/dapi/aprovar-lote', {
     method: 'POST',
@@ -287,10 +287,10 @@ async function aprovarDAPI(competenciaIso) {
   });
   const res = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    showToast('Erro', res.detail || 'Falha ao aprovar DAPI.', 'error');
+    showToast('Erro', res.detail || 'Falha ao aprovar EFD ICMS/IPI.', 'error');
     return;
   }
-  showToast('Sucesso', 'DAPI liberada para transmissão no Domínio.', 'success');
+  showToast('Sucesso', 'EFD ICMS/IPI (DAPI Virtual) liberada para transmissão no Domínio.', 'success');
   carregarAba('declaracoes');
 }
 
