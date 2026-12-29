@@ -5,7 +5,7 @@ import json
 import os
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 
@@ -143,3 +143,14 @@ class LocalSpooler:
                 "UPDATE spool_lotes SET status = 'ERRO_PERMANENTE', tentativas = tentativas + 1, ultimo_erro = ? WHERE batch_uuid = ?",
                 (erro[:1000], batch_uuid),
             )
+
+    def purge_sent_batches(self, retention_days: int = 7) -> int:
+        """Remove lotes ENVIADO mais antigos que retention_days sem afetar PENDENTE/watermarks."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=retention_days)).isoformat()
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM spool_lotes WHERE status = 'ENVIADO' AND criado_em < ?",
+                (cutoff,),
+            )
+            deleted = int(cur.rowcount or 0)
+        return deleted

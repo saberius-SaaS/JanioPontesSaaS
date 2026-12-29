@@ -64,9 +64,9 @@ class SybaseReader:
 
     def check_health(self) -> Tuple[str, int, Optional[str]]:
         """Executa probe leve read-only e retorna (status, latencia_ms, versao_sybase)."""
-        t0 = time.perf_counter()
         conn = self._connect()
         try:
+            t0 = time.perf_counter()
             cur = conn.cursor()
             cur.execute("SET TEMPORARY OPTION ISOLATION_LEVEL = 0")
             cur.execute("SELECT @@VERSION")

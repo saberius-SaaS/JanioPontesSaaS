@@ -36,6 +36,7 @@ class DominioSyncRunner:
         self.safety_guard = safety_guard or getattr(reader, "safety_guard", None) or SybaseSafetyGuard()
         if getattr(self.reader, "safety_guard", None) is None:
             self.reader.safety_guard = self.safety_guard
+        self._last_purge_date: Optional[str] = None
 
     def run_cycle(self) -> Dict[str, Any]:
         """Executa 1 ciclo completo de sincronização com tolerância a falhas."""
@@ -71,6 +72,13 @@ class DominioSyncRunner:
             self._poll_cdc_deltas(ultimo_seq)
 
         enviados = self.flush_spooler()
+        hoje_str = now_brt().strftime("%Y-%m-%d")
+        if self._last_purge_date != hoje_str and hasattr(self.spooler, "purge_sent_batches"):
+            try:
+                self.spooler.purge_sent_batches(retention_days=7)
+            except Exception:
+                pass
+            self._last_purge_date = hoje_str
         return {
             "status_sybase": status_sybase,
             "latencia_ms": latencia_ms,
