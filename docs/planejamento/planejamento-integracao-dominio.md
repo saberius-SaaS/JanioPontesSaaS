@@ -125,7 +125,7 @@ Todo o investimento técnico dos **Marcos 0 a 5** está preservado e serve de ba
 - [x] Habilitar aprovação em lote dos clientes `Prontos` (zero divergência) e tarefa `AUDITAR` automática apenas para exceções. *(Endpoint `POST /api/dominio/dapi/aprovar-lote` em `app/routers/dominio/dapi_routes.py`.)*
 
 ### Fase D — Demais Declarações no Cockpit (Incremental)
-- [ ] **DCTFWeb / EFD-Reinf / Folha:** batimento `Q11` (serviços com retenção) × `FOVGUIAINSS` × eventos de DP, exibido como prévia na Aba 2.
+- [x] **DCTFWeb / EFD-Reinf / Folha:** batimento `Q11` (serviços com retenção) × `FOVGUIAINSS` × eventos de DP, exibido como prévia na Aba 2. *(Implementado em `dctfweb_previa_service.py`, `dctfweb_routes.py` e `cliente_cockpit.html`.)*
 - [ ] **EFD-Contribuições / SPED Fiscal / Contábil:** cruzamento Receita Fiscal × Contábil, créditos vedados e saldos invertidos na Aba 2.
 
 ### Fase E — Saída Controlada do Shadow Mode & Exportação Contábil

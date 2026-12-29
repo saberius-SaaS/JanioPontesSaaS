@@ -201,6 +201,42 @@ function renderDeclaracoesDAPI(dapi) {
     </div>`;
 }
 
+function renderDeclaracoesDCTFWeb(d) {
+  const m = d.memoria || {};
+  const divs = d.divergencias || [];
+  const badgeCls = d.status === 'PRONTO'
+    ? 'bg-emerald-100 text-emerald-800'
+    : 'bg-amber-100 text-amber-800';
+  const divHtml = divs.length
+    ? `<div class="mt-4 space-y-2">
+        <p class="text-xs font-semibold text-slate-700 uppercase">Divergências Identificadas (${divs.length})</p>
+        ${divs.map(x => `
+          <div class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-amber-900">${x.o_que_aconteceu}</span>
+              <span class="font-semibold text-amber-900">R$ ${Number(x.impacto_rs || 0).toFixed(2)}</span>
+            </div>
+            <p class="text-slate-700"><strong>O que fazer:</strong> ${x.o_que_fazer}</p>
+          </div>
+        `).join('')}
+      </div>`
+    : `<div class="mt-4 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">Nenhuma divergência detectada entre retenções (Q11), guia INSS/DCTFWeb e eventos de folha/DP.</div>`;
+  return `
+    <div class="mt-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <h3 class="text-sm font-semibold text-slate-900">Prévia Validada — ${d.declaracao} (${d.competencia})</h3>
+        <span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${d.status}</span>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">Retenções Serviços (Q11)</p><p class="text-sm font-semibold text-slate-900">R$ ${Number(m.retencoes_servicos || 0).toFixed(2)}</p></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">INSS Folha</p><p class="text-sm font-semibold text-slate-900">R$ ${Number(m.inss_folha || 0).toFixed(2)}</p></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">INSS Guia / DCTFWeb</p><p class="text-sm font-semibold text-slate-900">R$ ${Number(m.inss_guia || 0).toFixed(2)}</p></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">Eventos DP (Adm/Res/Fér)</p><p class="text-sm font-semibold text-slate-900">${Number(m.eventos_dp || 0)}</p></div>
+      </div>
+      ${divHtml}
+    </div>`;
+}
+
 async function aprovarDAPI(competenciaIso) {
   const confirmado = await showConfirm('Liberar esta apuração da DAPI (ICMS-MG) como PRONTA para transmissão no Domínio?', 'Confirmar liberação');
   if (!confirmado) return;
@@ -232,21 +268,32 @@ async function carregarAba(aba) {
     const compSimples = /^\d{2}\/\d{4}$/.test(competenciaAtiva)
       ? `${competenciaAtiva.slice(3, 7)}-${competenciaAtiva.slice(0, 2)}`
       : competenciaAtiva;
+    const blocos = [];
     if (isSimplesNacional) {
       const respPgdas = await fetch(`/api/dominio/simples/apuracoes/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
       if (respPgdas.ok) {
         const ap = await respPgdas.json();
-        box.innerHTML = renderDeclaracoesPGDAS(ap);
-        return;
+        blocos.push(renderDeclaracoesPGDAS(ap));
+      }
+    } else {
+      const respDapi = await fetch(`/api/dominio/dapi/previa/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
+      if (respDapi.ok) {
+        const dapi = await respDapi.json();
+        if (dapi.possui_dados) {
+          blocos.push(renderDeclaracoesDAPI(dapi));
+        }
       }
     }
-    const respDapi = await fetch(`/api/dominio/dapi/previa/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
-    if (respDapi.ok) {
-      const dapi = await respDapi.json();
-      if (dapi.possui_dados) {
-        box.innerHTML = renderDeclaracoesDAPI(dapi);
-        return;
+    const respDctf = await fetch(`/api/dominio/dctfweb/previa/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
+    if (respDctf.ok) {
+      const dctf = await respDctf.json();
+      if (dctf.possui_dados) {
+        blocos.push(renderDeclaracoesDCTFWeb(dctf));
       }
+    }
+    if (blocos.length) {
+      box.innerHTML = blocos.join('<hr class="my-5 border-slate-200">');
+      return;
     }
   }
   try {
