@@ -237,6 +237,42 @@ function renderDeclaracoesDCTFWeb(d) {
     </div>`;
 }
 
+function renderDeclaracoesSPED(s) {
+  const m = s.memoria || {};
+  const divs = s.divergencias || [];
+  const badgeCls = s.status === 'PRONTO'
+    ? 'bg-emerald-100 text-emerald-800'
+    : 'bg-amber-100 text-amber-800';
+  const divHtml = divs.length
+    ? `<div class="mt-4 space-y-2">
+        <p class="text-xs font-semibold text-slate-700 uppercase">Divergências Identificadas (${divs.length})</p>
+        ${divs.map(x => `
+          <div class="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-amber-900">${x.o_que_aconteceu}</span>
+              <span class="font-semibold text-amber-900">R$ ${Number(x.impacto_rs || 0).toFixed(2)}</span>
+            </div>
+            <p class="text-slate-700"><strong>O que fazer:</strong> ${x.o_que_fazer}</p>
+          </div>
+        `).join('')}
+      </div>`
+    : `<div class="mt-4 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">Receita Fiscal × Contábil conciliadas, sem créditos vedados de PIS/COFINS ou saldos invertidos.</div>`;
+  return `
+    <div class="mt-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <h3 class="text-sm font-semibold text-slate-900">Prévia Validada — ${s.declaracao} (${s.competencia})</h3>
+        <span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${s.status}</span>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">Receita Fiscal</p><p class="text-sm font-semibold text-slate-900">R$ ${Number(m.receita_fiscal || 0).toFixed(2)}</p></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">Receita Contábil</p><p class="text-sm font-semibold text-slate-900">R$ ${Number(m.receita_contabil || 0).toFixed(2)}</p></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">Créditos Vedados PIS/COFINS</p><p class="text-sm font-semibold text-slate-900">R$ ${Number(m.creditos_vedados_pc || 0).toFixed(2)}</p></div>
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200"><p class="text-slate-500">Saldos Invertidos / Transitórias</p><p class="text-sm font-semibold text-slate-900">${Number(m.saldos_invertidos_qtd || 0)} / ${Number(m.transitorias_qtd || 0)}</p></div>
+      </div>
+      ${divHtml}
+    </div>`;
+}
+
 async function aprovarDAPI(competenciaIso) {
   const confirmado = await showConfirm('Liberar esta apuração da DAPI (ICMS-MG) como PRONTA para transmissão no Domínio?', 'Confirmar liberação');
   if (!confirmado) return;
@@ -289,6 +325,13 @@ async function carregarAba(aba) {
       const dctf = await respDctf.json();
       if (dctf.possui_dados) {
         blocos.push(renderDeclaracoesDCTFWeb(dctf));
+      }
+    }
+    const respSped = await fetch(`/api/dominio/sped/previa/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
+    if (respSped.ok) {
+      const sped = await respSped.json();
+      if (sped.possui_dados) {
+        blocos.push(renderDeclaracoesSPED(sped));
       }
     }
     if (blocos.length) {

@@ -126,7 +126,7 @@ Todo o investimento técnico dos **Marcos 0 a 5** está preservado e serve de ba
 
 ### Fase D — Demais Declarações no Cockpit (Incremental)
 - [x] **DCTFWeb / EFD-Reinf / Folha:** batimento `Q11` (serviços com retenção) × `FOVGUIAINSS` × eventos de DP, exibido como prévia na Aba 2. *(Implementado em `dctfweb_previa_service.py`, `dctfweb_routes.py` e `cliente_cockpit.html`.)*
-- [ ] **EFD-Contribuições / SPED Fiscal / Contábil:** cruzamento Receita Fiscal × Contábil, créditos vedados e saldos invertidos na Aba 2.
+- [x] **EFD-Contribuições / SPED Fiscal / Contábil:** cruzamento Receita Fiscal × Contábil, créditos vedados e saldos invertidos na Aba 2. *(Implementado em `sped_previa_service.py`, `sped_routes.py` e `cliente_cockpit.html`.)*
 
 ### Fase E — Saída Controlada do Shadow Mode & Exportação Contábil
 - [ ] Liberar criação, atualização e auto-resolução de tarefas `AUDITAR` (`FISCAL`, `CONTABIL`, `PESSOAL`) na fila interna.

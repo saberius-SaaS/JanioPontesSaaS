@@ -24,6 +24,24 @@ CFOPS_VEDADOS_CREDITO_ICMS = ("1556", "2556", "1551", "2551", "1407", "2407")
 CSTS_ISENTOS_ICMS = ("040", "041", "060", "40", "41", "60")
 TOLERANCIA_BATIMENTO = Decimal("1.00")
 
+TRIBUTOS_AJUSTE_DEBITO_ICMS = (
+    "ICMS_OUTROS_DEBITOS",
+    "ICMS_ESTORNO_CREDITO",
+)
+TRIBUTOS_AJUSTE_CREDITO_ICMS = (
+    "ICMS_OUTROS_CREDITOS",
+    "ICMS_ESTORNO_DEBITO",
+    "ICMS_DEDUCOES",
+    "ICMS_CREDITO_PRESUMIDO",
+)
+TRIBUTOS_NAO_GUIA_ICMS = (
+    "ICMS_SALDO_CREDOR_ANT",
+    "ICMS_ST",
+    "ICMS-ST",
+    *TRIBUTOS_AJUSTE_DEBITO_ICMS,
+    *TRIBUTOS_AJUSTE_CREDITO_ICMS,
+)
+
 
 def _normalizar_competencias(competencia: str) -> List[str]:
     """Retorna variantes YYYY-MM e MM/YYYY para compatibilidade com a base."""
@@ -106,12 +124,29 @@ def montar_previa_dapi(
         ),
         Decimal("0.00"),
     )
+    ajustes_debitos_apuracao = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if (a.tributo or "").upper() in TRIBUTOS_AJUSTE_DEBITO_ICMS
+        ),
+        Decimal("0.00"),
+    )
+    ajustes_creditos_apuracao = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if (a.tributo or "").upper() in TRIBUTOS_AJUSTE_CREDITO_ICMS
+        ),
+        Decimal("0.00"),
+    )
+    ajustes_apuracao_liquido = ajustes_debitos_apuracao - ajustes_creditos_apuracao
     icms_apurado_guia = sum(
         (
             Decimal(str(a.valor_apurado or 0))
             for a in apuracoes
             if "ICMS" in (a.tributo or "").upper()
-            and (a.tributo or "").upper() not in ("ICMS_SALDO_CREDOR_ANT", "ICMS_ST", "ICMS-ST")
+            and (a.tributo or "").upper() not in TRIBUTOS_NAO_GUIA_ICMS
             and "DIFAL" not in (a.tributo or "").upper()
         ),
         Decimal("0.00"),
@@ -148,7 +183,10 @@ def montar_previa_dapi(
     ]
     total_canceladas = sum((Decimal(str(d.valor_contabil or 0)) for d in canc_docs), Decimal("0.00"))
 
-    icms_liquido_estimado = max(Decimal("0.00"), debitos_icms - creditos_icms - saldo_credor_anterior)
+    icms_liquido_estimado = max(
+        Decimal("0.00"),
+        debitos_icms - creditos_icms - saldo_credor_anterior + ajustes_apuracao_liquido,
+    )
     diferenca_batimento = abs(icms_liquido_estimado - icms_apurado_guia) if icms_apurado_guia > 0 else Decimal("0.00")
 
     divergencias: List[Dict[str, Any]] = []
@@ -210,6 +248,9 @@ def montar_previa_dapi(
             "debitos_icms": round(float(debitos_icms), 2),
             "creditos_icms": round(float(creditos_icms), 2),
             "saldo_credor_anterior": round(float(saldo_credor_anterior), 2),
+            "ajustes_debitos_apuracao": round(float(ajustes_debitos_apuracao), 2),
+            "ajustes_creditos_apuracao": round(float(ajustes_creditos_apuracao), 2),
+            "ajustes_apuracao_liquido": round(float(ajustes_apuracao_liquido), 2),
             "icms_liquido_estimado": round(float(icms_liquido_estimado), 2),
             "icms_apurado_guia": round(float(icms_apurado_guia), 2),
             "diferenca_batimento": round(float(diferenca_batimento), 2),
