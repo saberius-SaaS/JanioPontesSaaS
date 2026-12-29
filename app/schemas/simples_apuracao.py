@@ -10,6 +10,11 @@ class SimplesReceitaAnexoItem(BaseModel):
     anexo: str = Field(..., description="Anexo do Simples: I, II, III, IV ou V")
     receita_mes: Decimal = Field(default=Decimal("0.00"), ge=0)
     sujeita_fator_r: bool = False
+    secao: Optional[int] = None
+    tabela: Optional[int] = None
+    tipo_receita: Optional[str] = None
+    aliquota_efetiva_dominio: Optional[Decimal] = Field(default=None, ge=0)
+    das_dominio_item: Optional[Decimal] = Field(default=None, ge=0)
 
 
 class SimplesCalculoInput(BaseModel):
@@ -43,6 +48,10 @@ class SimplesMemoriaItem(BaseModel):
     parcela_deduzir: Decimal
     aliquota_efetiva: Decimal
     das_item: Decimal
+    secao: Optional[int] = None
+    tabela: Optional[int] = None
+    tipo_receita: Optional[str] = None
+    origem_calculo: str = "LC123_CHEIA"
 
 
 class SimplesCalculoOutput(BaseModel):

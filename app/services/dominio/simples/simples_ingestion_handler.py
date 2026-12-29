@@ -109,22 +109,41 @@ def registrar_simples_apuracao_mensal(
         if not cliente_id:
             continue
 
-        receitas_por_anexo: Dict[str, Decimal] = {}
+        receitas_segregadas: Dict[tuple, Dict[str, Decimal]] = {}
         das_dominio_total = Decimal("0")
         for row in rows:
             if row.get("anexo") in (0, "0"):
                 continue
             anexo = _normalizar_anexo(row.get("anexo"))
+            secao = int(row["secao"]) if row.get("secao") is not None else None
+            tabela = int(row["tabela"]) if row.get("tabela") is not None else None
+            tipo_receita = str(row["tipo_receita"]).strip() if row.get("tipo_receita") is not None else None
             base = _to_decimal(row.get("basen")) + _to_decimal(row.get("bases")) + _to_decimal(row.get("basee"))
             valor = _to_decimal(row.get("valorn")) + _to_decimal(row.get("valors")) + _to_decimal(row.get("valore"))
-            receitas_por_anexo[anexo] = receitas_por_anexo.get(anexo, Decimal("0")) + base
+            chave = (anexo, secao, tabela, tipo_receita)
+            bucket = receitas_segregadas.setdefault(chave, {"base": Decimal("0"), "valor": Decimal("0")})
+            bucket["base"] += base
+            bucket["valor"] += valor
             das_dominio_total += valor
 
-        itens_receita = [
-            SimplesReceitaAnexoItem(anexo=anexo, receita_mes=val)
-            for anexo, val in receitas_por_anexo.items()
-            if val > 0
-        ]
+        itens_receita: List[SimplesReceitaAnexoItem] = []
+        for (anexo, secao, tabela, tipo_receita), bucket in receitas_segregadas.items():
+            base = bucket["base"]
+            valor = bucket["valor"]
+            if base <= 0:
+                continue
+            aliq_efetiva_dom = (valor / base).quantize(Decimal("0.000001")) if valor > 0 else Decimal("0.000000")
+            itens_receita.append(
+                SimplesReceitaAnexoItem(
+                    anexo=anexo,
+                    receita_mes=base.quantize(Decimal("0.01")),
+                    secao=secao,
+                    tabela=tabela,
+                    tipo_receita=tipo_receita,
+                    aliquota_efetiva_dominio=aliq_efetiva_dom,
+                    das_dominio_item=valor.quantize(Decimal("0.01")),
+                )
+            )
         if not itens_receita:
             continue
 

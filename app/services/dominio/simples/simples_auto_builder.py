@@ -97,21 +97,41 @@ def montar_input_simples_do_dominio(
         )
     ).scalar_one_or_none()
 
-    # Preserva receita mensal oficial vinda de Q14 (efsdoimp_simples_nacional) quando já existir.
+    # Preserva receita mensal e segregações oficiais vindas de Q14 (efsdoimp_simples_nacional).
     itens_receita: List[SimplesReceitaAnexoItem] = []
     if apuracao_existente is not None and Decimal(str(apuracao_existente.receita_bruta_mes or 0)) > 0:
         mem = apuracao_existente.memoria_calculo_json
-        if isinstance(mem, dict) and isinstance(mem.get("itens"), list) and mem["itens"]:
-            for item in mem["itens"]:
+        mem_itens = mem if isinstance(mem, list) else (mem.get("itens") if isinstance(mem, dict) else None)
+        if isinstance(mem_itens, list) and mem_itens:
+            for item in mem_itens:
+                if not isinstance(item, dict):
+                    continue
                 val = Decimal(str(item.get("receita_mes") or 0))
-                if val > 0:
-                    itens_receita.append(
-                        SimplesReceitaAnexoItem(
-                            anexo=str(item.get("anexo") or apuracao_existente.anexo_principal or "I"),
-                            receita_mes=val.quantize(Decimal("0.01")),
-                            sujeita_fator_r=bool(item.get("sujeita_fator_r", False)),
-                        )
+                if val <= 0:
+                    continue
+                is_q14_segregada = item.get("origem_calculo") == "DOMINIO_Q14_SEGREGADA"
+                aliq_dom = (
+                    Decimal(str(item.get("aliquota_efetiva")))
+                    if is_q14_segregada and item.get("aliquota_efetiva") is not None
+                    else None
+                )
+                das_item_dom = (
+                    Decimal(str(item.get("das_item")))
+                    if is_q14_segregada and item.get("das_item") is not None
+                    else None
+                )
+                itens_receita.append(
+                    SimplesReceitaAnexoItem(
+                        anexo=str(item.get("anexo") or item.get("anexo_original") or apuracao_existente.anexo_principal or "I"),
+                        receita_mes=val.quantize(Decimal("0.01")),
+                        sujeita_fator_r=bool(item.get("sujeita_fator_r", False)),
+                        secao=item.get("secao"),
+                        tabela=item.get("tabela"),
+                        tipo_receita=item.get("tipo_receita"),
+                        aliquota_efetiva_dominio=aliq_dom,
+                        das_dominio_item=das_item_dom,
                     )
+                )
         if not itens_receita:
             anexo_oficial = str(apuracao_existente.anexo_principal or "I")
             itens_receita = [
@@ -207,6 +227,10 @@ def montar_input_simples_do_dominio(
         Decimal("0.00"),
     )
     das_dominio = das_dominio_soma.quantize(Decimal("0.01")) if das_dominio_soma > 0 else None
+    if das_dominio is None and apuracao_existente is not None and apuracao_existente.das_dominio is not None:
+        das_dom_existente = Decimal(str(apuracao_existente.das_dominio))
+        if das_dom_existente > 0:
+            das_dominio = das_dom_existente.quantize(Decimal("0.01"))
 
     return SimplesCalculoInput(
         cliente_id=cliente_id,

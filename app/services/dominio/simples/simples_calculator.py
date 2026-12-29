@@ -113,8 +113,14 @@ def calcular_simples_nacional(dados: SimplesCalculoInput) -> Tuple[Decimal, Deci
             anexo_aplicado = "III" if fator_r >= Decimal("0.2800") else "V"
 
         faixa, aliq_nom, pd = obter_faixa_simples(anexo_aplicado, dados.rbt12)
-        aliq_efetiva = calcular_aliquota_efetiva(dados.rbt12, aliq_nom, pd)
-        das_item = _q2(item.receita_mes * aliq_efetiva)
+        if item.aliquota_efetiva_dominio is not None:
+            aliq_efetiva = item.aliquota_efetiva_dominio
+            das_item = _q2(item.das_dominio_item) if item.das_dominio_item is not None else _q2(item.receita_mes * aliq_efetiva)
+            origem_calculo = "DOMINIO_Q14_SEGREGADA"
+        else:
+            aliq_efetiva = calcular_aliquota_efetiva(dados.rbt12, aliq_nom, pd)
+            das_item = _q2(item.receita_mes * aliq_efetiva)
+            origem_calculo = "LC123_CHEIA"
 
         receita_total += item.receita_mes
         das_total += das_item
@@ -132,6 +138,10 @@ def calcular_simples_nacional(dados: SimplesCalculoInput) -> Tuple[Decimal, Deci
                 parcela_deduzir=pd,
                 aliquota_efetiva=_q4(aliq_efetiva),
                 das_item=das_item,
+                secao=item.secao,
+                tabela=item.tabela,
+                tipo_receita=item.tipo_receita,
+                origem_calculo=origem_calculo,
             )
         )
 
