@@ -422,8 +422,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         sql=(
             "SELECT t.table_name "
             "FROM SYS.SYSTABLE t "
-            "WHERE t.creator = (SELECT user_id FROM SYS.SYSUSERPERM WHERE user_name = 'bethadba') "
-            "AND (LOWER(t.table_name) LIKE '%sdoimp%' "
+            "WHERE (LOWER(t.table_name) LIKE '%sdoimp%' "
             "OR LOWER(t.table_name) LIKE '%ajuste%' "
             "OR LOWER(t.table_name) LIKE '%outro%cred%' "
             "OR LOWER(t.table_name) LIKE '%outro%deb%' "
