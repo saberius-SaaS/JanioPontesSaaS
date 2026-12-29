@@ -506,7 +506,7 @@ class DominioSyncRunner:
                 self.safety_guard.throttle()
                 q18, _ = self._exec_reader_query(
                     "Q18_ICMS_AJUSTES_APURACAO",
-                    (codi_emp, data_ini, data_fim),
+                    (codi_emp, data_ini, data_fim) * 8,
                     **q_kwargs,
                 )
                 if q18:

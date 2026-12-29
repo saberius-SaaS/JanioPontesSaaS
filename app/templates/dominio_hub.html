@@ -18,6 +18,40 @@
     </button>
   </div>
 
+  {% set comandos_ativos = comandos | selectattr('status', 'in', ['PENDENTE', 'ENTREGUE', 'EM_ANDAMENTO']) | list %}
+  {% if comandos_ativos %}
+  <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 shadow-sm">
+    <div class="flex items-center justify-between gap-2 mb-2.5">
+      <div class="flex items-center gap-2 text-xs font-bold text-sky-900">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse"></span>
+        Ações em Andamento ({{ comandos_ativos|length }})
+      </div>
+      <span class="text-[11px] text-sky-700">Aguardando conclusão do agente</span>
+    </div>
+    <div class="divide-y divide-sky-100">
+      {% for c in comandos_ativos %}
+      <div class="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-mono font-bold text-slate-800">{{ c.comando }}</span>
+          {% if c.parametros_json %}
+          <span class="text-[11px] text-slate-600">
+            {% if c.parametros_json.competencia %}Comp: <strong>{{ c.parametros_json.competencia }}</strong>{% endif %}
+            {% if c.parametros_json.codi_emp %} · Emp: <strong>{{ c.parametros_json.codi_emp }}</strong>{% endif %}
+          </span>
+          {% endif %}
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-[11px] font-bold {% if c.status == 'ENTREGUE' %}bg-amber-100 text-amber-800{% else %}bg-sky-100 text-sky-800{% endif %}">
+            {{ c.status }}
+          </span>
+          <span class="text-[11px] text-slate-500 whitespace-nowrap">{{ c.created_at|brasilia if c.created_at else '-' }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   {% if saude_dominio and saude_dominio.alertas %}
   <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-start gap-3">
     <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5"></i>
