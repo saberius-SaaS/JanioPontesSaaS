@@ -10,6 +10,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.timezone import agora_br
+from app.models.dapi_apuracao import ApuracaoDapi
 from app.models.dominio import (
     DominioApuracaoFiscal,
     DominioEmpresaVinculo,
@@ -184,6 +186,17 @@ def montar_previa_dapi(
     possui_dados = bool(resumos or apuracoes or docs)
     status_previa = "PENDENCIA" if divergencias else ("PRONTO" if possui_dados else "SEM_DADOS")
 
+    aprovacao = db.execute(
+        select(ApuracaoDapi).where(
+            ApuracaoDapi.tenant_id == tenant_id,
+            ApuracaoDapi.cliente_id == cliente_id,
+            ApuracaoDapi.competencia == comp_canon,
+        )
+    ).scalar_one_or_none()
+
+    liberado = bool(aprovacao and aprovacao.liberado_para_dominio)
+    aprovado_em_iso = aprovacao.aprovado_em.isoformat() if (aprovacao and aprovacao.aprovado_em) else None
+
     return {
         "declaracao": "DAPI (ICMS-MG)",
         "cliente_id": str(cliente_id),
@@ -191,6 +204,8 @@ def montar_previa_dapi(
         "competencia": comp_canon,
         "status": status_previa,
         "possui_dados": possui_dados,
+        "liberado_para_dominio": liberado,
+        "aprovado_em": aprovado_em_iso,
         "memoria": {
             "debitos_icms": round(float(debitos_icms), 2),
             "creditos_icms": round(float(creditos_icms), 2),
@@ -226,24 +241,55 @@ def aprovar_lote_dapi(
     for cid in cliente_ids:
         previa = montar_previa_dapi(db, tenant_id, cid, competencia)
         if previa["status"] == "PRONTO":
+            existente = db.execute(
+                select(ApuracaoDapi).where(
+                    ApuracaoDapi.tenant_id == tenant_id,
+                    ApuracaoDapi.cliente_id == cid,
+                    ApuracaoDapi.competencia == previa["competencia"],
+                )
+            ).scalar_one_or_none()
+            agora = agora_br()
+            if existente:
+                existente.status = "LIBERADO_DOMINIO"
+                existente.liberado_para_dominio = True
+                existente.aprovado_em = agora
+                existente.aprovado_por_id = usuario_id
+                existente.codi_emp = previa["codi_emp"]
+            else:
+                db.add(
+                    ApuracaoDapi(
+                        tenant_id=tenant_id,
+                        cliente_id=cid,
+                        competencia=previa["competencia"],
+                        codi_emp=previa["codi_emp"],
+                        status="LIBERADO_DOMINIO",
+                        liberado_para_dominio=True,
+                        aprovado_em=agora,
+                        aprovado_por_id=usuario_id,
+                    )
+                )
             aprovados.append(str(cid))
         elif previa["status"] == "PENDENCIA":
             resumo_div = "; ".join(d["codigo"] for d in previa["divergencias"])
+            comp_iso = previa["competencia"]
+            mes_ano = f"{comp_iso[5:7]}/{comp_iso[:4]}" if "-" in comp_iso and len(comp_iso) == 7 else comp_iso
             tarefa = Tarefa(
                 tenant_id=tenant_id,
                 cliente_id=cid,
-                responsavel_id=usuario_id,
+                mes_ano=mes_ano,
+                acao="AUDITAR",
+                responsavel=str(usuario_id),
+                id_controle=f"DAPI-{comp_iso}-{str(cid)[:8]}",
                 departamento="FISCAL",
-                competencia=previa["competencia"],
                 status="PENDENTE",
-                notas_validacao=f"[AUDITAR DAPI {previa['competencia']}] Divergências: {resumo_div}",
+                notas_validacao=f"[AUDITAR DAPI {comp_iso}] Divergências: {resumo_div}",
             )
             db.add(tarefa)
             excecoes_tarefas.append(str(cid))
         else:
             ignorados.append(str(cid))
 
-    if excecoes_tarefas:
+    if aprovados or excecoes_tarefas:
         db.commit()
 
     return {

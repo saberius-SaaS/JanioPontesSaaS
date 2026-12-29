@@ -26,6 +26,8 @@
 <script>
 const clienteId = "{{ cliente.id }}";
 const competenciaAtiva = "{{ competencia_ativa }}";
+const clienteRegime = "{{ (cliente.regime or '') | lower }}";
+const isSimplesNacional = clienteRegime.includes('simples');
 
 function renderVisaoGeral(data) {
   const c = data.cliente;
@@ -180,15 +182,40 @@ function renderDeclaracoesDAPI(dapi) {
           <div><strong>O que fazer:</strong> ${d.o_que_fazer}</div>
         </div>`).join('')}</div>`
     : `<div class="mt-4 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800">Nenhuma divergência detectada na prévia da DAPI.</div>`;
+  const acaoDapiBtn = (dapi.status === 'PRONTO' && !dapi.liberado_para_dominio)
+    ? `<button type="button" onclick="aprovarDAPI('${dapi.competencia}')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Aprovar / Liberar p/ Domínio</button>`
+    : (dapi.liberado_para_dominio
+        ? `<span class="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">Liberado para transmissão no Domínio</span>`
+        : '');
   return `
     <div class="space-y-3">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-sm font-semibold text-slate-900">Prévia Validada — ${dapi.declaracao} (${dapi.competencia})</h3>
-        <span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${dapi.status}</span>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium ${badgeCls}">${dapi.status}</span>
+          ${acaoDapiBtn}
+        </div>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-3 gap-3">${grid}</div>
       ${divHtml}
     </div>`;
+}
+
+async function aprovarDAPI(competenciaIso) {
+  const confirmado = await showConfirm('Liberar esta apuração da DAPI (ICMS-MG) como PRONTA para transmissão no Domínio?', 'Confirmar liberação');
+  if (!confirmado) return;
+  const resp = await fetch('/api/dominio/dapi/aprovar-lote', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ competencia: competenciaIso, cliente_ids: [clienteId] }),
+  });
+  const res = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    showToast('Erro', res.detail || 'Falha ao aprovar DAPI.', 'error');
+    return;
+  }
+  showToast('Sucesso', 'DAPI liberada para transmissão no Domínio.', 'success');
+  carregarAba('declaracoes');
 }
 
 async function carregarAba(aba) {
@@ -205,11 +232,13 @@ async function carregarAba(aba) {
     const compSimples = /^\d{2}\/\d{4}$/.test(competenciaAtiva)
       ? `${competenciaAtiva.slice(3, 7)}-${competenciaAtiva.slice(0, 2)}`
       : competenciaAtiva;
-    const respPgdas = await fetch(`/api/dominio/simples/apuracoes/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
-    if (respPgdas.ok) {
-      const ap = await respPgdas.json();
-      box.innerHTML = renderDeclaracoesPGDAS(ap);
-      return;
+    if (isSimplesNacional) {
+      const respPgdas = await fetch(`/api/dominio/simples/apuracoes/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
+      if (respPgdas.ok) {
+        const ap = await respPgdas.json();
+        box.innerHTML = renderDeclaracoesPGDAS(ap);
+        return;
+      }
     }
     const respDapi = await fetch(`/api/dominio/dapi/previa/${clienteId}?competencia=${encodeURIComponent(compSimples)}`);
     if (respDapi.ok) {
@@ -237,11 +266,14 @@ async function carregarAba(aba) {
       const compSimples = /^\d{2}\/\d{4}$/.test(competenciaAtiva)
         ? `${competenciaAtiva.slice(3, 7)}-${competenciaAtiva.slice(0, 2)}`
         : competenciaAtiva;
+      const btnPgdas = isSimplesNacional
+        ? `<button type="button" onclick="gerarPreviaPgdasAuto('${compSimples}')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+          Gerar Prévia PGDAS-D (Dados do Domínio)
+        </button>`
+        : '';
       box.innerHTML = `<div class="p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-700 space-y-3">
         <p>${data.mensagem}</p>
-        <button type="button" onclick="gerarPreviaPgdasAuto('${compSimples}')" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-          Gerar Prévia PGDAS-D (Dados do Domínio)
-        </button>
+        ${btnPgdas}
       </div>`;
     }
   } catch (err) {

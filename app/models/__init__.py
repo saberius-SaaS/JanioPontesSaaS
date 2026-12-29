@@ -56,6 +56,7 @@ from app.models.dominio import (
     DominioAuditSilenciamento,
 )
 from app.models.simples_apuracao import ApuracaoSimplesNacional
+from app.models.dapi_apuracao import ApuracaoDapi
 
 __all__ = [
     "Base",
