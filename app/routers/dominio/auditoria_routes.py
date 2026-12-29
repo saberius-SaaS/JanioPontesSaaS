@@ -173,10 +173,12 @@ async def executar_inteligencia_lote(
 async def baixar_pdf_auditoria(
     competencia: str,
     departamento: Optional[str] = None,
+    cliente_id: Optional[uuid.UUID] = None,
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(require_login),
 ):
-    _require_admin(current_user)
+    if cliente_id is None:
+        _require_admin(current_user)
     comp_clean = competencia.strip()
     if not re.fullmatch(r"\d{2}/\d{4}", comp_clean):
         raise HTTPException(
@@ -195,15 +197,17 @@ async def baixar_pdf_auditoria(
             tenant_id=current_user.tenant_id,
             competencia=comp_clean,
             departamento=dep_clean or None,
+            cliente_id=cliente_id,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
     dep_suf = f"_{dep_clean}" if dep_clean and dep_clean not in ("TODOS", "ALL") else ""
+    cli_suf = f"_cli_{str(cliente_id)[:8]}" if cliente_id else ""
     safe_comp = comp_clean.replace("/", "-")
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="auditoria_dominio{dep_suf}_{safe_comp}.pdf"'
+            "Content-Disposition": f'attachment; filename="auditoria_dominio{dep_suf}{cli_suf}_{safe_comp}.pdf"'
         },
     )

@@ -260,6 +260,7 @@ def gerar_relatorio_auditoria_pdf(
     tenant_id: uuid.UUID,
     competencia: str,
     departamento: Optional[str] = None,
+    cliente_id: Optional[uuid.UUID] = None,
 ) -> bytes:
     """Gera Relatório Executivo de Auditoria Preventiva separado por empresa e departamento."""
     if SimpleDocTemplate is None or A4 is None:
@@ -269,44 +270,36 @@ def gerar_relatorio_auditoria_pdf(
     depto_label = depto_filtro or "TODOS (Fiscal, Contábil, Trabalhista)"
     gerado_em = agora_br().strftime("%d/%m/%Y %H:%M BRT")
 
-    achados_all = (
-        db.execute(
-            select(DominioAuditAchado).where(
-                DominioAuditAchado.tenant_id == tenant_id,
-                DominioAuditAchado.competencia == competencia,
-                DominioAuditAchado.status == "ABERTO",
-            )
-        )
-        .scalars()
-        .all()
+    achados_stmt = select(DominioAuditAchado).where(
+        DominioAuditAchado.tenant_id == tenant_id,
+        DominioAuditAchado.competencia == competencia,
+        DominioAuditAchado.status == "ABERTO",
     )
+    if cliente_id is not None:
+        achados_stmt = achados_stmt.where(DominioAuditAchado.cliente_id == cliente_id)
+    achados_all = db.execute(achados_stmt).scalars().all()
     achados = [
         a for a in achados_all if depto_filtro is None or _departamento_achado(a) == depto_filtro
     ]
 
-    clientes = {
-        c.id: c
-        for c in db.execute(select(Cliente).where(Cliente.tenant_id == tenant_id)).scalars().all()
-    }
-    vinculos = {
-        v.cliente_id: v
-        for v in db.execute(
-            select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == tenant_id)
-        )
-        .scalars()
-        .all()
-    }
+    clientes_stmt = select(Cliente).where(Cliente.tenant_id == tenant_id)
+    if cliente_id is not None:
+        clientes_stmt = clientes_stmt.where(Cliente.id == cliente_id)
+    clientes = {c.id: c for c in db.execute(clientes_stmt).scalars().all()}
+
+    vinculos_stmt = select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == tenant_id)
+    if cliente_id is not None:
+        vinculos_stmt = vinculos_stmt.where(DominioEmpresaVinculo.cliente_id == cliente_id)
+    vinculos = {v.cliente_id: v for v in db.execute(vinculos_stmt).scalars().all()}
+
+    docs_stmt = select(DominioFiscalDocumento).where(
+        DominioFiscalDocumento.tenant_id == tenant_id,
+        DominioFiscalDocumento.competencia == competencia,
+    )
+    if cliente_id is not None:
+        docs_stmt = docs_stmt.where(DominioFiscalDocumento.cliente_id == cliente_id)
     docs_por_cliente: Dict[uuid.UUID, List[DominioFiscalDocumento]] = {}
-    for d in (
-        db.execute(
-            select(DominioFiscalDocumento).where(
-                DominioFiscalDocumento.tenant_id == tenant_id,
-                DominioFiscalDocumento.competencia == competencia,
-            )
-        )
-        .scalars()
-        .all()
-    ):
+    for d in db.execute(docs_stmt).scalars().all():
         docs_por_cliente.setdefault(d.cliente_id, []).append(d)
 
     por_empresa: Dict[uuid.UUID, List[DominioAuditAchado]] = {}
