@@ -414,6 +414,25 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "GROUP BY CODI_EMP, ANEXO, SECAO, TABELA, CODI_ACU, TRIBUTACAO_PISCOFINS_TIPO"
         ),
     ),
+    "Q18D_DISCOVER_ICMS_TABLES": QuerySpec(
+        query_id="Q18D_DISCOVER_ICMS_TABLES",
+        timeout_seconds=10,
+        is_heavy=False,
+        description="Descoberta temporária (read-only) de tabelas de ajustes/DAPI/ICMS em bethadba.",
+        sql=(
+            "SELECT t.table_name "
+            "FROM SYS.SYSTABLE t "
+            "WHERE t.creator = (SELECT user_id FROM SYS.SYSUSERPERM WHERE user_name = 'bethadba') "
+            "AND (LOWER(t.table_name) LIKE '%sdoimp%' "
+            "OR LOWER(t.table_name) LIKE '%ajuste%' "
+            "OR LOWER(t.table_name) LIKE '%outro%cred%' "
+            "OR LOWER(t.table_name) LIKE '%outro%deb%' "
+            "OR LOWER(t.table_name) LIKE '%estorn%' "
+            "OR LOWER(t.table_name) LIKE '%deduc%' "
+            "OR LOWER(t.table_name) LIKE '%dapi%') "
+            "ORDER BY t.table_name"
+        ),
+    ),
 }
 
 

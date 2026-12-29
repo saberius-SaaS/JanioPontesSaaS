@@ -37,6 +37,7 @@ from app.services.dominio.analytical_ingestion_service import (
     registrar_fiscal_produtos_st,
     registrar_fiscal_resumo,
     registrar_folha_resumo,
+    registrar_icms_ajustes_apuracao,
     registrar_icms_saldo_credor_anterior,
     registrar_servicos_retencoes,
 )
@@ -207,6 +208,10 @@ def ingerir_lote(
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
     elif payload.query_id == "Q17_SIMPLES_MONOFASICO" and payload.records:
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
+    elif payload.query_id == "Q18_ICMS_AJUSTES_APURACAO" and payload.records and payload.competencia:
+        registrar_icms_ajustes_apuracao(db, agente.tenant_id, payload.competencia, payload.records)
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
     elif payload.query_id == "Q01_CDC_AUDADOS_DELTAS" and payload.records:

@@ -389,6 +389,12 @@ def registrar_icms_saldo_credor_anterior(
     return gravados
 
 
+from app.services.dominio.icms_ajustes_ingestion_service import (  # noqa: E402,F401
+    TRIBUTOS_AJUSTE_ICMS_PERMITIDOS,
+    registrar_icms_ajustes_apuracao,
+)
+
+
 def registrar_fiscal_produtos_st(
     db: Session,
     tenant_id: uuid.UUID,

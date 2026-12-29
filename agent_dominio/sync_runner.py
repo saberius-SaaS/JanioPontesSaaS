@@ -151,6 +151,17 @@ class DominioSyncRunner:
             elif nome == "DIAGNOSTICO_SAUDE":
                 st, lat, ver = self.reader.check_health()
                 conexoes = self._safe_active_connections()
+                icms_tables: List[str] = []
+                try:
+                    t_rows, _ = self.reader.execute_query(
+                        "Q18D_DISCOVER_ICMS_TABLES",
+                        (),
+                        allow_business_hours=True,
+                        timeout_override=8,
+                    )
+                    icms_tables = [str(r.get("table_name") or "") for r in t_rows if r.get("table_name")]
+                except Exception as exc_disc:
+                    icms_tables = [f"ERRO: {exc_disc}"]
                 self.client.ack_command(
                     cmd_id,
                     status="CONCLUIDO",
@@ -161,6 +172,7 @@ class DominioSyncRunner:
                         "conexoes_ativas": conexoes,
                         "heavy_window_open": self.safety_guard.is_heavy_window_open(),
                         "circuit_open": self.safety_guard.is_circuit_open(),
+                        "icms_tables_descobertas": icms_tables,
                     },
                 )
             elif nome == "PREVIA_SYNC_COMPETENCIA":
