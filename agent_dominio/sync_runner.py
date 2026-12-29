@@ -151,17 +151,6 @@ class DominioSyncRunner:
             elif nome == "DIAGNOSTICO_SAUDE":
                 st, lat, ver = self.reader.check_health()
                 conexoes = self._safe_active_connections()
-                icms_tables: List[str] = []
-                try:
-                    t_rows, _ = self.reader.execute_query(
-                        "Q18D_DISCOVER_ICMS_TABLES",
-                        (),
-                        allow_business_hours=True,
-                        timeout_override=8,
-                    )
-                    icms_tables = [str(r.get("table_name") or "") for r in t_rows if r.get("table_name")]
-                except Exception as exc_disc:
-                    icms_tables = [f"ERRO: {exc_disc}"]
                 self.client.ack_command(
                     cmd_id,
                     status="CONCLUIDO",
@@ -172,7 +161,6 @@ class DominioSyncRunner:
                         "conexoes_ativas": conexoes,
                         "heavy_window_open": self.safety_guard.is_heavy_window_open(),
                         "circuit_open": self.safety_guard.is_circuit_open(),
-                        "icms_tables_descobertas": icms_tables,
                     },
                 )
             elif nome == "PREVIA_SYNC_COMPETENCIA":
@@ -514,6 +502,15 @@ class DominioSyncRunner:
                 q12, _ = self._exec_reader_query("Q12_ICMS_SALDO_CREDOR_ANTERIOR", (codi_emp, data_ini), **q_kwargs)
                 if q12:
                     self._enqueue_in_chunks("Q12_ICMS_SALDO_CREDOR_ANTERIOR", q12, competencia=comp_str)
+
+                self.safety_guard.throttle()
+                q18, _ = self._exec_reader_query(
+                    "Q18_ICMS_AJUSTES_APURACAO",
+                    (codi_emp, data_ini, data_fim),
+                    **q_kwargs,
+                )
+                if q18:
+                    self._enqueue_in_chunks("Q18_ICMS_AJUSTES_APURACAO", q18, competencia=comp_str)
 
                 self.safety_guard.throttle()
                 q06, _ = self._exec_reader_query("Q06_CONTABIL_SALDOS_MES", (codi_emp, data_ini, data_fim), **q_kwargs)

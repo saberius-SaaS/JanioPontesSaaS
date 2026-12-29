@@ -352,6 +352,12 @@
         <button onclick="filtrarCompetenciaHub()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer">
           Carregar
         </button>
+        <button id="btnAutoRefreshHub" type="button" onclick="toggleAutoRefreshHub()"
+                class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1.5"
+                title="Atualiza a página automaticamente a cada 15 segundos quando a aba estiver visível">
+          <span id="dotAutoRefreshHub" class="inline-block w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="lblAutoRefreshHub">Auto: OFF</span>
+        </button>
         <button onclick="executarAuditoriaLote()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold cursor-pointer">
           Executar Auditoria (Lote)
         </button>
@@ -829,5 +835,48 @@ async function executarAuditoriaLote() {
   showToast('Auditoria Concluída', `${data.empresas_avaliadas} empresas avaliadas · ${data.achados_abertos} achado(s) aberto(s).`, 'success');
   setTimeout(() => { window.location.href = `/dominio-hub?competencia=${encodeURIComponent(comp)}`; }, 700);
 }
+
+const AUTO_REFRESH_KEY = 'jp_dominio_hub_autorefresh';
+let autoRefreshTimer = null;
+
+function aplicarEstadoAutoRefresh(ativo) {
+  const btn = document.getElementById('btnAutoRefreshHub');
+  const dot = document.getElementById('dotAutoRefreshHub');
+  const lbl = document.getElementById('lblAutoRefreshHub');
+  if (!btn || !dot || !lbl) return;
+  if (ativo) {
+    btn.classList.remove('bg-slate-100', 'text-slate-600');
+    btn.classList.add('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200');
+    dot.classList.remove('bg-slate-400');
+    dot.classList.add('bg-emerald-500', 'animate-pulse');
+    lbl.textContent = 'Auto: 15s';
+    if (!autoRefreshTimer) {
+      autoRefreshTimer = setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+        location.reload();
+      }, 15000);
+    }
+  } else {
+    btn.classList.add('bg-slate-100', 'text-slate-600');
+    btn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200');
+    dot.classList.add('bg-slate-400');
+    dot.classList.remove('bg-emerald-500', 'animate-pulse');
+    lbl.textContent = 'Auto: OFF';
+    if (autoRefreshTimer) {
+      clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+    }
+  }
+}
+
+function toggleAutoRefreshHub() {
+  const novoEstado = localStorage.getItem(AUTO_REFRESH_KEY) !== '1';
+  localStorage.setItem(AUTO_REFRESH_KEY, novoEstado ? '1' : '0');
+  aplicarEstadoAutoRefresh(novoEstado);
+}
+
+aplicarEstadoAutoRefresh(localStorage.getItem(AUTO_REFRESH_KEY) === '1');
 </script>
 {% endblock %}

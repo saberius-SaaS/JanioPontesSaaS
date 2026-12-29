@@ -414,22 +414,27 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "GROUP BY CODI_EMP, ANEXO, SECAO, TABELA, CODI_ACU, TRIBUTACAO_PISCOFINS_TIPO"
         ),
     ),
-    "Q18D_DISCOVER_ICMS_TABLES": QuerySpec(
-        query_id="Q18D_DISCOVER_ICMS_TABLES",
-        timeout_seconds=10,
+    "Q18_ICMS_AJUSTES_APURACAO": QuerySpec(
+        query_id="Q18_ICMS_AJUSTES_APURACAO",
+        timeout_seconds=15,
         is_heavy=False,
-        description="Descoberta temporária (read-only) de tabelas de ajustes/DAPI/ICMS em bethadba.",
+        description="Ajustes de apuração estadual de ICMS/MG (regime especial, outros créditos/débitos, estornos, deduções).",
         sql=(
-            "SELECT t.table_name "
-            "FROM SYS.SYSTABLE t "
-            "WHERE (LOWER(t.table_name) LIKE '%sdoimp%' "
-            "OR LOWER(t.table_name) LIKE '%ajuste%' "
-            "OR LOWER(t.table_name) LIKE '%outro%cred%' "
-            "OR LOWER(t.table_name) LIKE '%outro%deb%' "
-            "OR LOWER(t.table_name) LIKE '%estorn%' "
-            "OR LOWER(t.table_name) LIKE '%deduc%' "
-            "OR LOWER(t.table_name) LIKE '%dapi%') "
-            "ORDER BY t.table_name"
+            "SELECT m.CODI_EMP AS codi_emp, "
+            "CASE "
+            "  WHEN UPPER(COALESCE(a.nome_aju, '')) LIKE '%PRESUM%' THEN 'ICMS_CREDITO_PRESUMIDO' "
+            "  WHEN UPPER(COALESCE(a.nome_aju, '')) LIKE '%ESTORN%DEB%' THEN 'ICMS_ESTORNO_DEBITO' "
+            "  WHEN UPPER(COALESCE(a.nome_aju, '')) LIKE '%ESTORN%CRED%' THEN 'ICMS_ESTORNO_CREDITO' "
+            "  WHEN UPPER(COALESCE(a.nome_aju, '')) LIKE '%DEDU%' THEN 'ICMS_DEDUCOES' "
+            "  WHEN UPPER(COALESCE(a.oper_aju, '')) IN ('D', 'OD', '1') THEN 'ICMS_OUTROS_DEBITOS' "
+            "  ELSE 'ICMS_OUTROS_CREDITOS' "
+            "END AS tributo, "
+            "COALESCE(m.VALOR, 0) AS valor_apurado, "
+            "COALESCE(a.nome_aju, m.OBSERVACAO, 'AJUSTE_MG') AS descricao "
+            "FROM bethadba.EFMOVIMENTO_AJUSTE_ESTADUAL_MG m "
+            "LEFT JOIN bethadba.efajustes a "
+            "  ON a.codi_emp = m.CODI_EMP AND a.codi_aju = m.CODI_AJU "
+            "WHERE m.CODI_EMP = ? AND m.DATA_AJUSTE BETWEEN ? AND ?"
         ),
     ),
 }
