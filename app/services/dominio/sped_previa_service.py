@@ -85,7 +85,11 @@ def montar_previa_sped(
         )
 
     receita_fiscal = sum(
-        (Decimal(str(r.valor_contabil or 0)) for r in resumos if (r.tipo_op or "").upper() == "SAIDA"),
+        (
+            Decimal(str(r.valor_contabil or 0))
+            for r in resumos
+            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO", "SERVICO_RETENCAO")
+        ),
         Decimal("0.00"),
     )
     receita_contabil = sum(

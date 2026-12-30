@@ -168,3 +168,33 @@ def test_sped_previa_receita_parcial_alerta_pendencia():
     assert res["status"] == "PENDENCIA"
     codigos = {d["codigo"] for d in res["divergencias"]}
     assert "SPED_RECEITA_PARCIAL" in codigos
+
+
+def test_sped_previa_considera_servico_retencao_na_receita_fiscal():
+    vinculo = SimpleNamespace(codi_emp=99, regime_dominio="LUCRO REAL")
+    resumos = [
+        SimpleNamespace(
+            tipo_op="SERVICO_RETENCAO",
+            valor_contabil=Decimal("120000.00"),
+            cfop="901",
+            cst_csosn=None,
+            valor_pis=Decimal("0.00"),
+            valor_cofins=Decimal("0.00"),
+        )
+    ]
+    saldos = [
+        SimpleNamespace(
+            grupo_canonico="RECEITA_BRUTA",
+            nome_conta="Receita de Serviços Hospitalares",
+            debitos=Decimal("0.00"),
+            creditos=Decimal("120000.00"),
+            saldo_atual=Decimal("120000.00"),
+        )
+    ]
+    db = _fake_db(vinculo, resumos, saldos)
+
+    res = montar_previa_sped(db, uuid4(), uuid4(), "2026-11")
+
+    assert res["status"] == "PRONTO"
+    assert res["memoria"]["receita_fiscal"] == 120000.0
+    assert res["memoria"]["receita_contabil"] == 120000.0

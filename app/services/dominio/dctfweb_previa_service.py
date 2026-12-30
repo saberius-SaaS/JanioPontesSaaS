@@ -96,10 +96,14 @@ def montar_previa_dctfweb(
         ).scalars().all()
     )
 
-    retencoes_servicos = sum(
-        (Decimal(str(r.retencoes or 0)) for r in resumos if float(r.retencoes or 0) > 0),
-        Decimal("0.00"),
-    )
+    # Q11 repete o total de EFVDARF_IRRF em cada linha agrupada por CFPS;
+    # usar max() evita multiplicar o valor da retenção pela quantidade de CFPS.
+    valores_retencao = [
+        Decimal(str(r.retencoes or 0))
+        for r in resumos
+        if float(r.retencoes or 0) > 0
+    ]
+    retencoes_servicos = max(valores_retencao, default=Decimal("0.00"))
     inss_guia = sum(
         (
             Decimal(str(a.valor_apurado or 0))
