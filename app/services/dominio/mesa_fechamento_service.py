@@ -370,12 +370,12 @@ def carregar_aba_cockpit(
         possui_resumo = len(resumos) > 0
         possui_coleta = possui_resumo or (ap_simples is not None) or possui_apuracao_fiscal
 
-        if possui_resumo and receita_simples > 0:
+        if possui_resumo and faturamento_notas > 0 and receita_simples > 0:
             origem_receita = "NOTAS_E_PGDAS"
             origem_label = "Notas Fiscais (Resumo Tributário) e Apuração Simples Nacional (Q14 Domínio)"
             faturamento = faturamento_notas
             observacao = None
-        elif possui_resumo:
+        elif possui_resumo and faturamento_notas > 0:
             origem_receita = "NOTAS_FISCAIS"
             origem_label = "Notas Fiscais (Resumo Tributário do Domínio)"
             faturamento = faturamento_notas
@@ -385,9 +385,19 @@ def carregar_aba_cockpit(
             origem_label = "Apuração Simples Nacional (Q14 — efsdoimp_simples_nacional)"
             faturamento = receita_simples
             observacao = (
-                "Não há notas fiscais coletadas no Resumo Tributário desta competência. "
+                "Há registros no Resumo Tributário, mas sem faturamento de saída/serviço nesta competência. "
                 "A receita exibida foi obtida diretamente da apuração oficial do Simples Nacional importada do Domínio (Q14)."
+                if possui_resumo
+                else (
+                    "Não há notas fiscais coletadas no Resumo Tributário desta competência. "
+                    "A receita exibida foi obtida diretamente da apuração oficial do Simples Nacional importada do Domínio (Q14)."
+                )
             )
+        elif possui_resumo:
+            origem_receita = "NOTAS_FISCAIS"
+            origem_label = "Notas Fiscais (Resumo Tributário do Domínio — sem saídas/serviços)"
+            faturamento = Decimal("0")
+            observacao = None
         elif possui_apuracao_fiscal:
             origem_receita = "APURACAO_FISCAL"
             origem_label = "Apuração Fiscal do Domínio (sem resumo de notas)"
