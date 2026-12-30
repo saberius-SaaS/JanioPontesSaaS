@@ -181,7 +181,7 @@ def buscar_empresas_dominio_similares(
     termo: str,
     limite: int = 10,
 ) -> List[Dict[str, Any]]:
-    """Busca empresas do Domínio (lotes Q02_CADASTRO_EMPRESAS e vínculos) por nome, CNPJ ou codi_emp."""
+    """Busca empresas do Domínio (lotes Q02_EMPRESAS_CADASTRO_REGIME e vínculos) por nome, CNPJ ou codi_emp."""
     q = (termo or "").strip()
     if not q:
         return []
@@ -216,7 +216,7 @@ def buscar_empresas_dominio_similares(
             select(DominioSyncLote)
             .where(
                 DominioSyncLote.tenant_id == tenant_id,
-                DominioSyncLote.query_id == "Q02_CADASTRO_EMPRESAS",
+                DominioSyncLote.query_id == "Q02_EMPRESAS_CADASTRO_REGIME",
             )
             .order_by(desc(DominioSyncLote.criado_em))
             .limit(20)
@@ -276,5 +276,5 @@ def buscar_empresas_dominio_similares(
         if score > 0:
             resultados.append({**item, "score": score, "motivo": motivo})
 
-    resultados.sort(key=lambda x: (-x["score"], x["razao_social"].lower(), x["codi_emp"]))
+    resultados.sort(key=lambda x: (-x["score"], x["vinculada"], x["razao_social"].lower(), x["codi_emp"]))
     return resultados[:limite]
