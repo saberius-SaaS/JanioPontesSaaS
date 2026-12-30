@@ -62,7 +62,7 @@ def _variantes_lista(comps_iso: List[str]) -> List[str]:
 def _classificar_anexo_operacao(tipo_op: str, cfop: Optional[str]) -> Tuple[str, bool]:
     """Classificação inicial segura: SERVICO -> III (sujeito Fator R); demais -> I (Comércio)."""
     op = (tipo_op or "").upper()
-    if op == "SERVICO":
+    if op in ("SERVICO", "SERVICO_RETENCAO"):
         return "III", True
     cfop_str = (cfop or "").strip()
     if cfop_str.startswith(("5101", "6101", "5102", "6102", "5405", "6405")):
@@ -155,7 +155,7 @@ def montar_input_simples_do_dominio(
 
         por_anexo: dict[Tuple[str, bool], Decimal] = {}
         for r in resumos_mes:
-            if (r.tipo_op or "").upper() not in ("SAIDA", "SERVICO"):
+            if (r.tipo_op or "").upper() not in ("SAIDA", "SERVICO", "SERVICO_RETENCAO"):
                 continue
             valor = Decimal(str(r.valor_contabil or 0))
             if valor <= 0:
@@ -188,7 +188,7 @@ def montar_input_simples_do_dominio(
         (
             Decimal(str(r.valor_contabil or 0))
             for r in resumos_12m
-            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO")
+            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO", "SERVICO_RETENCAO")
         ),
         Decimal("0.00"),
     ).quantize(Decimal("0.01"))

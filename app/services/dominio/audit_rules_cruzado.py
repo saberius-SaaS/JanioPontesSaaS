@@ -24,7 +24,7 @@ def avaliar_regras_cruzadas(
     receita_fiscal = sum(
         Decimal(str(r.valor_contabil or 0))
         for r in resumos_fiscais
-        if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO")
+        if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO", "SERVICO_RETENCAO")
     )
     receita_contabil = sum(
         Decimal(str(s.creditos or 0)) - Decimal(str(s.debitos or 0))

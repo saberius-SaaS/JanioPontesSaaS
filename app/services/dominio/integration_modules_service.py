@@ -89,7 +89,7 @@ def alimentar_cfo_e_reforma_por_dominio(
         receita_bruta = sum(
             Decimal(str(r.valor_contabil or 0))
             for r in resumos
-            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO")
+            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO", "SERVICO_RETENCAO")
         )
 
     saldo_caixa = sum(
@@ -124,7 +124,7 @@ def alimentar_cfo_e_reforma_por_dominio(
     fat_serv = sum(
         Decimal(str(r.valor_contabil or 0))
         for r in resumos
-        if (r.tipo_op or "").upper() == "SERVICO"
+        if (r.tipo_op or "").upper() in ("SERVICO", "SERVICO_RETENCAO")
     )
     fat_prod = sum(
         Decimal(str(r.valor_contabil or 0))
