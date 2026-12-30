@@ -178,6 +178,16 @@ def montar_previa_dctfweb(
                 "o_que_fazer": "Confirmar se a folha foi fechada/sincronizada no Domínio ou se a guia refere-se apenas a retenções/EFD-Reinf.",
             }
         )
+    elif inss_folha > 0 and inss_guia == 0:
+        divergencias.append(
+            {
+                "codigo": "DCTFWEB_GUIA_NAO_COLETADA",
+                "severidade": "ALTO",
+                "o_que_aconteceu": "Há INSS calculado na Folha, mas nenhuma guia INSS/DCTFWeb foi apurada ou coletada para a competência.",
+                "impacto_rs": round(float(inss_folha), 2),
+                "o_que_fazer": "Confirmar se a guia INSS/DCTFWeb foi gerada/sincronizada no Domínio ou se há imunidade/isenção/compensação integral.",
+            }
+        )
     if eventos_dp > 0 and not tem_tarefa_dp:
         divergencias.append(
             {

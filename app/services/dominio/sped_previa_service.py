@@ -94,9 +94,9 @@ def montar_previa_sped(
     )
     receita_contabil = sum(
         (
-            abs(Decimal(str(s.creditos or 0)) - Decimal(str(s.debitos or 0)))
+            Decimal(str(s.creditos or 0)) - Decimal(str(s.debitos or 0))
             for s in saldos
-            if (s.grupo_canonico or "").upper().startswith("RECEITA")
+            if (s.grupo_canonico or "").upper() == "RECEITA_BRUTA"
         ),
         Decimal("0.00"),
     )

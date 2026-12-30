@@ -185,6 +185,17 @@ def _auditar_dctfweb_reinf_dp(
                     [{"inss_folha": float(inss_folha), "inss_guia": float(inss_guia), "diferenca": float(diff_inss)}],
                 )
             )
+    elif inss_folha > 0 and inss_guia == 0:
+        achados.append(
+            _achado(
+                "DECL_DCTFWEB_GUIA_NAO_COLETADA",
+                "ALTO",
+                float(inss_folha),
+                "INSS calculado na Folha sem guia INSS/DCTFWeb apurada/coletada",
+                "Confirmar se a guia INSS/DCTFWeb foi gerada/sincronizada no Domínio ou se há imunidade/isenção/compensação integral.",
+                [{"inss_folha": float(inss_folha), "inss_guia": 0.0}],
+            )
+        )
 
     # 3) Eventos trabalhistas (admissões/rescisões/férias) sem tarefa no DP
     eventos_dp = sum(int(f.qtd_admissoes or 0) + int(f.qtd_rescisoes or 0) + int(f.qtd_ferias or 0) for f in folhas)
