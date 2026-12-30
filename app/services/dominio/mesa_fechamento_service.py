@@ -11,11 +11,32 @@ from sqlalchemy.orm import Session
 
 from app.models.cliente import Cliente
 from app.models.dominio import (
+    DominioApuracaoFiscal,
     DominioAuditAchado,
     DominioEmpresaVinculo,
     DominioFiscalResumoTributario,
 )
+from app.models.simples_apuracao import ApuracaoSimplesNacional
 from app.models.tarefa import Protocolo, Solicitacao, Tarefa
+
+
+def _competencia_iso(competencia: str) -> str:
+    raw = (competencia or "").strip()
+    if "/" in raw and len(raw) == 7:
+        mes, ano = raw.split("/", 1)
+        return f"{ano}-{mes}"
+    return raw
+
+
+def _variantes_competencia(competencia: str) -> List[str]:
+    raw = (competencia or "").strip()
+    if "/" in raw and len(raw) == 7:
+        mes, ano = raw.split("/", 1)
+        return [f"{mes}/{ano}", f"{ano}-{mes}"]
+    if "-" in raw and len(raw) == 7:
+        ano, mes = raw.split("-", 1)
+        return [f"{mes}/{ano}", f"{ano}-{mes}"]
+    return [raw]
 
 REGIMES_CANONICOS = ("SIMPLES", "PRESUMIDO", "REAL", "MEI", "OUTROS")
 
@@ -112,16 +133,38 @@ def montar_mesa_fechamento(
     for a in achados_abertos:
         achados_por_cliente.setdefault(a.cliente_id, []).append(a)
 
+    comp_vars = _variantes_competencia(competencia)
     clientes_com_coleta = set(
         db.execute(
             select(DominioFiscalResumoTributario.cliente_id).where(
                 DominioFiscalResumoTributario.tenant_id == tenant_id,
-                DominioFiscalResumoTributario.competencia == competencia,
+                DominioFiscalResumoTributario.competencia.in_(comp_vars),
             )
         )
         .scalars()
         .all()
     )
+    clientes_com_simples = set(
+        db.execute(
+            select(ApuracaoSimplesNacional.cliente_id).where(
+                ApuracaoSimplesNacional.tenant_id == tenant_id,
+                ApuracaoSimplesNacional.competencia.in_(comp_vars),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    clientes_com_apuracao = set(
+        db.execute(
+            select(DominioApuracaoFiscal.cliente_id).where(
+                DominioApuracaoFiscal.tenant_id == tenant_id,
+                DominioApuracaoFiscal.competencia.in_(comp_vars),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    clientes_com_coleta |= clientes_com_simples | clientes_com_apuracao
 
     resumo_regime: Dict[str, int] = {r: 0 for r in REGIMES_CANONICOS}
     resumo_status: Dict[str, int] = {"PRONTO": 0, "PENDENCIA": 0, "BLOQUEADO": 0, "SEM_COLETA": 0, "SEM_VINCULO": 0}
@@ -287,27 +330,90 @@ def carregar_aba_cockpit(
         }
 
     if aba_key == "inteligencia":
+        comp_vars = _variantes_competencia(competencia)
         resumos = (
             db.execute(
                 select(DominioFiscalResumoTributario).where(
                     DominioFiscalResumoTributario.tenant_id == tenant_id,
                     DominioFiscalResumoTributario.cliente_id == cliente_id,
-                    DominioFiscalResumoTributario.competencia == competencia,
+                    DominioFiscalResumoTributario.competencia.in_(comp_vars),
                 )
             )
             .scalars()
             .all()
         )
-        faturamento = sum(
+        faturamento_notas = sum(
             Decimal(str(r.valor_contabil or 0))
             for r in resumos
             if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO")
         )
+        ap_simples = db.execute(
+            select(ApuracaoSimplesNacional).where(
+                ApuracaoSimplesNacional.tenant_id == tenant_id,
+                ApuracaoSimplesNacional.cliente_id == cliente_id,
+                ApuracaoSimplesNacional.competencia.in_(comp_vars),
+            )
+        ).scalars().first()
+        possui_apuracao_fiscal = (
+            db.execute(
+                select(DominioApuracaoFiscal.id)
+                .where(
+                    DominioApuracaoFiscal.tenant_id == tenant_id,
+                    DominioApuracaoFiscal.cliente_id == cliente_id,
+                    DominioApuracaoFiscal.competencia.in_(comp_vars),
+                )
+                .limit(1)
+            ).first()
+            is not None
+        )
+        receita_simples = Decimal(str(ap_simples.receita_bruta_mes or 0)) if ap_simples else Decimal("0")
+        possui_resumo = len(resumos) > 0
+        possui_coleta = possui_resumo or (ap_simples is not None) or possui_apuracao_fiscal
+
+        if possui_resumo and receita_simples > 0:
+            origem_receita = "NOTAS_E_PGDAS"
+            origem_label = "Notas Fiscais (Resumo Tributário) e Apuração Simples Nacional (Q14 Domínio)"
+            faturamento = faturamento_notas
+            observacao = None
+        elif possui_resumo:
+            origem_receita = "NOTAS_FISCAIS"
+            origem_label = "Notas Fiscais (Resumo Tributário do Domínio)"
+            faturamento = faturamento_notas
+            observacao = None
+        elif receita_simples > 0:
+            origem_receita = "SIMPLES_Q14"
+            origem_label = "Apuração Simples Nacional (Q14 — efsdoimp_simples_nacional)"
+            faturamento = receita_simples
+            observacao = (
+                "Não há notas fiscais coletadas no Resumo Tributário desta competência. "
+                "A receita exibida foi obtida diretamente da apuração oficial do Simples Nacional importada do Domínio (Q14)."
+            )
+        elif possui_apuracao_fiscal:
+            origem_receita = "APURACAO_FISCAL"
+            origem_label = "Apuração Fiscal do Domínio (sem resumo de notas)"
+            faturamento = Decimal("0")
+            observacao = (
+                "Há apuração fiscal registrada no Domínio para esta competência, "
+                "mas ainda não há notas coletadas no Resumo Tributário."
+            )
+        else:
+            origem_receita = "SEM_DADOS"
+            origem_label = "Sem dados coletados nesta competência"
+            faturamento = Decimal("0")
+            observacao = None
+
         return {
             "aba": "inteligencia",
             "competencia": competencia,
-            "possui_resumo_fiscal": len(resumos) > 0,
+            "possui_coleta": possui_coleta,
+            "possui_resumo_fiscal": possui_resumo,
+            "possui_apuracao_fiscal": possui_apuracao_fiscal,
             "faturamento": float(faturamento),
+            "faturamento_notas": float(faturamento_notas),
+            "faturamento_simples_q14": float(receita_simples),
+            "origem_receita": origem_receita,
+            "origem_receita_label": origem_label,
+            "observacao_origem": observacao,
         }
 
     return {

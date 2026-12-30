@@ -366,7 +366,13 @@ async function carregarAba(aba) {
     if (aba === 'visao_geral') box.innerHTML = renderVisaoGeral(data);
     else if (aba === 'auditoria') box.innerHTML = renderAuditoria(data);
     else if (aba === 'inteligencia') {
-      box.innerHTML = `<div class="text-sm space-y-2"><p><strong>Resumo Fiscal Carregado:</strong> ${data.possui_resumo_fiscal ? 'Sim' : 'Não'}</p><p><strong>Faturamento na competência:</strong> R$ ${Number(data.faturamento || 0).toFixed(2)}</p></div>`;
+      const obsHtml = data.observacao_origem
+        ? `<div class="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900">${data.observacao_origem}</div>`
+        : '';
+      const origemHtml = data.origem_receita_label
+        ? `<p><strong>Origem da receita:</strong> ${data.origem_receita_label}</p>`
+        : '';
+      box.innerHTML = `<div class="text-sm space-y-2"><p><strong>Resumo Fiscal Carregado:</strong> ${data.possui_resumo_fiscal ? 'Sim' : 'Não'}</p><p><strong>Faturamento na competência:</strong> ${fmtBRL(data.faturamento || 0)}</p>${origemHtml}${obsHtml}</div>`;
     } else {
       const compSimples = /^\d{2}\/\d{4}$/.test(competenciaAtiva)
         ? `${competenciaAtiva.slice(3, 7)}-${competenciaAtiva.slice(0, 2)}`
