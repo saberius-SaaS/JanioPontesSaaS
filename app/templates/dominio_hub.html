@@ -155,11 +155,16 @@
       <h2 class="text-sm font-bold text-slate-800">Novo Vínculo (CNPJ Validado)</h2>
       <form id="formVinculo" onsubmit="salvarVinculo(event)" class="space-y-3 text-xs">
         <div>
+          <label class="block font-semibold text-slate-600 mb-1">Buscar similaridade (Nome ou CNPJ)</label>
+          <input type="text" id="vinculoBuscaSimilar" class="w-full rounded-xl border border-slate-200 px-3 py-2" placeholder="Digite parte do nome ou CNPJ...">
+          <div id="vinculoSugestoes" class="hidden mt-1.5 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200"></div>
+        </div>
+        <div>
           <label class="block font-semibold text-slate-600 mb-1">Cliente SaaS</label>
           <select id="vinculoClienteId" required class="w-full rounded-xl border border-slate-200 px-3 py-2">
             <option value="">Selecione...</option>
             {% for c in clientes %}
-            <option value="{{ c.id }}" data-cnpj="{{ c.cnpj or '' }}">{{ c.cliente }} ({{ c.cnpj or 'Sem CNPJ' }})</option>
+            <option value="{{ c.id }}" data-nome="{{ c.cliente }}" data-cnpj="{{ c.cnpj or '' }}">{{ c.cliente }} ({{ c.cnpj or 'Sem CNPJ' }})</option>
             {% endfor %}
           </select>
         </div>
@@ -652,6 +657,76 @@ document.getElementById('vinculoClienteId')?.addEventListener('change', (e) => {
     document.getElementById('vinculoCnpj').value = opt.dataset.cnpj;
   }
 });
+
+(() => {
+  const input = document.getElementById('vinculoBuscaSimilar');
+  const box = document.getElementById('vinculoSugestoes');
+  const sel = document.getElementById('vinculoClienteId');
+  const cnpjInput = document.getElementById('vinculoCnpj');
+  if (!input || !box || !sel) return;
+
+  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const digits = (s) => (s || '').replace(/\D/g, '');
+  const itens = Array.from(sel.options).slice(1).map((o) => ({
+    id: o.value,
+    nome: o.dataset.nome || o.textContent,
+    nomeNorm: norm(o.dataset.nome || o.textContent),
+    cnpj: o.dataset.cnpj || '',
+    cnpjDig: digits(o.dataset.cnpj || ''),
+  }));
+
+  function atualizarSugestoes() {
+    const q = input.value.trim();
+    if (!q) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const qNorm = norm(q);
+    const qDig = digits(q);
+    const tokens = qNorm.split(/\s+/).filter(Boolean);
+    const hits = itens
+      .map((it) => {
+        let score = 0;
+        if (qDig.length >= 4 && it.cnpjDig === qDig) score = 100;
+        else if (qDig.length >= 4 && it.cnpjDig.includes(qDig)) score = 70;
+        else if (it.nomeNorm.includes(qNorm)) score = 60;
+        else if (tokens.length && tokens.every((t) => it.nomeNorm.includes(t))) score = 40;
+        return { ...it, score };
+      })
+      .filter((it) => it.score > 0)
+      .sort((a, b) => b.score - a.score || a.nome.localeCompare(b.nome))
+      .slice(0, 8);
+
+    if (!hits.length) {
+      box.innerHTML = '<div class="px-3 py-2 text-slate-500">Nenhuma similaridade encontrada.</div>';
+      box.classList.remove('hidden');
+      return;
+    }
+    box.innerHTML = hits.map((h) => `
+      <button type="button" data-id="${h.id}" data-cnpj="${h.cnpj}" class="w-full text-left px-3 py-2 hover:bg-slate-200/70 transition-colors cursor-pointer">
+        <div class="font-semibold text-slate-800 truncate">${h.nome}</div>
+        <div class="text-[11px] text-slate-500">${h.cnpj || 'Sem CNPJ'} ${h.score === 100 ? '· CNPJ exato' : (h.score === 70 ? '· CNPJ similar' : '· Nome similar')}</div>
+      </button>
+    `).join('');
+    box.querySelectorAll('button[data-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sel.value = btn.dataset.id;
+        if (cnpjInput && btn.dataset.cnpj) cnpjInput.value = btn.dataset.cnpj;
+        box.classList.add('hidden');
+      });
+    });
+    box.classList.remove('hidden');
+  }
+
+  input.addEventListener('input', atualizarSugestoes);
+  cnpjInput?.addEventListener('input', () => {
+    if (!sel.value && digits(cnpjInput.value).length >= 6) {
+      input.value = cnpjInput.value;
+      atualizarSugestoes();
+    }
+  });
+})();
 
 function abrirModalNovoAgente() { document.getElementById('modalAgente').classList.remove('hidden'); }
 function fecharModalNovoAgente() { document.getElementById('modalAgente').classList.add('hidden'); }
