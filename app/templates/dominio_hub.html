@@ -155,9 +155,9 @@
       <h2 class="text-sm font-bold text-slate-800">Novo Vínculo (CNPJ Validado)</h2>
       <form id="formVinculo" onsubmit="salvarVinculo(event)" class="space-y-3 text-xs">
         <div>
-          <label class="block font-semibold text-slate-600 mb-1">Buscar similaridade (Nome ou CNPJ)</label>
-          <input type="text" id="vinculoBuscaSimilar" class="w-full rounded-xl border border-slate-200 px-3 py-2" placeholder="Digite parte do nome ou CNPJ...">
-          <div id="vinculoSugestoes" class="hidden mt-1.5 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200"></div>
+          <label class="block font-semibold text-slate-600 mb-1">Buscar empresa no Domínio (Nome, CNPJ ou codi_emp)</label>
+          <input type="text" id="vinculoBuscaSimilar" class="w-full rounded-xl border border-slate-200 px-3 py-2" placeholder="Ex: padaria, 12.345.678 ou 42...">
+          <div id="vinculoSugestoes" class="hidden mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200"></div>
         </div>
         <div>
           <label class="block font-semibold text-slate-600 mb-1">Cliente SaaS</label>
@@ -662,69 +662,71 @@ document.getElementById('vinculoClienteId')?.addEventListener('change', (e) => {
   const input = document.getElementById('vinculoBuscaSimilar');
   const box = document.getElementById('vinculoSugestoes');
   const sel = document.getElementById('vinculoClienteId');
+  const codiInput = document.getElementById('vinculoCodiEmp');
   const cnpjInput = document.getElementById('vinculoCnpj');
   if (!input || !box || !sel) return;
 
-  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const digits = (s) => (s || '').replace(/\D/g, '');
-  const itens = Array.from(sel.options).slice(1).map((o) => ({
-    id: o.value,
-    nome: o.dataset.nome || o.textContent,
-    nomeNorm: norm(o.dataset.nome || o.textContent),
-    cnpj: o.dataset.cnpj || '',
-    cnpjDig: digits(o.dataset.cnpj || ''),
-  }));
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clientesPorCnpj = new Map();
+  Array.from(sel.options).slice(1).forEach((o) => {
+    const d = digits(o.dataset.cnpj || '');
+    if (d) clientesPorCnpj.set(d, o.value);
+  });
 
-  function atualizarSugestoes() {
+  let timer = null;
+  let reqSeq = 0;
+
+  async function atualizarSugestoes() {
     const q = input.value.trim();
     if (!q) {
       box.classList.add('hidden');
       box.innerHTML = '';
       return;
     }
-    const qNorm = norm(q);
-    const qDig = digits(q);
-    const tokens = qNorm.split(/\s+/).filter(Boolean);
-    const hits = itens
-      .map((it) => {
-        let score = 0;
-        if (qDig.length >= 4 && it.cnpjDig === qDig) score = 100;
-        else if (qDig.length >= 4 && it.cnpjDig.includes(qDig)) score = 70;
-        else if (it.nomeNorm.includes(qNorm)) score = 60;
-        else if (tokens.length && tokens.every((t) => it.nomeNorm.includes(t))) score = 40;
-        return { ...it, score };
-      })
-      .filter((it) => it.score > 0)
-      .sort((a, b) => b.score - a.score || a.nome.localeCompare(b.nome))
-      .slice(0, 8);
-
-    if (!hits.length) {
-      box.innerHTML = '<div class="px-3 py-2 text-slate-500">Nenhuma similaridade encontrada.</div>';
-      box.classList.remove('hidden');
-      return;
-    }
-    box.innerHTML = hits.map((h) => `
-      <button type="button" data-id="${h.id}" data-cnpj="${h.cnpj}" class="w-full text-left px-3 py-2 hover:bg-slate-200/70 transition-colors cursor-pointer">
-        <div class="font-semibold text-slate-800 truncate">${h.nome}</div>
-        <div class="text-[11px] text-slate-500">${h.cnpj || 'Sem CNPJ'} ${h.score === 100 ? '· CNPJ exato' : (h.score === 70 ? '· CNPJ similar' : '· Nome similar')}</div>
-      </button>
-    `).join('');
-    box.querySelectorAll('button[data-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        sel.value = btn.dataset.id;
-        if (cnpjInput && btn.dataset.cnpj) cnpjInput.value = btn.dataset.cnpj;
-        box.classList.add('hidden');
-      });
-    });
+    const seq = ++reqSeq;
+    box.innerHTML = '<div class="px-3 py-2 text-slate-400">Buscando no Domínio...</div>';
     box.classList.remove('hidden');
+    try {
+      const resp = await fetch(`/api/v1/dominio/hub/empresas-dominio?q=${encodeURIComponent(q)}`);
+      if (seq !== reqSeq) return;
+      if (!resp.ok) {
+        box.innerHTML = '<div class="px-3 py-2 text-rose-600">Erro ao consultar empresas do Domínio.</div>';
+        return;
+      }
+      const data = await resp.json();
+      const hits = data.items || [];
+      if (!hits.length) {
+        box.innerHTML = '<div class="px-3 py-2 text-slate-500">Nenhuma empresa do Domínio encontrada.</div>';
+        return;
+      }
+      box.innerHTML = hits.map((h) => `
+        <button type="button" data-codi="${esc(h.codi_emp)}" data-cnpj="${esc(h.cnpj)}" data-cliente-id="${esc(h.cliente_id || '')}" class="w-full text-left px-3 py-2 hover:bg-slate-200/70 transition-colors cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-slate-800 truncate"><span class="font-mono text-indigo-700">#${esc(h.codi_emp)}</span> ${esc(h.razao_social || 'Sem razão social')}</span>
+            <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold ${h.vinculada ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${h.vinculada ? 'Vinculada' : 'Sem vínculo'}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 font-mono">${esc(h.cnpj || 'Sem CNPJ')} <span class="font-sans">· ${esc(h.motivo || 'Similar')}</span></div>
+        </button>
+      `).join('');
+      box.querySelectorAll('button[data-codi]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (codiInput) codiInput.value = btn.dataset.codi;
+          if (cnpjInput && btn.dataset.cnpj) cnpjInput.value = btn.dataset.cnpj;
+          const cid = btn.dataset.clienteId || clientesPorCnpj.get(digits(btn.dataset.cnpj || ''));
+          if (cid) sel.value = cid;
+          box.classList.add('hidden');
+        });
+      });
+    } catch {
+      if (seq !== reqSeq) return;
+      box.innerHTML = '<div class="px-3 py-2 text-rose-600">Falha de conexão ao buscar empresas do Domínio.</div>';
+    }
   }
 
-  input.addEventListener('input', atualizarSugestoes);
-  cnpjInput?.addEventListener('input', () => {
-    if (!sel.value && digits(cnpjInput.value).length >= 6) {
-      input.value = cnpjInput.value;
-      atualizarSugestoes();
-    }
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(atualizarSugestoes, 220);
   });
 })();
 

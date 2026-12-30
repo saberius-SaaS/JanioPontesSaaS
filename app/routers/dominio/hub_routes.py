@@ -34,6 +34,7 @@ from app.schemas.dominio import (
 from app.services.dominio import (
     aprovar_calibracao_cliente,
     aprovar_calibracao_em_lote,
+    buscar_empresas_dominio_similares,
     enfileirar_comando,
     executar_piloto_fatos_geradores,
     listar_divergencias_cadastrais,
@@ -330,6 +331,17 @@ async def criar_comando_agente(
             "Sync programado na fila e será executado automaticamente após o horário comercial (18:30 BRT)."
         )
     return resp
+
+
+@router.get("/api/v1/dominio/hub/empresas-dominio")
+async def buscar_empresas_dominio(
+    q: str = "",
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_login),
+):
+    _require_admin(current_user)
+    itens = buscar_empresas_dominio_similares(db, tenant_id=current_user.tenant_id, termo=q, limite=12)
+    return {"items": itens}
 
 
 @router.post("/api/v1/dominio/hub/vinculos")

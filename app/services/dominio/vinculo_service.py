@@ -2,15 +2,16 @@
 Serviço de Vínculo Cadastral (cliente_id <-> codi_emp) com validação cruzada por CNPJ.
 """
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.timezone import agora_br
 from app.models.cliente import Cliente
-from app.models.dominio import DominioEmpresaVinculo
+from app.models.dominio import DominioEmpresaVinculo, DominioSyncLote
 
 
 def normalizar_cnpj(valor: Optional[str]) -> str:
@@ -162,3 +163,118 @@ def auto_vincular_por_lote_cadastro(
             criados += 1
 
     return {"criados": criados, "atualizados": atualizados, "nao_encontrados": nao_encontrados}
+
+
+def _normalizar_texto(valor: Optional[str]) -> str:
+    if not valor:
+        return ""
+    sem_acento = "".join(
+        ch for ch in unicodedata.normalize("NFKD", str(valor)) if not unicodedata.combining(ch)
+    )
+    return sem_acento.lower().strip()
+
+
+def buscar_empresas_dominio_similares(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    termo: str,
+    limite: int = 10,
+) -> List[Dict[str, Any]]:
+    """Busca empresas do Domínio (lotes Q02_CADASTRO_EMPRESAS e vínculos) por nome, CNPJ ou codi_emp."""
+    q = (termo or "").strip()
+    if not q:
+        return []
+
+    q_norm = _normalizar_texto(q)
+    q_dig = normalizar_cnpj(q)
+    tokens = [t for t in q_norm.split() if t]
+
+    vinculos = (
+        db.execute(
+            select(DominioEmpresaVinculo).where(DominioEmpresaVinculo.tenant_id == tenant_id)
+        )
+        .scalars()
+        .all()
+    )
+    mapa_vinculos = {int(v.codi_emp): v for v in vinculos}
+
+    catalogo: Dict[int, Dict[str, Any]] = {}
+    for codi, v in mapa_vinculos.items():
+        catalogo[codi] = {
+            "codi_emp": codi,
+            "razao_social": v.razao_social_dominio or "",
+            "cnpj": v.cnpj or "",
+            "situacao": v.situacao_dominio or "",
+            "regime": v.regime_dominio or "",
+            "vinculada": True,
+            "cliente_id": str(v.cliente_id) if v.cliente_id else None,
+        }
+
+    lotes = (
+        db.execute(
+            select(DominioSyncLote)
+            .where(
+                DominioSyncLote.tenant_id == tenant_id,
+                DominioSyncLote.query_id == "Q02_CADASTRO_EMPRESAS",
+            )
+            .order_by(desc(DominioSyncLote.criado_em))
+            .limit(20)
+        )
+        .scalars()
+        .all()
+    )
+    for lote in lotes:
+        payload = lote.payload_json
+        records = payload if isinstance(payload, list) else (payload or {}).get("records", [])
+        if not isinstance(records, list):
+            continue
+        for rec in records:
+            if not isinstance(rec, dict):
+                continue
+            codi_raw = rec.get("codi_emp")
+            if codi_raw is None:
+                continue
+            try:
+                codi = int(codi_raw)
+            except (TypeError, ValueError):
+                continue
+            if codi in catalogo and catalogo[codi].get("razao_social"):
+                continue
+            v = mapa_vinculos.get(codi)
+            catalogo[codi] = {
+                "codi_emp": codi,
+                "razao_social": rec.get("nome_emp") or rec.get("razao_social") or (v.razao_social_dominio if v else "") or "",
+                "cnpj": normalizar_cnpj(rec.get("cgce_emp") or rec.get("cnpj") or (v.cnpj if v else "")),
+                "situacao": rec.get("stat_emp") or rec.get("situacao") or (v.situacao_dominio if v else "") or "",
+                "regime": rec.get("regime_dominio") or rec.get("regime") or (v.regime_dominio if v else "") or "",
+                "vinculada": v is not None,
+                "cliente_id": str(v.cliente_id) if v and v.cliente_id else None,
+            }
+
+    resultados: List[Dict[str, Any]] = []
+    for item in catalogo.values():
+        codi_str = str(item["codi_emp"])
+        nome_norm = _normalizar_texto(item["razao_social"])
+        cnpj_dig = normalizar_cnpj(item["cnpj"])
+
+        score = 0
+        motivo = ""
+        if q_dig and codi_str == q_dig:
+            score, motivo = 100, "codi_emp exato"
+        elif q_dig and len(q_dig) >= 4 and cnpj_dig == q_dig:
+            score, motivo = 100, "CNPJ exato"
+        elif q_dig and len(q_dig) >= 4 and q_dig in cnpj_dig:
+            score, motivo = 80, "CNPJ similar"
+        elif q_dig and q_dig == q and codi_str.startswith(q_dig):
+            score, motivo = 75, "codi_emp similar"
+        elif q_norm and q_norm in nome_norm:
+            score, motivo = 65, "Nome similar"
+        elif tokens and all(t in nome_norm for t in tokens):
+            score, motivo = 45, "Nome similar"
+
+        if score > 0:
+            resultados.append({**item, "score": score, "motivo": motivo})
+
+    resultados.sort(key=lambda x: (-x["score"], x["razao_social"].lower(), x["codi_emp"]))
+    return resultados[:limite]

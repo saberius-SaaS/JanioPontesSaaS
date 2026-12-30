@@ -19,6 +19,7 @@ from app.services.dominio.ingestion_service import (
 )
 from app.services.dominio.vinculo_service import (
     auto_vincular_por_lote_cadastro,
+    buscar_empresas_dominio_similares,
     normalizar_cnpj,
     vincular_empresa_manual,
 )
@@ -64,6 +65,7 @@ __all__ = [
     "normalizar_cnpj",
     "vincular_empresa_manual",
     "auto_vincular_por_lote_cadastro",
+    "buscar_empresas_dominio_similares",
     "verificar_saude_dominio",
     "aprovar_calibracao_cliente",
     "aprovar_calibracao_em_lote",
