@@ -345,7 +345,7 @@ def carregar_aba_cockpit(
         faturamento_notas = sum(
             Decimal(str(r.valor_contabil or 0))
             for r in resumos
-            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO")
+            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO", "SERVICO_RETENCAO")
         )
         ap_simples = db.execute(
             select(ApuracaoSimplesNacional).where(
