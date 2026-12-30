@@ -214,6 +214,9 @@ def ingerir_lote(
         registrar_icms_ajustes_apuracao(db, agente.tenant_id, payload.competencia, payload.records)
         lote.status = "PROCESSADO"
         lote.processado_em = agora_br()
+    elif payload.query_id == "Q19_OBRIGACOES_TRANSMISSOES_STATUS" and payload.records:
+        lote.status = "PROCESSADO"
+        lote.processado_em = agora_br()
     elif payload.query_id == "Q01_CDC_AUDADOS_DELTAS" and payload.records:
         processar_cdc_deltas(
             db,

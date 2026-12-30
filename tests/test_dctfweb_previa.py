@@ -177,3 +177,46 @@ def test_dctfweb_previa_nao_duplica_retencoes_entre_cfps():
 
     assert resultado["status"] == "PRONTO"
     assert resultado["memoria"]["retencoes_servicos"] == 3383.07
+
+
+def test_dctfweb_previa_separa_inss_retido_de_inss_folha():
+    tenant_id = uuid4()
+    cliente_id = uuid4()
+    vinculo = SimpleNamespace(codi_emp=21)
+    resumos = [SimpleNamespace(retencoes=Decimal("3383.07"))]
+    apuracoes = [SimpleNamespace(tributo="INSS-RET", valor_apurado=Decimal("1475.60"))]
+    folhas = [
+        SimpleNamespace(
+            qtd_ativos=240,
+            qtd_admissoes=13,
+            qtd_rescisoes=9,
+            qtd_ferias=24,
+            possui_prolabore=False,
+            total_proventos=Decimal("2768990.97"),
+            base_inss=Decimal("0.00"),
+            valor_inss=Decimal("268300.47"),
+            base_fgts=Decimal("0.00"),
+            valor_fgts=Decimal("0.00"),
+        )
+    ]
+    tarefas = [
+        SimpleNamespace(
+            departamento="FISCAL",
+            obrigacao_obj=SimpleNamespace(nome="EFD-Reinf / DCTFWeb"),
+            notas_validacao=None,
+        ),
+        SimpleNamespace(
+            departamento="PESSOAL",
+            obrigacao_obj=SimpleNamespace(nome="Folha Mensal"),
+            notas_validacao=None,
+        ),
+    ]
+    db = _fake_db(vinculo, resumos, apuracoes, folhas, tarefas)
+
+    resultado = montar_previa_dctfweb(db, tenant_id, cliente_id, "2026-11")
+
+    assert resultado["status"] == "PRONTO"
+    assert resultado["memoria"]["inss_folha"] == 268300.47
+    assert resultado["memoria"]["inss_guia"] == 0.0
+    assert resultado["memoria"]["inss_retido"] == 1475.60
+    assert resultado["memoria"]["diferenca_inss"] == 0.0

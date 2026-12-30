@@ -42,12 +42,13 @@ def _mapa_vinculos(db: Session, tenant_id: uuid.UUID) -> Dict[int, DominioEmpres
 
 def _classificar_grupo_contabil(classificacao: Optional[str], nome_conta: Optional[str]) -> str:
     clas = (classificacao or "").strip()
+    clas_digits = clas.replace(".", "")
     nome = (nome_conta or "").upper()
-    if "RECEITA" in nome or clas.startswith(("3.1", "4.1")):
+    if "RECEITA" in nome or clas.startswith(("3.1", "4.1")) or clas_digits.startswith(("31", "41")):
         return "RECEITA_BRUTA"
     if "IMPOSTO" in nome and ("RECOLHER" in nome or "PAGAR" in nome):
         return "IMPOSTOS_A_RECOLHER"
-    if "CAIXA" in nome or "BANCO" in nome or clas.startswith("1.1.1"):
+    if "CAIXA" in nome or "BANCO" in nome or clas.startswith("1.1.1") or clas_digits.startswith("111"):
         return "CAIXA_EQUIVALENTES"
     return "OUTROS"
 

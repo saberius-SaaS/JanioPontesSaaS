@@ -122,11 +122,13 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         query_id="Q04_FISCAL_RESUMO_TRIBUTARIO",
         timeout_seconds=15,
         is_heavy=True,
-        description="Resumo tributário de saídas e entradas por CFOP/CST/NCM filtrando codi_emp.",
+        description="Resumo tributário de saídas e entradas por CFOP/CST/NCM com ICMS, PIS e COFINS filtrando codi_emp.",
         sql=(
             "SELECT s.codi_emp, 'SAIDA' AS tipo_op, m.cfop_msp AS cfop, m.cst_msp AS cst, p.cncm_pdi AS ncm, "
             "COUNT(*) AS qtd_docs, SUM(m.VALOR_CONTABIL_MSP) AS valor_contabil, "
-            "SUM(m.bicms_msp) AS base_calculo, SUM(m.valor_icms_msp) AS valor_icms "
+            "SUM(m.bicms_msp) AS base_calculo, SUM(m.valor_icms_msp) AS valor_icms, "
+            "SUM(COALESCE(m.valor_pis_msp, 0)) AS valor_pis, "
+            "SUM(COALESCE(m.valor_cofins_msp, 0)) AS valor_cofins "
             "FROM bethadba.efmvspro m "
             "JOIN bethadba.efsaidas s ON s.codi_emp = m.codi_emp AND s.codi_sai = m.codi_sai "
             "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
@@ -135,7 +137,9 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "UNION ALL "
             "SELECT m.codi_emp, 'ENTRADA' AS tipo_op, m.cfop_mep AS cfop, m.cst_mep AS cst, p.cncm_pdi AS ncm, "
             "COUNT(*) AS qtd_docs, SUM(COALESCE(m.VALOR_CONTABIL_MEP, 0)) AS valor_contabil, "
-            "SUM(COALESCE(m.bicms_mep, 0)) AS base_calculo, SUM(COALESCE(m.valor_icms_mep, 0)) AS valor_icms "
+            "SUM(COALESCE(m.bicms_mep, 0)) AS base_calculo, SUM(COALESCE(m.valor_icms_mep, 0)) AS valor_icms, "
+            "SUM(COALESCE(m.valor_pis_mep, 0)) AS valor_pis, "
+            "SUM(COALESCE(m.valor_cofins_mep, 0)) AS valor_cofins "
             "FROM bethadba.efmvepro m "
             "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
             "WHERE m.codi_emp = ? AND m.data_mep BETWEEN ? AND ? "
@@ -160,37 +164,54 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         query_id="Q06_CONTABIL_SALDOS_MES",
         timeout_seconds=15,
         is_heavy=True,
-        description="Saldos mensais agregados por conta analítica ativa.",
+        description="Saldos mensais agregados por conta analítica ativa (suporta plano próprio ou compartilhado via ctparmto.codi_emp_his).",
         sql=(
-            "SELECT c.codi_emp, c.codi_cta AS codigo_conta, c.clas_cta AS classificacao, "
+            "SELECT l.codi_emp, c.codi_cta AS codigo_conta, c.clas_cta AS classificacao, "
             "c.nome_cta AS nome_conta, "
             "SUM(CASE WHEN l.cdeb_lan = c.codi_cta THEN l.vlor_lan ELSE 0 END) AS debitos, "
             "SUM(CASE WHEN l.ccre_lan = c.codi_cta THEN l.vlor_lan ELSE 0 END) AS creditos "
-            "FROM bethadba.ctcontas c "
-            "JOIN bethadba.ctlancto l ON l.codi_emp = c.codi_emp "
+            "FROM bethadba.ctlancto l "
+            "LEFT JOIN bethadba.ctparmto par ON par.codi_emp = l.codi_emp "
+            "JOIN bethadba.ctcontas c ON c.codi_emp = CASE "
+            "  WHEN EXISTS (SELECT 1 FROM bethadba.ctcontas c0 WHERE c0.codi_emp = l.codi_emp) THEN l.codi_emp "
+            "  ELSE COALESCE(par.codi_emp_his, l.codi_emp) END "
             "  AND (l.cdeb_lan = c.codi_cta OR l.ccre_lan = c.codi_cta) "
-            "WHERE c.codi_emp = ? AND c.tipo_cta = 'A' AND c.SITUACAO_CTA = 'A' "
+            "WHERE l.codi_emp = ? AND c.tipo_cta = 'A' AND c.SITUACAO_CTA = 'A' "
             "AND l.data_lan BETWEEN ? AND ? "
-            "GROUP BY c.codi_emp, c.codi_cta, c.clas_cta, c.nome_cta"
+            "GROUP BY l.codi_emp, c.codi_cta, c.clas_cta, c.nome_cta"
         ),
     ),
     "Q07_FOLHA_AGREGADA_MES": QuerySpec(
         query_id="Q07_FOLHA_AGREGADA_MES",
         timeout_seconds=15,
         is_heavy=True,
-        description="Indicadores agregados de folha, guia INSS (FOVGUIAINSS) e eventos DP (admissões/rescisões/férias) sem PII nominal.",
+        description="Indicadores agregados de folha, guia INSS completa (FOVGUIAINSS com deduções/retenções) e eventos DP sem PII nominal.",
         sql=(
             "SELECT m.codi_emp, "
             "COUNT(DISTINCT m.i_empregados) AS qtd_ativos, "
             "COALESCE(SUM(m.valor_cal), 0) AS total_proventos, "
             "COALESCE((SELECT SUM(COALESCE(g.TOTAL_GUIA, 0)) FROM bethadba.FOVGUIAINSS g "
             "  WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS valor_inss, "
+            "COALESCE((SELECT SUM(COALESCE(g.VALOR_INSS, 0)) FROM bethadba.FOVGUIAINSS g "
+            "  WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS valor_inss_base, "
+            "COALESCE((SELECT SUM(COALESCE(g.TERCEIROS_GUIA, 0)) FROM bethadba.FOVGUIAINSS g "
+            "  WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS valor_terceiros, "
+            "COALESCE((SELECT SUM(COALESCE(g.DEDUCOES_COMP_SF, 0) + COALESCE(g.DEDUCOES_COMP_SM, 0) + COALESCE(g.DEDUCOES_COMP_SP, 0)) "
+            "  FROM bethadba.FOVGUIAINSS g WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS deducoes_inss, "
+            "COALESCE((SELECT SUM(COALESCE(g.RETENCAO_MES_COMP, 0) + COALESCE(g.RETENCAO_COMP_100, 0) + COALESCE(g.RETENCAO_COMP_30, 0)) "
+            "  FROM bethadba.FOVGUIAINSS g WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS retencao_lei_9711, "
+            "COALESCE((SELECT SUM(COALESCE(g.COOPERATIVAS, 0)) FROM bethadba.FOVGUIAINSS g "
+            "  WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS cooperativas_inss, "
+            "COALESCE((SELECT SUM(COALESCE(g.MULTA, 0)) FROM bethadba.FOVGUIAINSS g "
+            "  WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS multa_inss, "
             "COALESCE((SELECT COUNT(*) FROM bethadba.foempregados e "
             "  WHERE e.codi_emp = m.codi_emp AND e.admissao BETWEEN ? AND ?), 0) AS qtd_admissoes, "
             "COALESCE((SELECT COUNT(*) FROM bethadba.forescisoes r "
             "  WHERE r.codi_emp = m.codi_emp AND r.demissao BETWEEN ? AND ?), 0) AS qtd_rescisoes, "
             "COALESCE((SELECT COUNT(*) FROM bethadba.FOFERIAS_GOZO f "
-            "  WHERE f.CODI_EMP = m.codi_emp AND f.GOZO_INICIO BETWEEN ? AND ?), 0) AS qtd_ferias "
+            "  WHERE f.CODI_EMP = m.codi_emp AND f.GOZO_INICIO BETWEEN ? AND ?), 0) AS qtd_ferias, "
+            "CASE WHEN EXISTS (SELECT 1 FROM bethadba.foempregados e2 "
+            "  WHERE e2.codi_emp = m.codi_emp AND e2.evento_prolabore IS NOT NULL) THEN 1 ELSE 0 END AS possui_prolabore "
             "FROM bethadba.fomovtoserv m "
             "WHERE m.codi_emp = ? AND m.data = ? AND m.SIMULACAO = 0 "
             "GROUP BY m.codi_emp"
@@ -557,6 +578,35 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "  + COALESCE(e.ESTORNO_CREDITO_FEM_ICMS_DEVOLUCAO, 0) "
             "  + COALESCE(e.ESTORNO_FEM_MERCADORIAS_CREDITO_PRESUMIDO, 0)"
             "), 0) > 0"
+        ),
+    ),
+    "Q19_OBRIGACOES_TRANSMISSOES_STATUS": QuerySpec(
+        query_id="Q19_OBRIGACOES_TRANSMISSOES_STATUS",
+        timeout_seconds=15,
+        is_heavy=False,
+        description="Status agregado de fechamento/envio eSocial, EFD-Reinf e pagamentos DCTFWeb por empresa e competência.",
+        sql=(
+            "SELECT CODI_EMP AS codi_emp, 'ESOCIAL' AS obrigacao, "
+            "CAST(COALESCE(MAX(STATUS_ESOCIAL), '') AS VARCHAR(30)) AS status_envio, "
+            "COUNT(*) AS qtd_eventos, CAST(0 AS DECIMAL(18,2)) AS valor_pago "
+            "FROM bethadba.FOESOCIAL_CONTROLE_PERIODOS "
+            "WHERE CODI_EMP = ? AND COMPETENCIA BETWEEN ? AND ? "
+            "GROUP BY CODI_EMP "
+            "UNION ALL "
+            "SELECT CODI_EMP AS codi_emp, 'EFD_REINF' AS obrigacao, "
+            "CAST(COALESCE(MAX(SITUACAO), '') AS VARCHAR(30)) AS status_envio, "
+            "COUNT(*) AS qtd_eventos, CAST(0 AS DECIMAL(18,2)) AS valor_pago "
+            "FROM bethadba.EFD_REINF_ENVIO_ARQUIVOS "
+            "WHERE CODI_EMP = ? AND COMPETENCIA BETWEEN ? AND ? "
+            "AND COALESCE(EVENTO_EXCLUIDO, 'N') <> 'S' "
+            "GROUP BY CODI_EMP "
+            "UNION ALL "
+            "SELECT CODI_EMP AS codi_emp, 'DCTFWEB_PAGTO' AS obrigacao, "
+            "CAST(CASE WHEN COUNT(*) > 0 THEN 'PAGO' ELSE '' END AS VARCHAR(30)) AS status_envio, "
+            "COUNT(*) AS qtd_eventos, COALESCE(SUM(COALESCE(VALOR_PAGO, 0)), 0) AS valor_pago "
+            "FROM bethadba.GEDCTF_WEB_PAGAMENTO "
+            "WHERE CODI_EMP = ? AND COMPETENCIA BETWEEN ? AND ? "
+            "GROUP BY CODI_EMP"
         ),
     ),
 }

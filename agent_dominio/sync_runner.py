@@ -519,13 +519,7 @@ class DominioSyncRunner:
 
                 if int(sinal.get("qtd_folha") or 0) > 0:
                     self.safety_guard.throttle()
-                    q07_params = (
-                        data_ini, data_fim,
-                        data_ini, data_fim,
-                        data_ini, data_fim,
-                        data_ini, data_fim,
-                        codi_emp, data_ini,
-                    )
+                    q07_params = (data_ini, data_fim) * 10 + (codi_emp, data_ini)
                     q07, _ = self._exec_reader_query("Q07_FOLHA_AGREGADA_MES", q07_params, **q_kwargs)
                     if q07:
                         self._enqueue_in_chunks("Q07_FOLHA_AGREGADA_MES", q07, competencia=comp_str)

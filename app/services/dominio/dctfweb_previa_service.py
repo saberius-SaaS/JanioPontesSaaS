@@ -108,7 +108,15 @@ def montar_previa_dctfweb(
         (
             Decimal(str(a.valor_apurado or 0))
             for a in apuracoes
-            if "INSS" in (a.tributo or "").upper()
+            if "INSS" in (a.tributo or "").upper() and "RET" not in (a.tributo or "").upper()
+        ),
+        Decimal("0.00"),
+    )
+    inss_retido = sum(
+        (
+            Decimal(str(a.valor_apurado or 0))
+            for a in apuracoes
+            if "INSS" in (a.tributo or "").upper() and "RET" in (a.tributo or "").upper()
         ),
         Decimal("0.00"),
     )
@@ -181,7 +189,7 @@ def montar_previa_dctfweb(
             }
         )
 
-    possui_dados = bool(folhas or retencoes_servicos > 0 or inss_guia > 0)
+    possui_dados = bool(folhas or retencoes_servicos > 0 or inss_guia > 0 or inss_retido > 0)
     status_previa = "PENDENCIA" if divergencias else ("PRONTO" if possui_dados else "SEM_DADOS")
 
     return {
@@ -195,6 +203,7 @@ def montar_previa_dctfweb(
             "retencoes_servicos": round(float(retencoes_servicos), 2),
             "inss_folha": round(float(inss_folha), 2),
             "inss_guia": round(float(inss_guia), 2),
+            "inss_retido": round(float(inss_retido), 2),
             "diferenca_inss": round(float(diferenca_inss), 2),
             "base_inss": round(float(base_inss), 2),
             "fgts_folha": round(float(fgts_folha), 2),
