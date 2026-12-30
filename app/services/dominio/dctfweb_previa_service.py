@@ -182,10 +182,13 @@ def montar_previa_dctfweb(
         divergencias.append(
             {
                 "codigo": "DCTFWEB_GUIA_NAO_COLETADA",
-                "severidade": "ALTO",
-                "o_que_aconteceu": "Há INSS calculado na Folha, mas nenhuma guia INSS/DCTFWeb foi apurada ou coletada para a competência.",
+                "severidade": "INFO",
+                "o_que_aconteceu": (
+                    "O INSS da Folha (FOVGUIAINSS) foi coletado normalmente, mas não foi encontrada "
+                    "guia espelhada em EFVIMPOSTOS_A_PAGAR (módulo Fiscal/DCTFWeb) para a competência."
+                ),
                 "impacto_rs": round(float(inss_folha), 2),
-                "o_que_fazer": "Confirmar se a guia INSS/DCTFWeb foi gerada/sincronizada no Domínio ou se há imunidade/isenção/compensação integral.",
+                "o_que_fazer": "Confirmar o envio/espelhamento da DCTFWeb no módulo Fiscal do Domínio ou se há imunidade/isenção/compensação integral.",
             }
         )
     if eventos_dp > 0 and not tem_tarefa_dp:

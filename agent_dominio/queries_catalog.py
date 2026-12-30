@@ -133,6 +133,7 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
             "JOIN bethadba.efsaidas s ON s.codi_emp = m.codi_emp AND s.codi_sai = m.codi_sai "
             "LEFT JOIN bethadba.efprodutos p ON p.codi_emp = m.codi_emp AND p.codi_pdi = m.codi_pdi "
             "WHERE m.codi_emp = ? AND m.data_msp BETWEEN ? AND ? "
+            "AND COALESCE(s.cancelada_sai, 'N') <> 'S' "
             "GROUP BY s.codi_emp, m.cfop_msp, m.cst_msp, p.cncm_pdi "
             "UNION ALL "
             "SELECT m.codi_emp, 'ENTRADA' AS tipo_op, m.cfop_mep AS cfop, m.cst_mep AS cst, p.cncm_pdi AS ncm, "

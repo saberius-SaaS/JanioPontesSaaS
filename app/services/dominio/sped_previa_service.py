@@ -48,6 +48,20 @@ def _buscar_vinculo(db: Session, tenant_id: UUID, cliente_id: UUID) -> Optional[
     return db.execute(stmt).scalar_one_or_none()
 
 
+def _is_receita_fiscal_row(resumo: DominioFiscalResumoTributario) -> bool:
+    tipo = (resumo.tipo_op or "").upper()
+    if tipo in ("SAIDA", "SERVICO"):
+        return True
+    if tipo == "SERVICO_RETENCAO":
+        # Na Q11 (efservicos), cfop armazena o CFPS; serviços tomados (prefixos 1/2/3)
+        # não compõem a Receita Fiscal (evita inflar faturamento em hospitais/tomadores).
+        cfps = (resumo.cfop or "").strip()
+        if cfps and cfps[0] in ("1", "2", "3"):
+            return False
+        return True
+    return False
+
+
 def montar_previa_sped(
     db: Session,
     tenant_id: UUID,
@@ -88,7 +102,7 @@ def montar_previa_sped(
         (
             Decimal(str(r.valor_contabil or 0))
             for r in resumos
-            if (r.tipo_op or "").upper() in ("SAIDA", "SERVICO", "SERVICO_RETENCAO")
+            if _is_receita_fiscal_row(r)
         ),
         Decimal("0.00"),
     )
