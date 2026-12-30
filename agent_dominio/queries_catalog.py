@@ -178,13 +178,22 @@ QUERIES_CATALOG: Dict[str, QuerySpec] = {
         query_id="Q07_FOLHA_AGREGADA_MES",
         timeout_seconds=15,
         is_heavy=True,
-        description="Indicadores agregados de folha sem PII nominal.",
+        description="Indicadores agregados de folha, guia INSS (FOVGUIAINSS) e eventos DP (admissões/rescisões/férias) sem PII nominal.",
         sql=(
-            "SELECT codi_emp, COUNT(DISTINCT i_empregados) AS qtd_ativos, "
-            "SUM(valor_cal) AS total_proventos "
-            "FROM bethadba.fomovtoserv "
-            "WHERE codi_emp = ? AND data = ? AND SIMULACAO = 0 "
-            "GROUP BY codi_emp"
+            "SELECT m.codi_emp, "
+            "COUNT(DISTINCT m.i_empregados) AS qtd_ativos, "
+            "COALESCE(SUM(m.valor_cal), 0) AS total_proventos, "
+            "COALESCE((SELECT SUM(COALESCE(g.TOTAL_GUIA, 0)) FROM bethadba.FOVGUIAINSS g "
+            "  WHERE g.CODI_EMP = m.codi_emp AND g.COMPETENCIA BETWEEN ? AND ?), 0) AS valor_inss, "
+            "COALESCE((SELECT COUNT(*) FROM bethadba.foempregados e "
+            "  WHERE e.codi_emp = m.codi_emp AND e.admissao BETWEEN ? AND ?), 0) AS qtd_admissoes, "
+            "COALESCE((SELECT COUNT(*) FROM bethadba.forescisoes r "
+            "  WHERE r.codi_emp = m.codi_emp AND r.demissao BETWEEN ? AND ?), 0) AS qtd_rescisoes, "
+            "COALESCE((SELECT COUNT(*) FROM bethadba.FOFERIAS_GOZO f "
+            "  WHERE f.CODI_EMP = m.codi_emp AND f.GOZO_INICIO BETWEEN ? AND ?), 0) AS qtd_ferias "
+            "FROM bethadba.fomovtoserv m "
+            "WHERE m.codi_emp = ? AND m.data = ? AND m.SIMULACAO = 0 "
+            "GROUP BY m.codi_emp"
         ),
     ),
     "Q08_CHECK_PARTICAO_HASH": QuerySpec(
