@@ -104,7 +104,7 @@ def montar_previa_dctfweb(
         if float(r.retencoes or 0) > 0
     ]
     retencoes_servicos = max(valores_retencao, default=Decimal("0.00"))
-    inss_guia = sum(
+    inss_guia_fiscal = sum(
         (
             Decimal(str(a.valor_apurado or 0))
             for a in apuracoes
@@ -133,6 +133,10 @@ def montar_previa_dctfweb(
     inss_folha = sum((Decimal(str(f.valor_inss or 0)) for f in folhas), Decimal("0.00"))
     base_fgts = sum((Decimal(str(f.base_fgts or 0)) for f in folhas), Decimal("0.00"))
     fgts_folha = sum((Decimal(str(f.valor_fgts or 0)) for f in folhas), Decimal("0.00"))
+
+    # EFVIMPOSTOS_A_PAGAR (módulo Fiscal) não espelha a guia de INSS da Folha (apenas INSS-RB/INSS-RET).
+    # Quando não há guia no Fiscal, a própria FOVGUIAINSS (inss_folha) é a guia oficial da competência.
+    inss_guia = inss_guia_fiscal if inss_guia_fiscal > 0 else inss_folha
 
     diferenca_inss = (
         abs(inss_folha - inss_guia)

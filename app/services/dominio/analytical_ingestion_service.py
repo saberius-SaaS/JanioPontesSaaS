@@ -44,12 +44,18 @@ def _classificar_grupo_contabil(classificacao: Optional[str], nome_conta: Option
     clas = (classificacao or "").strip()
     clas_digits = clas.replace(".", "")
     nome = (nome_conta or "").upper()
-    if "RECEITA" in nome or clas.startswith(("3.1", "4.1")) or clas_digits.startswith(("31", "41")):
-        return "RECEITA_BRUTA"
     if "IMPOSTO" in nome and ("RECOLHER" in nome or "PAGAR" in nome):
         return "IMPOSTOS_A_RECOLHER"
     if "CAIXA" in nome or "BANCO" in nome or clas.startswith("1.1.1") or clas_digits.startswith("111"):
         return "CAIXA_EQUIVALENTES"
+    # Exclusões explícitas de Receita Bruta: custos/despesas (grupo 4),
+    # deduções/impostos sobre vendas (3.1.2 / "(-)"), financeiras (3.1.3) e não operacionais (3.2).
+    if clas_digits.startswith(("4", "312", "313", "32")) or nome.lstrip().startswith("(-)"):
+        return "OUTROS"
+    if any(k in nome for k in ("NAO OPERACIONA", "NÃO OPERACIONA", "DESCONTO FINANCEIR", "JUROS ")):
+        return "OUTROS"
+    if clas.startswith("3.1.1") or clas_digits.startswith("311") or "RECEITA BRUTA" in nome:
+        return "RECEITA_BRUTA"
     return "OUTROS"
 
 

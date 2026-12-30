@@ -62,6 +62,22 @@ def _is_receita_fiscal_row(resumo: DominioFiscalResumoTributario) -> bool:
     return False
 
 
+def _is_receita_bruta_contabil(saldo: DominioContabilSaldo) -> bool:
+    """Identifica contas de Receita Bruta ignorando custos (4.*), deduções (3.1.2/(-)) e financeiras/não operacionais."""
+    if (saldo.grupo_canonico or "").upper() != "RECEITA_BRUTA":
+        return False
+    clas = (getattr(saldo, "classificacao", None) or "").strip()
+    clas_digits = clas.replace(".", "")
+    nome = (getattr(saldo, "nome_conta", None) or "").upper().lstrip()
+    if nome.startswith("(-)"):
+        return False
+    if clas_digits and clas_digits.startswith(("4", "312", "313", "32")):
+        return False
+    if any(k in nome for k in ("NAO OPERACIONA", "NÃO OPERACIONA", "DESCONTO FINANCEIR", "JUROS ")):
+        return False
+    return True
+
+
 def montar_previa_sped(
     db: Session,
     tenant_id: UUID,
@@ -110,7 +126,7 @@ def montar_previa_sped(
         (
             Decimal(str(s.creditos or 0)) - Decimal(str(s.debitos or 0))
             for s in saldos
-            if (s.grupo_canonico or "").upper() == "RECEITA_BRUTA"
+            if _is_receita_bruta_contabil(s)
         ),
         Decimal("0.00"),
     )

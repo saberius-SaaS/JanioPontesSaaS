@@ -215,10 +215,9 @@ def test_dctfweb_previa_separa_inss_retido_de_inss_folha():
 
     resultado = montar_previa_dctfweb(db, tenant_id, cliente_id, "2026-11")
 
-    assert resultado["status"] == "PENDENCIA"
-    codigos = {d["codigo"] for d in resultado["divergencias"]}
-    assert "DCTFWEB_GUIA_NAO_COLETADA" in codigos
+    assert resultado["status"] == "PRONTO"
+    assert resultado["divergencias"] == []
     assert resultado["memoria"]["inss_folha"] == 268300.47
-    assert resultado["memoria"]["inss_guia"] == 0.0
+    assert resultado["memoria"]["inss_guia"] == 268300.47
     assert resultado["memoria"]["inss_retido"] == 1475.60
     assert resultado["memoria"]["diferenca_inss"] == 0.0
