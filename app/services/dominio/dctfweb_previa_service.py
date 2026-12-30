@@ -156,6 +156,16 @@ def montar_previa_dctfweb(
                 "o_que_fazer": "Conferir retenções Lei 9.711, RAT/FAP ou fechamento do eSocial antes da confissão.",
             }
         )
+    elif inss_guia > 0 and inss_folha == 0:
+        divergencias.append(
+            {
+                "codigo": "DCTFWEB_FOLHA_NAO_COLETADA",
+                "severidade": "ALTO",
+                "o_que_aconteceu": "Há guia INSS/DCTFWeb apurada, mas nenhum valor de INSS de Folha foi encontrado para a competência.",
+                "impacto_rs": round(float(inss_guia), 2),
+                "o_que_fazer": "Confirmar se a folha foi fechada/sincronizada no Domínio ou se a guia refere-se apenas a retenções/EFD-Reinf.",
+            }
+        )
     if eventos_dp > 0 and not tem_tarefa_dp:
         divergencias.append(
             {

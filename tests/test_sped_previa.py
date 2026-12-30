@@ -126,3 +126,45 @@ def test_sped_previa_sem_dados():
     res = montar_previa_sped(db, uuid4(), uuid4(), "2026-11")
     assert res["status"] == "SEM_DADOS"
     assert res["possui_dados"] is False
+
+
+def test_sped_previa_sem_base_receita_nao_marca_pronto():
+    vinculo = SimpleNamespace(codi_emp=99, regime_dominio="LUCRO REAL")
+    resumos = [
+        SimpleNamespace(
+            tipo_op="ENTRADA",
+            valor_contabil=Decimal("3383.07"),
+            cfop="1933",
+            cst_csosn="00",
+            valor_pis=Decimal("0.00"),
+            valor_cofins=Decimal("0.00"),
+        )
+    ]
+    db = _fake_db(vinculo, resumos, [])
+
+    res = montar_previa_sped(db, uuid4(), uuid4(), "2026-11")
+
+    assert res["status"] == "PENDENCIA"
+    codigos = {d["codigo"] for d in res["divergencias"]}
+    assert "SPED_SEM_BASE_CONCILIACAO" in codigos
+
+
+def test_sped_previa_receita_parcial_alerta_pendencia():
+    vinculo = SimpleNamespace(codi_emp=99, regime_dominio="LUCRO REAL")
+    resumos = [
+        SimpleNamespace(
+            tipo_op="SAIDA",
+            valor_contabil=Decimal("50000.00"),
+            cfop="5933",
+            cst_csosn="01",
+            valor_pis=Decimal("0.00"),
+            valor_cofins=Decimal("0.00"),
+        )
+    ]
+    db = _fake_db(vinculo, resumos, [])
+
+    res = montar_previa_sped(db, uuid4(), uuid4(), "2026-11")
+
+    assert res["status"] == "PENDENCIA"
+    codigos = {d["codigo"] for d in res["divergencias"]}
+    assert "SPED_RECEITA_PARCIAL" in codigos

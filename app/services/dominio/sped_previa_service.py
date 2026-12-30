@@ -141,6 +141,27 @@ def montar_previa_sped(
                 "o_que_fazer": "Conciliar lançamentos de receita, devoluções e cancelamentos antes de transmitir EFD-Contribuições/ECD.",
             }
         )
+    elif (receita_fiscal > 0) != (receita_contabil > 0):
+        lado_ausente = "Receita Contábil" if receita_fiscal > 0 else "Receita Fiscal (notas de saída)"
+        divergencias.append(
+            {
+                "codigo": "SPED_RECEITA_PARCIAL",
+                "severidade": "ALTO",
+                "o_que_aconteceu": f"Conciliação incompleta: apenas um lado possui valor; {lado_ausente} está zerada na competência.",
+                "impacto_rs": round(float(abs(receita_fiscal - receita_contabil)), 2),
+                "o_que_fazer": "Confirmar a escrituração e sincronização do lado ausente no Domínio antes de transmitir EFD-Contribuições/ECD.",
+            }
+        )
+    elif (resumos or saldos) and receita_fiscal == 0 and receita_contabil == 0:
+        divergencias.append(
+            {
+                "codigo": "SPED_SEM_BASE_CONCILIACAO",
+                "severidade": "MEDIO",
+                "o_que_aconteceu": "Não foram encontrados valores de Receita Fiscal (saídas) nem de Receita Contábil na competência para conciliar.",
+                "impacto_rs": 0.0,
+                "o_que_fazer": "Verificar se as notas de saída/serviços e os lançamentos contábeis do mês já foram fechados e sincronizados no Domínio.",
+            }
+        )
     if creditos_vedados_pc > 0:
         divergencias.append(
             {

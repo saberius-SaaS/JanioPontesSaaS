@@ -114,3 +114,27 @@ def test_dctfweb_previa_sem_dados():
     assert resultado["status"] == "SEM_DADOS"
     assert resultado["possui_dados"] is False
     assert resultado["divergencias"] == []
+
+
+def test_dctfweb_previa_guia_inss_sem_folha_alerta_pendencia():
+    tenant_id = uuid4()
+    cliente_id = uuid4()
+    vinculo = SimpleNamespace(codi_emp=99)
+    resumos = [SimpleNamespace(retencoes=Decimal("3383.07"))]
+    apuracoes = [SimpleNamespace(tributo="INSS", valor_apurado=Decimal("1475.60"))]
+    tarefas = [
+        SimpleNamespace(
+            departamento="FISCAL",
+            obrigacao_obj=SimpleNamespace(nome="EFD-Reinf / DCTFWeb"),
+            notas_validacao=None,
+        ),
+    ]
+    db = _fake_db(vinculo, resumos, apuracoes, [], tarefas)
+
+    resultado = montar_previa_dctfweb(db, tenant_id, cliente_id, "2026-11")
+
+    assert resultado["status"] == "PENDENCIA"
+    codigos = {d["codigo"] for d in resultado["divergencias"]}
+    assert "DCTFWEB_FOLHA_NAO_COLETADA" in codigos
+    assert resultado["memoria"]["inss_folha"] == 0.0
+    assert resultado["memoria"]["inss_guia"] == 1475.60
